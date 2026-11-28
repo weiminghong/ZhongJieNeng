@@ -36,6 +36,9 @@ class AgentTaskTests(unittest.TestCase):
             d=settlement['payload']['comparison']
             self.assertAlmostEqual(d['delta'],sum(d[k] for k in ['power_effect','price_effect','fee_effect','penalty_effect']))
             self.assertTrue(output['knowledge']['hits'])
+            self.assertIn('第1段',output['report_text'])
+            self.assertIn('合成测试研究计算口径',output['report_text'])
+            self.assertIn('事后重构',output['report_text'])
             rules.decide_rule(self.s,self.rule['id'],'retire','测试人','验证旧快照不变')
             observation=data_flow.latest_observation(self.s,plan['payload']['record_id'])
             recalculated=bw.calculate_settlement(self.s,plan,observation,'测试人','核对固定快照')

@@ -235,7 +235,15 @@ def execute(store,oid):
         if out.get("settlement_actual"):
             value=out["settlement_actual"].get("value");lines.append("实际研究净额："+(f"{value:,.2f}元" if value is not None else "缺少完整时段，未形成金额"))
         knowledge=out.get("knowledge",{});citations=knowledge.get("hits",knowledge.get("citations",[]))
-        for item in citations[:5]:lines.append("依据："+str(item.get("title",item.get("heading","已发布条款")))+"；"+str(item.get("text",item.get("content_text","")))[:1200])
+        for item in citations[:5]:
+            citation=item.get("citation",{})
+            location=f"第{citation.get('version',1)}版"
+            if citation.get("page"):location+=f" · 第{citation['page']}页"
+            if citation.get("paragraph"):location+=f" · 第{citation['paragraph']}段"
+            lines.append("依据：《"+str(item.get("document_title",citation.get("title","已发布条款")))+"》 · "+location+"\n"+str(item.get("text",""))[:1200])
+            if citation.get("source_url"):lines.append("原文来源："+citation["source_url"])
+        if knowledge.get("historical_reconstruction"):
+            lines.append("上述知识为后来收录后解释历史业务日的事后重构，不能声称当日已经获知。")
         if out.get("rule"):lines += ["规则："+out["rule"]["name"],"政策与研究计算假设的引用均随规则版本保存，研究结果不代表真实市场收益。"]
         text="\n\n".join(lines)
         rid=ml.add_object(store,"agent_business_report",dict(source_key=req["source_key"],date=req["date"],task_id=oid,report_text=text,evidence=out),ml.digest(out),oid)

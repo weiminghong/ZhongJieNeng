@@ -3,6 +3,8 @@
 .knowledge-original { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; font-size: 13px; }
 .knowledge-citation { padding: 16px 0; border-top: 1px solid var(--ce-color-outline); }
 .knowledge-citation h3 { font-size: 14px; margin: 0 0 8px; line-height: 1.8; }
+.knowledge-focus-target { scroll-margin-top: 24px; }
+.knowledge-focus-target:focus { outline: 2px solid var(--ce-color-primary); outline-offset: 4px; }
 .knowledge-source-line { color: var(--ce-color-on-surface-variant); font-size: 12px; line-height: 1.8; }
 .knowledge-query-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
 .knowledge-query-form label { display: grid; gap: 8px; min-width: 0; flex: 1 1 240px; font-size: 13px; }
