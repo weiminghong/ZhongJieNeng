@@ -2,10 +2,11 @@ import { businessText } from "./presentation";
 import type { BusinessPrediction, PlanParameters } from "./businessTypes";
 
 export const defaultPlanParameters: PlanParameters = { mode: "manual", bid_ratio: 1, fee_yuan_mwh: 0, min_ratio: 0, max_ratio: 1.5, spread_threshold: 0, ratio_step: .1, max_bid_mwh: null };
-export default function BusinessPlanForm({ predictions, record, setRecord, parameters: p, setParameters, priceRecords, setPriceRecords }: {
+export default function BusinessPlanForm({ predictions, record, setRecord, parameters: p, setParameters, priceRecords, setPriceRecords, feeLocked = false }: {
   predictions: BusinessPrediction[]; record: string; setRecord: (record: string) => void;
   parameters: PlanParameters; setParameters: (parameters: PlanParameters) => void;
   priceRecords: Record<string, string>; setPriceRecords: (records: Record<string, string>) => void;
+  feeLocked?: boolean;
 }) {
   const numeric = (field: keyof PlanParameters, value: string) => setParameters({ ...p, [field]: field === "max_bid_mwh" && value === "" ? null : Number(value) });
   const prices = [
@@ -19,7 +20,7 @@ export default function BusinessPlanForm({ predictions, record, setRecord, param
     <label className="business-form-wide">绑定的光伏日前预测<select aria-label="方案绑定的光伏日前预测" value={record} onChange={(e) => setRecord(e.target.value)}><option value="">请选择已保存的预测</option>{predictions.filter((r) => r.task === "pv_day_ahead_reference").map((r) => <option key={r.id} value={r.record_id}>{businessText(r.name)}</option>)}</select></label>
     <label>申报方式<select value={p.mode} onChange={(e) => setParameters({ ...p, mode: e.target.value as PlanParameters["mode"] })}><option value="manual">固定申报系数</option><option value="spread_rule">按预测价差调整</option></select></label>
     <label>基础申报系数<input type="number" min={0} max={1.5} step={.05} value={p.bid_ratio} onChange={(e) => numeric("bid_ratio", e.target.value)} /></label>
-    <label>单位费用 / 元/MWh<input type="number" min={0} step={.1} value={p.fee_yuan_mwh} onChange={(e) => numeric("fee_yuan_mwh", e.target.value)} /></label>
+    <label>单位费用 / 元/MWh<input disabled={feeLocked} type="number" min={0} step={.1} value={p.fee_yuan_mwh} onChange={(e) => numeric("fee_yuan_mwh", e.target.value)} />{feeLocked && <small className="research-help">使用所选规则的已审核费用。</small>}</label>
     <label>每小时申报上限 / MWh<input type="number" min={0} step={1} value={p.max_bid_mwh ?? ""} placeholder="不额外限制" onChange={(e) => numeric("max_bid_mwh", e.target.value)} /></label>
     {p.mode === "spread_rule" && <>
       <label>价差触发阈值 / 元/MWh<input type="number" step={1} value={p.spread_threshold} onChange={(e) => numeric("spread_threshold", e.target.value)} /></label>

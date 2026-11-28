@@ -58,6 +58,7 @@ class Command(BaseModel):
     spread_record_id: str = ""
     observation_id: str = ""
     context_version: str = ""
+    rule_bundle_id: str | None = None
     parameters: Parameters | None = None
     actor: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=4000)
@@ -113,6 +114,12 @@ def prediction(store, oid, task, day):
     return obj, model
 
 
+def authorize_policy(store, payload, principal=None):
+    from .knowledge_core import Access, get_clause
+    for evidence in payload.get("knowledge_evidence", []):
+        get_clause(store, evidence["id"], principal or Access(), require_published=False)
+
+
 def public_object(obj):
     p = obj["payload"]
     return dict(p, id=obj["id"], created_at=obj["created_at"], status="saved",
@@ -130,15 +137,22 @@ def plan_summary(store, obj):
     latest = settlements(store, obj["id"])
     result["latest_settlement"] = latest[0] if latest else None
     result["parent_name"] = p.get("parent_name")
+    for key in ("rule_bundle_id", "rule_snapshot", "knowledge_evidence"):
+        result[key] = p.get(key)
     return result
 
 
-def list_plans(store, source_key, day):
-    return [plan_summary(store, obj) for obj in ml.objects(store, "business_plan", 10000)
-            if obj["payload"]["source_key"] == source_key and obj["payload"]["date"] == day]
+def list_plans(store, source_key, day, principal=None):
+    result=[]
+    for obj in ml.objects(store,"business_plan",10000):
+        if obj["payload"]["source_key"] != source_key or obj["payload"]["date"] != day:continue
+        try:authorize_policy(store,obj["payload"],principal)
+        except PermissionError:continue
+        result.append(plan_summary(store,obj))
+    return result
 
 
-def catalog_data(store, source_key, day, record_id=""):
+def catalog_data(store, source_key, day, record_id="", principal=None):
     if source_key != SOURCE:
         return dict(source_key=source_key, date=day, context_version="", predictions=[], observations=[], plans=[], notice="申报与结算研究当前仅使用既有山东公开历史数据；此范围暂无可用业务链。")
     predictions, observations = [], []
@@ -162,7 +176,7 @@ def catalog_data(store, source_key, day, record_id=""):
     version = ml.digest(dict(source=source_key, day=day, record=record_id,
                              predictions=[v["id"] for v in predictions], observations=[v["id"] for v in observations]))
     return dict(source_key=source_key, date=day, context_version=version, predictions=predictions,
-                observations=observations, plans=list_plans(store, source_key, day), notice=NOTICE)
+                observations=observations, plans=list_plans(store, source_key, day, principal), notice=NOTICE)
 
 
 def training_risk(model):
@@ -208,7 +222,7 @@ def hour_prices(price_objects, end):
     return da, rt, spread
 
 
-def create_plan(store, b):
+def create_plan(store, b, principal=None):
     if b.source_key != SOURCE or b.task_id != PV_TASK:
         raise ValueError("当前申报方案仅支持山东区域光伏日前保存预测")
     parent = owned_plan(store, b.plan_id, b.source_key, b.trading_date) if b.action=="derive_plan" else None
@@ -222,6 +236,15 @@ def create_plan(store, b):
         record_id = b.record_id
         ids = {k:getattr(b,k+"_record_id") for k in PRICE_TASKS}
         parameters = b.parameters or Parameters()
+    rule_id = b.rule_bundle_id if "rule_bundle_id" in b.model_fields_set else (parent["payload"].get("rule_bundle_id") if parent else None)
+    rule = None
+    if rule_id:
+        from .rule_tools import validate_for_scope
+        rule = validate_for_scope(store, rule_id, "现货", b.trading_date, "research", principal, region="山东")
+        explicit = b.parameters.model_fields_set if b.parameters else set()
+        if "fee_yuan_mwh" in explicit and parameters.fee_yuan_mwh != rule["parameters"]["fee_yuan_mwh"]:
+            raise ValueError("方案费用必须与所选规则一致，请修改费用或选择对应规则")
+        parameters = Parameters(**{**parameters.model_dump(), "fee_yuan_mwh": rule["parameters"]["fee_yuan_mwh"]})
     pv, model = prediction(store, record_id, PV_TASK, b.trading_date)
     if b.model_id and b.model_id != model["id"]:
         raise ValueError("光伏模型与保存预测不一致")
@@ -254,14 +277,20 @@ def create_plan(store, b):
             bid = min(bid,parameters.max_bid_mwh)
         fee = quantity*parameters.fee_yuan_mwh
         value = bid*da+sum((v-bid/4)*p for v,p in zip(q,rt))-fee if da is not None and rt is not None else None
+        penalty = 0
+        if rule:
+            from .rule_tools import calculate_hourly
+            measured = calculate_hourly(rule, [dict(hour=end//4, bid_mwh=bid, actual_mw=[v*4 for v in q], da_price=da, rt_prices=rt or [None]*4)])
+            value, penalty = measured["value"], measured["penalty"]
         hours.append(dict(hour=end//4,time=f"{end//4:02d}:00–{end//4+1:02d}:00",forecast_mwh=quantity,raw_forecast_mwh=sum(raw),bid_mwh=bid,bid_ratio=ratio,
-                          da_forecast=da,rt_forecast=sum(rt)/4 if rt is not None else None,spread_forecast=spread,expected_fee=fee,expected_value=value,
+                          da_forecast=da,rt_forecast=sum(rt)/4 if rt is not None else None,spread_forecast=spread,expected_fee=fee,expected_penalty=penalty,expected_value=value,
                           risk_lower_mwh=max(0,quantity+risk["lower_error_mwh"]) if risk["available"] else None,
                           risk_upper_mwh=max(0,quantity+risk["upper_error_mwh"]) if risk["available"] else None,
                           missing_reason=None if value is not None else "缺少两类可还原完整价格的保存预测，预计金额留空",
                           quarter_forecast_mwh=q,quarter_rt_forecast=rt))
     priced = [h for h in hours if h["expected_value"] is not None]
     estimated = dict(forecast_mwh=sum(h["forecast_mwh"] for h in hours),bid_mwh=sum(h["bid_mwh"] for h in hours),expected_fee=sum(h["expected_fee"] for h in hours),
+                     expected_penalty=sum(h["expected_penalty"] for h in priced) if priced else None,
                      expected_value=sum(h["expected_value"] for h in priced) if priced else None,priced_hours=len(priced),total_hours=24,
                      notice="仅使用保存预测和声明费用；预测负出力不作为可申报电量。实际电价与目标日实绩未用于预计。")
     version = parent["payload"]["version"]+1 if parent else 1
@@ -270,6 +299,9 @@ def create_plan(store, b):
                    source_key=b.source_key,date=b.trading_date,task=PV_TASK,model_id=model["id"],record_id=record_id,input_source_hash=pv["source_hash"],information_budget=information_budget(model),cutoff_at=pv["payload"]["logical_cutoff"],
                    parameters=parameters.model_dump(),price_records={k:dict(record_id=o["id"],model_id=o["payload"]["model_id"],name=o["display_name"]) for k,o in prices.items()},
                    hours=hours,estimated=estimated,risk=risk,rule=RULE,actor=b.actor,reason=b.reason,actor_verification="intranet_declared",production_eligible=False,time_policy="historical_assumed",notice=NOTICE)
+    payload.update(rule_bundle_id=rule_id, rule_snapshot=rule, knowledge_evidence=[rule["clause"]] if rule else [])
+    if rule:
+        payload["rule"] = "审核通过的研究规则：日前申报与逐15分钟实时偏差核算，扣除规则版本约定的费用及偏差费用。"
     return payload, pv["source_hash"], parent["id"] if parent else record_id
 
 
@@ -289,7 +321,7 @@ def calculate_settlement(store, plan, observation, actor, reason):
     hours = []
     for saved in p["hours"]:
         h = dict(hour=saved["hour"],time=saved["time"],bid_mwh=saved["bid_mwh"],complete=False,missing_reason=None,
-                 actual_mwh=None,da_price=None,rt_price=None,fee=None,value=None,reference=None,expected_value=saved["expected_value"],variance=None,power_effect=None,price_effect=None,fee_effect=None)
+                 actual_mwh=None,da_price=None,rt_price=None,fee=None,penalty=None,value=None,reference=None,expected_value=saved["expected_value"],variance=None,power_effect=None,price_effect=None,fee_effect=None,penalty_effect=None)
         end = saved["hour"]*4+3
         da = tc.hour_value(rows,end,"da_price")
         actual = [observed.get(s) for s in range(end-3,end+1)]
@@ -303,56 +335,72 @@ def calculate_settlement(store, plan, observation, actor, reason):
         bid = saved["bid_mwh"]
         value = bid*da+sum((v-bid/4)*price for v,price in zip(q,rt))-fee
         reference = sum(v*price for v,price in zip(q,rt))-fee
-        h.update(complete=True,actual_mwh=sum(q),da_price=da,rt_price=sum(rt)/4,fee=fee,value=value,reference=reference,negative_intervals=sum(v<0 for v in actual))
+        penalty = 0
+        if p.get("rule_snapshot"):
+            from .rule_tools import calculate_hourly
+            measured = calculate_hourly(p["rule_snapshot"], [dict(hour=saved["hour"], bid_mwh=bid, actual_mw=actual, da_price=da, rt_prices=rt)])
+            value, reference, fee, penalty = (measured[k] for k in ("value", "reference", "fee", "penalty"))
+        h.update(complete=True,actual_mwh=sum(q),da_price=da,rt_price=sum(rt)/4,fee=fee,penalty=penalty,value=value,reference=reference,negative_intervals=sum(v<0 for v in actual))
         if saved["expected_value"] is not None:
             qhat,rthat = saved["quarter_forecast_mwh"],saved["quarter_rt_forecast"]
             power=sum((a-f)*price for a,f,price in zip(q,qhat,rthat))
             price=bid*(da-saved["da_forecast"])+sum((a-bid/4)*(real-forecast) for a,real,forecast in zip(q,rt,rthat))
             fees=saved["expected_fee"]-fee
+            penalties=(saved.get("expected_penalty") or 0)-penalty
             variance=value-saved["expected_value"]
-            if not math.isclose(power+price+fees,variance,rel_tol=1e-10,abs_tol=1e-6):
+            if not math.isclose(power+price+fees+penalties,variance,rel_tol=1e-10,abs_tol=1e-6):
                 raise ValueError("逐小时量价费用分解未与总差额核平")
-            h.update(variance=variance,power_effect=power,price_effect=price,fee_effect=fees)
+            h.update(variance=variance,power_effect=power,price_effect=price,fee_effect=fees,penalty_effect=penalties)
         hours.append(h)
     complete=[h for h in hours if h["complete"]]
     matched=[h for h in complete if h["expected_value"] is not None]
     def total(key, group):
         return sum(h[key] for h in group) if group else None
     actual=dict(value=total("value",complete),reference=total("reference",complete),delta=sum(h["value"]-h["reference"] for h in complete) if complete else None,
-                actual_mwh=total("actual_mwh",complete),bid_mwh=total("bid_mwh",complete),fee=total("fee",complete),settled_hours=len(complete),excluded_hours=24-len(complete),negative_intervals=sum(h.get("negative_intervals",0) for h in complete))
-    comparison=dict(expected_value=total("expected_value",matched),actual_value=total("value",matched),delta=total("variance",matched),power_effect=total("power_effect",matched),price_effect=total("price_effect",matched),fee_effect=total("fee_effect",matched),matched_hours=len(matched),unmatched_hours=24-len(matched),notice="仅比较预计与实际都完整的同一小时；正负差额为代数分解，不是天气或设备的因果诊断。")
+                actual_mwh=total("actual_mwh",complete),bid_mwh=total("bid_mwh",complete),fee=total("fee",complete),penalty=total("penalty",complete),settled_hours=len(complete),excluded_hours=24-len(complete),negative_intervals=sum(h.get("negative_intervals",0) for h in complete))
+    comparison=dict(expected_value=total("expected_value",matched),actual_value=total("value",matched),delta=total("variance",matched),power_effect=total("power_effect",matched),price_effect=total("price_effect",matched),fee_effect=total("fee_effect",matched),penalty_effect=total("penalty_effect",matched),matched_hours=len(matched),unmatched_hours=24-len(matched),notice="仅比较预计与实际都完整的同一小时；正负差额为代数分解，不是天气或设备的因果诊断。")
     return dict(source_key=p["source_key"],date=p["date"],task=PV_TASK,plan_id=plan["id"],record_id=p["record_id"],model_id=p["model_id"],observation_id=observation["id"],observation_name=observation["display_name"],
-                observation_source_hash=observation["source_hash"],source_revision_id=o["source_revision_id"],hours=hours,actual=actual,comparison=comparison,parameters=p["parameters"],rule=RULE,
+                observation_source_hash=observation["source_hash"],source_revision_id=o["source_revision_id"],hours=hours,actual=actual,comparison=comparison,parameters=p["parameters"],rule=p["rule"],rule_bundle_id=p.get("rule_bundle_id"),rule_snapshot=p.get("rule_snapshot"),knowledge_evidence=p.get("knowledge_evidence",[]),
                 actor=actor,reason=reason,actor_verification="intranet_declared",production_eligible=False,time_policy="historical_assumed",notice=NOTICE)
 
 
-def plan_detail(store, oid, source_key, day):
+def plan_detail(store, oid, source_key, day, principal=None):
     plan=owned_plan(store,oid,source_key,day)
+    authorize_policy(store,plan["payload"],principal)
     return dict(plan=public_object(plan),settlements=settlements(store,oid),notice=NOTICE)
 
 
 @router.get("/catalog")
-def catalog(source_key: str=SOURCE,trading_date: str="",record_id: str="",store: Store=Depends(store_dep)):
+def catalog(request: Request,source_key: str=SOURCE,trading_date: str="",record_id: str="",store: Store=Depends(store_dep)):
     date.fromisoformat(trading_date)
-    return catalog_data(store,source_key,trading_date,record_id)
+    from .knowledge_core import access_from_request
+    return catalog_data(store,source_key,trading_date,record_id,access_from_request(request))
 
 
 @router.get("/plans")
-def plans(source_key: str=SOURCE,trading_date: str="",store: Store=Depends(store_dep)):
+def plans(request: Request,source_key: str=SOURCE,trading_date: str="",store: Store=Depends(store_dep)):
     date.fromisoformat(trading_date)
-    return dict(plans=list_plans(store,source_key,trading_date),notice=NOTICE)
+    from .knowledge_core import access_from_request
+    return dict(plans=list_plans(store,source_key,trading_date,access_from_request(request)),notice=NOTICE)
 
 
 @router.get("/plans/{oid}")
-def detail(oid: str,source_key: str=SOURCE,trading_date: str="",store: Store=Depends(store_dep)):
-    return plan_detail(store,oid,source_key,trading_date)
+def detail(oid: str,request: Request,source_key: str=SOURCE,trading_date: str="",store: Store=Depends(store_dep)):
+    from .knowledge_core import access_from_request
+    return plan_detail(store,oid,source_key,trading_date,access_from_request(request))
 
 
 @router.post("/commands")
 def command(b: Command,request: Request,store: Store=Depends(store_dep)):
+    from .knowledge_core import access_from_request
+    principal=access_from_request(request)
     origin=request.headers.get("origin")
     if origin and urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403,"请从本站申报与结算页面操作")
+    return command_for_actor(b,store,principal)
+
+
+def command_for_actor(b,store,principal):
     if b.action not in {"create_plan","derive_plan","settle"}:
         raise ValueError("未登记的申报与结算操作")
     fingerprint=ml.digest(dict(command=b.model_dump(),supplied=sorted(b.model_fields_set)))
@@ -362,18 +410,19 @@ def command(b: Command,request: Request,store: Store=Depends(store_dep)):
         if previous["detail"]["request_hash"]!=fingerprint:
             raise ValueError("提交标记已用于另一业务操作")
         oid=previous["detail"]["plan_id"]
-        result=plan_detail(store,oid,b.source_key,b.trading_date)
+        result=plan_detail(store,oid,b.source_key,b.trading_date,principal)
         saved=ml.get_object(store,previous["detail"]["object_id"])
         if saved["kind"]=="business_settlement":
             result["settlement"]=public_object(saved)
         return result
-    if b.context_version and b.context_version!=catalog_data(store,b.source_key,b.trading_date,b.record_id)["context_version"]:
+    if b.context_version and b.context_version!=catalog_data(store,b.source_key,b.trading_date,b.record_id,principal)["context_version"]:
         raise ValueError("预测或观测范围已变化，请刷新业务数据后重试")
     if b.action in {"create_plan","derive_plan"}:
-        payload,source_hash,parent=create_plan(store,b)
+        payload,source_hash,parent=create_plan(store,b,principal)
         kind="business_plan"
     else:
         plan=owned_plan(store,b.plan_id,b.source_key,b.trading_date)
+        authorize_policy(store,plan["payload"],principal)
         if b.record_id and b.record_id!=plan["payload"]["record_id"]:
             raise ValueError("方案与当前选中预测不一致")
         if not b.observation_id:
@@ -390,7 +439,7 @@ def command(b: Command,request: Request,store: Store=Depends(store_dep)):
             if prior["detail"]["request_hash"]!=fingerprint:
                 raise ValueError("提交标记已用于另一业务操作")
             store.db.rollback()
-            result=plan_detail(store,prior["detail"]["plan_id"],b.source_key,b.trading_date)
+            result=plan_detail(store,prior["detail"]["plan_id"],b.source_key,b.trading_date,principal)
             saved=ml.get_object(store,prior["detail"]["object_id"])
             if saved["kind"]=="business_settlement":
                 result["settlement"]=public_object(saved)
@@ -409,7 +458,7 @@ def command(b: Command,request: Request,store: Store=Depends(store_dep)):
     except Exception:
         store.db.rollback()
         raise
-    result=plan_detail(store,plan_id,b.source_key,b.trading_date)
+    result=plan_detail(store,plan_id,b.source_key,b.trading_date,principal)
     if kind=="business_settlement":
         result["settlement"]=public_object(ml.get_object(store,oid,"business_settlement"))
     return result

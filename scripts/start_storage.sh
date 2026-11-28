@@ -8,6 +8,16 @@ export TMPDIR="$ROOT/runtime/tmp"
 export XDG_CACHE_HOME="$ROOT/runtime/cache"
 export PIP_CACHE_DIR="$ROOT/runtime/cache/pip"
 export CECEP_ML_WORKER=1
+export CECEP_AGENT_WORKER=1
+export CECEP_AGENT_ROOT="$ROOT/runtime/agent"
+# Embedding assets are prepared and verified on this server, never auto-downloaded by API requests.
+export CECEP_KNOWLEDGE_EMBED_BACKEND="${CECEP_KNOWLEDGE_EMBED_BACKEND:-fastembed}"
+export CECEP_KNOWLEDGE_EMBED_MODEL="${CECEP_KNOWLEDGE_EMBED_MODEL:-BAAI/bge-small-zh-v1.5}"
+export CECEP_KNOWLEDGE_EMBED_CACHE="${CECEP_KNOWLEDGE_EMBED_CACHE:-$ROOT/runtime/cache/fastembed}"
+if [[ "$CECEP_KNOWLEDGE_EMBED_BACKEND" == fastembed && "$CECEP_KNOWLEDGE_EMBED_MODEL" == BAAI/bge-small-zh-v1.5 ]]; then
+  export CECEP_KNOWLEDGE_EMBED_REVISION="${CECEP_KNOWLEDGE_EMBED_REVISION:-46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59}"
+  export CECEP_KNOWLEDGE_EMBED_PATH="${CECEP_KNOWLEDGE_EMBED_PATH:-$CECEP_KNOWLEDGE_EMBED_CACHE/models--Qdrant--bge-small-zh-v1.5/snapshots/$CECEP_KNOWLEDGE_EMBED_REVISION}"
+fi
 export CECEP_ML_ROOT="$ROOT/runtime/ml"
 export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 NUMEXPR_NUM_THREADS=4
 mkdir -p "$TMPDIR" "$XDG_CACHE_HOME" "$(dirname "$CECEP_DB_PATH")"

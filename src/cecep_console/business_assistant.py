@@ -78,6 +78,8 @@ def evidence(business):
     if plan.get("estimated"):
         est = plan["estimated"]
         facts.append(f"保存方案的预测电量{number(est.get('forecast_mwh'),'MWh')}，申报电量{number(est.get('bid_mwh'),'MWh')}；预计金额{number(est.get('expected_value'),'元')}，价格预测完整{est.get('priced_hours',0)}/24小时；这是预测预计，不能称为实际收益。")
+        if est.get("expected_penalty") is not None:
+            facts.append(f"保存规则方案的预计偏差费用{number(est['expected_penalty'],'元')}；它来自显式研究规则参数，不冒充正式市场考核。")
         tools.append(dict(name="核对保存的预计结果", display_name="核对保存的预计结果",
                           summary=f"保存方案预计金额{number(est.get('expected_value'),'元')}；只使用所选保存预测。", output=plan["estimated"]))
     risk = plan.get("risk")
@@ -90,6 +92,8 @@ def evidence(business):
         actual, comparison = settlement["actual"], settlement["comparison"]
         facts.append(f"保存结算完成{actual.get('settled_hours',0)}/24小时，排除{actual.get('excluded_hours',0)}小时；结算金额{number(actual.get('value'),'元')}，同范围全实时对照{number(actual.get('reference'),'元')}，与全实时对照差额{number(actual.get('delta'),'元')}。缺失小时不补零，结果仍是区域历史研究口径。")
         facts.append(f"预计与实际可比{comparison.get('matched_hours',0)}小时，差额{number(comparison.get('delta'),'元')}；电量项{number(comparison.get('power_effect'),'元')}、价格项{number(comparison.get('price_effect'),'元')}、费用项{number(comparison.get('fee_effect'),'元')}。这是代数分解，不证明天气或设备因果。")
+        if comparison.get("penalty_effect") is not None:
+            facts.append(f"同一可比范围还有显式规则的偏差费用差额{number(comparison['penalty_effect'],'元')}；须与电量、价格和费用项一并核对。")
         tools.append(dict(name="核对保存的结算复盘", display_name="核对保存的结算复盘",
                           summary=f"按原观测快照结算{actual.get('settled_hours',0)}小时，金额{number(actual.get('value'),'元')}；不使用后来修订值替换。", output=settlement))
     if issue:

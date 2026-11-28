@@ -1955,18 +1955,26 @@ def execute_command(b, request, store, s, day, m):
         r = approve_model(store, m["candidate_id"], b.action, b.reason, b.actor)
         store.db.commit()
         return r
-    return analyze_context(store, b)
+    from .knowledge_core import access_from_request
+    return analyze_context(store, b, access_from_request(request))
 
 
-def analyze_context(store, b):
+def analyze_context(store, b, principal=None):
     from .model_settings import load_settings, select_evidence, ProviderError
     from .storage import digest
+    from .knowledge_core import Access, require_role, search as search_policy, get_clause
+    principal = principal or Access()
+    require_role(principal, "reader")
+    if "*" not in principal.scopes and b.source_key not in principal.scopes:
+        raise PermissionError("当前身份无权分析此业务范围")
 
     business = None
     if b.business_object_id:
         from .business_assistant import load as load_business
         business = load_business(store, b.business_object_id, b.source_key, b.date.isoformat(),
                                  b.task_id, b.model_id, b.record_id, b.mode, b.until)
+        from .business_workflow import authorize_policy
+        authorize_policy(store, business["plan"], principal)
     c = context(
         store,
         b.source_key,
@@ -2001,11 +2009,42 @@ def analyze_context(store, b):
     else:
         tools, citations = knowledge.evidence_tools(store, c, b.reason, b.mode, b.until, b.slot)
         point = knowledge.selected_point(c, b.slot)
+    region = "山东" if c["source"]["domain"] == "market" else "浙江"
+    policy_cutoff = knowledge.knowledge_cutoff(c, b.mode, b.until)
+    query = b.reason[:2000]
+    policy = search_policy(store, query, principal, region=region, market="现货", business_date=c["date"], knowledge_at=policy_cutoff)
+    policy_summary = (f"按{region}现货市场、当前业务日期及可见知识时点检索到{len(policy['hits'])}条已发布条款。" + policy["notice"])
+    tools.append(dict(name="检索已发布政策条款", display_name="检索已发布政策条款", summary=policy_summary,
+                      input=dict(source_key=b.source_key, region=region, market="现货", date=c["date"], knowledge_at=policy_cutoff,
+                                 query=query, query_truncated=len(b.reason)>2000),
+                      output=policy))
+    for hit in policy["hits"]:
+        synthetic = hit["environment"] == "synthetic"
+        citations.append(dict(id=hit["id"], title=("合成示例 · " if synthetic else "")+hit["document_title"],
+                              text=("合成示例条款，不是正式市场规则。" if synthetic else "")+hit["text"],
+                              kind="policy_clause", created_at=hit["ingested_at"], source_name=hit["issuer"],
+                              date=c["date"], citation=hit["citation"], environment=hit["environment"],
+                              notice=policy["notice"]))
+    if business:
+        seen = {citation["id"] for citation in citations}
+        for evidence in business["plan"].get("knowledge_evidence", []):
+            clause = get_clause(store, evidence["id"], principal, require_published=False, region=region, market="现货",
+                                business_date=c["date"], knowledge_at=policy_cutoff)
+            if clause["id"] not in seen:
+                citations.append(dict(id=clause["id"], title="方案保存的条款引用 · "+clause["document_title"],
+                                      text=("合成示例，不是正式市场规则。" if clause["environment"] == "synthetic" else "")
+                                      +clause["text"]+" 该引用来自保存快照，不表示条款当前仍可启用。",
+                                      kind="saved_policy_clause", created_at=clause["ingested_at"],
+                                      citation=clause["citation"], environment=clause["environment"],
+                                      notice="这是业务快照的原始引用，不表示该条款当前仍可发布为执行规则。"))
+                seen.add(clause["id"])
     def visible_number(value):
         return "尚不可用" if value is None else f"{value:.3f}"
     required_indices = [0, len(facts)-1]
     if business:
         required_indices = list(range(len(facts)))
+    required_indices.append(len(facts))
+    facts.append(policy_summary)
     if point:
         delta = (point["actual"] - point["predicted"]
                  if point["actual"] is not None and point["predicted"] is not None else None)

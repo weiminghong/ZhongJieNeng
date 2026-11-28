@@ -3,6 +3,7 @@ import { fmt, request, stamp, useResource } from "./api";
 import { Panel, Status } from "./components";
 import { businessText } from "./presentation";
 import type { BusinessPlan, BusinessPrediction, BusinessSettlement } from "./businessTypes";
+import FeedbackExport from "./FeedbackExport";
 
 type Issue = { id: string; name: string; plan_id: string; settlement_id: string | null; slot: number | null; category: string; category_name: string; reason: string; actor: string; owner: string; state: string; state_name: string; evidence: string; verification: { notice?: string; outcome?: string; delta?: number; unit?: string; before?: number; after?: number; improved?: boolean } | null; history: { name?: string; state_name?: string; actor?: string; reason?: string; created_at?: string }[] };
 export default function BusinessReview({ source, date, plan, predictions, settlements, comparisonSettlements, actor, reason, revision, analyze, modelReview }: {
@@ -69,6 +70,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
         {current.evidence && <p>已保存处理证据：{businessText(current.evidence)}</p>}
         {current.verification && <div className="business-verification"><p>验证结果：{current.verification.improved ? "对照结果有改善" : "对照结果未改善"} · 原结果 {fmt(current.verification.before, 2)} / 对照结果 {fmt(current.verification.after, 2)} {current.verification.unit || "元"}</p><p>对照差额 {fmt(current.verification.delta, 2)} {current.verification.unit || "元"}。{businessText(current.verification.notice || "")}</p></div>}
         {!!current.history.length && <div className="business-history">{current.history.map((h, i) => <article className="unified-review-history" key={i}><h3>{businessText(h.state_name || h.name || "处理记录")}</h3><p>{businessText(h.reason || "")}</p><small>{businessText(h.actor || "")}{h.created_at ? " · " + stamp(h.created_at) : ""}</small></article>)}</div>}
+        <FeedbackExport key={current.id} source={source} date={date} issue={current} actor={actor} reason={reason} />
       </>}
     </Panel>
   </>;

@@ -6,6 +6,7 @@ import {
   ScatterChart,
   HeatmapChart,
   CustomChart,
+  GraphChart,
 } from "echarts/charts";
 import {
   TooltipComponent,
@@ -25,6 +26,7 @@ echarts.use([
   ScatterChart,
   HeatmapChart,
   CustomChart,
+  GraphChart,
   TooltipComponent,
   GridComponent,
   LegendComponent,
@@ -90,6 +92,7 @@ export default function Chart({
   group,
   linked = false,
   onPoint,
+  onNode,
   compact = false,
   label,
 }: {
@@ -98,6 +101,7 @@ export default function Chart({
   group?: string;
   linked?: boolean;
   onPoint?: (index: number) => void;
+  onNode?: (index: number) => void;
   compact?: boolean;
   label: string;
 }) {
@@ -105,12 +109,17 @@ export default function Chart({
   const instance = useRef<ReturnType<typeof echarts.init> | null>(null);
   const selectPoint = useRef(onPoint);
   selectPoint.current = onPoint;
+  const selectNode = useRef(onNode);
+  selectNode.current = onNode;
   const latestOption = useRef(option);
   latestOption.current = option;
   useEffect(() => {
     const chart = echarts.init(ref.current!);
     instance.current = chart;
     chart.setOption(latestOption.current());
+    chart.on("click", (event) => {
+      if (event.seriesType === "graph" && event.dataType === "node" && typeof event.dataIndex === "number") selectNode.current?.(event.dataIndex);
+    });
     if (group && linked) {
       chart.group = group;
       echarts.connect(group);

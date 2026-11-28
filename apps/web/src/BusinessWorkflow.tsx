@@ -7,6 +7,8 @@ import BusinessPlanForm, { defaultPlanParameters } from "./BusinessPlanForm";
 import BusinessSettlementView from "./BusinessSettlementView";
 import BusinessReview from "./BusinessReview";
 import BusinessSeriesChart from "./BusinessSeriesChart";
+import BusinessRuleEvidence from "./BusinessRuleEvidence";
+import type { RuleDetail, RuleSummary } from "./ruleTypes";
 import type { Theme } from "./types";
 import type { BusinessCatalog, BusinessPlan, BusinessPrediction, BusinessSettlement, PlanParameters } from "./businessTypes";
 import type { Selection } from "./workspaceState";
@@ -24,6 +26,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const [parameters, setParameters] = useState<PlanParameters>(defaultPlanParameters);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [loadedParent, setLoadedParent] = useState("");
+  const [ruleBundle, setRuleBundle] = useState("");
   const [actor, setActor] = useState(() => localStorage.getItem("cecep-research-actor") || "");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +36,9 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const base = new URLSearchParams({ source_key: s.source, trading_date: s.date });
+  const rules = useResource<{ rules: RuleSummary[] }>("/api/v1/rules/catalog?" + new URLSearchParams({ region: "山东", market: "现货", business_date: s.date }), revision);
+  const inputRule = useResource<RuleDetail>(ruleBundle ? `/api/v1/rules/${encodeURIComponent(ruleBundle)}` : null, revision);
+  useEffect(() => { if (inputRule.data?.id === ruleBundle) setParameters((p) => ({ ...p, fee_yuan_mwh: inputRule.data!.parameters.fee_yuan_mwh })); }, [inputRule.data?.id, ruleBundle]);
   const catalogParams = new URLSearchParams(base);
   if (record) catalogParams.set("record_id", record);
   const catalog = useResource<BusinessCatalog>("/api/v1/business/catalog?" + catalogParams, `${revision}:${localRevision}`, 10000);
@@ -43,7 +49,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   if (plan) snapshotParams.set("record_id", plan.record_id);
   const snapshotCatalog = useResource<BusinessCatalog>(plan ? "/api/v1/business/catalog?" + snapshotParams : null, `${revision}:${localRevision}`, 10000);
   const settlements = detail.data?.settlements || [];
-  const inputReady = !!catalog.data && !catalog.loading && !catalog.error && !catalog.refreshing;
+  const inputReady = !!catalog.data && !catalog.loading && !catalog.error && !catalog.refreshing && (!ruleBundle || (!!inputRule.data && !inputRule.loading && !inputRule.error));
   const snapshotReady = !!snapshotCatalog.data && !snapshotCatalog.loading && !snapshotCatalog.error && !snapshotCatalog.refreshing;
   const canWrite = !!actor.trim() && !!reason.trim() && !busy;
   useEffect(() => { if (chosen) sessionStorage.setItem(storageKey, chosen); }, [chosen, storageKey]);
@@ -61,7 +67,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
         action, source_key: s.source, trading_date: s.date, record_id: action === "settle" ? plan?.record_id : record,
         model_id: action === "settle" ? plan?.model_id : prediction?.model_id,
         plan_id: action === "create_plan" ? undefined : plan?.id, actor: actor.trim(), reason: reason.trim(), key: requestKey(),
-        ...(action === "settle" ? {} : { parameters, ...prices }), observation_id: observation, context_version: action === "settle" ? snapshotCatalog.data?.context_version : catalog.data?.context_version,
+        ...(action === "settle" ? {} : { parameters, ...prices, rule_bundle_id: ruleBundle || null }), observation_id: observation, context_version: action === "settle" ? snapshotCatalog.data?.context_version : catalog.data?.context_version,
       });
       if (!mounted.current) return;
       setChosen(result.plan.id); bindPrediction(result.plan);
@@ -87,11 +93,14 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     </Panel>
     {stage === "plan" && <>
       <Panel title="形成新方案或派生调整版本" subtitle="只绑定已保存的光伏日前预测；调整参数后保存新版本，原方案和原预测均保留。">
-        <BusinessPlanForm predictions={catalog.data?.predictions || []} record={record} setRecord={(value) => { setRecord(value); setPrices({ da_record_id: "", rt_record_id: "", spread_record_id: "" }); }} parameters={parameters} setParameters={setParameters} priceRecords={prices} setPriceRecords={setPrices} />
-        <div className="research-filters"><button className="primary-button" disabled={!canWrite || !inputReady || !record} onClick={() => void command("create_plan")}>保存新的申报方案</button><button disabled={!canWrite || !inputReady || !record || !plan || loadedParent !== plan.id} onClick={() => void command("derive_plan")}>由当前方案派生新版本</button>{plan && <button onClick={() => { setLoadedParent(plan.id); setRecord(plan.record_id); setParameters({ ...plan.parameters }); setPrices({ da_record_id: plan.price_records?.da?.record_id || "", rt_record_id: plan.price_records?.rt?.record_id || "", spread_record_id: plan.price_records?.spread?.record_id || "" }); }}>带入当前方案参数与价格依据</button>}<button onClick={() => navigate("forecast")}>前往补充保存预测</button></div>
+        <Status loading={rules.loading || inputRule.loading} error={rules.error || inputRule.error} />
+        <div className="research-filters"><label>方案绑定的研究规则<select value={ruleBundle} onChange={(e) => setRuleBundle(e.target.value)}><option value="">未绑定规则包，沿用原研究公式</option>{rules.data?.rules.filter((r) => r.can_use === true && r.usage === "research_only").map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</select></label></div>
+        <BusinessPlanForm feeLocked={!!ruleBundle} predictions={catalog.data?.predictions || []} record={record} setRecord={(value) => { setRecord(value); setPrices({ da_record_id: "", rt_record_id: "", spread_record_id: "" }); }} parameters={parameters} setParameters={setParameters} priceRecords={prices} setPriceRecords={setPrices} />
+        <div className="research-filters"><button className="primary-button" disabled={!canWrite || !inputReady || !record} onClick={() => void command("create_plan")}>保存新的申报方案</button><button disabled={!canWrite || !inputReady || !record || !plan || loadedParent !== plan.id} onClick={() => void command("derive_plan")}>由当前方案派生新版本</button>{plan && <button onClick={() => { setLoadedParent(plan.id); setRuleBundle(plan.rule_bundle_id || ""); setRecord(plan.record_id); setParameters({ ...plan.parameters }); setPrices({ da_record_id: plan.price_records?.da?.record_id || "", rt_record_id: plan.price_records?.rt?.record_id || "", spread_record_id: plan.price_records?.spread?.record_id || "" }); }}>带入当前方案参数与价格依据</button>}<button onClick={() => navigate("forecast")}>前往补充保存预测</button></div>
         <p className="research-help">下方结果属于已经保存的方案，上方表单是待保存的新输入。派生前先带入当前方案参数与价格依据；上方模型切换不会修改已有方案。</p>
       </Panel>
       {plan && <>
+        <BusinessRuleEvidence rule={plan.rule_snapshot} evidence={plan.knowledge_evidence} />
         <Status loading={detail.loading} error={detail.error} />
         <Panel title="所选方案的预计结果与风险">
           <div className="research-metrics"><div><span>预测发电量 / MWh</span><strong>{fmt(plan.estimated.forecast_mwh, 3)}</strong></div><div><span>方案申报电量 / MWh</span><strong>{fmt(plan.estimated.bid_mwh, 3)}</strong></div><div><span>预计净额 / 元</span><strong>{fmt(plan.estimated.expected_value, 2)}</strong></div><div><span>具备预计价格的小时</span><strong>{plan.estimated.priced_hours}<small> / {plan.estimated.total_hours}</small></strong></div></div>

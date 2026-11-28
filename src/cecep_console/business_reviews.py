@@ -38,11 +38,14 @@ def display(store, obj):
 
 
 @router.get("/reviews")
-def list_reviews(source_key: str, trading_date: date, plan_id: str | None = None,
+def list_reviews(request: Request,source_key: str, trading_date: date, plan_id: str | None = None,
                  store: Store = Depends(store_dep)):
+    from .knowledge_core import access_from_request
+    from .business_workflow import authorize_policy
+    access=access_from_request(request)
     if plan_id:
         from .business_workflow import owned_plan
-        owned_plan(store, plan_id, source_key, trading_date.isoformat())
+        authorize_policy(store,owned_plan(store, plan_id, source_key, trading_date.isoformat())["payload"],access)
     records = []
     for r in store.db.execute("SELECT object_id FROM ml_object WHERE kind='business_review_issue' "
                              "AND json_extract(payload_json,'$.source_key')=? "
@@ -50,6 +53,8 @@ def list_reviews(source_key: str, trading_date: date, plan_id: str | None = None
                              (source_key, trading_date.isoformat())):
         obj = ml.get_object(store, r[0])
         if not plan_id or obj["payload"]["plan_id"] == plan_id:
+            try:authorize_policy(store,obj["payload"]["evidence_snapshot"]["plan"],access)
+            except PermissionError:continue
             records.append(display(store, obj))
     return dict(records=records, categories=[dict(key=k, name=v) for k,v in CATEGORIES.items()],
                 notice="处理意见与证据追加保存；已验证表示完成核对，改善与否由对照结果单独说明。")
@@ -85,7 +90,7 @@ def verify_result(store, issue, selection):
         new = owned_settlement(store, oid, p["source_key"], p["date"])["payload"]
         if original["observation_source_hash"] != new["observation_source_hash"]:
             raise ValueError("实际观测版本不同，不能把数据修订当作策略改善")
-        if original.get("rule") != new.get("rule"):
+        if original.get("rule") != new.get("rule") or original.get("rule_bundle_id") != new.get("rule_bundle_id"):
             raise ValueError("结算规则不同，不能直接比较改善")
         old_hours = [h for h in original["hours"] if h.get("complete", True) and h.get("value") is not None]
         new_hours = [h for h in new["hours"] if h.get("complete", True) and h.get("value") is not None]
@@ -130,7 +135,9 @@ def verify_result(store, issue, selection):
 
 @router.post("/review-commands")
 def command(body: ReviewCommand, request: Request, store: Store = Depends(store_dep)):
-    from .business_workflow import owned_plan, owned_settlement
+    from .business_workflow import owned_plan, owned_settlement, authorize_policy
+    from .knowledge_core import access_from_request
+    access=access_from_request(request)
     if request.headers.get("origin") and urlsplit(request.headers["origin"]).netloc != request.headers.get("host"):
         raise HTTPException(403,"请从本站操作")
     if not body.actor.strip() or not body.reason.strip():
@@ -146,6 +153,7 @@ def command(body: ReviewCommand, request: Request, store: Store = Depends(store_
             if settlement and settlement["payload"]["plan_id"]!=body.plan_id:
                 raise ValueError("结算记录不属于该申报方案")
             p=plan["payload"]
+            authorize_policy(store,p,access)
             payload=dict(source_key=body.source_key,date=day,task=p["task"],model_id=p["model_id"],
                          record_id=p["record_id"],plan_id=body.plan_id,settlement_id=body.settlement_id,
                          slot=body.slot,category=body.category,reason=body.reason,actor=body.actor,
@@ -159,6 +167,7 @@ def command(body: ReviewCommand, request: Request, store: Store = Depends(store_
             if not body.issue_id:
                 raise ValueError("请选择处理事项")
             obj=owned_issue(store,body.issue_id,body.source_key,day);oid=obj["id"]
+            authorize_policy(store,obj["payload"]["evidence_snapshot"]["plan"],access)
             if body.plan_id and body.plan_id!=obj["payload"]["plan_id"]:
                 raise ValueError("处理事项不属于该申报方案")
             allowed={"start":({"pending"},"in_progress"),"resolve":({"in_progress"},"resolved"),

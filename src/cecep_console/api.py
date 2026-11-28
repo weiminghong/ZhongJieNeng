@@ -240,6 +240,9 @@ def create_app():
         worker = None
         log = None
         supervisor = None
+        task_worker = None
+        task_log = None
+        task_supervisor = None
         if os.environ.get("CECEP_ML_WORKER") == "1":
             from .learning import root
             log = (root() / "controller.log").open("ab")
@@ -255,9 +258,37 @@ def create_app():
                             store.db.commit()
                         worker = subprocess.Popen([sys.executable, "-m", "cecep_console.ml_worker"], stdout=log, stderr=log, close_fds=True)
             supervisor = asyncio.create_task(supervise())
+        if os.environ.get("CECEP_AGENT_WORKER") == "1":
+            task_root = Path(os.environ.get("CECEP_AGENT_ROOT", "runtime/agent"))
+            task_root.mkdir(parents=True, exist_ok=True)
+            task_log = (task_root / "controller.log").open("ab")
+            task_worker = subprocess.Popen([sys.executable, "-m", "cecep_console.agent_task_worker"], stdout=task_log, stderr=task_log, close_fds=True)
+            async def supervise_tasks():
+                nonlocal task_worker
+                while True:
+                    await asyncio.sleep(2)
+                    if task_worker.poll() is not None:
+                        from .learning import event
+                        with Store() as store:
+                            event(store, "agent-task-worker", "controller_exited", observed_exit_code=task_worker.returncode)
+                            store.db.commit()
+                        task_worker = subprocess.Popen([sys.executable, "-m", "cecep_console.agent_task_worker"], stdout=task_log, stderr=task_log, close_fds=True)
+            task_supervisor = asyncio.create_task(supervise_tasks())
         try:
             yield
         finally:
+            if task_supervisor:
+                task_supervisor.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task_supervisor
+            if task_worker and task_worker.poll() is None:
+                task_worker.terminate()
+                try:
+                    task_worker.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    task_worker.kill(); task_worker.wait()
+            if task_log:
+                task_log.close()
             if supervisor:
                 supervisor.cancel()
                 with suppress(asyncio.CancelledError):
@@ -280,9 +311,23 @@ def create_app():
     from .business_reviews import router as review_router
     app.include_router(business_router)
     app.include_router(review_router)
+    from .knowledge_api import router as knowledge_router
+    from .rules_api import router as rules_router
+    from .agent_tasks import router as tasks_router
+    from .integration_contracts import router as integrations_router
+    app.include_router(knowledge_router)
+    app.include_router(rules_router)
+    app.include_router(tasks_router)
+    app.include_router(integrations_router)
+
+    @app.exception_handler(PermissionError)
+    async def denied_operation(request, exc):
+        return JSONResponse(status_code=403, content={"error": "当前身份没有此范围或操作权限，请联系已授权管理员。"})
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
+        if request.url.path.startswith(("/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/")):
+            return JSONResponse(status_code=422, content={"error": "表单内容或文件格式无效，请检查必填项、日期和允许的范围。"})
         if request.url.path.startswith("/api/v1/public-data/"):
             return JSONResponse(status_code=422, content={"error": "公开数据参数无效，请检查日期、回放位置、电量和费用。"})
         if request.url.path.startswith("/api/v1/settings/") or request.url.path == "/api/v1/models/register":

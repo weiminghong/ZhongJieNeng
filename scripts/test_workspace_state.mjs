@@ -63,6 +63,13 @@ assert.equal(restored.model, "");
 assert.equal(restored.record, "");
 assert.ok(!selectionUrl(selected).includes("private-"));
 assert.ok(!selectionUrl(selected).includes("ml_"));
+for (const tab of ["knowledge", "knowledge-graph", "rules", "agent-tasks"]) {
+  const next = selectionChange(selected, { type: "tab", tab });
+  assert.equal(readSelection(selectionUrl(next)).tab, tab);
+  assert.equal(next.date, selected.date);
+  assert.equal(readSelection(`?tab=${tab}&mode=replay&until=12:00`).mode, "post");
+  assert.ok(!selectionUrl(next).includes("private-"));
+}
 console.log(
   "通过：旧链接、跨来源切换、日期/模型/时点切换及地址栏私有引用回归检查",
 );

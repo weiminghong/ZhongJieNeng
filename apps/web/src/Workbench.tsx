@@ -46,6 +46,11 @@ import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
 import BusinessOverview from "./BusinessOverview";
 import DataReadiness from "./WorkbenchDataReadiness";
+import KnowledgeWorkspace from "./KnowledgeWorkspace";
+import RulesWorkspace from "./RulesWorkspace";
+import AgentTaskWorkspace from "./AgentTaskWorkspace";
+import type { KnowledgeClause } from "./knowledgeTypes";
+import "./styles/knowledge.css";
 
 type Source = {
   key: string;
@@ -184,10 +189,16 @@ const maintenanceNav = [
   { id: "monitor", name: "运行监测", icon: Radio },
   { id: "flow", name: "数据链路", icon: Layers3 },
   { id: "trading", name: "研究测算", icon: ChartNoAxesCombined },
-  { id: "agent", name: "智能体分析", icon: Sparkles },
   { id: "settings", name: "服务设置", icon: Settings2 },
 ];
-const nav = [...businessNav, ...maintenanceNav];
+const intelligenceNav = [
+  { id: "knowledge", name: "知识与政策", icon: Database },
+  { id: "knowledge-graph", name: "业务知识图谱", icon: Layers3 },
+  { id: "rules", name: "规则管理", icon: ClipboardCheck },
+  { id: "agent-tasks", name: "任务助手", icon: Sparkles },
+  { id: "agent", name: "证据分析", icon: BrainCircuit },
+];
+const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
 export default function Workbench() {
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
@@ -202,6 +213,7 @@ export default function Workbench() {
     return selection;
   });
   const [revision, setRevision] = useState(0);
+  const [ruleClause, setRuleClause] = useState<KnowledgeClause | null>(null);
   const [theme, setTheme] = useState<Theme>(() =>
     localStorage.getItem("cecep-theme") === "high-contrast-light"
       ? "high-contrast-light"
@@ -551,7 +563,7 @@ export default function Workbench() {
           </strong>
         </a>
         <nav>
-          {[{ name: "日常业务", items: businessNav }, { name: "模型维护与支持", items: maintenanceNav }].map((group) => <div className="unified-nav-group" key={group.name}>
+          {[{ name: "日常业务", items: businessNav }, { name: "知识与业务智能体", items: intelligenceNav }, { name: "模型维护与支持", items: maintenanceNav }].map((group) => <div className="unified-nav-group" key={group.name}>
           <p className="unified-nav-group-label">{group.name}</p>
           {group.items.map((n) => (
             <button
@@ -624,7 +636,7 @@ export default function Workbench() {
                 ))}
               </select>
             </label>
-            {!["plan", "settlement", "review"].includes(s.tab) && <>
+            {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
               <select
@@ -657,7 +669,7 @@ export default function Workbench() {
                 ))}
               </select>
             </label>
-            {!["analytics", "plan", "settlement", "review"].includes(s.tab) && <>
+            {!["analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
               <select
@@ -676,7 +688,7 @@ export default function Workbench() {
               </select>
             </label>
             </>}
-            {!["plan", "settlement", "review"].includes(s.tab) && <>
+            {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>查看方式</span>
               <select
@@ -697,7 +709,7 @@ export default function Workbench() {
               </select>
             </label>
             </>}
-            {s.mode === "replay" && (
+            {s.mode === "replay" && !["knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && (
               <label>
                 <span>截至</span>
                 <input
@@ -720,6 +732,19 @@ export default function Workbench() {
         <div className="energy-scroll">
           {s.tab === "settings" ? (
             <ModelSettings />
+          ) : ["knowledge", "knowledge-graph"].includes(s.tab) ? (
+            <KnowledgeWorkspace key={s.source} source={s.source} date={s.date || c?.date || ""} graph={s.tab === "knowledge-graph"} theme={theme} businessObject={businessObject?.scope === `${s.source}:${s.date}` ? businessObject : null} draftRule={(clause) => { setRuleClause(clause); change({ type: "tab", tab: "rules" }); }} />
+          ) : s.tab === "rules" ? (
+            <RulesWorkspace key={`${s.source}:${s.date}`} source={s.source} date={s.date || c?.date || ""} clause={ruleClause} chooseKnowledge={() => change({ type: "tab", tab: "knowledge" })} />
+          ) : s.tab === "agent-tasks" ? (
+            <AgentTaskWorkspace key={`${s.source}:${s.date}`} selection={s} openOutput={(task, kind) => {
+              const prediction = task.outputs.prediction_id || task.request.record_id;
+              const model = task.outputs.model_id || task.request.model_id;
+              if (s.task !== "pv_day_ahead_reference") change({ type: "task", task: "pv_day_ahead_reference" });
+              if (prediction && model) change({ type: "record", record: prediction, model, date: s.date });
+              if (task.outputs.plan_id) sessionStorage.setItem(`cecep-business-plan:${s.source}:${s.date}`, task.outputs.plan_id);
+              change({ type: "tab", tab: kind });
+            }} />
           ) : (
             <>
               <Status
