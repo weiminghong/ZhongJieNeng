@@ -22,7 +22,7 @@ STATES=dict(queued="排队中",running="执行中",completed="已完成",waiting
             waiting_rule="等待规则核验",waiting_evidence="等待知识证据",failed="未完成",cancel_requested="正在取消",
             cancelled="已取消",interrupted="执行中断")
 TERMINAL=set(STATES)-{"queued","running","cancel_requested"}
-NOTICE="基于已授权知识、现有模型和历史数据的受控任务；不执行正式交易申报，不训练模型，不自动实施RSI。"
+NOTICE="基于已授权知识、现有模型和历史数据的受控任务；不执行正式交易申报，不训练模型，不自动实施模型自迭代。"
 
 
 class TaskCommand(BaseModel):

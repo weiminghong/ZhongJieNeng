@@ -9,6 +9,15 @@ import type { RuleSummary } from "./ruleTypes";
 import type { Selection } from "./workspaceState";
 import IntegrationStatus from "./IntegrationStatus";
 
+function ReportText({ text }: { text: string }) {
+  return <p className="knowledge-original">{text.split(/(https?:\/\/[^\s]+)/g).map((part, index) => {
+    if (/^https?:\/\//.test(part)) {
+      try { const url = new URL(part); return <a key={index} href={part} target="_blank" rel="noreferrer">{url.hostname} · 打开原文</a>; } catch { /* Preserve ordinary text if this is not a complete URL. */ }
+    }
+    return <span key={index}>{businessText(part)}</span>;
+  })}</p>;
+}
+
 type Task = { id: string; name: string; status: string; status_name: string; created_at: string; request: { task_type: string; source_key?: string; date?: string; model_id?: string; record_id?: string; task_id?: string }; steps: { name: string; status: string; status_name: string; summary: string; object_id?: string }[]; outputs: { prediction_id?: string; plan_id?: string; settlement_id?: string; report_id?: string; report_text?: string; model_id?: string; name?: string }; error?: string; notice?: string };
 export default function AgentTaskWorkspace({ selection: s, openOutput }: { selection: Selection; openOutput: (task: Task, kind: "forecast" | "plan" | "settlement") => void }) {
   const [revision, setRevision] = useState(0); const [chosen, setChosen] = useState("");
@@ -53,6 +62,6 @@ export default function AgentTaskWorkspace({ selection: s, openOutput }: { selec
       {!tasks.loading && !tasks.error && !task && <p className="research-empty">当前来源和日期尚无保存任务。提交后会显示各步骤实际执行状态。</p>}
       {task && <><p>{businessText(task.name)} · {businessText(task.status_name)} · {stamp(task.created_at)}</p><p className="research-help">{businessText(task.notice || "")}</p>{task.error && <p className="knowledge-warning">{businessText(task.error)}</p>}<div className="agent-task-steps">{task.steps.map((step, i) => <article key={i}><span>{i + 1}</span><div><h3>{businessText(step.name)} · {businessText(step.status_name)}</h3><p>{businessText(step.summary)}</p></div></article>)}</div><div className="research-filters"><button disabled={!canAct || !["failed", "cancelled", "waiting_data", "waiting_evidence", "waiting_rule"].includes(task.status)} onClick={() => void act("retry")}>按原任务重新执行</button><button disabled={!canAct || !["queued", "running"].includes(task.status)} onClick={() => void act("cancel")}>请求停止任务</button></div></>}
     </Panel>
-    {task && <Panel title="第三步 · 核对结果与接续业务"><div className="research-filters">{task.outputs.prediction_id && <button onClick={() => openOutput(task, "forecast")}>查看任务保存的预测</button>}{task.outputs.plan_id && <button onClick={() => openOutput(task, "plan")}>查看任务形成的方案</button>}{task.outputs.settlement_id && <button onClick={() => openOutput(task, "settlement")}>查看任务保存的结算</button>}</div>{task.outputs.report_text ? <p className="knowledge-original">{businessText(task.outputs.report_text)}</p> : <p className="research-empty">尚无保存的结果报告。等待项与失败原因请看实际执行步骤。</p>}<p className="research-help">精度训练与模型反馈迭代尚未接入此任务流程；已有任务不会自动发起重训或替换模型。</p></Panel>}
+    {task && <Panel title="第三步 · 核对结果与接续业务"><div className="research-filters">{task.outputs.prediction_id && <button onClick={() => openOutput(task, "forecast")}>查看任务保存的预测</button>}{task.outputs.plan_id && <button onClick={() => openOutput(task, "plan")}>查看任务形成的方案</button>}{task.outputs.settlement_id && <button onClick={() => openOutput(task, "settlement")}>查看任务保存的结算</button>}</div>{task.outputs.report_text ? <ReportText text={task.outputs.report_text} /> : <p className="research-empty">尚无保存的结果报告。等待项与失败原因请看实际执行步骤。</p>}<p className="research-help">精度训练与模型反馈迭代尚未接入此任务流程；已有任务不会自动发起重训或替换模型。</p></Panel>}
   </div>;
 }

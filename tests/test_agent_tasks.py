@@ -44,6 +44,8 @@ class AgentTaskTests(unittest.TestCase):
             recalculated=bw.calculate_settlement(self.s,plan,observation,'测试人','核对固定快照')
             self.assertEqual(recalculated['actual'],settlement['payload']['actual'])
             with self.assertRaises(ValueError):bw.create_plan(self.s,bw.Command(**self.f.base,action='create_plan',rule_bundle_id=self.rule['id']))
+            graph=kc.graph(self.s,self.access,object_id=settlement['id'])
+            self.assertIn(ml.get_object(self.s,output['model_id'])['display_name'],[n['name'] for n in graph['nodes'] if n['type']=='model'])
             self.assertEqual(self.s.db.execute('PRAGMA foreign_key_check').fetchall(),[])
     def test_wait_cancel_retry_and_validation_do_not_fake_results(self):
         with TestClient(create_app()) as c:

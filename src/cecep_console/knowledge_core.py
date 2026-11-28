@@ -691,7 +691,8 @@ def _structured_graph(store,access,oid,cutoff,nodes,edges):
         environment="synthetic" if p.get("source_mode")=="synthetic" or scope.endswith(":synthetic") else "research"
         if not allowed(dict(scope=scope,visibility="internal",environment=environment),access):
             continue
-        name=p.get("name") or {"prediction":"保存预测","model":"模型版本","business_plan":"申报方案","business_settlement":"实际核算","feedback":"人工复核","workbench_knowledge_case":"已确认案例"}.get(row["kind"],"业务证据")
+        from .learning import get_object
+        name=p.get("name") or get_object(store,row["object_id"])["display_name"]
         nodes[row["object_id"]]=dict(id=row["object_id"],name=name,type=row["kind"],authority="confirmed_case" if "case" in row["kind"] else "enterprise",environment=environment,visibility="internal")
         refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","record_id","observation_id","plan_id","feedback_id","source_revision_id")}}
         for relation,target in refs.items():
