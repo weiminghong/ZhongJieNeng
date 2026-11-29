@@ -19,14 +19,15 @@ export default function OperatingWorkspace({theme,navigate,initialSection='readi
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'});const [start,setStart]=useState(today);const [end,setEnd]=useState(today);const [page,setPage]=useState(0);const [input,setInput]=useState('');const [rule,setRule]=useState('');
  const pendingAction=useRef<{fingerprint:string;key:string}|null>(null);const executing=useRef(false);
  const active=useRef(profileId);active.current=profileId;
- const profiles=useResource<Catalog>('/api/v1/operations/catalog?kind=profile',revision);
+ const profiles=useResource<Catalog>('/api/v1/operations/catalog?kind=profile',revision,15000);
  const profile=profiles.data?.records.find(p=>p.id===profileId)||null;
- const all=useResource<Catalog>(profile?'/api/v1/operations/catalog?profile_id='+encodeURIComponent(profile.id):null,revision);
+ const all=useResource<Catalog>(profile?'/api/v1/operations/catalog?profile_id='+encodeURIComponent(profile.id):null,revision,3000);
  const records=all.data?.records||[];const caps=all.data?.capabilities||profiles.data?.capabilities;
  const models=useResource<{models:OperatingModel[]}>('/api/v1/operations/models',revision);
  const scope=new URLSearchParams({profile_id:profileId,period_start:start,period_end:end});
- const ready=useResource<{overall:string;notice:string;stages:{name:string;ready:boolean;missing:string[]}[];counts:Record<string,number>;identity_mode:string}>(profile&&start&&end&&start<=end?'/api/v1/operations/readiness?'+scope:null,revision);
- const detail=useResource<OperatingRecord>(chosen?'/api/v1/operations/records/'+encodeURIComponent(chosen):null,revision);
+ const ready=useResource<{overall:string;notice:string;stages:{name:string;ready:boolean;missing:string[]}[];counts:Record<string,number>;identity_mode:string}>(profile&&start&&end&&start<=end?'/api/v1/operations/readiness?'+scope:null,revision,10000);
+ const runningDetail=records.some(r=>r.id===chosen&&r.kind==='workflow_task'&&['queued','running','cancel_requested'].includes(r.state));
+ const detail=useResource<OperatingRecord>(chosen?'/api/v1/operations/records/'+encodeURIComponent(chosen):null,revision,runningDetail?2000:0);
  useEffect(()=>{setSection(initialSection);setKind(initialSection==='tasks'?'workflow_task':'profile');setShowForm(false);},[initialSection]);
  useEffect(()=>{setChosen('');setConfirmed(false);setShowForm(false);setInput('');setRule('');setMessage('');setError('');setPage(0);if(profileId)sessionStorage.setItem('cecep-operating-profile',profileId);},[profileId]);
  function selectGroup(id:string){const g=groups.find(x=>x.id===id)!;setSection(id);setKind(g.kinds[0]||'profile');setChosen('');setConfirmed(false);setShowForm(false);setPage(0);}

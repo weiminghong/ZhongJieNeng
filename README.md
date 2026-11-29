@@ -196,3 +196,7 @@ python scripts/sync_gb10.py
 运行完整回归：`.venv/Scripts/python.exe -m unittest discover -s tests -v`；生成Token后在 `apps/web` 执行 `npm run build`。部署使用 `scripts/sync_gb10.py --read-only-acceptance`，不执行旧演示写入或研究/RSI验收操作。迁移013仅追加经营域，不修改001—012。
 
 GB10指定目录运行 `PYTHONPATH=src .venv/bin/python scripts/accept_operating.py isolated`，在线备份到远程隔离验收库，复用真实已有权重与已有公开特征验证完整接口链、独立手算账单及权益余额；合成经营样件不写运行库。随后执行 `... scripts/accept_operating.py live`，只入官方原件/明确摘页、未启用规则候选和待核档案，并验证运行执行器的真实缺口盘点。证据分别保存在远程 `runtime/acceptance/operating-isolated.json`、`operating-live.json`。不得用隔离算例的金额充当真实收益。
+
+经营资料目录每3秒检查更新、就绪卡每10秒检查；已选运行中任务每2秒刷新实际步骤，完成后停止任务详情轮询。页面不可见时不轮询，回到页面后重新读取，不需要用户手动刷新等待任务结果。
+
+官方链接作为来源定位保留，不对链接本身替换字段或哈希；业务页面使用真实原文链接。PDF摘页的定位称为“收录文件页码”，并提示与完整原件页码核对；独立工具算例明确标为合成测试金额。

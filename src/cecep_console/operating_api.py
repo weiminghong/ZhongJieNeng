@@ -222,7 +222,7 @@ def export_record(oid:str,request:Request,store:Store=Depends(store_dep)):
         lines += [r['start']+'至'+r['end']+'：'+str(r['value'])+' '+p['unit'] for r in p['rows']]
     else:lines+=['',p['evidence']]
     for cid in p.get('clause_ids',[]):
-        c=get_clause(store,cid,access,require_published=False);citation=c['citation'];location=('第'+str(citation['page'])+'页') if citation.get('page') else ('第'+str(citation.get('paragraph','待核'))+'段')
+        c=get_clause(store,cid,access,require_published=False);citation=c['citation'];location=('收录文件第'+str(citation['page'])+'页；摘页完整页码见资料标题') if citation.get('page') else ('第'+str(citation.get('paragraph','待核'))+'段')
         lines += ['','依据：'+c['document_title']+' · 第'+str(citation['version'])+'版 · '+location,c['text']]
         if citation.get('source_url'):lines += ['官方原文：'+citation['source_url']]
     return Response('\n'.join(lines),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="operating-result.md"'})
