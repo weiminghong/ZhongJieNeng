@@ -1200,6 +1200,12 @@ def scenario(
             )
             for p in result.get("plans", [])
         ]
+    if s['domain']=='market':
+        dataset=data_flow.source_version(store,view['metadata']['source_hash'])
+        cursor=min(96,(int(until[:2])*60+int(until[3:]))//15) if mode=='replay' else 96
+        canonical=public_data.scenario(day,cursor,quantity,fee,view['metadata']['source_hash'],source_dataset=dataset)
+        value=canonical['net_spread_yuan']
+        paired=[h for h in public_data.series(day,cursor,source_dataset=dataset)['hours'] if h['spread'] is not None]
     from .public_settlement import calculate
 
     settlement = (
@@ -1237,7 +1243,7 @@ def scenario(
         plans=plans,
         settlement=settlement,
         history=history,
-        notice="价差情景只按每个有效时段的假设电量计算，不代表场站真实收益。已登记场站方案的结算结果另行列出。",
+        notice="公开区域价差按完整小时和每小时假设电量计算；不是场站真实收益。区域功率沙盘若展示金额，属于平均功率研究假设，不是计量或正式结算。",
     )
 
 

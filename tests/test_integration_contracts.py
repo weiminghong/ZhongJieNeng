@@ -19,7 +19,7 @@ class IntegrationContractTests(unittest.TestCase):
         self.store = self.fixture.s
         self.request = SimpleNamespace(headers={})
         p = self.fixture.plan
-        cmd = business.Command(action="derive_plan", trading_date="2024-02-26", plan_id=p["id"], actor="测试处理人",
+        cmd = business.Command(energy_assumption_confirmed=True,action="derive_plan", trading_date="2024-02-26", plan_id=p["id"], actor="测试处理人",
                                reason="建立实际核验对照", key="integration-plan", parameters=business.Parameters(bid_ratio=.6))
         payload, sha, parent = business.create_plan(self.store, cmd)
         oid = ml.add_object(self.store, "business_plan", payload, sha, parent)

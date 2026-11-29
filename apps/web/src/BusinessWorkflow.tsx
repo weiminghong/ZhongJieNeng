@@ -24,6 +24,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const [chosen, setChosen] = useState(() => { try { return sessionStorage.getItem(storageKey) || ""; } catch { return ""; } });
   const [record, setRecord] = useState(s.task === "pv_day_ahead_reference" ? s.record : "");
   const [parameters, setParameters] = useState<PlanParameters>(defaultPlanParameters);
+  const [energyConfirmed,setEnergyConfirmed]=useState(false);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [loadedParent, setLoadedParent] = useState("");
   const [ruleBundle, setRuleBundle] = useState("");
@@ -59,7 +60,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     if (found) bindPrediction(found);
   }
   async function command(action: "create_plan" | "derive_plan" | "settle", observation?: string) {
-    if (!canWrite || !(action === "settle" ? snapshotReady : inputReady) || (action === "derive_plan" && loadedParent !== plan?.id)) return;
+    if (!canWrite || (action!=="settle"&&!energyConfirmed) || !(action === "settle" ? snapshotReady : inputReady) || (action === "derive_plan" && loadedParent !== plan?.id)) return;
     setBusy(true); setError(""); setMessage("");
     const prediction = catalog.data?.predictions.find((p) => p.record_id === record);
     try {
@@ -67,19 +68,19 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
         action, source_key: s.source, trading_date: s.date, record_id: action === "settle" ? plan?.record_id : record,
         model_id: action === "settle" ? plan?.model_id : prediction?.model_id,
         plan_id: action === "create_plan" ? undefined : plan?.id, actor: actor.trim(), reason: reason.trim(), key: requestKey(),
-        ...(action === "settle" ? {} : { parameters, ...prices, rule_bundle_id: ruleBundle || null }), observation_id: observation, context_version: action === "settle" ? snapshotCatalog.data?.context_version : catalog.data?.context_version,
+        ...(action === "settle" ? {} : { energy_assumption_confirmed:energyConfirmed,parameters, ...prices, rule_bundle_id: ruleBundle || null }), observation_id: observation, context_version: action === "settle" ? snapshotCatalog.data?.context_version : catalog.data?.context_version,
       });
       if (!mounted.current) return;
       setChosen(result.plan.id); bindPrediction(result.plan);
       localStorage.setItem("cecep-research-actor", actor.trim());
-      setMessage(action === "settle" ? "已保存新的实绩结算版本；旧结算保留。" : "方案已保存并绑定预测与参数；不会覆盖已有方案。");
+      setMessage(action === "settle" ? "已保存新的历史核算版本；旧结算保留。" : "方案已保存并绑定预测与参数；不会覆盖已有方案。");
       setLocalRevision((v) => v + 1);
     } catch (e) { setError(businessText((e as Error).message)); }
     finally { setBusy(false); }
   }
   const comparisonSettlements = [...new Map([...(catalog.data?.plans.flatMap((p) => p.latest_settlement ? [p.latest_settlement] : []) || []), ...settlements].map((x) => [x.id, x])).values()];
   return <div className="business-workflow">
-    <div className="business-stage-nav" aria-label="方案业务步骤">{[{ key: "plan", name: "形成申报方案" }, { key: "settlement", name: "核对实绩结算" }, { key: "review", name: "处理与验证偏差" }].map((item, i) => <button key={item.key} aria-current={stage === item.key ? "step" : undefined} onClick={() => navigate(item.key)}><span>{i + 1}</span>{item.name}</button>)}</div>
+    <div className="business-stage-nav" aria-label="方案业务步骤">{[{ key: "plan", name: "形成研究方案" }, { key: "settlement", name: "核对历史核算" }, { key: "review", name: "处理与验证偏差" }].map((item, i) => <button key={item.key} aria-current={stage === item.key ? "step" : undefined} onClick={() => navigate(item.key)}><span>{i + 1}</span>{item.name}</button>)}</div>
     <Status loading={catalog.loading} error={catalog.error} />
     {error && <p className="state error" role="alert">操作未完成：{businessText(error)}。已填写的内容保留，请核对后重试。</p>}
     {message && <p className="inline-success" role="status">{message}</p>}
@@ -95,25 +96,26 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
       <Panel title="形成新方案或派生调整版本" subtitle="只绑定已保存的光伏日前预测；调整参数后保存新版本，原方案和原预测均保留。">
         <Status loading={rules.loading || inputRule.loading} error={rules.error || inputRule.error} />
         <div className="research-filters"><label>方案绑定的研究规则<select value={ruleBundle} onChange={(e) => setRuleBundle(e.target.value)}><option value="">未绑定规则包，沿用原研究公式</option>{rules.data?.rules.filter((r) => r.can_use === true && r.usage === "research_only").map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</select></label></div>
+        <label className="unified-confirm"><input type="checkbox" checked={energyConfirmed} onChange={e=>setEnergyConfirmed(e.target.checked)}/>确认仅在本研究场景中把区域功率视为区间平均功率，按功率乘时长估算电量；不代表场站计量、实际申报或正式结算。</label>
         <BusinessPlanForm feeLocked={!!ruleBundle} predictions={catalog.data?.predictions || []} record={record} setRecord={(value) => { setRecord(value); setPrices({ da_record_id: "", rt_record_id: "", spread_record_id: "" }); }} parameters={parameters} setParameters={setParameters} priceRecords={prices} setPriceRecords={setPrices} />
-        <div className="research-filters"><button className="primary-button" disabled={!canWrite || !inputReady || !record} onClick={() => void command("create_plan")}>保存新的申报方案</button><button disabled={!canWrite || !inputReady || !record || !plan || loadedParent !== plan.id} onClick={() => void command("derive_plan")}>由当前方案派生新版本</button>{plan && <button onClick={() => { setLoadedParent(plan.id); setRuleBundle(plan.rule_bundle_id || ""); setRecord(plan.record_id); setParameters({ ...plan.parameters }); setPrices({ da_record_id: plan.price_records?.da?.record_id || "", rt_record_id: plan.price_records?.rt?.record_id || "", spread_record_id: plan.price_records?.spread?.record_id || "" }); }}>带入当前方案参数与价格依据</button>}<button onClick={() => navigate("forecast")}>前往补充保存预测</button></div>
+        <div className="research-filters"><button className="primary-button" disabled={!canWrite || !energyConfirmed || !inputReady || !record} onClick={() => void command("create_plan")}>保存新的研究方案</button><button disabled={!canWrite || !energyConfirmed || !inputReady || !record || !plan || loadedParent !== plan.id} onClick={() => void command("derive_plan")}>由当前方案派生新版本</button>{plan && <button onClick={() => { setLoadedParent(plan.id); setRuleBundle(plan.rule_bundle_id || ""); setRecord(plan.record_id); setParameters({ ...plan.parameters }); setPrices({ da_record_id: plan.price_records?.da?.record_id || "", rt_record_id: plan.price_records?.rt?.record_id || "", spread_record_id: plan.price_records?.spread?.record_id || "" }); }}>带入当前方案参数与价格依据</button>}<button onClick={() => navigate("forecast")}>前往补充保存预测</button></div>
         <p className="research-help">下方结果属于已经保存的方案，上方表单是待保存的新输入。派生前先带入当前方案参数与价格依据；上方模型切换不会修改已有方案。</p>
       </Panel>
       {plan && <>
         <BusinessRuleEvidence rule={plan.rule_snapshot} evidence={plan.knowledge_evidence} />
         <Status loading={detail.loading} error={detail.error} />
         <Panel title="所选方案的预计结果与风险">
-          <div className="research-metrics"><div><span>预测发电量 / MWh</span><strong>{fmt(plan.estimated.forecast_mwh, 3)}</strong></div><div><span>方案申报电量 / MWh</span><strong>{fmt(plan.estimated.bid_mwh, 3)}</strong></div><div><span>预计净额 / 元</span><strong>{fmt(plan.estimated.expected_value, 2)}</strong></div><div><span>具备预计价格的小时</span><strong>{plan.estimated.priced_hours}<small> / {plan.estimated.total_hours}</small></strong></div></div>
-          <p className="research-help">{businessText(plan.estimated.notice)}</p><p className="research-help">{businessText(plan.risk.notice)}</p>
+          <div className="research-metrics"><div><span>研究估算电量 / MWh</span><strong>{fmt(plan.estimated.forecast_mwh, 3)}</strong></div><div><span>方案假设电量 / MWh</span><strong>{fmt(plan.estimated.bid_mwh, 3)}</strong></div><div><span>{plan.estimated.priced_hours===24?"研究预计净额 / 元":"已覆盖小时预计小计 / 元"}</span><strong>{fmt(plan.estimated.expected_value, 2)}</strong></div><div><span>具备预计价格的小时</span><strong>{plan.estimated.priced_hours}<small> / {plan.estimated.total_hours}</small></strong></div></div>
+          <p className="research-help">{businessText(plan.estimated.notice)}</p><p className="research-help">本研究方案把负预测按0估算方案量，原模型结果不变；源实际负值保留。功率乘时长及非负方案量均为明确研究假设，不代表场站计量或真实成交。</p><p className="research-help">{businessText(plan.risk.notice)}</p>
           {plan.risk.available && <dl className="unified-source-facts"><div><dt>训练残差样本</dt><dd>{plan.risk.sample_hours} 小时</dd></div><div><dt>每小时误差参考范围</dt><dd>{fmt(plan.risk.lower_error_mwh, 3)} 至 {fmt(plan.risk.upper_error_mwh, 3)} MWh</dd></div></dl>}
-          <div className="research-filters"><button onClick={() => navigate("settlement")}>继续核对实绩结算</button><button onClick={() => analyze(plan.id, plan.name, plan)}>请智能体分析这个方案</button></div>
+          <div className="research-filters"><button onClick={() => navigate("settlement")}>继续核对历史核算</button><button onClick={() => analyze(plan.id, plan.name, plan)}>请智能体分析这个方案</button></div>
           <BusinessSeriesChart hours={plan.hours || []} mode="quantity" theme={theme} />
         </Panel>
-        <Panel title="逐小时申报与预计净额"><div className="table-wrap"><table><thead><tr><th>小时</th><th>预测 / MWh</th><th>申报系数</th><th>申报 / MWh</th><th>日前预测价</th><th>实时预测价</th><th>预计净额 / 元</th><th>数据说明</th></tr></thead><tbody>{plan.hours?.map((h) => <tr key={h.hour}><td>{h.time}</td><td>{fmt(h.forecast_mwh, 3)}</td><td>{fmt(h.bid_ratio, 2)}</td><td>{fmt(h.bid_mwh, 3)}</td><td>{fmt(h.da_forecast, 2)}</td><td>{fmt(h.rt_forecast, 2)}</td><td>{fmt(h.expected_value, 2)}</td><td>{businessText(h.missing_reason || "已保存方案参数")}</td></tr>)}</tbody></table></div></Panel>
+        <Panel title="逐小时方案与预计净额"><div className="table-wrap"><table><thead><tr><th>小时</th><th>预测 / MWh</th><th>申报系数</th><th>申报 / MWh</th><th>日前预测价</th><th>实时预测价</th><th>预计净额 / 元</th><th>数据说明</th></tr></thead><tbody>{plan.hours?.map((h) => <tr key={h.hour}><td>{h.time}</td><td>{fmt(h.forecast_mwh, 3)}</td><td>{fmt(h.bid_ratio, 2)}</td><td>{fmt(h.bid_mwh, 3)}</td><td>{fmt(h.da_forecast, 2)}</td><td>{fmt(h.rt_forecast, 2)}</td><td>{fmt(h.expected_value, 2)}</td><td>{businessText(h.missing_reason || "已保存方案参数")}</td></tr>)}</tbody></table></div></Panel>
       </>}
     </>}
     {stage !== "plan" && <Status loading={detail.loading} error={detail.error} />}
-    {stage !== "plan" && !selected && !catalog.loading && <Panel title="先形成并选择申报方案"><p className="research-empty">当前来源和日期还没有保存的申报方案。</p><button onClick={() => navigate("plan")}>前往形成申报方案</button></Panel>}
+    {stage !== "plan" && !selected && !catalog.loading && <Panel title="先形成并选择申报方案"><p className="research-empty">当前来源和日期还没有保存的申报方案。</p><button onClick={() => navigate("plan")}>前往形成研究方案</button></Panel>}
     {stage === "settlement" && plan && <><Status loading={snapshotCatalog.loading} error={snapshotCatalog.error} /><BusinessSettlementView key={plan.id} plan={plan} settlements={settlements} observations={snapshotCatalog.data?.observations || []} busy={busy} canSubmit={canWrite && snapshotReady} theme={theme} settle={(observation) => void command("settle", observation)} review={() => navigate("review")} analyze={(settlement) => analyze(settlement.id, settlement.name, plan)} /></>}
     {stage === "review" && plan && <BusinessReview key={plan.id} source={s.source} date={s.date} plan={plan} predictions={catalog.data?.predictions || []} settlements={settlements} comparisonSettlements={comparisonSettlements} actor={actor} reason={reason} revision={`${revision}:${localRevision}`} analyze={(issue) => analyze(issue.id, issue.name, plan)} modelReview={() => { bindPrediction(plan); navigate("rsi"); }} />}
   </div>;

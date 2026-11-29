@@ -19,7 +19,7 @@ class AgentTaskTests(unittest.TestCase):
         rule=rules.create_rule(self.s,dict(name="测试研究规则",clause_id=doc['clauses'][0]['id'],region="山东",market="现货",effective_from="2024-01-01",parameters=dict(fee_yuan_mwh=10,deviation_tolerance_mwh=1,penalty_yuan_mwh=50),examples=[dict(name="手算890元",input=dict(hours=[hour]),expected=dict(value=890,penalty=50))]),'测试人','合成测试')
         rules.test_rule(self.s,rule['id'],'测试人','核对独立手算')
         self.rule=rules.decide_rule(self.s,rule['id'],'approve','测试人','仅限测试研究')
-        self.base=dict(source_key=bw.SOURCE,date='2024-02-26',actor='测试人',reason='验证实际工具关联',key='task-first',record_id=self.f.pred['pv']['id'],rule_bundle_id=self.rule['id'],task_type='research_workflow',question='电力市场交易结算')
+        self.base=dict(energy_assumption_confirmed=True,source_key=bw.SOURCE,date='2024-02-26',actor='测试人',reason='验证实际工具关联',key='task-first',record_id=self.f.pred['pv']['id'],rule_bundle_id=self.rule['id'],task_type='research_workflow',question='电力市场交易结算')
     def tearDown(self):self.f.tearDown()
     def test_full_graph_rule_frozen_decomposition_and_idempotency(self):
         with TestClient(create_app()) as c:

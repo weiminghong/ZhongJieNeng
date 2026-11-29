@@ -68,12 +68,14 @@ class PublicDataTests(unittest.TestCase):
         self.assertIsNone(public_data.series("2024-01-01", 0)["summary"]["pv_mae_mw"])
 
     def test_scenario_hand_calculation_and_missing_price_are_not_zero(self):
-        result = public_data.scenario("2024-01-01", 2, 2, 3)
+        result = public_data.scenario("2024-01-01", 8, 2, 3)
         self.assertEqual(result["paired_intervals"], 1)
         self.assertEqual(result["unsettled_intervals"], 1)
-        self.assertEqual(result["net_spread_yuan"], 14)
-        self.assertIsNone(public_data.scenario("2024-01-01", 1, 2, 3)["net_spread_yuan"])
-        self.assertNotEqual(public_data.scenario("2024-01-01", 3, 2, 3)["net_spread_yuan"], result["net_spread_yuan"])
+        # Hour 01:00–02:00 has RT 213,214,215,216: mean214.5; (214.5-200-3)*2=23.
+        self.assertEqual(result["net_spread_yuan"], 23)
+        self.assertIsNone(public_data.scenario("2024-01-01", 4, 2, 3)["net_spread_yuan"])
+        self.assertEqual(public_data.scenario("2024-01-01", 9, 2, 3)["net_spread_yuan"],23)
+        self.assertNotEqual(public_data.scenario("2024-01-01", 12, 2, 3)["net_spread_yuan"],result["net_spread_yuan"])
         self.assertEqual(self.store.db.execute("SELECT count(*) FROM public_reference_run").fetchone()[0], 0)
 
     def test_changed_file_updates_revision_and_old_scope_cannot_be_written(self):

@@ -24,6 +24,7 @@ export default function AgentTaskWorkspace({ selection: s, openOutput }: { selec
   const [type, setType] = useState("knowledge_query"); const [question, setQuestion] = useState("");
   const [actor, setActor] = useState(() => localStorage.getItem("cecep-research-actor") || ""); const [reason, setReason] = useState("");
   const [record, setRecord] = useState(""); const [model, setModel] = useState(""); const [rule, setRule] = useState("");
+  const [energyConfirmed,setEnergyConfirmed]=useState(false);
   const [parameters, setParameters] = useState<PlanParameters>(defaultPlanParameters);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [message, setMessage] = useState("");
   const scope = new URLSearchParams({ source_key: s.source, trading_date: s.date });
@@ -39,7 +40,7 @@ export default function AgentTaskWorkspace({ selection: s, openOutput }: { selec
   async function act(action: "create" | "retry" | "cancel") {
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await request<Task>("/api/v1/agent/task-commands", { action, source_key: s.source, date: s.date, task_id: "pv_day_ahead_reference", task_type: type, model_id: model || undefined, record_id: record || undefined, rule_bundle_id: rule || undefined, question: question.trim(), parameters: { bid_ratio: parameters.bid_ratio }, actor: actor.trim(), reason: reason.trim(), key: requestKey(), task_ref: action === "create" ? undefined : task?.id });
+      const result = await request<Task>("/api/v1/agent/task-commands", { action, source_key: s.source, date: s.date, task_id: "pv_day_ahead_reference", task_type: type, energy_assumption_confirmed:energyConfirmed, model_id: model || undefined, record_id: record || undefined, rule_bundle_id: rule || undefined, question: question.trim(), parameters: { bid_ratio: parameters.bid_ratio }, actor: actor.trim(), reason: reason.trim(), key: requestKey(), task_ref: action === "create" ? undefined : task?.id });
       if (result.id) setChosen(result.id); setRevision((v) => v + 1); setMessage(action === "create" ? "任务已提交，实际步骤与结果在下方持续更新。" : "任务操作已提交，请以实际状态为准。");
     } catch (e) { setError(businessText((e as Error).message)); } finally { setBusy(false); }
   }
@@ -53,9 +54,10 @@ export default function AgentTaskWorkspace({ selection: s, openOutput }: { selec
       {type === "research_workflow" && <>
         <Status loading={inputs.loading || models.loading || rules.loading} error={inputs.error || models.error || rules.error} />
         <div className="business-form-grid"><label>复用保存的光伏日前预测<select value={record} onChange={(e) => { setRecord(e.target.value); const r = inputs.data?.predictions.find((p) => p.record_id === e.target.value); setModel(r?.model_id || ""); }}><option value="">运行所选模型生成新预测</option>{inputs.data?.predictions.filter((p) => p.task === "pv_day_ahead_reference").map((p) => <option key={p.id} value={p.record_id}>{businessText(p.name)}</option>)}</select></label><label>执行模型<select disabled={!!record} value={model} onChange={(e) => setModel(e.target.value)}><option value="">选择可运行的真实训练模型</option>{models.data?.models.filter((m) => m.trained && m.can_predict).map((m) => <option key={m.id} value={m.id}>{businessText(m.name)}</option>)}</select></label><label>已审核研究规则<select value={rule} onChange={(e) => setRule(e.target.value)}><option value="">选择适用的研究规则</option>{approvedRules.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</select></label><label>申报系数<input type="number" min={0} max={1.5} step={.05} value={parameters.bid_ratio} onChange={(e) => setParameters({ ...parameters, bid_ratio: Number(e.target.value) })} /></label></div>
+        <label className="unified-confirm"><input type="checkbox" checked={energyConfirmed} onChange={e=>setEnergyConfirmed(e.target.checked)}/>确认本任务仅按研究平均功率假设估算电量，不代表场站计量、正式申报或生产收益。</label>
         <p className="research-help">费用与考核使用所选规则快照。没有适用政策、已审核规则或实绩时，任务会如实等待，不生成假成功。当前不连接精度训练和模型反馈迭代。</p>
       </>}
-      <button className="primary-button" disabled={!canAct || s.source !== "market:shandong" || !question.trim() || (type === "research_workflow" && (!model || !rule))} onClick={() => void act("create")}>{busy ? "正在提交…" : "提交业务任务"}</button>
+      <button className="primary-button" disabled={!canAct || s.source !== "market:shandong" || !question.trim() || (type === "research_workflow" && (!model || !rule || !energyConfirmed))} onClick={() => void act("create")}>{busy ? "正在提交…" : "提交业务任务"}</button>
     </Panel>
     {error && <p className="state error" role="alert">{error}</p>}{message && <p className="inline-success" role="status">{message}</p>}
     <Panel title="第二步 · 查看实际执行步骤"><Status loading={tasks.loading || detail.loading} error={tasks.error || detail.error} /><div className="research-filters"><label>任务记录<select value={task?.id || ""} onChange={(e) => setChosen(e.target.value)}><option value="">选择任务</option>{tasks.data?.records.map((t) => <option key={t.id} value={t.id}>{businessText(t.name)} · {t.status_name} · {stamp(t.created_at)}</option>)}</select></label></div>

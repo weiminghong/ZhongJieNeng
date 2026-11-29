@@ -321,6 +321,8 @@ def create_app():
     app.include_router(integrations_router)
     from .operating_api import router as operations_router
     app.include_router(operations_router)
+    from .full_data_api import router as full_data_router
+    app.include_router(full_data_router)
 
     @app.exception_handler(PermissionError)
     async def denied_operation(request, exc):

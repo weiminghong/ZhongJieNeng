@@ -132,7 +132,8 @@ def quality(source_hash):
     meta, dates, days = current(source_hash)
     records = [r for day in days.values() for r in day.values()]
     fields = []
-    for key, (column, unit) in public_data.FIELDS.items():
+    from .public_columns import numeric_fields
+    for key, (column, unit) in numeric_fields().items():
         values = [r[key] for r in records if r[key] is not None]
         missing = len(records) - len(values)
         fields.append(

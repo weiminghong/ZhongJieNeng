@@ -61,6 +61,7 @@ def _load(path, mtime_ns, size):
     required = {"日期", "时刻", *(v[0] for v in FIELDS.values())}
     if not required <= set(reader.fieldnames or []):
         raise ValueError("公开市场数据缺少必要日期、光伏、负荷或电价字段")
+    from .public_columns import EXTRA_FIELDS,CALENDARS,flag
     days = {}
     row_count = 0
     for line, original in enumerate(reader, 2):
@@ -78,7 +79,8 @@ def _load(path, mtime_ns, size):
             slot=slot, source_line=line, source_time_label=original["时刻"],
             source_values=original,
             interval_start=(end-timedelta(minutes=15)).isoformat(), interval_end=end.isoformat(),
-            **{key: number(original[column]) for key, (column, _) in FIELDS.items()},
+            **{key: number(original.get(column)) for key, (column, _) in {**FIELDS,**EXTRA_FIELDS}.items()},
+            **{key: flag(original.get(column)) for key,column in CALENDARS.items()},
         )
         row_count += 1
     dates = sorted(days)
@@ -88,6 +90,8 @@ def _load(path, mtime_ns, size):
                 source_file=file.name, source_hash=source_hash, bytes=len(raw), row_count=row_count,
                 day_count=len(dates), date_start=dates[0], date_end=dates[-1], interval_minutes=15,
                 fields=[dict(key=key, source_column=column, unit=unit) for key, (column, unit) in FIELDS.items()],
+                parsing_protocol='existing-21-columns-v2',
+                all_numeric_fields=[dict(key=key,source_column=column,unit=unit) for key,(column,unit) in {**FIELDS,**EXTRA_FIELDS}.items()],calendar_fields=[dict(key=k,source_column=v) for k,v in CALENDARS.items()],
                 source_columns=reader.fieldnames, source_kind="public_reference", region="山东省级聚合市场",
                 availability_timestamps_verified=False, current_model_inference=False, basis=BASIS,
                 update_policy="历史文件；每30秒检查文件版本。仅在源文件变化时更新，不生成新数值。")
@@ -137,33 +141,40 @@ def series(day, cursor=96, expected_hash=None, *, source_dataset=None):
     visible = [r for r in points if r["visible"] and r["source_line"]]
     pairs = [r for r in visible if r["pv_actual_mw"] is not None and r["pv_forecast_mw"] is not None]
     power = metrics([r["pv_actual_mw"] for r in pairs], [r["pv_forecast_mw"] for r in pairs])
-    price_pairs = [r for r in visible if r["spread_yuan_mwh"] is not None]
-    max_spread = max(price_pairs, key=lambda r: abs(r["spread_yuan_mwh"])) if price_pairs else None
+    from .public_columns import hours
+    hourly=hours(days[day],cursor)
+    for point in points:
+        point["row_price_difference"]=point.pop("spread_yuan_mwh")
+        point["spread_yuan_mwh"]=hourly[point["slot"]//4]["spread"] if point["slot"]%4==3 else None
+    price_pairs = [h for h in hourly if h["spread"] is not None]
+    max_spread = max(price_pairs, key=lambda r: abs(r["spread"])) if price_pairs else None
     worst_power = max(pairs, key=lambda r: abs(r["pv_actual_mw"]-r["pv_forecast_mw"])) if pairs else None
     summary = dict(visible_records=len(visible), revealed_slots=cursor, total_day_records=len(days[day]),
                    pv_mae_mw=power["mae"], pv_rmse_mw=power["rmse"], power_pair_count=len(pairs),
                    pv_actual_mwh=sum(r["pv_actual_mw"]*.25 for r in pairs) if pairs else None,
-                   mean_spread_yuan_mwh=sum(r["spread_yuan_mwh"] for r in price_pairs)/len(price_pairs) if price_pairs else None,
+                   mean_spread_yuan_mwh=sum(r["spread"] for r in price_pairs)/len(price_pairs) if price_pairs else None,
                    price_pair_count=len(price_pairs), negative_price_count=sum(r["rt_price"]<0 for r in visible if r["rt_price"] is not None),
                    missing_records=cursor-len(visible), max_abs_spread=max_spread, worst_pv_error=worst_power)
     scope = dict(dataset_id=DATASET_ID, source_hash=meta["source_hash"], date=day, cursor=cursor,
                  replay_until=(day_start+timedelta(minutes=cursor*15)).isoformat())
-    return dict(metadata=meta, scope=scope, scope_hash=digest(scope), points=points, summary=summary, latest=visible[-1] if visible else None)
+    return dict(metadata=meta, scope=scope, scope_hash=digest(scope), points=points, hours=hourly, summary=dict(summary,price_pair_unit="小时",protocol="complete-native-hours-v2"), latest=visible[-1] if visible else None)
 
 
 def scenario(day, cursor, quantity_mwh, fee_yuan_mwh, expected_hash=None, *, source_dataset=None):
     data = series(day, cursor, expected_hash, source_dataset=source_dataset)
     if not all(math.isfinite(v) and v >= 0 for v in (quantity_mwh, fee_yuan_mwh)):
         raise ValueError("情景电量与费用必须为有限非负数")
-    pairs = [r for r in data["points"] if r["visible"] and r["spread_yuan_mwh"] is not None]
-    return dict(scope=data["scope"], quantity_mwh=quantity_mwh, fee_yuan_mwh=fee_yuan_mwh,
-                paired_intervals=len(pairs), unsettled_intervals=cursor-len(pairs),
+    pairs=[h for h in data['hours'] if h['spread'] is not None]
+    expected_hours=cursor//4
+    return dict(scope=data['scope'],quantity_mwh=quantity_mwh,fee_yuan_mwh=fee_yuan_mwh,
+                protocol='complete-native-hours-v2',paired_unit='小时',paired_intervals=len(pairs),unsettled_intervals=expected_hours-len(pairs),
                 total_exposure_mwh=quantity_mwh*len(pairs),
-                gross_spread_yuan=sum(r["spread_yuan_mwh"]*quantity_mwh for r in pairs) if pairs else None,
+                gross_spread_yuan=sum(h['spread']*quantity_mwh for h in pairs) if pairs else None,
                 fees_yuan=fee_yuan_mwh*quantity_mwh*len(pairs) if pairs else None,
-                net_spread_yuan=sum((r["spread_yuan_mwh"]-fee_yuan_mwh)*quantity_mwh for r in pairs) if pairs else None,
-                formula="Σ[(实时价−日前价−每MWh费用)×每时段假设电量]",
-                basis="事后价差敞口情景；不是可执行策略回测、场站收益或浙江市场结算。")
+                net_spread_yuan=sum((h['spread']-fee_yuan_mwh)*quantity_mwh for h in pairs) if pairs else None,
+                formula='Σ[(完整小时实时均价−日前小时价−每MWh费用)×每小时假设电量]',
+                basis='事后小时价差敞口情景；不是可执行策略回测、场站收益或浙江市场结算。')
+
 
 
 def save_run(store, data, kind, text, output, selected_slot=None, status="completed"):
@@ -196,10 +207,10 @@ def analyze(store, day, cursor, question, expected_hash, *, source_dataset=None)
     ]
     if k["worst_pv_error"]:
         row = k["worst_pv_error"]
-        facts.append(f"当前最大光伏列偏差发生在 {row['interval_start']}，实际减预测 {row['pv_actual_mw']-row['pv_forecast_mw']:.2f} MW；源文件第 {row['source_line']} 行。仅凭这些列不能确认气象或设备根因。")
+        facts.append(f"当前最大光伏列偏差发生在 {row.get('interval_start',row.get('time','所选小时'))}，实际减预测 {row['pv_actual_mw']-row['pv_forecast_mw']:.2f} MW；源文件第 {row['source_line']} 行。仅凭这些列不能确认气象或设备根因。")
     if k["max_abs_spread"]:
         row = k["max_abs_spread"]
-        facts.append(f"当前绝对值最大的价差发生在 {row['interval_start']}，RT−DA={row['spread_yuan_mwh']:.2f} 元/MWh；源文件第 {row['source_line']} 行。")
+        facts.append(f"当前绝对值最大的价差发生在 {row.get('interval_start',row.get('time','所选小时'))}，RT−DA={row['spread']:.2f} 元/MWh；源文件第 {row['source_line']} 行。")
     settings = load_settings()
     failed = None
     llm_mode = "deterministic_tools_only"

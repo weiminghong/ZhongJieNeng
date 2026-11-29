@@ -15,7 +15,7 @@ export const defaultSelection: Selection = {
   source: "market:shandong",
   task: "",
   date: "",
-  tab: "overview",
+  tab: "raw",
   model: "",
   record: "",
   slot: null,
@@ -42,7 +42,7 @@ export function readSelection(
     source,
     task: p.get("task") || stored.task || "",
     date: p.get("date") || p.get("ml_date") || stored.date || "",
-    tab: p.get("tab") || stored.tab || "overview",
+    tab: p.get("tab") || stored.tab || "raw",
   };
   s.tab =
     (
@@ -59,6 +59,7 @@ export function readSelection(
       "operating",
       "operating-tasks",
       "raw",
+      "supply",
       "learning",
       "forecast",
       "plan",

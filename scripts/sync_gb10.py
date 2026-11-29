@@ -281,7 +281,8 @@ print(json.dumps({'uploaded_files':len(files),'bytes':sum(f['bytes'] for f in fi
         }
         if args.read_only_acceptance:
             for path in ['/api/health','/api/storage/health','/api/v1/operations/catalog','/api/v1/operations/models',
-                         '/api/v1/operations/schema?kind=profile','/api/v1/knowledge/catalog']:
+                         '/api/v1/operations/schema?kind=profile','/api/v1/knowledge/catalog',
+                         '/api/v1/workspace/data21?trading_date=2025-11-29&cursor=4','/api/v1/workspace/data21-quality']:
                 api(path)
             receipt['db_after'] = inspect()
             assert receipt['db_after']['schema_version'] == EXPECTED_SCHEMA

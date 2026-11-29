@@ -37,6 +37,7 @@ class TaskCommand(BaseModel):
     rule_bundle_id: str|None=None
     question: str=Field(default="",max_length=4000)
     parameters: business.Parameters|None=None
+    energy_assumption_confirmed: bool=False
     actor: str=Field(min_length=1,max_length=100)
     reason: str=Field(min_length=1,max_length=4000)
     key: str=Field(min_length=1,max_length=100)
@@ -115,6 +116,8 @@ def command(b: TaskCommand,request: Request,store: Store=Depends(store_dep)):
         req=b.model_dump(mode="json",exclude={"action","key","task_ref"})
         if b.parameters is not None:
             req["parameters"]=b.parameters.model_dump(exclude_unset=True)
+    if req['task_type']=='research_workflow' and not req.get('energy_assumption_confirmed'):
+        raise ValueError('请明确确认研究平均功率估算电量假设后提交核算任务')
     key="agent-task-submit:"+ml.digest(b.key)
     fingerprint=ml.digest(dict(request=req,parent=parent,principal=access.principal))
     store.db.execute("BEGIN IMMEDIATE")
@@ -217,7 +220,7 @@ def execute(store,oid):
         return dict(prediction_id=pv["id"],model_id=model["id"],prediction_name=pv["display_name"],price_records=price,summary="已取得真实保存的功率及同条件价格预测")
     def make_plan(out):
         if req["task_type"]=="knowledge_query":return dict(summary="知识任务无需生成方案")
-        b=business.Command(action="create_plan",source_key=req["source_key"],trading_date=req["date"],model_id=out["model_id"],record_id=out["prediction_id"],
+        b=business.Command(action="create_plan",energy_assumption_confirmed=bool(req.get("energy_assumption_confirmed")),source_key=req["source_key"],trading_date=req["date"],model_id=out["model_id"],record_id=out["prediction_id"],
                            rule_bundle_id=req["rule_bundle_id"],parameters=business.Parameters(**(req.get("parameters") or {})),actor=req["actor"],reason=req["reason"],key=keyroot+":plan",**out["price_records"])
         result=business.command_for_actor(b,store,access)
         return dict(plan_id=result["plan"]["id"],plan_name=result["plan"]["name"],summary="已保存绑定政策规则和真实预测的研究方案")

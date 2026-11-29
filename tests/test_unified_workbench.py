@@ -231,7 +231,7 @@ class UnifiedWorkbenchTests(unittest.TestCase):
             )
             self.assertEqual(old.status_code, 200, old.text)
             self.assertEqual(new.status_code, 200, new.text)
-            self.assertAlmostEqual(new.json()["value"] - old.json()["value"], 96 * 100)
+            self.assertAlmostEqual(new.json()["value"] - old.json()["value"], 24 * 100)
             historical = client.get(
                 "/api/v1/workspace/history",
                 params=dict(params, basis="snapshot", days=3),

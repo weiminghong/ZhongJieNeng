@@ -60,6 +60,7 @@ class Command(BaseModel):
     context_version: str = ""
     rule_bundle_id: str | None = None
     parameters: Parameters | None = None
+    energy_assumption_confirmed: bool = False
     actor: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=4000)
     key: str = Field(min_length=1, max_length=100)
@@ -223,6 +224,7 @@ def hour_prices(price_objects, end):
 
 
 def create_plan(store, b, principal=None):
+    if not b.energy_assumption_confirmed:raise ValueError("请先明确确认区域功率作为平均功率估算电量的研究假设；未确认时不生成方案金额")
     if b.source_key != SOURCE or b.task_id != PV_TASK:
         raise ValueError("当前申报方案仅支持山东区域光伏日前保存预测")
     parent = owned_plan(store, b.plan_id, b.source_key, b.trading_date) if b.action=="derive_plan" else None
@@ -297,7 +299,7 @@ def create_plan(store, b, principal=None):
     serial = store.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_plan'").fetchone()[0]+1
     payload = dict(name=f"{b.trading_date} · 申报方案{serial}",version=version,parent_plan_id=parent["id"] if parent else None,parent_name=parent["payload"]["name"] if parent else None,
                    source_key=b.source_key,date=b.trading_date,task=PV_TASK,model_id=model["id"],record_id=record_id,input_source_hash=pv["source_hash"],information_budget=information_budget(model),cutoff_at=pv["payload"]["logical_cutoff"],
-                   parameters=parameters.model_dump(),price_records={k:dict(record_id=o["id"],model_id=o["payload"]["model_id"],name=o["display_name"]) for k,o in prices.items()},
+                   energy_assumption_confirmed=True,energy_basis="research_assumed_average_power",parameters=parameters.model_dump(),price_records={k:dict(record_id=o["id"],model_id=o["payload"]["model_id"],name=o["display_name"]) for k,o in prices.items()},
                    hours=hours,estimated=estimated,risk=risk,rule=RULE,actor=b.actor,reason=b.reason,actor_verification="intranet_declared",production_eligible=False,time_policy="historical_assumed",notice=NOTICE)
     payload.update(rule_bundle_id=rule_id, rule_snapshot=rule, knowledge_evidence=[rule["clause"]] if rule else [])
     if rule:
@@ -356,7 +358,7 @@ def calculate_settlement(store, plan, observation, actor, reason):
     matched=[h for h in complete if h["expected_value"] is not None]
     def total(key, group):
         return sum(h[key] for h in group) if group else None
-    actual=dict(value=total("value",complete),reference=total("reference",complete),delta=sum(h["value"]-h["reference"] for h in complete) if complete else None,
+    actual=dict(full_day_value=total("value",complete) if len(complete)==24 else None,complete=len(complete)==24,value=total("value",complete),reference=total("reference",complete),delta=sum(h["value"]-h["reference"] for h in complete) if complete else None,
                 actual_mwh=total("actual_mwh",complete),bid_mwh=total("bid_mwh",complete),fee=total("fee",complete),penalty=total("penalty",complete),settled_hours=len(complete),excluded_hours=24-len(complete),negative_intervals=sum(h.get("negative_intervals",0) for h in complete))
     comparison=dict(expected_value=total("expected_value",matched),actual_value=total("value",matched),delta=total("variance",matched),power_effect=total("power_effect",matched),price_effect=total("price_effect",matched),fee_effect=total("fee_effect",matched),penalty_effect=total("penalty_effect",matched),matched_hours=len(matched),unmatched_hours=24-len(matched),notice="仅比较预计与实际都完整的同一小时；正负差额为代数分解，不是天气或设备的因果诊断。")
     return dict(source_key=p["source_key"],date=p["date"],task=PV_TASK,plan_id=plan["id"],record_id=p["record_id"],model_id=p["model_id"],observation_id=observation["id"],observation_name=observation["display_name"],

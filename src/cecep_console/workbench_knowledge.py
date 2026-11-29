@@ -172,13 +172,17 @@ def evidence_tools(store, view, question, mode="post", until="23:59", slot=None)
         missing=sum(p["quality"] == "missing" for p in view["points"]),
         pending=sum(p["quality"] == "pending" for p in view["points"]),
     ), f"共有{len(view['points'])}个目标时段，缺测与未来待到分别保留，不以零替代。")
-    if source["domain"] == "market" and source["task"] == "pv_day_ahead_reference":
-        from .public_settlement import calculate
-        try:
-            result = calculate(store, view)
-            call("核算同范围量价参考", result, f"按所选已保存预测及同版本观测核算{result['settled_intervals'] if result else 0}个完整时段；仅作历史研究沙盘。")
-        except (ValueError, OSError) as exc:
-            call("核算同范围量价参考", dict(status="unavailable", error=str(exc)), "当前范围的量价核算未完成；保留其他工具证据，不补造测算结果。")
+    if source['domain']=='market':
+        from . import data_flow,public_columns
+        metadata,_,days=data_flow.source_version(store,view['metadata']['source_hash'])
+        cursor=min(96,(int(until[:2])*60+int(until[3:]))//15) if mode=='replay' else 96
+        background=public_columns.analyze(metadata,days,view['date'],cursor)
+        call('核对21列供需与日历证据',dict(source_hash=metadata['source_hash'],protocol=background['protocol'],source_lines=[days[view['date']][s]['source_line'] for s in sorted(days[view['date']]) if s<cursor],groups=background['groups'],calendar_name=background['calendar_name'],calendar=background['calendar'],hours=background['hours'],notice=background['notice'],physical_balance=background['physical_balance']),
+             f"当前已揭示{background['visible_rows']}个源时段，完整小时价差{background['complete_price_hours']}个；源日历为{background['calendar_name']}。"+
+             '；'.join(g['name']+'源预测对照'+str(g['n'])+'个配对' for g in background['groups'])+'。这些是源预测偏差及描述线索，不是本站模型精度、已证明因果或正式结算。')
+    if source['domain']=='market' and source['task']=='pv_day_ahead_reference':
+        call('核算同范围量价参考',dict(status='unavailable',reason='需要绑定已确认平均功率假设的保存研究方案'),
+             '尚未绑定已确认研究假设的保存方案，助手不补造默认电量或金额；请从方案或核算对象继续分析。')
     citations = []
     for c in search_cases(store, view, question, mode, until):
         citations.append(dict(

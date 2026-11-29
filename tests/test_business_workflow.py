@@ -16,7 +16,7 @@ class BusinessWorkflowTests(unittest.TestCase):
             _,ids=self.f.train(task)
             self.pred[role]=ml.prediction(self.s,ids[0],"2024-02-26")
         data_flow.reconcile(self.s,self.f.sha)
-        self.base=dict(source_key=bw.SOURCE,trading_date="2024-02-26",record_id=self.pred['pv']['id'],
+        self.base=dict(energy_assumption_confirmed=True,source_key=bw.SOURCE,trading_date="2024-02-26",record_id=self.pred['pv']['id'],
                        da_record_id=self.pred['da']['id'],rt_record_id=self.pred['rt']['id'],
                        actor="测试处理人",reason="验证完整量价业务链",key="plan-first")
 
@@ -73,3 +73,20 @@ class BusinessWorkflowTests(unittest.TestCase):
         bad=copy.deepcopy(p);bad['source_key']='station:lanneng:synthetic'
         with self.assertRaises(Exception):ml.add_object(self.s,'business_plan',bad,sha,parent)
         self.s.db.rollback()
+
+
+    def test_unconfirmed_power_assumption_rejects_without_plan_and_partial_day_has_no_full_total(self):
+        from unittest.mock import patch
+        before=self.s.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_plan'").fetchone()[0]
+        with self.assertRaisesRegex(ValueError,'确认'):
+            bw.create_plan(self.s,bw.Command(**dict(self.base,energy_assumption_confirmed=False),action='create_plan'))
+        self.assertEqual(before,self.s.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_plan'").fetchone()[0])
+        payload,sha,parent=bw.create_plan(self.s,bw.Command(**self.base,action='create_plan'))
+        oid=ml.add_object(self.s,'business_plan',payload,sha,parent);self.s.db.commit();plan=ml.get_object(self.s,oid)
+        obs=data_flow.latest_observation(self.s,self.pred['pv']['id']);meta,dates,days=data_flow.source_version(self.s,obs['source_hash']);altered=copy.deepcopy(days)
+        altered[self.base['trading_date']][0]['rt_price']=None
+        with patch('cecep_console.data_flow.source_version',return_value=(meta,dates,altered)):
+            calculated=bw.calculate_settlement(self.s,plan,obs,'测试人','缺季度时仅比较共同完整小时')
+        self.assertEqual(calculated['actual']['settled_hours'],23)
+        self.assertEqual(calculated['comparison']['matched_hours'],23)
+        self.assertIsNone(calculated['actual']['full_day_value']);self.assertFalse(calculated['actual']['complete'])

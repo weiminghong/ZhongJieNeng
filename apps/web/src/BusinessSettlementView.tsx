@@ -17,12 +17,12 @@ export default function BusinessSettlementView({ plan, settlements, observations
   const selected = settlements.find((s) => s.id === chosen) || settlements[0];
   const available = observations.filter((o) => o.prediction_id === plan.record_id);
   return <>
-    <Panel title="选择实绩并保存结算" subtitle="申报方案固定不变；每次按所选实际观测形成新的结算版本，不覆盖旧结算。">
+    <Panel title="选择历史观测并保存核算" subtitle="申报方案固定不变；每次按所选实际观测形成新的结算版本，不覆盖旧结算。">
       <div className="research-filters"><label>已核对的实际观测<select aria-label="结算实际观测" value={observed} onChange={(e) => setObserved(e.target.value)}><option value="">请选择实际观测版本</option>{available.map((o) => <option key={o.id} value={o.id}>{businessText(o.name)} · {stamp(o.checked_at)}</option>)}</select></label>
-        <button className="primary-button" disabled={busy || !canSubmit || !available.some((o) => o.id === observed)} onClick={() => settle(observed)}>保存本次实绩结算</button>
+        <button className="primary-button" disabled={busy || !canSubmit || !available.some((o) => o.id === observed)} onClick={() => settle(observed)}>保存本次历史核算</button>
       </div>
       {!available.length && <p className="research-empty">所选预测尚无已核对的实际观测。可以保留方案，待观测齐备后再结算。</p>}
-      <p className="research-help">只对实际出力、日前价和实时价同时齐备的小时结算；缺失小时单列，不用零补齐。规则为历史研究规则。</p>
+      <p className="research-help">只对实际出力、日前价和实时价同时齐备的小时结算；缺失小时单列，不用零补齐。规则为历史研究规则。功率转电量沿用方案明确确认的平均功率研究假设；缺少官方计量及账单，不称正式结算。</p>
     </Panel>
     {selected ? <>
       <BusinessRuleEvidence rule={selected.rule_snapshot} evidence={selected.knowledge_evidence} />
@@ -36,7 +36,7 @@ export default function BusinessSettlementView({ plan, settlements, observations
           <div><span>预计与实际可比小时</span><strong>{selected.comparison.matched_hours}<small> / 24</small></strong></div>
         </div>
         <dl className="unified-source-facts">
-          <div><dt>已结算全部小时净额</dt><dd>{fmt(selected.actual.value, 2)} 元</dd></div>
+          <div><dt>已覆盖小时的核算小计</dt><dd>{fmt(selected.actual.value, 2)} 元</dd></div>
           <div><dt>同范围全实时参考</dt><dd>{fmt(selected.actual.reference, 2)} 元</dd></div>
           <div><dt>与全实时参考差额</dt><dd>{fmt(selected.actual.delta, 2)} 元</dd></div>
           <div><dt>实际结算完整性</dt><dd>{selected.actual.settled_hours} 小时已结算 · {selected.actual.excluded_hours} 小时未结算</dd></div>
@@ -54,6 +54,6 @@ export default function BusinessSettlementView({ plan, settlements, observations
       <Panel title="逐小时结算与待补数据">
         <div className="table-wrap"><table><thead><tr><th>小时</th><th>申报 / MWh</th><th>实际 / MWh</th><th>日前价</th><th>实时价</th><th>预计净额 / 元</th><th>实际费用 / 元</th><th>考核参考扣减 / 元</th><th>实际净额 / 元</th><th>实际减预计 / 元</th><th>结算状态</th></tr></thead><tbody>{selected.hours.map((h) => <tr key={h.hour}><td>{h.time}</td><td>{fmt(h.bid_mwh, 3)}</td><td>{fmt(h.actual_mwh, 3)}</td><td>{fmt(h.da_price, 2)}</td><td>{fmt(h.rt_price, 2)}</td><td>{fmt(h.expected_value, 2)}</td><td>{fmt(h.fee, 2)}</td><td>{fmt(h.penalty === undefined ? h.complete ? 0 : null : h.penalty, 2)}</td><td>{fmt(h.value, 2)}</td><td>{fmt(h.variance, 2)}</td><td>{h.complete ? "已结算" : businessText(h.missing_reason || "数据待补齐")}</td></tr>)}</tbody></table></div>
       </Panel>
-    </> : <Panel title="尚未形成实绩结算"><p className="research-empty">先选择已核对的实际观测，填写操作人与依据，再保存结算。已有申报方案会继续保留。</p></Panel>}
+    </> : <Panel title="尚未形成历史核算"><p className="research-empty">先选择已核对的实际观测，填写操作人与依据，再保存结算。已有申报方案会继续保留。</p></Panel>}
   </>;
 }

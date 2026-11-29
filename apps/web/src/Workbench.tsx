@@ -44,6 +44,8 @@ import IntervalDetails from "./WorkbenchIntervalDetails";
 import AgentEvidence, { type Citation, type AnalysisTool } from "./WorkbenchAgentEvidence";
 import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
+import FullDataWorkspace,{FullModelContract,FullForecastReference} from "./FullDataWorkspace";
+import "./styles/full-data.css";
 import BusinessOverview from "./BusinessOverview";
 import DataReadiness from "./WorkbenchDataReadiness";
 import KnowledgeWorkspace from "./KnowledgeWorkspace";
@@ -175,34 +177,34 @@ type Context = {
     analysis_mode: string;
   };
 };
-const businessNav = [{ id: "operating", name: "浙江业务链", icon: ClipboardCheck }];
-const researchNav = [
-  { id: "overview", name: "研究总览", icon: LayoutDashboard },
-  { id: "raw", name: "研究数据", icon: Database },
-  { id: "forecast", name: "研究预测", icon: Activity },
-  { id: "plan", name: "研究方案", icon: ChartNoAxesCombined },
-  { id: "settlement", name: "研究结算", icon: ClipboardCheck },
-  { id: "review", name: "研究复盘", icon: GitCompare },
+const businessNav = [
+  {id:"raw",name:"数据概览与准备",icon:Database},
+  {id:"forecast",name:"预测分析",icon:Activity},
+  {id:"supply",name:"供需与价格",icon:Layers3},
+  {id:"plan",name:"方案比较",icon:ChartNoAxesCombined},
+  {id:"settlement",name:"历史核算",icon:ClipboardCheck},
+  {id:"review",name:"复盘与证据",icon:GitCompare},
 ];
+const researchNav = businessNav;
 const maintenanceNav = [
-  ...researchNav,
-  { id: "rules", name: "研究规则历史", icon: ClipboardCheck },
-  { id: "agent-tasks", name: "研究任务历史", icon: Sparkles },
-  { id: "learning", name: "训练与模型", icon: BrainCircuit },
-  { id: "compare", name: "评估对比", icon: GitCompare },
-  { id: "analytics", name: "历史分析", icon: Layers3 },
-  { id: "rsi", name: "模型复核与审批", icon: ClipboardCheck },
-  { id: "monitor", name: "运行监测", icon: Radio },
-  { id: "flow", name: "数据链路", icon: Layers3 },
-  { id: "trading", name: "研究测算", icon: ChartNoAxesCombined },
-  { id: "settings", name: "服务设置", icon: Settings2 },
+  {id:"overview",name:"历史总览",icon:LayoutDashboard},
+  {id:"operating",name:"现场资料接入",icon:ClipboardCheck},
+  {id:"rules",name:"研究规则历史",icon:ClipboardCheck},
+  {id:"learning",name:"训练与模型",icon:BrainCircuit},
+  {id:"compare",name:"评估对比",icon:GitCompare},
+  {id:"analytics",name:"历史分解",icon:Layers3},
+  {id:"rsi",name:"模型复核与审批",icon:ClipboardCheck},
+  {id:"monitor",name:"运行监测",icon:Radio},
+  {id:"flow",name:"数据链路",icon:Layers3},
+  {id:"trading",name:"研究测算",icon:ChartNoAxesCombined},
+  {id:"settings",name:"服务设置",icon:Settings2},
 ];
 const intelligenceNav = [
-  { id: "knowledge", name: "知识与政策", icon: Database },
-  { id: "knowledge-graph", name: "业务知识图谱", icon: Layers3 },
-
-  { id: "operating-tasks", name: "任务助手", icon: Sparkles },
-  { id: "agent", name: "证据分析", icon: BrainCircuit },
+  {id:"agent-tasks",name:"任务助手",icon:Sparkles},
+  {id:"knowledge",name:"已有政策与资料",icon:Database},
+  {id:"knowledge-graph",name:"业务知识图谱",icon:Layers3},
+  {id:"agent",name:"证据分析",icon:BrainCircuit},
+  {id:"operating-tasks",name:"现场资料盘点",icon:Sparkles},
 ];
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
 export default function Workbench() {
@@ -557,7 +559,7 @@ export default function Workbench() {
       <aside className="energy-sidebar" aria-label="业务导航">
         <a
           className="energy-brand"
-          href="?tab=overview"
+          href="?tab=raw"
           onClick={(e) => {
             e.preventDefault();
             change({ type: "tab", tab: "overview" });
@@ -742,7 +744,7 @@ export default function Workbench() {
           ) : s.tab === "settings" ? (
             <ModelSettings />
           ) : ["knowledge", "knowledge-graph"].includes(s.tab) ? (
-            <KnowledgeWorkspace key="zhejiang-knowledge" source="market:zhejiang" initialRegion="浙江" date={new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Shanghai"})} graph={s.tab === "knowledge-graph"} theme={theme} businessObject={businessObject?.scope === `${s.source}:${s.date}` ? businessObject : null} draftRule={(clause) => { setRuleClause(clause); change({ type: "tab", tab: "rules" }); }} />
+            <KnowledgeWorkspace key={s.source} source={s.source} initialRegion={s.source.startsWith("market:")?"山东":"浙江"} date={s.date || c?.date || ""} graph={s.tab === "knowledge-graph"} theme={theme} businessObject={businessObject?.scope === `${s.source}:${s.date}` ? businessObject : null} draftRule={(clause) => { setRuleClause(clause); change({ type: "tab", tab: "rules" }); }} />
           ) : s.tab === "rules" ? (
             <RulesWorkspace key={`${s.source}:${s.date}`} source={s.source} date={s.date || c?.date || ""} clause={ruleClause} chooseKnowledge={() => change({ type: "tab", tab: "knowledge" })} />
           ) : s.tab === "agent-tasks" ? (
@@ -911,7 +913,7 @@ export default function Workbench() {
                           </div>
                         </>
                       )}
-                      {s.tab === "raw" && (
+                      {s.tab === "raw" && c.source.domain !== "market" && (
                         <>
                         <DataReadiness selection={s} revision={`${revision}:${c.context_version}`} />
                         <DataOverview
@@ -945,6 +947,8 @@ export default function Workbench() {
                         </Panel>
                         </>
                       )}
+                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} navigate={tab=>change({type:"tab",tab})} selectSlot={slot=>change({type:"slot",slot})} ask={()=>{setBusinessObject(null);setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
+                      {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
                       {["plan", "settlement", "review"].includes(s.tab) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
                         selection={s}
@@ -966,6 +970,8 @@ export default function Workbench() {
                       />}
                       {s.tab === "forecast" && (
                         <>
+                          {c.source.domain==="market"&&s.model&&<FullModelContract model={s.model} date={c.date} sourceHash={c.metadata?.source_hash} slot={s.slot??0}/>}
+                          {c.source.domain==="market"&&c.source.task.startsWith("pv_")&&<FullForecastReference date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} points={c.points} theme={theme}/>}
                           <Panel title="运行与查看预测">
                             {c.source.domain === "market" && <p className="research-help">当前为历史数据按需推理，数据覆盖至 {c.metadata?.date_end || c.date}，尚未接入持续到达的场站实时输入。所选版本：{selectedModel?.trained ? "已训练模型，运行时加载真实权重计算" : "参考基线，按历史规则计算，不代表已训练模型效果"}。刷新页面只检查已有结果；点击“运行所选模型”才生成并保存一次新预测。</p>}
                             <div className="research-filters">
