@@ -56,6 +56,17 @@ class FullDataTests(unittest.TestCase):
             with patch.dict('os.environ',CECEP_KNOWLEDGE_ACCESS_JSON=policy):
                 denied=client.get('/api/v1/workspace/data21',params=query,headers={'x-knowledge-token':'test'});self.assertEqual(denied.status_code,403)
 
+    def test_assistant_persists_the_selected_group_window_and_calendar_scope(self):
+        with TestClient(create_app()) as client:
+            body=dict(action='analyze',source_key='market:shandong',date='2024-01-02',task_id='pv_day_ahead_reference',actor='测试人',reason='核对所选联络线及日历范围',analysis_scope=dict(group='import',lookback=90,calendar_filter='ordinary_work'))
+            response=client.post('/api/v1/workspace/commands',json=body);self.assertEqual(response.status_code,200,response.text)
+            tool=next(t for t in response.json()['tools'] if t['name']=='核对21列供需与日历证据')
+            self.assertEqual(tool['output']['analysis_scope'],body['analysis_scope'])
+            self.assertEqual([g['name'] for g in tool['output']['groups']],['联络线受电'])
+            self.assertEqual([g['key'] for g in tool['output']['calendar']],['ordinary_work'])
+            self.assertIn('90天',tool['summary'])
+            self.assertEqual(client.post('/api/v1/workspace/commands',json=dict(body,analysis_scope=dict(group='other-private-value'))).status_code,422)
+
     def test_invalid_source_calendar_remains_unknown_instead_of_false(self):
         self.f.rows[0]['是否节假日']='无法辨认';self.f.write_csv();public_data._load.cache_clear()
         meta,_,days=public_data.dataset();self.assertIsNone(days['2024-01-01'][0]['holiday_flag'])
@@ -84,4 +95,8 @@ class FrozenContractTests(unittest.TestCase):
             self.assertEqual(r['feature_count'],13);self.assertEqual(r['point_count'],96);self.assertTrue(r['can_predict'])
             self.assertEqual(before,[tuple(r) for r in f.store.db.execute('SELECT * FROM ml_job')])
             self.assertEqual(model['payload']['weights'],ml.get_object(f.store,ids[0])['payload']['weights'])
+            ds=ml.register_dataset(f.store,f.sha,'da_price_reference');job=ml.submit(f.store,ds['id'],1,'hour-contract-fixture');mids=ml.execute(f.store,job['id']);ml.event(f.store,job['id'],'succeeded',observed_exit_code=0);f.store.db.commit()
+            hourly=api.model_contract(SimpleNamespace(headers={}),mids[0],__import__('datetime').date(2024,2,26),f.sha,4,f.store)
+            self.assertEqual(hourly['preview_slot'],7)
+
         finally:f.tearDown()

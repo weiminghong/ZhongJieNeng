@@ -82,7 +82,7 @@ def model_contract(request:Request,model_id:str,trading_date:date,source_hash:st
         x=input_data(days,day,task,p['policy'])['x']
     else:x=np.array([ml.features_for(days,day,s) if task==ml.TASK else tasks.features(days,day,s,task) for s in tasks.slots(task)],dtype=float)
     from .operating_imports import FEATURE_LABELS
-    grid=tasks.slots(task);index=min(range(len(grid)),key=lambda i:abs(grid[i]-slot));features=p['policy']['features']
+    grid=tasks.slots(task);target_slot=slot//4*4+3 if tasks.spec(task)['hourly'] else slot;index=grid.index(target_slot);features=p['policy']['features']
     if x.shape!=(len(grid),len(features)):raise ValueError('既有模型特征维度与冻结合同不一致')
     budget=p['policy'].get('information_budget','d2_history')
     return dict(name=model['display_name'],task_name=tasks.spec(task)['name'],unit=tasks.spec(task)['display_unit'],point_count=len(grid),feature_count=len(features),information_budget='两日前历史及原合同规定的滚动观测' if budget=='d2_history' else '原合同包含前一日早间历史信息',cutoff=p['policy']['cutoff'],can_predict=not reasons,validation_only=validation_only,reasons=reasons,preview_slot=grid[index],missing_values=int((~np.isfinite(x)).sum()),features=[dict(position=i+1,name=FEATURE_LABELS.get(key,'该模型保存的历史输入项'),value=float(x[index,i]) if math.isfinite(x[index,i]) else None) for i,key in enumerate(features)],notice='只读取原模型合同，不运行预测、不训练、不改变权重。新增9个数值列和2个源日历标记用于分析，不直接加入本权重；缺失处理沿用原模型。')

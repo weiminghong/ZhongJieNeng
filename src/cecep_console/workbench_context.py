@@ -1561,6 +1561,9 @@ def prediction_details(
     )
 
 
+from .public_columns import AnalysisScope
+
+
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal[
@@ -1591,6 +1594,7 @@ class Command(BaseModel):
     job_id: str | None = None
     optimization_result_id: str | None = None
     business_object_id: str | None = None
+    analysis_scope: AnalysisScope | None = None
     actor: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=4000)
     slot: int | None = Field(default=None, ge=0, le=95)
@@ -2013,7 +2017,7 @@ def analyze_context(store, b, principal=None):
                           created_at=business["created_at"], text=business["snapshot_notice"])]
         point = None
     else:
-        tools, citations = knowledge.evidence_tools(store, c, b.reason, b.mode, b.until, b.slot)
+        tools, citations = knowledge.evidence_tools(store, c, b.reason, b.mode, b.until, b.slot, b.analysis_scope)
         point = knowledge.selected_point(c, b.slot)
     region = "山东" if c["source"]["domain"] == "market" else "浙江"
     policy_cutoff = knowledge.knowledge_cutoff(c, b.mode, b.until)

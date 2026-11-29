@@ -44,7 +44,7 @@ import IntervalDetails from "./WorkbenchIntervalDetails";
 import AgentEvidence, { type Citation, type AnalysisTool } from "./WorkbenchAgentEvidence";
 import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
-import FullDataWorkspace,{FullModelContract,FullForecastReference} from "./FullDataWorkspace";
+import FullDataWorkspace,{FullModelContract,FullForecastReference,type DataEvidenceScope} from "./FullDataWorkspace";
 import "./styles/full-data.css";
 import BusinessOverview from "./BusinessOverview";
 import DataReadiness from "./WorkbenchDataReadiness";
@@ -266,6 +266,9 @@ export default function Workbench() {
   const [answer, setAnswer] = useState("");
   const [answerVersion, setAnswerVersion] = useState("");
   const [businessObject, setBusinessObject] = useState<{ scope: string; id: string; name: string } | null>(null);
+  const [dataEvidenceScope,setDataEvidenceScope]=useState<{scope:string;parameters:DataEvidenceScope;label:string}|null>(null);
+  const dataEvidenceRef=useRef(dataEvidenceScope);dataEvidenceRef.current=dataEvidenceScope;
+  const dataEvidenceKey=`${s.source}:${s.date}:${s.mode}:${s.until}:${s.basis}:${c?.metadata?.source_hash||""}`;
   const [analysisEvidence, setAnalysisEvidence] = useState<{ citations: Citation[]; tools: AnalysisTool[]; notice: string }>({ citations: [], tools: [], notice: "" });
   const selectedCase =
     c?.cases.find((x) => x.slot === s.slot) ||
@@ -386,6 +389,7 @@ export default function Workbench() {
     }
     const captured = scopeKey;
     const capturedSlot = s.slot;
+    const capturedEvidence=JSON.stringify(dataEvidenceScope);
     setBusy(action);
     setError("");
     setMessage("");
@@ -407,11 +411,12 @@ export default function Workbench() {
           basis: s.basis,
           context_version: c?.context_version || "",
           ...(action === "analyze" && businessObject?.scope === `${s.source}:${s.date}` ? { business_object_id: businessObject.id } : {}),
+          ...(action==="analyze"&&!businessObject&&dataEvidenceScope?.scope===dataEvidenceKey?{analysis_scope:dataEvidenceScope.parameters}:{}),
           ...extra,
         },
       );
       if (current.current !== captured) return;
-      if (action === "analyze" && currentSlot.current !== capturedSlot) return;
+      if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence)) return;
       if (action === "predict") {
         const id = String(r.id || "");
         if (id) {
@@ -947,7 +952,7 @@ export default function Workbench() {
                         </Panel>
                         </>
                       )}
-                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} navigate={tab=>change({type:"tab",tab})} selectSlot={slot=>change({type:"slot",slot})} ask={()=>{setBusinessObject(null);setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
+                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} navigate={tab=>change({type:"tab",tab})} selectSlot={slot=>change({type:"slot",slot})} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
                       {["plan", "settlement", "review"].includes(s.tab) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
@@ -964,6 +969,7 @@ export default function Workbench() {
                           if (s.task !== plan.task) change({ type: "task", task: plan.task });
                           change({ type: "record", record: plan.record_id, model: plan.model_id, date: plan.date });
                           setBusinessObject({ scope: `${s.source}:${plan.date}`, id, name });
+                          setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});
                           setQuestion(`请分析${name}，按该业务对象保存的预测、参数、实际观测与处理证据说明结果和下一步核对事项。`);
                           change({ type: "tab", tab: "agent" });
                         }}
@@ -1868,6 +1874,7 @@ export default function Workbench() {
                           <p>
                             {c.source.name} · {c.date} · {c.source.task_name}
                           </p>
+                          {!businessObject&&dataEvidenceScope?.scope===dataEvidenceKey&&<p className="business-object-notice">本次供需分析范围：{dataEvidenceScope.label}。将随请求和证据一起保存。</p>}
                           {businessObject?.scope === `${s.source}:${s.date}` && <p className="business-object-notice">本次围绕：{businessText(businessObject.name)}。分析沿用该对象保存的参数和快照。<button onClick={() => setBusinessObject(null)}>改为当前预测分析</button></p>}
                           <p className="research-help">{s.slot !== null ? `重点时段：${c.points.find((p) => p.slot === s.slot) ? time(c.points.find((p) => p.slot === s.slot)!.start) : "当前范围无此时段"}。分析同时保留当日背景。` : "当前分析当日范围；可在首页选择一个时段后继续。"}</p>
                           <label className="unified-question">

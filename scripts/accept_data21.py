@@ -74,8 +74,10 @@ def main():
     issue=api('/api/v1/business/review-commands',dict(review,action='verify',issue_id=issue['id'],verification=dict(kind='settlement_comparison',comparison_object_id=second['id'])))
     assert issue['state']=='verified'
     context=api('/api/v1/workspace/context?'+urlencode(dict(source_key=SOURCE,trading_date=DAY,task_id='pv_day_ahead_reference',model_id=PV,record_id=pv['id'])))
-    answer=api('/api/v1/workspace/commands',dict(action='analyze',source_key=SOURCE,date=DAY,task_id='pv_day_ahead_reference',model_id=PV,record_id=pv['id'],context_version=context['context_version'],actor=ACTOR,reason='结合21列供需、日历和完整小时价格核对证据，不作因果判断。',key=key()))
-    assert any(t['name']=='核对21列供需与日历证据' for t in answer['tools'])
+    answer=api('/api/v1/workspace/commands',dict(action='analyze',source_key=SOURCE,date=DAY,task_id='pv_day_ahead_reference',model_id=PV,record_id=pv['id'],context_version=context['context_version'],analysis_scope=dict(group='import',lookback=90,calendar_filter='ordinary_work'),actor=ACTOR,reason='结合21列供需、日历和完整小时价格核对证据，不作因果判断。',key=key()))
+    selected_tool=next(t for t in answer['tools'] if t['name']=='核对21列供需与日历证据')
+    assert selected_tool['output']['analysis_scope']==dict(group='import',lookback=90,calendar_filter='ordinary_work')
+    assert [g['key'] for g in selected_tool['output']['groups']]==['import']
     checks+=['same_frozen_weight_96_points_exact','real_da_and_rt_existing_models','consented_research_plan_and_24h_common_calculation','derived_plan_and_verified_review','assistant_receives_full_column_evidence']
     assert training_snapshot()==before
     with Store(readonly=True) as s:

@@ -2,6 +2,15 @@
 from collections import Counter
 from datetime import date,timedelta
 import math
+from typing import Literal
+from pydantic import BaseModel,ConfigDict,Field
+
+
+class AnalysisScope(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    group:Literal['all','load','import','wind','pv','nuclear','self','local','pump']='all'
+    lookback:int=Field(default=28,ge=1,le=90)
+    calendar_filter:Literal['all','holiday_rest','holiday_work','ordinary_rest','ordinary_work','unknown']='all'
 
 EXTRA_FIELDS={
  'import_forecast':('联络线受电负荷(预测)','源值（单位待核）'),

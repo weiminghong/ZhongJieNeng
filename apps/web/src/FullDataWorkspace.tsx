@@ -5,6 +5,7 @@ import Chart,{color,baseOption} from './Chart';
 import type {EChartsOption} from 'echarts';
 import type {Theme} from './types';
 
+export type DataEvidenceScope={group:string;lookback:number;calendar_filter:string};
 type Field={key:string;name:string;unit:string;role:string;use:string;cadence:string;present:boolean;valid?:number;missing?:number;negative?:number;zero?:number;invalid?:number};
 type Row={slot:number;start:string;end:string;visible:boolean;values:Record<string,number|string|boolean|null>;quality:Record<string,string>};
 type Hour={hour:number;time:string;visible:boolean;da_price:number|null;rt_price:number|null;spread:number|null;da_method:string;rt_quarters:number|null};
@@ -17,7 +18,7 @@ const time=(s:string)=>new Date(s).toLocaleTimeString('zh-CN',{timeZone:'Asia/Sh
 const slices:Record<string,string[]>={calendar:['date','time','holiday_flag','weekend_rest_flag'],load:['date','time','load_forecast_mw','load_actual_mw','import_forecast','import_actual'],renewable:['date','time','pv_forecast_mw','pv_actual_mw','wind_forecast_mw','wind_actual_mw'],other:['date','time','nuclear_forecast','nuclear_actual','self_forecast','self_actual','local_forecast','local_actual'],pump:['date','time','pump_actual'],price:['date','time','da_price','rt_price']};
 const sliceNames:Record<string,string>={calendar:'时间与日历',load:'负荷与联络线',renewable:'光伏与风电',other:'核电、自备及地方电厂',pump:'抽蓄源值',price:'日前与实时价格'};
 
-export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stage,navigate,selectSlot,ask}:{date:string;sourceHash?:string;mode:string;until:string;theme:Theme;stage:'data'|'analysis';navigate:(tab:string)=>void;selectSlot:(slot:number)=>void;ask:()=>void}){
+export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stage,navigate,selectSlot,ask}:{date:string;sourceHash?:string;mode:string;until:string;theme:Theme;stage:'data'|'analysis';navigate:(tab:string)=>void;selectSlot:(slot:number)=>void;ask:(scope:DataEvidenceScope,label:string)=>void}){
  const [group,setGroup]=useState('pv'),[slice,setSlice]=useState('renewable'),[page,setPage]=useState(0),[qualityPage,setQualityPage]=useState(0),[selected,setSelected]=useState<number|null>(null),[lookback,setLookback]=useState('28'),[calendarFilter,setCalendarFilter]=useState('all'),[linked,setLinked]=useState(false);
  const cursor=mode==='replay'?Math.min(96,Math.floor((Number(until.slice(0,2))*60+Number(until.slice(3,5)))/15)):96;
  const params=new URLSearchParams({trading_date:date,cursor:String(cursor),lookback,...(sourceHash?{source_hash:sourceHash}:{})});
@@ -36,7 +37,7 @@ export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stag
  <div className="research-metrics"><div><span>已有原始列</span><strong>{v.schema.filter(f=>f.present).length}<small> / 21</small></strong></div><div><span>当前已揭示时段</span><strong>{a!.visible_rows}<small> / 96</small></strong></div><div><span>完整小时价差</span><strong>{a!.complete_price_hours}<small> / 24</small></strong></div><div><span>完整小时平均价差 / 元每MWh</span><strong>{fmt(a!.mean_spread,2)}</strong></div></div>
  <p className="research-help">数据覆盖 {v.metadata.date_start} 至 {v.metadata.date_end} · {v.metadata.day_count}天 · {v.metadata.row_count.toLocaleString('zh-CN')}条。当前源日历：{a!.calendar_name}。</p>
  <p className="research-help">{a!.notice}</p><p className="research-help">{a!.physical_balance.reason}</p>
- <div className="research-filters"><button onClick={()=>navigate(stage==='data'?'forecast':'plan')}>{stage==='data'?'下一步：选择现有模型':'继续方案比较'}</button><button onClick={ask}>请智能体核对当前证据</button><a className="button" href={'/api/v1/workspace/data21-export?'+params}>导出当前可见原始记录</a></div>
+ <div className="research-filters"><button onClick={()=>navigate(stage==='data'?'forecast':'plan')}>{stage==='data'?'下一步：选择现有模型':'继续方案比较'}</button><button onClick={()=>ask({group,lookback:Number(lookback),calendar_filter:calendarFilter},(g?.name||"当前指标")+" · 前"+lookback+"天 · "+(calendarFilter==="all"?"全部源日历组合":calendarData[0]?.name||"源日历待核"))}>请智能体核对当前证据</button><a className="button" href={'/api/v1/workspace/data21-export?'+params}>导出当前可见原始记录</a></div>
  </Panel>
  {stage==='analysis'&&<>
  <Panel title="源预测与实际对照" subtitle="每组独立检查共同有效样本；抽蓄只有实际列，不补预测。单位待核的源值不参与物理合计。">
