@@ -970,8 +970,6 @@ export default function Workbench() {
                       />}
                       {s.tab === "forecast" && (
                         <>
-                          {c.source.domain==="market"&&s.model&&<FullModelContract model={s.model} date={c.date} sourceHash={c.metadata?.source_hash} slot={s.slot??0}/>}
-                          {c.source.domain==="market"&&c.source.task.startsWith("pv_")&&<FullForecastReference date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} points={c.points} theme={theme}/>}
                           <Panel title="运行与查看预测">
                             {c.source.domain === "market" && <p className="research-help">当前为历史数据按需推理，数据覆盖至 {c.metadata?.date_end || c.date}，尚未接入持续到达的场站实时输入。所选版本：{selectedModel?.trained ? "已训练模型，运行时加载真实权重计算" : "参考基线，按历史规则计算，不代表已训练模型效果"}。刷新页面只检查已有结果；点击“运行所选模型”才生成并保存一次新预测。</p>}
                             <div className="research-filters">
@@ -1049,14 +1047,14 @@ export default function Workbench() {
                                 运行所选模型
                               </button>
                               {s.source === "market:shandong" && s.task === "pv_day_ahead_reference" && (
-                                <button disabled={!s.record} onClick={() => { sessionStorage.removeItem(`cecep-business-plan:${s.source}:${s.date}`); change({ type: "tab", tab: "plan" }); }}>用当前预测形成申报方案</button>
+                                <button disabled={!s.record} onClick={() => { sessionStorage.removeItem(`cecep-business-plan:${s.source}:${s.date}`); change({ type: "tab", tab: "plan" }); }}>用当前预测形成研究方案</button>
                               )}
                             </div>
                             {!selectedModel?.can_predict && (
                               <p className="research-help">
                                 {businessText(
                                   selectedModel?.scope_label ||
-                                    "当前任务尚无可运行模型，请先完成训练并选择版本。",
+                                    "当前任务尚无可运行模型，请选择已有可执行版本并核对日期资格。",
                                 )}
                               </p>
                             )}
@@ -1065,7 +1063,7 @@ export default function Workbench() {
                             title="预测与实际值"
                             subtitle={`${c.date} · ${businessText(selectedModel?.name || "未选模型")} · ${c.metrics.n} 个配对时段`}
                           >
-                            {chart()}
+                            {c.source.domain==="market"&&c.source.task.startsWith("pv_")?<FullForecastReference embedded date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} points={c.points} theme={theme}/>:chart()}
                             <div className="research-filters">
                               <label>
                                 选中时段
@@ -1137,6 +1135,7 @@ export default function Workbench() {
                               revision={revision}
                             />
                           )}
+                          {c.source.domain==="market"&&s.model&&<FullModelContract model={s.model} date={c.date} sourceHash={c.metadata?.source_hash} slot={s.slot??0}/>}
                         </>
                       )}
                       {s.tab === "learning" && (

@@ -6,3 +6,6 @@
 .full-data-workspace .research-help { line-height: 1.8; }
 .full-data-workspace .button { display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid var(--ce-color-outline); border-radius: 6px; color: var(--ce-color-primary); background: var(--ce-color-surface); }
 @media(max-width:900px){ .full-data-workspace .research-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+body .energy-shell .full-data-workspace > .panel { padding: 20px; margin-bottom: 20px; }
+body .energy-shell .full-data-workspace .research-metrics { margin-block: 12px; }
