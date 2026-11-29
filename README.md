@@ -10,6 +10,10 @@
 
 页面按“数据范围 → 日期/模型 → 保存预测 → 核对实际值 → 人工复核 → 同口径评估/审批”接续。切换来源清除模型、记录、日期及复核草稿；切换日期、模型或时点清除预测和时段。没有所选模型的保存预测时，曲线为空，不借用另一模型输出。复核提交核验观测版本；原值变化须重新确认，旧意见在复核历史中保留。完整合同见 `design/预测任务与底层数据映射.md`。
 
+## 浙江业务与数据设计基线（2026-11-29）
+
+当前设计基线为 [agent-business-design-v3](design/全栈系统架构与底层到上层设计方案.md)。按浙江集中式光伏场站，覆盖经营底账、日前申报/出清、日内运行、合同权益/多账期结算与复盘；30类输入逐项说明来源、处理、规则/功能、页面和现状缺口，另列逻辑对象、状态、权限、就绪门槛、12个目标页面及16个验收场景。下方描述已实现的山东历史研究与合成演示能力，不表示浙江生产链已经完成。后续规则版本和现场身份/合同/计量等未核资料在v3明确列为缺口。用户随后已授权实施，本批次新增能力与验收见文末；资料未齐备不冒充已生产接入。
+
 ## 结构与合同
 
 - `src/cecep_console/storage_sql/001_initial.sql`：原 34 张表，不修改；`002_upper_layers.sql`：11 张上层业务表、3 张 serving 宽表与 FTS5。迁移顺序执行并校验历史 checksum。
@@ -182,4 +186,13 @@ python scripts/sync_gb10.py
 
 新增接口前缀：`/api/v1/knowledge/*`、`/api/v1/rules/*`、`/api/v1/agent/task-commands`与`tasks`、`/api/v1/integrations/*`。知识身份策略可从服务器 `CECEP_KNOWLEDGE_ACCESS_JSON` 配置；未配置时仅为内网声明身份，不能称为企业统一认证。受限/生产知识必须有服务器核验身份。部署保持现有内网边界，未完成企业生产数据、交易平台回执或正式结算接入。
 
-`GB10` 发布后运行 `PYTHONPATH=src .venv/bin/python scripts/accept_agent_business.py`，会收录国家发改委2024年第20号令原PDF作为制度参考，并单独登记内部技术研究计算口径；前者不被冒认为后者数值公式的正式法律依据。验收沿真实API运行现有模型、两版方案、结算、人工核验和反馈导出，记录于 `runtime/agent-business-live-acceptance.json`。此脚本只允许在GB10指定目录执行。
+历史山东研究验收脚本（会新增研究对象，不用于本批次保持研究/RSI不变的部署验收）：`PYTHONPATH=src .venv/bin/python scripts/accept_agent_business.py`，会收录国家发改委2024年第20号令原PDF作为制度参考，并单独登记内部技术研究计算口径；前者不被冒认为后者数值公式的正式法律依据。验收沿真实API运行现有模型、两版方案、结算、人工核验和反馈导出，记录于 `runtime/agent-business-live-acceptance.json`。此脚本只允许在GB10指定目录执行。
+
+
+## 浙江经营业务链验收
+
+新增入口 `/?tab=operating`，接口 `/api/v1/operations/*`。先建经营画像，再核对政策规则、模型输入与报价、实际申报/回执、出清/计量、合同权益、账单和复核。缺真实资料时导入标准明细或保存待核草稿；空白模板不含样例交易。
+
+运行完整回归：`.venv/Scripts/python.exe -m unittest discover -s tests -v`；生成Token后在 `apps/web` 执行 `npm run build`。部署使用 `scripts/sync_gb10.py --read-only-acceptance`，不执行旧演示写入或研究/RSI验收操作。迁移013仅追加经营域，不修改001—012。
+
+GB10指定目录运行 `PYTHONPATH=src .venv/bin/python scripts/accept_operating.py isolated`，在线备份到远程隔离验收库，复用真实已有权重与已有公开特征验证完整接口链、独立手算账单及权益余额；合成经营样件不写运行库。随后执行 `... scripts/accept_operating.py live`，只入官方原件/明确摘页、未启用规则候选和待核档案，并验证运行执行器的真实缺口盘点。证据分别保存在远程 `runtime/acceptance/operating-isolated.json`、`operating-live.json`。不得用隔离算例的金额充当真实收益。

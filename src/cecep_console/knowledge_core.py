@@ -672,6 +672,8 @@ def graph(store, access, version_id=None, object_id=None, *, region=None, market
     if object_id:
         _structured_graph(store,access,object_id,cutoff,nodes,edges)
     _rule_graph(store,access,visible,object_id,cutoff,nodes,edges)
+    from .operating_graph import append_graph
+    append_graph(store,access,visible,object_id,cutoff,nodes,edges,scope)
     return dict(nodes=list(nodes.values()),edges=edges,notice="文档关系由原件定位、人工确认或原生外键支持；推断未自动成为正式适用关系。图索引不替代原始业务事实。")
 
 

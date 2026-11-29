@@ -1,0 +1,17 @@
+.operating-workspace { min-width: 0; }
+.operating-workspace > .panel, .operating-workspace .operating-record-focus > .panel { padding: 0 20px 20px; margin-bottom: 20px; }
+.operating-steps { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 20px; }
+.operating-steps button[aria-current="step"] { color: var(--ce-color-on-primary); background: var(--ce-color-primary); border-color: var(--ce-color-primary); }
+.operating-reference { min-width: 0; }
+.operating-reference label { display: grid; gap: 8px; }
+.operating-workspace li { overflow-wrap: anywhere; line-height: 1.8; }
+.operating-workspace li button { margin-left: 12px; }
+.operating-record-focus { scroll-margin-top: 20px; outline: none; }
+.operating-readiness { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.operating-readiness article { border: 1px solid var(--ce-color-outline); background: var(--ce-color-surface-container); border-radius: 8px; padding: 16px; }
+.operating-readiness h3 { font-size: 15px; line-height: 1.8; }
+.operating-readiness p { font-size: 13px; line-height: 1.8; }
+.operating-link-list { display: flex; gap: 8px; flex-wrap: wrap; padding-block: 12px; }
+.operating-workspace .table-wrap td { white-space: normal; overflow-wrap: anywhere; }
+.operating-workspace [hidden] { display: none; }
+@media(max-width:900px){ .operating-readiness { grid-template-columns: minmax(0,1fr); } .operating-workspace > .panel { padding-inline: 16px; } }

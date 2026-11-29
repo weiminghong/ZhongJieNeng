@@ -5,11 +5,11 @@ import { Panel } from "./components";
 import { businessText } from "./presentation";
 import type { KnowledgeVersion } from "./knowledgeTypes";
 
-export default function KnowledgeUpload({ scope, parent, canUpload, saved }: { scope: string; parent?: KnowledgeVersion; canUpload: boolean; saved: (version: KnowledgeVersion) => void }) {
+export default function KnowledgeUpload({ scope, parent, canUpload, saved,initialRegion="山东" }: { scope: string; initialRegion?:string; parent?: KnowledgeVersion; canUpload: boolean; saved: (version: KnowledgeVersion) => void }) {
   const [inputMode, setInputMode] = useState("file");
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
-  const [form, setForm] = useState({ title: "", issuer: "", document_number: "", source_url: "", published_at: "", effective_from: "", effective_to: "", region: "山东", market: "现货", authority: "unverified", environment: "research", visibility: "internal", actor: "", reason: "" });
+  const [form, setForm] = useState({ title: "", issuer: "", document_number: "", source_url: "", published_at: "", effective_from: "", effective_to: "", region: initialRegion, market: initialRegion==="浙江"?"全部":"现货", authority: "unverified", environment: "research", visibility: "internal", actor: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [updateParent, setUpdateParent] = useState(false);

@@ -37,6 +37,8 @@ def main():
     parser.add_argument("--host", default="10.21.179.91")
     parser.add_argument("--user", default="priv")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--read-only-acceptance", action="store_true",
+                        help="Verify deployment using GET and database reads only; do not seed demo facts or exercise research/RSI commands")
     parser.add_argument("--release-manifest", type=Path)
     args = parser.parse_args()
     head = subprocess.check_output(
@@ -102,6 +104,8 @@ def main():
         )
 
     def http(path, body=None):
+        if args.read_only_acceptance and body is not None:
+            raise RuntimeError("Read-only acceptance forbids HTTP mutations")
         start = time.perf_counter()
         req = Request(
             f"http://{args.host}:8503" + path,
@@ -136,6 +140,18 @@ def main():
             )
         )
 
+    def protected_snapshot():
+        return json.loads(python("""import json,hashlib
+from cecep_console.storage import Store
+s=Store(readonly=True)
+names=[r[0] for r in s.db.execute("SELECT name FROM sqlite_master WHERE type='table'") if r[0].startswith('ml_') or r[0] in {'model_lifecycle_event','review_feedback','model_version','training_dataset_version','rule_version'}]
+result={}
+for name in sorted(names):
+    query='SELECT * FROM "'+name+'"'+(" WHERE subject_id NOT IN ('worker','agent-task-worker','monitor')" if name=='ml_event' else '')+' ORDER BY rowid'
+    rows=[list(r) for r in s.db.execute(query)]
+    result[name]={'rows':len(rows),'sha256':hashlib.sha256(json.dumps(rows,ensure_ascii=False,default=str,separators=(',',':')).encode()).hexdigest()}
+s.close();print(json.dumps(result))"""))
+
     try:
         receipt["remote_before"] = run(
             f"cd {REMOTE} && pwd -P && git rev-parse HEAD && git status --short && df -h . && df -i ."
@@ -145,6 +161,9 @@ def main():
         )
         settings_before = api("/api/v1/settings/llm")
         private_before = python("import hashlib;from cecep_console.model_settings import settings_path;p=settings_path();print(hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else 'absent')")
+        if args.read_only_acceptance:
+            receipt['protected_before'] = protected_snapshot()
+            receipt['protected_exclusions'] = 'Existing controller heartbeat and source-monitor status only; model/job/audit/RSI records remain protected'
         for port in (8501, 8502):
             with urlopen(f"http://{args.host}:{port}", timeout=15) as response:
                 receipt[f"port_{port}_http_before"] = response.status
@@ -215,17 +234,16 @@ print(json.dumps({'uploaded_files':len(files),'bytes':sum(f['bytes'] for f in fi
                 .replace("HEAD", repr(head[:12]))
             )
             receipt["upload"] = json.loads(python(check_code))
-            receipt["migration"] = json.loads(
-                python(
+            if args.read_only_acceptance:
+                receipt['migration'] = json.loads(python("from cecep_console.storage import Store;import json;s=Store();s.initialize();print(json.dumps(s.inspect()));s.close()"))
+            else:
+                receipt["migration"] = json.loads(python(
                     "from cecep_console.storage import Store;from cecep_console.storage_demo import seed_demo;import json;s=Store();s.initialize();r=seed_demo(s);print(json.dumps(r));s.close()"
-                )
-            )
-            receipt["seed_idempotence"] = json.loads(
-                python(
+                ))
+                receipt["seed_idempotence"] = json.loads(python(
                     "from cecep_console.storage import Store;from cecep_console.storage_demo import seed_demo;import json;s=Store();s.initialize();print(json.dumps({'inserted':seed_demo(s)['inserted']}));s.close()"
-                )
-            )
-            assert receipt["seed_idempotence"]["inserted"] == 0
+                ))
+                assert receipt["seed_idempotence"]["inserted"] == 0
             run("systemctl --user restart cecep-storage.service")
             # Bounded readiness retries, with no long blind sleeps.
             for attempt in range(20):
@@ -261,6 +279,28 @@ print(json.dumps({'uploaded_files':len(files),'bytes':sum(f['bytes'] for f in fi
             "ready": model_settings["ready"],
             "api_key_configured": model_settings["api_key_configured"],
         }
+        if args.read_only_acceptance:
+            for path in ['/api/health','/api/storage/health','/api/v1/operations/catalog','/api/v1/operations/models',
+                         '/api/v1/operations/schema?kind=profile','/api/v1/knowledge/catalog']:
+                api(path)
+            receipt['db_after'] = inspect()
+            assert receipt['db_after']['schema_version'] == EXPECTED_SCHEMA
+            assert receipt['db_after']['integrity'] == 'ok' and not receipt['db_after']['foreign_key_errors']
+            receipt['protected_after'] = protected_snapshot()
+            assert receipt['protected_before'] == receipt['protected_after'], 'Existing models, training, feedback or RSI evidence changed'
+            private_after = python("import hashlib;from cecep_console.model_settings import settings_path;p=settings_path();print(hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else 'absent')")
+            assert private_after == private_before and model_settings == settings_before
+            receipt['private_llm_configuration_unchanged'] = True
+            receipt['other_ports_after'] = run("ss -ltn '( sport = :8501 or sport = :8502 )'")
+            assert receipt['other_ports_after'] == receipt['other_ports_before']
+            for port in (8501,8502):
+                with urlopen(f'http://{args.host}:{port}',timeout=15) as response:
+                    assert response.status == receipt[f'port_{port}_http_before']
+            if 'db_before' in receipt:
+                assert all(receipt['db_after']['tables'].get(t,0)>=n for t,n in receipt['db_before']['tables'].items() if not t.startswith('serving_'))
+            receipt['acceptance_mode'] = 'read_only_no_seed_no_research_or_rsi_commands'
+            receipt['status'] = 'passed'
+            return
         bootstrap = api("/api/v1/workbench/bootstrap")
         assert (
             len(bootstrap["stations"]) == 2

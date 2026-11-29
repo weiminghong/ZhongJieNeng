@@ -56,6 +56,8 @@ export function readSelection(
   if (
     ![
       "overview",
+      "operating",
+      "operating-tasks",
       "raw",
       "learning",
       "forecast",
@@ -103,7 +105,7 @@ export function readSelection(
   const mode = p.get("mode");
   if (mode === "live" || mode === "post" || mode === "replay") s.mode = mode;
   s.until = p.get("until") || stored.until || "23:59";
-  if (["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab)) { s.mode = "post"; s.until = "23:59"; }
+  if (["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks", "operating", "operating-tasks"].includes(s.tab)) { s.mode = "post"; s.until = "23:59"; }
   return s;
 }
 export type Change =

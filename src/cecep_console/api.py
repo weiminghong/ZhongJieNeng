@@ -319,6 +319,8 @@ def create_app():
     app.include_router(rules_router)
     app.include_router(tasks_router)
     app.include_router(integrations_router)
+    from .operating_api import router as operations_router
+    app.include_router(operations_router)
 
     @app.exception_handler(PermissionError)
     async def denied_operation(request, exc):
@@ -326,7 +328,7 @@ def create_app():
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
-        if request.url.path.startswith(("/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/")):
+        if request.url.path.startswith(("/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/", "/api/v1/operations/")):
             return JSONResponse(status_code=422, content={"error": "表单内容或文件格式无效，请检查必填项、日期和允许的范围。"})
         if request.url.path.startswith("/api/v1/public-data/"):
             return JSONResponse(status_code=422, content={"error": "公开数据参数无效，请检查日期、回放位置、电量和费用。"})

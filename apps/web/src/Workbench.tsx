@@ -51,6 +51,8 @@ import RulesWorkspace from "./RulesWorkspace";
 import AgentTaskWorkspace from "./AgentTaskWorkspace";
 import type { KnowledgeClause } from "./knowledgeTypes";
 import "./styles/knowledge.css";
+import OperatingWorkspace from "./OperatingWorkspace";
+import "./styles/operating.css";
 
 type Source = {
   key: string;
@@ -173,15 +175,19 @@ type Context = {
     analysis_mode: string;
   };
 };
-const businessNav = [
-  { id: "overview", name: "总览", icon: LayoutDashboard },
-  { id: "raw", name: "数据准备", icon: Database },
-  { id: "forecast", name: "预测分析", icon: Activity },
-  { id: "plan", name: "申报方案", icon: ChartNoAxesCombined },
-  { id: "settlement", name: "实绩结算", icon: ClipboardCheck },
-  { id: "review", name: "偏差复盘", icon: GitCompare },
+const businessNav = [{ id: "operating", name: "浙江业务链", icon: ClipboardCheck }];
+const researchNav = [
+  { id: "overview", name: "研究总览", icon: LayoutDashboard },
+  { id: "raw", name: "研究数据", icon: Database },
+  { id: "forecast", name: "研究预测", icon: Activity },
+  { id: "plan", name: "研究方案", icon: ChartNoAxesCombined },
+  { id: "settlement", name: "研究结算", icon: ClipboardCheck },
+  { id: "review", name: "研究复盘", icon: GitCompare },
 ];
 const maintenanceNav = [
+  ...researchNav,
+  { id: "rules", name: "研究规则历史", icon: ClipboardCheck },
+  { id: "agent-tasks", name: "研究任务历史", icon: Sparkles },
   { id: "learning", name: "训练与模型", icon: BrainCircuit },
   { id: "compare", name: "评估对比", icon: GitCompare },
   { id: "analytics", name: "历史分析", icon: Layers3 },
@@ -194,8 +200,8 @@ const maintenanceNav = [
 const intelligenceNav = [
   { id: "knowledge", name: "知识与政策", icon: Database },
   { id: "knowledge-graph", name: "业务知识图谱", icon: Layers3 },
-  { id: "rules", name: "规则管理", icon: ClipboardCheck },
-  { id: "agent-tasks", name: "任务助手", icon: Sparkles },
+
+  { id: "operating-tasks", name: "任务助手", icon: Sparkles },
   { id: "agent", name: "证据分析", icon: BrainCircuit },
 ];
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
@@ -236,7 +242,7 @@ export default function Workbench() {
   if (s.model) params.set("model_id", s.model);
   if (s.record) params.set("record_id", s.record);
   const context = useResource<Context>(
-    "/api/v1/workspace/context?" + params,
+    ["operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
     revision,
     10000,
   );
@@ -563,7 +569,7 @@ export default function Workbench() {
           </strong>
         </a>
         <nav>
-          {[{ name: "日常业务", items: businessNav }, { name: "知识与业务智能体", items: intelligenceNav }, { name: "模型维护与支持", items: maintenanceNav }].map((group) => <div className="unified-nav-group" key={group.name}>
+          {[{ name: "日常业务", items: businessNav }, { name: "知识与业务智能体", items: intelligenceNav }, { name: "研究与维护", items: maintenanceNav }].map((group) => <div className="unified-nav-group" key={group.name}>
           <p className="unified-nav-group-label">{group.name}</p>
           {group.items.map((n) => (
             <button
@@ -588,7 +594,8 @@ export default function Workbench() {
         <header className="energy-heading">
           <div className="energy-page-title">
             <h1>{title}</h1>
-            {c && s.tab !== "settings" && (
+            {["operating", "operating-tasks"].includes(s.tab) && <span className="badge info">浙江经营资料 · 按画像与账期核对</span>}
+            {c && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
               <span
                 className={`badge ${c.source.source_mode === "synthetic" ? "warning" : "info"}`}
               >
@@ -614,7 +621,7 @@ export default function Workbench() {
             </button>
           </div>
         </header>
-        {s.tab !== "settings" && (
+        {!["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
           <div
             className="energy-filters unified-filters"
             aria-label="统一业务范围"
@@ -730,10 +737,12 @@ export default function Workbench() {
           </div>
         )}
         <div className="energy-scroll">
-          {s.tab === "settings" ? (
+          {["operating", "operating-tasks"].includes(s.tab) ? (
+            <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} />
+          ) : s.tab === "settings" ? (
             <ModelSettings />
           ) : ["knowledge", "knowledge-graph"].includes(s.tab) ? (
-            <KnowledgeWorkspace key={s.source} source={s.source} date={s.date || c?.date || ""} graph={s.tab === "knowledge-graph"} theme={theme} businessObject={businessObject?.scope === `${s.source}:${s.date}` ? businessObject : null} draftRule={(clause) => { setRuleClause(clause); change({ type: "tab", tab: "rules" }); }} />
+            <KnowledgeWorkspace key="zhejiang-knowledge" source="market:zhejiang" initialRegion="浙江" date={new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Shanghai"})} graph={s.tab === "knowledge-graph"} theme={theme} businessObject={businessObject?.scope === `${s.source}:${s.date}` ? businessObject : null} draftRule={(clause) => { setRuleClause(clause); change({ type: "tab", tab: "rules" }); }} />
           ) : s.tab === "rules" ? (
             <RulesWorkspace key={`${s.source}:${s.date}`} source={s.source} date={s.date || c?.date || ""} clause={ruleClause} chooseKnowledge={() => change({ type: "tab", tab: "knowledge" })} />
           ) : s.tab === "agent-tasks" ? (
@@ -784,7 +793,7 @@ export default function Workbench() {
                         <>
                           <BusinessOverview source={s.source} date={s.date} revision={`${revision}:${c.context_version}`} navigate={(tab) => { if (tab === "forecast" && s.source === "market:shandong" && s.task !== "pv_day_ahead_reference") { change({ type: "task", task: "pv_day_ahead_reference" }); change({ type: "date", date: s.date }); } change({ type: "tab", tab }); }} />
                           <Panel title="今天的业务怎么继续" subtitle="数据、预测、申报方案、实绩结算与偏差处理按同一来源和日期接续。">
-                            <div className="business-stage-nav">{businessNav.slice(1).map((item, i) => <button key={item.id} onClick={() => change({ type: "tab", tab: item.id })}><span>{i + 1}</span>{item.name}</button>)}</div>
+                            <div className="business-stage-nav">{researchNav.slice(1).map((item, i) => <button key={item.id} onClick={() => change({ type: "tab", tab: item.id })}><span>{i + 1}</span>{item.name}</button>)}</div>
                             <p className="research-help">先在预测分析保存模型结果，再形成申报方案；实际值到达后保存结算，最后用可比结果验证处理效果。模型训练与审批保留在左侧维护分组。</p>
                           </Panel>
                           <div className="research-metrics">
