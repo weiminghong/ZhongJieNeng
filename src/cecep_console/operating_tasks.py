@@ -112,6 +112,13 @@ def execute(store,oid):
         for s in out['readiness']['stages']:
             lines.append(s['name']+'：'+('资料目录可继续核验' if s['ready'] else '待补或待核'))
             lines.extend(s['missing'])
+        policy=out['readiness'].get('policy',{})
+        for d in policy.get('documents',[]):
+            lines.append('已有官方材料：'+d['name']+'；'+'；'.join(d['missing'] or ['已发布原文，规则适用性另行核验']))
+        for c in policy.get('coverage',[]):
+            lines.append(c['stage']+'规则：'+c['name']+'；'+('有唯一适用规则，须绑定业务输入' if c['usable'] else '；'.join(c['missing'])))
+        for m in policy.get('materials',[]):
+            lines.append('资料：'+m['name']+'；'+m['status']+'；所需：'+m['requirement'])
         for field,label in [('forecast_id','保存预测'),('calculation_id','分项核算'),('reconciliation_id','账单对账')]:
             if out.get(field):lines.append(label+'：'+ledger.get(store,out[field],access)['name'])
         return dict(report_text='\n\n'.join(lines),summary='实际步骤与待补事项已形成证据报告')

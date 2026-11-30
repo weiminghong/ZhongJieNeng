@@ -208,6 +208,7 @@ const intelligenceNav = [
 ];
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
 export default function Workbench() {
+  const [openNavGroup,setOpenNavGroup]=useState('');
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
     try {
@@ -576,9 +577,9 @@ export default function Workbench() {
           </strong>
         </a>
         <nav>
-          {[{ name: "日常业务", items: businessNav }, { name: "知识与业务智能体", items: intelligenceNav }, { name: "研究与维护", items: maintenanceNav }].map((group) => <div className="unified-nav-group" key={group.name}>
-          <p className="unified-nav-group-label">{group.name}</p>
-          {group.items.map((n) => (
+          {[{ name: "日常业务 · 按需接续", items: businessNav,help:'从数据准备到复盘；供需分析可随时辅助判断' }, { name: "资料、规则与智能体", items: [...intelligenceNav.filter(n=>!['operating-tasks'].includes(n.id)),...maintenanceNav.filter(n=>n.id==='operating')],help:'按需取证、核对规则和盘点资料，不是额外必经步骤' }, { name: "研究与维护工具", items: maintenanceNav.filter(n=>n.id!=='operating'),help:'版本评估、历史诊断与服务维护，保留既有训练和审批入口' }].map((group,index) => <div className="unified-nav-group" key={group.name}>
+          {index===0?<p className="unified-nav-group-label">{group.name}</p>:<button className="unified-nav-toggle" aria-expanded={openNavGroup===group.name} onClick={()=>setOpenNavGroup(openNavGroup===group.name?'':group.name)}><span><strong>{group.name}</strong></span><span aria-hidden="true">{openNavGroup===group.name?'−':'＋'}</span></button>}
+          {(index===0||openNavGroup===group.name)&&<><p className="unified-nav-help">{group.help}</p>{group.items.map((n) => (
             <button
               key={n.id}
               aria-current={s.tab === n.id ? "page" : undefined}
@@ -590,7 +591,8 @@ export default function Workbench() {
                 <strong>{n.name}</strong>
               </span>
             </button>
-          ))}
+          ))}</>}
+          {index>0&&openNavGroup!==group.name&&group.items.some(n=>n.id===s.tab)&&<button className="is-active" aria-current="page" onClick={()=>setOpenNavGroup(group.name)}>{group.items.find(n=>n.id===s.tab)?.name}</button>}
           </div>)}
         </nav>
         <div className="energy-sidebar-bottom">

@@ -6,6 +6,10 @@
 .unified-nav-group + .unified-nav-group {
   margin-top: 16px;
 }
+.unified-nav-help { font-size: 11px; line-height: 1.6; color: var(--ce-color-on-primary); opacity: .8; margin: 0; padding: 0 12px 4px; }
+.energy-sidebar .unified-nav-toggle { justify-content: space-between; }
+.policy-evidence-item { padding: 16px 0; border-bottom: 1px solid var(--ce-color-outline); }
+.policy-evidence-item button { margin: 8px 8px 0 0; }
 .unified-nav-group-label {
   color: var(--ce-color-on-primary);
   font-size: 11px;

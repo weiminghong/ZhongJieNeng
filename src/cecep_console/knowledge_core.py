@@ -148,29 +148,26 @@ def parse_original(filename, raw):
                     raise ValueError("加密PDF须先提供可授权读取的解密原件")
                 if len(reader.pages)>200:
                     raise ValueError("PDF最多200页")
-                for page, item in enumerate(reader.pages,1):
-                    text = item.extract_text() or ""
-                    if not text.strip():
-                        resources=item.get("/Resources",{})
-                        resources=resources.get_object() if hasattr(resources,"get_object") else resources
-                        objects=resources.get("/XObject",{})
-                        objects=objects.get_object() if hasattr(objects,"get_object") else objects
-                        needs_ocr=needs_ocr or any(v.get_object().get("/Subtype")=="/Image" for v in objects.values())
+                from .knowledge_pdf import extract
+                pages=extract(raw,reader)
+                for item in pages:
+                    text=item['text'];page=item['page']
+                    needs_ocr=needs_ocr or not text.strip() or (item['method']=='ocr' and item['confidence']<0.8)
                     for i,(start,end,part) in enumerate(_segments(text),1):
-                        paragraph(part, dict(page=page, paragraph=i, char_start=start, char_end=end))
+                        paragraph(part, dict(page=page, paragraph=i, char_start=start, char_end=end, extraction=item['method'], confidence=item['confidence']))
         except ValueError:
             raise
         except Exception:
             raise ValueError("PDF原件无法解析，请检查文件") from None
         parser, media = "pypdf", "application/pdf"
-        notice += " 未启用OCR；PDF表格仅保留原页文本，公式、表头及版面依赖需人工核验。"
+        notice += " 仅使用服务器已有离线识别器处理无文本页；原页、识别方式及置信度随条款保留。全文识别不等于内容已审核，公式、印章与版面仍须人工核验。"
     else:
         raise ValueError("仅支持UTF-8文本、Word docx和PDF原件")
     if sum(len(v["text"]) for v in clauses)>1_000_000 or len(clauses)>5000:
         raise ValueError("提取文本超过一百万字符或五千条款限制")
     status = "needs_ocr" if needs_ocr else "ready" if clauses else "needs_ocr" if suffix==".pdf" else "failed"
     if status=="needs_ocr":
-        notice = "没有可提取文本，可能是扫描PDF；尚未配置OCR，待识别与人工核验，不允许发布。"
+        notice = "原件仍有未识别或低置信页；请检查已有离线识别器并核对原页，不允许将不完整识别发布。"
     return clauses, status, parser, media, notice
 
 

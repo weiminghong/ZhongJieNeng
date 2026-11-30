@@ -5,6 +5,7 @@ import { requestKey } from './requestKey';
 import { businessText } from './presentation';
 import OperatingImportForm from './OperatingImportForm';
 import OperatingRecordDetail from './OperatingRecordDetail';
+import PolicyReadiness from './PolicyReadiness';
 import OperatingSettlementForm from './OperatingSettlementForm';
 import type {OperatingSummary,OperatingRecord,OperatingModel} from './operatingTypes';
 import type {Theme} from './types';
@@ -50,6 +51,7 @@ export default function OperatingWorkspace({theme,navigate,initialSection='readi
  <Status loading={all.loading} error={all.error}/>
  {section==='readiness'&&<Panel title="本期资料与业务待办" subtitle="资料存在、具备计算输入和已完成正式业务分别核验。缺失、未知和不适用不合并为零。"><Status loading={ready.loading} error={ready.error}/>{ready.data&&<><h3>{ready.data.overall}</h3><p className="research-help">{businessText(ready.data.notice)}</p><div className="operating-readiness">{ready.data.stages.map((s,i)=><article key={s.name}><h3>{i+1}. {s.name} · {s.ready?'资料目录可继续核验':'待补或待核'}</h3>{s.missing.map((m,j)=><p key={j}>{businessText(m)}</p>)}<button onClick={()=>selectGroup(['profile','rules','forecast','submission','actuals','rights','settlement'][i]||'review')}>前往处理</button></article>)}</div></>}
  <p className="research-help">现有模型直接使用；本业务链没有训练或自动自迭代入口。研究数据可以独立研究验证，不替代浙江实际合同、回执、出清和账单。</p></Panel>}
+ {['readiness','rules'].includes(section)&&<PolicyReadiness profile={profileId} start={start} end={end} revision={revision} navigate={navigate} section={selectGroup} open={open}/>}
  {section!=='readiness'&&<Panel title="所选业务资料与保存版本" subtitle="单击查看独立详情；真实事实、临时版本和修订关系按来源保留。">
  <div className="research-filters"><label>业务资料类型<select aria-label="经营资料类型" value={kind} onChange={e=>{setKind(e.target.value);setPage(0);setChosen('');setConfirmed(false);setShowForm(false);}}>{groups.find(g=>g.id===section)?.kinds.map(k=><option key={k} value={k}>{kinds[k]}</option>)}</select></label>{importable.includes(kind)&&<button disabled={!caps?.can_write||(kind!=='profile'&&!profile)} onClick={()=>{setFormKind(kind);setShowForm(true);setChosen('');}}>收录{kind==='profile'?'经营画像':kinds[kind]}</button>}</div>
  {visible.length?<><div className="table-wrap"><table><thead><tr><th>业务名称</th><th>版本</th><th>状态</th><th>用途</th><th>保存时间</th><th>操作</th></tr></thead><tbody>{visible.slice(page*12,page*12+12).map(r=><tr key={r.id}><td>{businessText(r.name)}</td><td>第{r.version}版</td><td>{r.state_name}</td><td>{r.source_name}</td><td>{stamp(r.created_at)}</td><td><button onClick={()=>open(r.id)}>查看详情与依据</button></td></tr>)}</tbody></table></div><div className="research-filters"><button disabled={!page} onClick={()=>setPage(v=>v-1)}>上一页资料</button><span>第{page+1}页 / 共{Math.ceil(visible.length/12)}页</span><button disabled={(page+1)*12>=visible.length} onClick={()=>setPage(v=>v+1)}>下一页资料</button></div></>:<p className="research-empty">当前画像尚无这种业务资料。请导入有来源的文件或登记实际资料；不会填入示例交易、计量或金额。</p>}

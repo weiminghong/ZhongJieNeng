@@ -69,7 +69,7 @@ def compute(store,b,access):
     selected=[]
     for oid in p['rule_ids']:
         try:
-            rule=tools.usable(store,oid,profile,p['period_start'],access)
+            rule=tools.usable(store,oid,profile,p['period_start'],access,period_end=p['period_end'])
             if rule['payload']['period_end']<p['period_end']:raise ValueError('规则有效期不能覆盖全部核算区间')
             selected.append(rule)
         except (ValueError,PermissionError) as e:base.append(str(e))
@@ -234,8 +234,22 @@ def calculate(store,body,access,actor,reason,key):
     return result
 
 
+def validate_current_inputs(store,calculation,access):
+    """Old snapshots stay readable; new review/closing must recheck revoked inputs."""
+    p=calculation['payload']
+    profile=ledger.get(store,calculation['profile_version_id'] or calculation['profile_id'],access,'profile')
+    gaps=profile_gaps(profile,p['period_start'],store)+profile_gaps(profile,p['period_end'],store)
+    for oid in p['data_ids']:
+        if ledger.get(store,oid,access)['state']!='checked':gaps.append('核算来源已撤回或修订，请重新核算对账')
+    for oid in p['rule_ids']:
+        try:tools.usable(store,oid,profile,p['period_start'],access,period_end=p['period_end'])
+        except (ValueError,PermissionError) as exc:gaps.append(str(exc))
+    if gaps:raise ValueError('本次核验依据已失效或待核：'+'；'.join(dict.fromkeys(gaps)))
+
+
 def reconcile(store,calculation_id,bill_id,access,actor,reason,key):
     ledger.permission(access,'editor');calc=ledger.get(store,calculation_id,access,'calculation');bill=ledger.get(store,bill_id,access,'bill',calc['profile_id']);c,b=calc['payload'],bill['payload']
+    validate_current_inputs(store,calc,access)
     if b.get('meter_id') and b['meter_id'] not in c['data_ids']:raise ValueError('账单绑定的计量版本不属于所选核算')
     if bill['state']!='checked':raise ValueError('官方账单须先核对来源和版本')
     if calc['source_kind']!=bill['source_kind'] or any(c[k]!=b[k] for k in ['period_start','period_end','tax_basis']):raise ValueError('账单与核算的用途、期间或税价口径不一致')

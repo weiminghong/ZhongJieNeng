@@ -46,7 +46,7 @@ def validate_bid(store,obj,access):
             if not r['payload']['period_start']<=p['period_start']<=p['period_end']<=r['payload']['period_end']:blockers.append(ledger.NAMES[kind]+'有效期间不覆盖方案')
     admitted=[]
     for oid in p['rule_ids']:
-        try:admitted.append(rules.usable(store,oid,profile,p['period_start'],access))
+        try:admitted.append(rules.usable(store,oid,profile,p['period_start'],access,period_end=p['period_end']))
         except (ValueError,PermissionError) as e:blockers.append(str(e))
     bid_rules=[r for r in admitted if r['payload']['tool']=='bid_constraints_v1']
     if len(bid_rules)!=1:blockers.append('须且只能绑定一份适用报量报价约束规则')
@@ -136,19 +136,36 @@ def infer(store,input_id,rule_id,access,actor,reason,key):
 
 def readiness(store,profile_id,access,period_start=None,period_end=None):
     profile=ledger.get(store,profile_id,access,'profile');objects=ledger.records(store,access,profile_id)
+    period_start=period_start or date.today().isoformat();period_end=period_end or period_start
+    if period_end<period_start:raise ValueError('业务止日不能早于起日')
     if period_start and period_end:
         objects=[o for o in objects if not o['payload'].get('period_start') or o['payload']['period_start']<=period_end and period_start<=o['payload']['period_end']]
-    checked=[o for o in objects if o['state'] in {'checked','approved','completed','closed'}]
+    checked=[o for o in objects if o['state'] in {'checked','approved','completed','closed'} and (not o['payload'].get('period_start') or o['payload']['period_start']<=period_start<=period_end<=o['payload']['period_end'])]
     def has(k):return any(o['kind']==k for o in checked)
-    q=profile['payload'];gaps=profile_gaps(profile,period_start,store);bid=next((o for o in objects if o['kind']=='bid'),None)
+    q=profile['payload'];gaps=list(dict.fromkeys(profile_gaps(profile,period_start,store)+profile_gaps(profile,period_end,store)));bid=next((o for o in objects if o['kind']=='bid'),None)
     good_receipts=[o for o in checked if o['kind']=='receipt' and o['payload']['result'] in {'accepted','sealed'} and o['payload']['effective_submission']]
+    # A receipt is useful only with the same checked submission and approved bid.
+    chain_receipts=[]
+    for receipt in good_receipts:
+        try:
+            submission=ledger.get(store,receipt['payload']['submission_id'],access,'submission',profile_id)
+            selected_bid=ledger.get(store,submission['payload']['bid_id'],access,'bid',profile_id)
+            if submission['state']=='checked' and selected_bid['state']=='approved' and validate_bid(store,selected_bid,access)['passed']:
+                chain_receipts.append(receipt)
+        except (ValueError,PermissionError):continue
+    good_receipts=chain_receipts
     clearing_stages={o['payload']['stage'] for o in checked if o['kind']=='clearing'}
     required=['real_time']+(['day_ahead'] if q['day_ahead_settlement']=='yes' else [])
     market_missing=[('日前出清' if stage=='day_ahead' else '实时出清')+'尚未核对' for stage in required if stage not in clearing_stages]
     if not has('meter'):market_missing.append('正式结算计量尚未核对')
     exempt=q['participation']=='price_taker' and bool(q['qualification_basis'])
-    stages=[dict(name='经营底账',ready=not gaps,missing=gaps),dict(name='规则适用与核验',ready=any(o['kind']=='rule' and o['state']=='approved' for o in checked),missing=[] if any(o['kind']=='rule' and o['state']=='approved' for o in checked) else ['缺少已审核且适用的业务规则；来源声明不是规则启用授权']),dict(name='现有模型预测',ready=has('model_input') and has('forecast'),missing=[] if has('forecast') else ['缺少已核验输入和保存预测；不借用山东结果冒充本站']),dict(name='申报准备与回执',ready=bool(good_receipts) or exempt,missing=[] if good_receipts or exempt else ['缺少实际采用内容的受理/封存回执；未知或拒绝回执不算完成']),dict(name='出清与计量',ready=not market_missing,missing=market_missing),dict(name='合同与权益',ready=has('contract') or has('right'),missing=[] if has('contract') or has('right') else ['尚未接入，或尚未完成明确不适用声明；不能默认余额为零']),dict(name='分项核算与官方对账',ready=any(o['kind']=='reconciliation' and o['payload']['matched'] for o in checked),missing=[] if any(o['kind']=='reconciliation' and o['payload']['matched'] for o in checked) else ['缺少完整选定分项、独立官方账单或仍有差异'])]
-    return dict(profile=ledger.display(store,profile),period_start=period_start,period_end=period_end,stages=stages,counts={k:sum(o['kind']==k for o in objects) for k in ledger.NAMES},overall='资料尚未齐备' if any(not s['ready'] for s in stages) else '本地资料链可核对',formal_submission_connected=False,identity_mode='verified' if access.verified else 'intranet_declared',notice='就绪卡按所选业务期间检查资料目录；完整网格、边界、规则及费用在各工具继续校验。正式外部申报未连接。',bid_validation=validate_bid(store,bid,access) if bid else None)
+    from .policy_readiness import report
+    policy=report(store,access,profile_id,period_start,period_end)
+    required_tools={'forecast_contract_v1','rounding_v1','spot_energy_v1'}
+    if q['participation']=='bidder':required_tools.add('bid_constraints_v1')
+    rule_gaps=[c['name']+'：'+'；'.join(c['missing']) for c in policy['coverage'] if c['tool'] in required_tools and not c['usable']]
+    stages=[dict(name='经营底账',ready=not gaps,missing=gaps),dict(name='规则适用与核验',ready=not rule_gaps,missing=rule_gaps),dict(name='现有模型预测',ready=has('model_input') and has('forecast'),missing=[] if has('forecast') else ['缺少已核验输入和保存预测；不借用山东结果冒充本站']),dict(name='申报准备与回执',ready=bool(good_receipts) or exempt,missing=[] if good_receipts or exempt else ['缺少实际采用内容的受理/封存回执；未知或拒绝回执不算完成']),dict(name='出清与计量',ready=not market_missing,missing=market_missing),dict(name='合同与权益',ready=has('contract') or has('right'),missing=[] if has('contract') or has('right') else ['尚未接入，或尚未完成明确不适用声明；不能默认余额为零']),dict(name='分项核算与官方对账',ready=any(o['kind']=='reconciliation' and o['payload']['matched'] for o in checked),missing=[] if any(o['kind']=='reconciliation' and o['payload']['matched'] for o in checked) else ['缺少完整选定分项、独立官方账单或仍有差异'])]
+    return dict(profile=ledger.display(store,profile),period_start=period_start,period_end=period_end,stages=stages,counts={k:sum(o['kind']==k for o in objects) for k in ledger.NAMES},overall='资料尚未齐备' if any(not s['ready'] for s in stages) else '本地资料链可核对',formal_submission_connected=False,identity_mode='verified' if access.verified else 'intranet_declared',policy=policy,notice='就绪卡按所选业务期间检查完整覆盖的资料目录及适用规则；完整网格、边界、规则及费用在各工具继续校验。正式外部申报未连接。',bid_validation=validate_bid(store,bid,access) if bid else None)
 
 
 def verify_review(store,oid,access,actor,reason):
@@ -157,6 +174,9 @@ def verify_review(store,oid,access,actor,reason):
     target=ledger.get(store,p['target_id'],access,profile_id=obj['profile_id'])
     comparison=ledger.get(store,p['comparison_id'],access,profile_id=obj['profile_id']) if p.get('comparison_id') else target
     if comparison['kind']!='reconciliation':raise ValueError('正式资料复核须选择实际保存的账单对账结果，不接受手填改善金额')
+    from .operating_settlement import validate_current_inputs
+    validate_current_inputs(store,ledger.get(store,comparison['payload']['calculation_id'],access,'calculation'),access)
+    if ledger.get(store,comparison['payload']['bill_id'],access,'bill')['state']!='checked':raise ValueError('复核账单已撤回或修订，请重新对账')
     if target['kind']=='calculation' and comparison['payload']['calculation_id']!=target['record_id']:raise ValueError('对账记录不属于所复核的核算版本')
     if target['kind']=='reconciliation' and comparison['record_id']!=target['record_id']:raise ValueError('请选择目标对账本身作为事实依据')
     if target['kind'] not in {'calculation','reconciliation'}:raise ValueError('当前自动核验只支持分项核算与账单对账；其他根因请保留人工证据待核')

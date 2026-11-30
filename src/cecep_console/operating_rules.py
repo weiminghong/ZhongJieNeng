@@ -133,7 +133,7 @@ def test_rule(store,oid,access,actor,reason):
     with store.db:ledger.event(store,oid,obj['state'],access,actor,reason,test=report)
     return report
 
-def usable(store,oid,profile,day,access,tool=None):
+def usable(store,oid,profile,day,access,tool=None,period_end=None):
     obj=ledger.get(store,oid,access,'rule');p=obj['payload'];q=profile['payload']
     if obj['profile_id'] not in (None,ledger.profile_root(store,profile['record_id'])) or obj['source_kind']!=profile['source_kind']:raise ValueError('规则用途或经营画像不一致')
     if obj['state']!='approved':raise ValueError('规则尚未完成实际算例测试及内容审核')
@@ -142,5 +142,19 @@ def usable(store,oid,profile,day,access,tool=None):
     if p['subject_type']=='统调光伏' and (q['participation']!='bidder' or not q['dispatch_unit']):raise ValueError('尚无与统调光伏规则对应的参与及调度单元资料')
     if p['subject_type']=='价格接受光伏' and q['participation']!='price_taker':raise ValueError('规则与经营画像的参与方式不一致')
     validate_definition(store,p,obj['source_kind'],access)
-    for cid in p['clause_ids']:get_clause(store,cid,access,require_published=True,region='浙江',business_date=day)
+    end=period_end or day
+    if end<day or end>p['period_end']:raise ValueError('规则有效期不能覆盖全部业务期间')
+    if not q['effective_from']<=day<=end<=(q.get('effective_to') or '9999-12-31'):raise ValueError('经营画像有效期不能覆盖全部业务期间')
+    # Check revision boundaries inside the period as well as both endpoints.
+    # A superseding version can apply for only part of the selected interval.
+    dates={day,end}
+    for row in store.db.execute('SELECT effective_from,effective_to FROM knowledge_version'):
+        for boundary in row:
+            if boundary and day<=boundary<=end:dates.add(boundary)
+    environment='synthetic' if obj['source_kind']=='synthetic' else 'research'
+    for cid in p['clause_ids']:
+        for check_day in sorted(dates):
+            c=get_clause(store,cid,access,require_published=True,region=p['region'],business_date=check_day)
+            if c['environment']!=environment:raise ValueError('政策证据用途与业务规则不一致')
+            if p['market'] not in {'通用','全部'} and c['market'] not in {p['market'],'全部'}:raise ValueError('政策原文不适用于规则所声明市场')
     return obj

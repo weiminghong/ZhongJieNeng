@@ -249,6 +249,8 @@ def decide(store,oid,action,access,actor,reason,confirmed=False):
         if action=='close':
             if kind!='reconciliation' or not p.get('can_close'):raise ValueError("只有完整、独立且已匹配的最终账单对账可以关账")
             calculation=get(store,p['calculation_id'],access,'calculation');bill=get(store,p['bill_id'],access,'bill')
+            from .operating_settlement import validate_current_inputs
+            validate_current_inputs(store,calculation,access)
             if bill['state']!='checked':raise ValueError('账单版本已经撤回或修订，请重新核对')
             for target in calculation['payload']['data_ids']:
                 if get(store,target,access)['state']!='checked':raise ValueError('核算来源已撤回或修订，请用明确的新版本重新核算对账')
