@@ -1,3 +1,4 @@
+import BoundedSelect from "./BoundedSelect";
 import { useState } from "react";
 import { fmt, request, stamp, useResource } from "./api";
 import { Panel, Status } from "./components";
@@ -39,8 +40,8 @@ export default function BusinessReview({ source, date, plan, predictions, settle
   return <>
     <Panel title="新增偏差处理项" subtitle="先区分数据、事件、模型或申报策略问题，再记录负责人和处理依据；人工意见不会自动成为训练标签。">
       <div className="business-form-grid">
-        <label>关联本次结算<select value={settlement} onChange={(e) => setSettlement(e.target.value)}><option value="">暂不关联结算</option>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)}</option>)}</select></label>
-        <label>问题分类<select value={category} onChange={(e) => setCategory(e.target.value)}>{(resource.data?.categories || []).map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</select></label>
+        <label>关联本次结算<BoundedSelect value={settlement} onChange={(e) => setSettlement(e.target.value)}><option value="">暂不关联结算</option>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)}</option>)}</BoundedSelect></label>
+        <label>问题分类<BoundedSelect value={category} onChange={(e) => setCategory(e.target.value)}>{(resource.data?.categories || []).map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</BoundedSelect></label>
         <label>处理负责人<input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="填写负责人" /></label>
       </div>
       <button className="primary-button" disabled={!canWrite} onClick={() => void act("create")}>保存新的处理项</button>
@@ -50,13 +51,13 @@ export default function BusinessReview({ source, date, plan, predictions, settle
       <Status loading={resource.loading} error={resource.error} />
       {error && <p className="state error" role="alert">操作未完成：{businessText(error)}。处理证据保留，请核对后重试。</p>}
       {message && <p className="inline-success" role="status">{message}</p>}
-      <div className="research-filters"><label>选择处理项<select aria-label="选择偏差处理项" value={current?.id || ""} onChange={(e) => { setSelected(e.target.value); setEvidence(""); setComparison(""); setVerificationKind(resource.data?.records.find((i) => i.id === e.target.value)?.category === "model" ? "prediction_comparison" : "settlement_comparison"); }}><option value="">请选择处理项</option>{resource.data?.records.map((i) => <option key={i.id} value={i.id}>{businessText(i.name)} · {i.category_name} · {i.state_name}</option>)}</select></label></div>
+      <div className="research-filters"><label>选择处理项<BoundedSelect aria-label="选择偏差处理项" value={current?.id || ""} onChange={(e) => { setSelected(e.target.value); setEvidence(""); setComparison(""); setVerificationKind(resource.data?.records.find((i) => i.id === e.target.value)?.category === "model" ? "prediction_comparison" : "settlement_comparison"); }}><option value="">请选择处理项</option>{resource.data?.records.map((i) => <option key={i.id} value={i.id}>{businessText(i.name)} · {i.category_name} · {i.state_name}</option>)}</BoundedSelect></label></div>
       {!resource.loading && !resource.error && !resource.data?.records.length && <p className="research-empty">当前方案暂无偏差处理项。</p>}
       {current && <>
         <dl className="unified-source-facts"><div><dt>当前状态</dt><dd>{current.state_name}</dd></div><div><dt>分类</dt><dd>{current.category_name}</dd></div><div><dt>负责人</dt><dd>{businessText(current.owner || "尚未指定")}</dd></div><div><dt>发现依据</dt><dd>{businessText(current.reason)}</dd></div></dl>
         <div className="business-form-grid"><label className="business-form-wide">本次处理证据<textarea rows={3} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="记录检查结果、实际处理和可核对的证据" /></label>
           {current.category === "model" && <label>验证口径<select value={verificationKind} onChange={(e) => { setVerificationKind(e.target.value); setComparison(""); }}><option value="prediction_comparison">比较同日预测误差</option><option value="settlement_comparison">比较同日结算净额</option></select></label>}
-          {verificationKind === "prediction_comparison" ? <label className="business-form-wide">用于验证的新预测<select aria-label="用于验证的新预测" value={comparison} onChange={(e) => setComparison(e.target.value)}><option value="">请选择同日同任务的新保存预测</option>{predictions.filter((p) => p.task === plan.task && p.record_id !== plan.record_id).map((p) => <option key={p.id} value={p.record_id}>{businessText(p.name)}</option>)}</select></label> : <label className="business-form-wide">用于验证的其他结算<select aria-label="用于验证的其他结算" value={comparison} onChange={(e) => setComparison(e.target.value)}><option value="">请选择同日结算作为处理后对照</option>{comparisons.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {stamp(s.created_at)}</option>)}</select></label>}
+          {verificationKind === "prediction_comparison" ? <label className="business-form-wide">用于验证的新预测<BoundedSelect aria-label="用于验证的新预测" value={comparison} onChange={(e) => setComparison(e.target.value)}><option value="">请选择同日同任务的新保存预测</option>{predictions.filter((p) => p.task === plan.task && p.record_id !== plan.record_id).map((p) => <option key={p.id} value={p.record_id}>{businessText(p.name)}</option>)}</BoundedSelect></label> : <label className="business-form-wide">用于验证的其他结算<BoundedSelect aria-label="用于验证的其他结算" value={comparison} onChange={(e) => setComparison(e.target.value)}><option value="">请选择同日结算作为处理后对照</option>{comparisons.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {stamp(s.created_at)}</option>)}</BoundedSelect></label>}
         </div>
         <div className="research-filters">
           <button disabled={!canWrite || current.state !== "pending"} onClick={() => void act("start")}>开始处理</button>

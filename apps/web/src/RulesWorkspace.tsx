@@ -1,3 +1,4 @@
+import BoundedSelect from "./BoundedSelect";
 import { useEffect, useRef, useState } from "react";
 import { fmt, request, stamp, useResource } from "./api";
 import { requestKey } from "./requestKey";
@@ -61,7 +62,7 @@ export default function RulesWorkspace({ source, date, clause, chooseKnowledge }
       <button className="primary-button" disabled={!allowed || !catalog.data?.capabilities?.can_draft || !clause || !form.name.trim() || !form.effective_from} onClick={() => void act("draft")}>保存带条款依据的规则草稿</button>
     </Panel>
     <Status loading={catalog.loading} error={catalog.error || error} />{message && <p className="inline-success" role="status">{message}</p>}
-    <Panel title="第二步 · 测试与审核启用"><p className="research-help">{businessText(catalog.data?.notice)}</p><p className="research-help">上方是待保存的新草稿；这里的测试与审核只使用所选已保存版本的参数和样例。切换版本会清除原确认和运行结果。</p><div className="research-filters"><label>规则版本<select value={selectedRuleId || ""} onChange={(e) => selectRule(e.target.value)}><option value="">选择规则</option>{records.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版 · {r.state_name}</option>)}</select></label></div>
+    <Panel title="第二步 · 测试与审核启用"><p className="research-help">{businessText(catalog.data?.notice)}</p><p className="research-help">上方是待保存的新草稿；这里的测试与审核只使用所选已保存版本的参数和样例。切换版本会清除原确认和运行结果。</p><div className="research-filters"><label>规则版本<BoundedSelect value={selectedRuleId || ""} onChange={(e) => selectRule(e.target.value)}><option value="">选择规则</option>{records.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版 · {r.state_name}</option>)}</BoundedSelect></label></div>
       <Status loading={detail.loading} error={detail.error} />
       {!catalog.loading && !catalog.error && !rule && <p className="research-empty">当前地区与日期尚无保存规则。</p>}
       <div ref={ruleAnchor} className="knowledge-focus-target" tabIndex={-1} aria-label="所选规则的测试与审核">{current && <><h3>{businessText(current.name)} · 第{current.version}版</h3><dl className="unified-source-facts"><div><dt>规则状态</dt><dd>{businessText(current.state_name)}</dd></div><div><dt>用途</dt><dd>{current.usage === "synthetic_only" ? "合成演示" : "历史研究"}</dd></div><div><dt>最近测试</dt><dd>{current.latest_test ? `${current.latest_test.passed ? "通过" : "未通过"} · ${current.latest_test.examples_passed}/${current.latest_test.examples_total} 个样例` : "尚未测试"}</dd></div><div><dt>原文依据</dt><dd>{businessText(citationName(current.clause?.citation))}</dd></div></dl><p className="knowledge-original">{current.clause?.text}</p>

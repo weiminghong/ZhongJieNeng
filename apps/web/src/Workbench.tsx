@@ -54,6 +54,10 @@ import AgentTaskWorkspace from "./AgentTaskWorkspace";
 import type { KnowledgeClause } from "./knowledgeTypes";
 import "./styles/knowledge.css";
 import OperatingWorkspace from "./OperatingWorkspace";
+import DateNavigator from "./DateNavigator";
+import DailyForecasts from "./DailyForecasts";
+import BusinessReadinessGuide from "./BusinessReadinessGuide";
+import BoundedSelect from "./BoundedSelect";
 import "./styles/operating.css";
 
 type Source = {
@@ -671,24 +675,13 @@ export default function Workbench() {
             </>}
             <label>
               <span>日期</span>
-              <select
-                aria-label="交易日期"
-                value={s.date}
-                onChange={(e) => change({ type: "date", date: e.target.value })}
-              >
-                <option value="">选择日期</option>
-                {(
-                  c?.source ||
-                  catalog.data?.sources.find((x) => x.key === s.source)
-                )?.dates.map((d) => (
-                  <option key={d}>{d}</option>
-                ))}
-              </select>
+              <DateNavigator dates={(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
+
             </label>
             {!["analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
-              <select
+              <BoundedSelect portal="workbench-pickers" defaultGroup="已训练模型"
                 aria-label="预测模型"
                 value={s.model}
                 onChange={(e) =>
@@ -697,11 +690,11 @@ export default function Workbench() {
               >
                 <option value="">选择模型</option>
                 {c?.models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {businessText(m.name)}
+                  <option key={m.id} value={m.id} data-group={m.trained?"已训练模型":"参考基线"}>
+                    {businessText(m.name)} · {m.trained?"已训练":"参考基线"} · {m.created_at?stamp(m.created_at):"既有版本"}
                   </option>
                 ))}
-              </select>
+              </BoundedSelect>
             </label>
             </>}
             {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
@@ -746,6 +739,7 @@ export default function Workbench() {
           </div>
         )}
         <div className="energy-scroll">
+          <div id="workbench-pickers"/>
           {["operating", "operating-tasks"].includes(s.tab) ? (
             <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} />
           ) : s.tab === "settings" ? (
@@ -954,6 +948,7 @@ export default function Workbench() {
                         </Panel>
                         </>
                       )}
+                      {s.tab==="raw"&&c.date&&<BusinessReadinessGuide params={new URLSearchParams({...Object.fromEntries(params),trading_date:c.date})} revision={String(revision)} hasPrediction={!!s.record&&c.source.task==="pv_day_ahead_reference"} navigate={tab=>change({type:"tab",tab})}/>}
                       {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} navigate={tab=>change({type:"tab",tab})} selectSlot={slot=>change({type:"slot",slot})} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
                       {["plan", "settlement", "review"].includes(s.tab) && <BusinessWorkflow
@@ -983,7 +978,7 @@ export default function Workbench() {
                             <div className="research-filters">
                               <label>
                                 已保存预测
-                                <select
+                                <BoundedSelect
                                   aria-label="预测记录"
                                   value={s.record}
                                   onChange={(e) => {
@@ -1007,7 +1002,7 @@ export default function Workbench() {
                                       {businessText(r.name)}
                                     </option>
                                   ))}
-                                </select>
+                                </BoundedSelect>
                               </label>
                               <label>
                                 实际值来源
@@ -1067,6 +1062,7 @@ export default function Workbench() {
                               </p>
                             )}
                           </Panel>
+                          {c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});}}/>}
                           <Panel
                             title="预测与实际值"
                             subtitle={`${c.date} · ${businessText(selectedModel?.name || "未选模型")} · ${c.metrics.n} 个配对时段`}
@@ -1075,7 +1071,7 @@ export default function Workbench() {
                             <div className="research-filters">
                               <label>
                                 选中时段
-                                <select
+                                <BoundedSelect
                                   aria-label="选中时段"
                                   value={s.slot ?? ""}
                                   onChange={(e) =>
@@ -1091,7 +1087,7 @@ export default function Workbench() {
                                       {time(p.start)}
                                     </option>
                                   ))}
-                                </select>
+                                </BoundedSelect>
                               </label>
                               <button
                                 onClick={() =>
@@ -1102,10 +1098,10 @@ export default function Workbench() {
                               </button>
                               <button
                                 onClick={() =>
-                                  change({ type: "tab", tab: "rsi" })
+                                  { sessionStorage.removeItem(`cecep-business-plan:${s.source}:${s.date}`); change({ type: "tab", tab: "review" }); }
                                 }
                               >
-                                继续复核
+                                {c.source.task==="pv_day_ahead_reference"?"复盘当前预测对应方案":"查看同日业务复盘"}
                               </button>
                               {c.record_id && (
                                 <a
@@ -1153,7 +1149,7 @@ export default function Workbench() {
                             <div className="research-filters">
                               <label>
                                 正则强度
-                                <select
+                                <BoundedSelect
                                   value={alpha}
                                   onChange={(e) =>
                                     setAlpha(Number(e.target.value))
@@ -1162,7 +1158,7 @@ export default function Workbench() {
                                   {[0.1, 1, 10, 100].map((v) => (
                                     <option key={v}>{v}</option>
                                   ))}
-                                </select>
+                                </BoundedSelect>
                               </label>
                               <button
                                 className="primary-button"
@@ -1489,7 +1485,7 @@ export default function Workbench() {
                                         </button>
                                         {usesOptimizationRecipe ? <p className="research-help">所选候选沿用已冻结的优化流程重训，不使用线性模型正则参数，也不会把意见改成新标签。</p> : <label>
                                           重训正则强度
-                                          <select
+                                          <BoundedSelect
                                             aria-label="重训正则强度"
                                             value={selectedRetrainAlpha}
                                             onChange={(e) =>
@@ -1508,7 +1504,7 @@ export default function Workbench() {
                                                   {v}
                                                 </option>
                                               ))}
-                                          </select>
+                                          </BoundedSelect>
                                         </label>}
                                         <button
                                           disabled={
@@ -2290,7 +2286,7 @@ function HistoryAnalysis({
       <Panel title="历史观察与分解">
         <label>
           历史范围
-          <select
+          <BoundedSelect
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
           >
@@ -2299,7 +2295,7 @@ function HistoryAnalysis({
                 最近 {n} 个交易日
               </option>
             ))}
-          </select>
+          </BoundedSelect>
         </label>
         <Status loading={r.loading} error={r.error} />
         {d && (

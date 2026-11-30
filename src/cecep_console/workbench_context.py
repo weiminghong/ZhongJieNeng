@@ -1512,6 +1512,30 @@ def knowledge_history(
                 notice=knowledge.NOTICE, context_version=view["context_version"])
 
 
+@router.get('/daily-forecasts')
+def daily_forecasts(source_key:str,trading_date:Date,mode:Literal['live','post','replay']='post',until:str='23:59',store:Store=Depends(store_dep)):
+    datetime.strptime(until,'%H:%M')
+    root=source(store,source_key);day=trading_date.isoformat()
+    if root['domain']!='market':raise ValueError('同日六任务总览适用于已有公开区域历史数据；场站资料请在所选业务中核对')
+    if day not in root['dates']:raise ValueError('该日期不在当前来源覆盖范围内')
+    result=[]
+    for task,spec in tasks.TASKS.items():
+        s=source(store,source_key,task);candidate=None
+        for record in records(store,s,day,mode,until):
+            try:owned_record(store,s,record['id'],day,record['model_id'],mode,until)
+            except ValueError:continue
+            candidate=record;break
+        try:
+            view=context(store,source_key,day,mid=candidate['model_id'] if candidate else None,rid=candidate['id'] if candidate else None,mode=mode,until=until,task_id=task)
+            points=view['points'] if candidate else [{**p,'predicted':None} for p in view['points']]
+            values=[p['predicted'] for p in points if p['predicted'] is not None]
+            model=next((m for m in view['models'] if candidate and m['id']==candidate['model_id']),None)
+            result.append(dict(task=task,name=spec['name'],unit=spec['display_unit'],expected_points=len(tasks.slots(task)),predicted_points=len(values),actual_points=sum(p['actual'] is not None for p in points),record_id=candidate['id'] if candidate else None,model_id=candidate['model_id'] if candidate else None,model_name=model['name'] if model else None,created_at=candidate['created_at'] if candidate else None,minimum=min(values) if values else None,maximum=max(values) if values else None,points=[{k:p[k] for k in ('slot','start','predicted','actual','quality')} for p in points],state='saved' if candidate else 'missing',reason='' if candidate else '当前日期和查看时点尚无可用保存预测；不借用其他日期或源文件预测填充。'))
+        except ValueError as exc:
+            result.append(dict(task=task,name=spec['name'],unit=spec['display_unit'],expected_points=len(tasks.slots(task)),predicted_points=0,actual_points=0,record_id=None,model_id=None,model_name=None,created_at=None,minimum=None,maximum=None,points=[],state='unavailable',reason=str(exc)))
+    return dict(source_key=source_key,date=day,mode=mode,until=until,tasks=result,notice='逐项显示最新符合当前查看时点的保存记录，模型版本和输入快照可能不同；这里只汇总，不自动组合为方案。金额与申报量在明确绑定同口径预测后计算。')
+
+
 @router.get("/data-readiness")
 def data_readiness(
     source_key: str, trading_date: Date, model_id: str | None = None,

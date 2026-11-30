@@ -1,0 +1,6 @@
+import {useEffect,useState} from 'react';
+export default function DateNavigator({dates,value,onChange}:{dates:string[];value:string;onChange:(date:string)=>void}){
+ const [draft,setDraft]=useState(value),[error,setError]=useState('');const ordered=[...new Set(dates)].sort();const index=ordered.indexOf(value);
+ useEffect(()=>{setDraft(value);setError('');},[value,dates.join(',')]);
+ return <span className="date-navigator"><span className="date-navigator-controls"><button type="button" aria-label="前一个有数据日期" disabled={index<=0} onClick={()=>onChange(ordered[index-1])}>前一日</button><input aria-label="交易日期" type="date" min={ordered[0]} max={ordered.at(-1)} value={draft} disabled={!ordered.length} onChange={e=>{setDraft(e.target.value);if(ordered.includes(e.target.value)){setError('');onChange(e.target.value);}else setError(e.target.value?'该日期没有此来源的数据，当前业务日期尚未切换。':'请选择完整日期，当前业务日期尚未切换。');}}/><button type="button" aria-label="后一个有数据日期" disabled={index<0||index>=ordered.length-1} onClick={()=>onChange(ordered[index+1])}>后一日</button></span><button type="button" disabled={!ordered.length||value===ordered.at(-1)} onClick={()=>onChange(ordered.at(-1)!)}>最近数据日</button>{error&&<span role="alert" className="date-navigator-error">{error}</span>}{!ordered.length&&<span>当前来源暂无日期</span>}</span>;
+}

@@ -1,3 +1,4 @@
+import BoundedSelect from "./BoundedSelect";
 import { requestKey } from "./requestKey";
 import { useEffect, useRef, useState } from "react";
 import { fmt, request, stamp, useResource } from "./api";
@@ -43,7 +44,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const catalogParams = new URLSearchParams(base);
   if (record) catalogParams.set("record_id", record);
   const catalog = useResource<BusinessCatalog>("/api/v1/business/catalog?" + catalogParams, `${revision}:${localRevision}`, 10000);
-  const selected = catalog.data?.plans.find((p) => p.id === chosen) || (stage === "plan" && record ? catalog.data?.plans.find((p) => p.record_id === record) : catalog.data?.plans[0]);
+  const selected = catalog.data?.plans.find((p) => p.id === chosen) || (record ? catalog.data?.plans.find((p) => p.record_id === record) : catalog.data?.plans[0]);
   const detail = useResource<{ plan: BusinessPlan; settlements: BusinessSettlement[]; notice: string }>(selected ? `/api/v1/business/plans/${encodeURIComponent(selected.id)}?` + base : null, `${revision}:${localRevision}`, 10000);
   const plan = detail.data?.plan;
   const snapshotParams = new URLSearchParams(base);
@@ -87,7 +88,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     <p className="business-object-notice">保存对象快照 · 历史研究。本页展示完整已保存方案与实绩版本，查看方式固定为历史复盘，不按回放时间重新筛选或结算。</p>
     <p className="research-help">{businessText(catalog.data?.notice || "正在读取当前来源与日期的业务记录。")}</p>
     <Panel title="业务范围与已保存方案" subtitle="预测、方案和结算各自保存；选择方案后使用它绑定的预测继续操作。">
-      <div className="research-filters"><label>当前方案<select aria-label="当前申报方案" value={selected?.id || ""} onChange={(e) => choosePlan(e.target.value)}><option value="">尚无保存方案</option>{catalog.data?.plans.map((p) => <option key={p.id} value={p.id}>{businessText(p.name)} · 第{p.version}版</option>)}</select></label></div>
+      <div className="research-filters"><label>当前方案<BoundedSelect aria-label="当前申报方案" value={selected?.id || ""} onChange={(e) => choosePlan(e.target.value)}><option value="">请选择保存方案</option>{catalog.data?.plans.map((p) => <option key={p.id} value={p.id}>{businessText(p.name)} · 第{p.version}版</option>)}</BoundedSelect></label></div>
       <div className="business-form-grid"><label>操作人<input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="填写姓名" /></label><label className="business-form-wide">操作与复盘依据<textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="说明本次方案、结算或处理依据" /></label></div>
       <p className="research-help">操作身份为内网声明，所有保存动作需填写依据。当前为历史研究，不向交易平台发送申报。</p>
       {plan && <dl className="unified-source-facts"><div><dt>方案版本</dt><dd>{businessText(plan.name)} · 第{plan.version}版{plan.parent_name ? ` · 派生自${businessText(plan.parent_name)}` : ""}</dd></div><div><dt>绑定的功率预测</dt><dd>{businessText(catalog.data?.predictions.find((p) => p.record_id === plan.record_id)?.name || "方案保存的光伏日前预测")}</dd></div><div><dt>预测决策时点</dt><dd>{plan.cutoff_at ? stamp(plan.cutoff_at) : "保存对象中未列出"}</dd></div><div><dt>预测日期</dt><dd>{plan.date}</dd></div><div><dt>保存时间</dt><dd>{stamp(plan.created_at)}</dd></div><div><dt>保存依据</dt><dd>{businessText(plan.reason)}</dd></div>{Object.entries(plan.price_records || {}).map(([key, value]) => <div key={key}><dt>{key === "da" ? "日前价格依据" : key === "rt" ? "实时价格依据" : "价差依据"}</dt><dd>{businessText(value?.name || "未绑定")}</dd></div>)}</dl>}
@@ -95,7 +96,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     {stage === "plan" && <>
       <Panel title="形成新方案或派生调整版本" subtitle="只绑定已保存的光伏日前预测；调整参数后保存新版本，原方案和原预测均保留。">
         <Status loading={rules.loading || inputRule.loading} error={rules.error || inputRule.error} />
-        <div className="research-filters"><label>方案绑定的研究规则<select value={ruleBundle} onChange={(e) => setRuleBundle(e.target.value)}><option value="">未绑定规则包，沿用原研究公式</option>{rules.data?.rules.filter((r) => r.can_use === true && r.usage === "research_only").map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</select></label></div>
+        <div className="research-filters"><label>方案绑定的研究规则<BoundedSelect value={ruleBundle} onChange={(e) => setRuleBundle(e.target.value)}><option value="">未绑定规则包，沿用原研究公式</option>{rules.data?.rules.filter((r) => r.can_use === true && r.usage === "research_only").map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</BoundedSelect></label></div>
         <label className="unified-confirm"><input type="checkbox" checked={energyConfirmed} onChange={e=>setEnergyConfirmed(e.target.checked)}/>确认仅在本研究场景中把区域功率视为区间平均功率，按功率乘时长估算电量；不代表场站计量、实际申报或正式结算。</label>
         <BusinessPlanForm feeLocked={!!ruleBundle} predictions={catalog.data?.predictions || []} record={record} setRecord={(value) => { setRecord(value); setPrices({ da_record_id: "", rt_record_id: "", spread_record_id: "" }); }} parameters={parameters} setParameters={setParameters} priceRecords={prices} setPriceRecords={setPrices} />
         <div className="research-filters"><button className="primary-button" disabled={!canWrite || !energyConfirmed || !inputReady || !record} onClick={() => void command("create_plan")}>保存新的研究方案</button><button disabled={!canWrite || !energyConfirmed || !inputReady || !record || !plan || loadedParent !== plan.id} onClick={() => void command("derive_plan")}>由当前方案派生新版本</button>{plan && <button onClick={() => { setLoadedParent(plan.id); setRuleBundle(plan.rule_bundle_id || ""); setRecord(plan.record_id); setParameters({ ...plan.parameters }); setPrices({ da_record_id: plan.price_records?.da?.record_id || "", rt_record_id: plan.price_records?.rt?.record_id || "", spread_record_id: plan.price_records?.spread?.record_id || "" }); }}>带入当前方案参数与价格依据</button>}<button onClick={() => navigate("forecast")}>前往补充保存预测</button></div>
@@ -115,7 +116,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
       </>}
     </>}
     {stage !== "plan" && <Status loading={detail.loading} error={detail.error} />}
-    {stage !== "plan" && !selected && !catalog.loading && <Panel title="先形成并选择申报方案"><p className="research-empty">当前来源和日期还没有保存的申报方案。</p><button onClick={() => navigate("plan")}>前往形成研究方案</button></Panel>}
+    {stage !== "plan" && !selected && !catalog.loading && <Panel title="先形成并选择申报方案"><p className="research-empty">当前选定预测尚无对应保存方案；可先形成方案，或明确选择本日其他方案核对。</p><button onClick={() => navigate("plan")}>前往形成研究方案</button></Panel>}
     {stage === "settlement" && plan && <><Status loading={snapshotCatalog.loading} error={snapshotCatalog.error} /><BusinessSettlementView key={plan.id} plan={plan} settlements={settlements} observations={snapshotCatalog.data?.observations || []} busy={busy} canSubmit={canWrite && snapshotReady} theme={theme} settle={(observation) => void command("settle", observation)} review={() => navigate("review")} analyze={(settlement) => analyze(settlement.id, settlement.name, plan)} /></>}
     {stage === "review" && plan && <BusinessReview key={plan.id} source={s.source} date={s.date} plan={plan} predictions={catalog.data?.predictions || []} settlements={settlements} comparisonSettlements={comparisonSettlements} actor={actor} reason={reason} revision={`${revision}:${localRevision}`} analyze={(issue) => analyze(issue.id, issue.name, plan)} modelReview={() => { bindPrediction(plan); navigate("rsi"); }} />}
   </div>;

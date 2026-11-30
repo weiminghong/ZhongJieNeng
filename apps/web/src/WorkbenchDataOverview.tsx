@@ -1,3 +1,4 @@
+import BoundedSelect from "./BoundedSelect";
 import { useState } from "react";
 import { fmt, stamp, useResource } from "./api";
 import { Panel, Status } from "./components";
@@ -81,7 +82,7 @@ export default function DataOverview({
           <Status loading={versions.loading} error={versions.error} />
           {!versions.loading && !versions.error && !list.length && <p className="research-empty">当前尚无已收录的源文件版本。</p>}
           {chosen && <>
-            <div className="research-filters"><label>查看归档版本<select aria-label="查看归档版本" value={chosen.id} onChange={(e) => setSelected(e.target.value)}>{list.map((v) => <option key={v.id} value={v.id}>{businessText(v.display_name || "历史数据归档")} · {v.date_start} 至 {v.date_end}</option>)}</select></label></div>
+            <div className="research-filters"><label>查看归档版本<BoundedSelect aria-label="查看归档版本" value={chosen.id} onChange={(e) => setSelected(e.target.value)}>{list.map((v) => <option key={v.id} value={v.id}>{businessText(v.display_name || "历史数据归档")} · {v.date_start} 至 {v.date_end}</option>)}</BoundedSelect></label></div>
             <dl className="unified-source-facts">
               <div><dt>归档名称</dt><dd>{businessText(chosen.display_name || "历史数据归档")}</dd></div>
               <div><dt>覆盖日期</dt><dd>{chosen.date_start} 至 {chosen.date_end}</dd></div>

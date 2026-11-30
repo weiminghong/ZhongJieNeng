@@ -20,6 +20,28 @@ class UnifiedWorkbenchTests(unittest.TestCase):
     def tearDown(self):
         self.fixture.tearDown()
 
+    def test_daily_forecast_summary_uses_saved_records_without_inference_or_cross_task_fill(self):
+        before=[tuple(r) for r in self.store.db.execute('SELECT * FROM ml_object ORDER BY rowid')]
+        with TestClient(create_app()) as client:
+            response=client.get('/api/v1/workspace/daily-forecasts',params=dict(source_key='market:shandong',trading_date='2024-02-26'))
+            self.assertEqual(response.status_code,200,response.text)
+            tasks=response.json()['tasks'];self.assertEqual(len(tasks),6)
+            price=next(t for t in tasks if t['task']==ml.TASK)
+            self.assertEqual(price['record_id'],self.price['id']);self.assertEqual(price['predicted_points'],96)
+            pv=next(t for t in tasks if t['task']=='pv_day_ahead_reference')
+            self.assertIsNone(pv['record_id']);self.assertEqual(pv['predicted_points'],0)
+            self.assertTrue(all(p['predicted'] is None for p in pv['points']))
+            self.assertEqual(next(t for t in tasks if t['task']=='da_price_reference')['expected_points'],24)
+        self.assertEqual(before,[tuple(r) for r in self.store.db.execute('SELECT * FROM ml_object ORDER BY rowid')])
+
+    def test_daily_forecast_replay_masks_future_actuals_and_rejects_wrong_source(self):
+        with TestClient(create_app()) as client:
+            response=client.get('/api/v1/workspace/daily-forecasts',params=dict(source_key='market:shandong',trading_date='2024-02-26',mode='replay',until='12:00'))
+            self.assertEqual(response.status_code,200,response.text)
+            for t in response.json()['tasks']:
+                self.assertTrue(all(p['actual'] is None for p in t['points'] if p['slot']>=48))
+            self.assertEqual(client.get('/api/v1/workspace/daily-forecasts',params=dict(source_key='station:lanneng:synthetic',trading_date='2024-02-26')).status_code,400)
+
     def test_catalog_and_context_keep_source_units_and_one_contract(self):
         sources = wb.catalog(self.store)["sources"]
         self.assertTrue(any(s["key"] == "market:shandong" for s in sources))

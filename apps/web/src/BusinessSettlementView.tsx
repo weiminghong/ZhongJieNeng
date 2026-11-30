@@ -1,3 +1,4 @@
+import BoundedSelect from "./BoundedSelect";
 import { useState } from "react";
 import { fmt, stamp } from "./api";
 import { Panel } from "./components";
@@ -18,7 +19,7 @@ export default function BusinessSettlementView({ plan, settlements, observations
   const available = observations.filter((o) => o.prediction_id === plan.record_id);
   return <>
     <Panel title="选择历史观测并保存核算" subtitle="申报方案固定不变；每次按所选实际观测形成新的结算版本，不覆盖旧结算。">
-      <div className="research-filters"><label>已核对的实际观测<select aria-label="结算实际观测" value={observed} onChange={(e) => setObserved(e.target.value)}><option value="">请选择实际观测版本</option>{available.map((o) => <option key={o.id} value={o.id}>{businessText(o.name)} · {stamp(o.checked_at)}</option>)}</select></label>
+      <div className="research-filters"><label>已核对的实际观测<BoundedSelect aria-label="结算实际观测" value={observed} onChange={(e) => setObserved(e.target.value)}><option value="">请选择实际观测版本</option>{available.map((o) => <option key={o.id} value={o.id}>{businessText(o.name)} · {stamp(o.checked_at)}</option>)}</BoundedSelect></label>
         <button className="primary-button" disabled={busy || !canSubmit || !available.some((o) => o.id === observed)} onClick={() => settle(observed)}>保存本次历史核算</button>
       </div>
       {!available.length && <p className="research-empty">所选预测尚无已核对的实际观测。可以保留方案，待观测齐备后再结算。</p>}
@@ -27,7 +28,7 @@ export default function BusinessSettlementView({ plan, settlements, observations
     {selected ? <>
       <BusinessRuleEvidence rule={selected.rule_snapshot} evidence={selected.knowledge_evidence} />
       <Panel title="预计与实绩对照" subtitle="预计取方案保存时的预测与参数，实际取本次选择的观测，两者均保留原快照。">
-        <div className="research-filters"><label>查看结算版本<select aria-label="查看结算版本" value={selected.id} onChange={(e) => setChosen(e.target.value)}>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {stamp(s.created_at)}</option>)}</select></label></div>
+        <div className="research-filters"><label>查看结算版本<BoundedSelect aria-label="查看结算版本" value={selected.id} onChange={(e) => setChosen(e.target.value)}>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {stamp(s.created_at)}</option>)}</BoundedSelect></label></div>
         <p>{businessText(selected.observation_name)} · {stamp(selected.created_at)}</p>
         <div className="research-metrics">
           <div><span>匹配小时的预计净额 / 元</span><strong>{fmt(selected.comparison.expected_value, 2)}</strong></div>
