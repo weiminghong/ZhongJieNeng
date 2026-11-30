@@ -14,6 +14,11 @@ from . import operating_store as ledger,operating_imports as imports,operating_s
 
 router=APIRouter(prefix='/api/v1/operations',tags=['zhejiang-operating-workflow'])
 
+@router.get('/policy-clauses')
+def policy_clauses(request:Request,version_id:str|None=None,page:int=Query(default=0,ge=0,le=10000),store:Store=Depends(store_dep)):
+    from .policy_verification import catalog
+    return catalog(store,access_from_request(request),version_id,page)
+
 @router.get('/policy-readiness')
 def policy_readiness(request:Request,profile_id:str|None=None,period_start:date|None=None,period_end:date|None=None,store:Store=Depends(store_dep)):
     from .policy_readiness import report

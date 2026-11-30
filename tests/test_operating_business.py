@@ -77,6 +77,32 @@ class OperatingTests(unittest.TestCase):
             self.assertEqual(len(response.json()['coverage']),8)
             self.assertEqual(c.get('/api/v1/operations/policy-readiness',params=dict(period_start='2026-02-01',period_end='2026-01-01')).status_code,400)
 
+    def test_official_mechanism_precision_and_negative_difference(self):
+        params=dict(reference_type='explicit isolated test',official_precision=True)
+        inputs=dict(actual_export_mwh='100',ratio='0.333349',mechanism_price='415.3',market_reference='300',annual_limit_mwh='1000',prior_settled_mwh='0')
+        self.assertEqual(rules.evaluate('mechanism_monthly_v1',params,inputs),dict(quantity='33.33',amount='3842.949'))
+        inputs.update(annual_limit_mwh='40',prior_settled_mwh='39',market_reference='500')
+        self.assertEqual(rules.evaluate('mechanism_monthly_v1',params,inputs),dict(quantity='1',amount='-84.7'))
+
+    def test_only_reviewed_shared_official_definition_binds_actual_profile(self):
+        from cecep_console.policy_verification import record,catalog,phase_bindings
+        meta=dict(title='隔离测试的官方来源声明夹具',issuer='仅限测试',document_number='TEST',source_url='https://example.gov.test/unit-fixture',published_at='2024-01-01T00:00:00Z',effective_from='2024-01-01',effective_to=None,region='浙江',market='全部',scope='*',authority='official',environment='research',visibility='internal')
+        doc=kb.upload(self.s,meta,'fixture.txt','这是隔离测试的条款，不是真实政策。'.encode(),'测试人','接口夹具',self.key(),self.a)
+        for action in ['submit','approve','publish']:doc=kb.publish(self.s,doc['version']['id'],action,'测试人','接口夹具',self.key(),self.a,True)
+        cid=doc['clauses'][0]['id'];payload=dict(name='隔离测试共享规则',source_ref='explicit isolated unit fixture',period_start='2024-01-01',period_end='2030-12-31',region='浙江',market='绿电',subject_type='光伏',tool='green_value_v1',clause_ids=[cid],parameters=dict(period_basis='calendar_month',allocation='minimum_of_three'),applicability_basis='只验证隔离库规则绑定',exceptions='无真实业务效力',example_source='explicit_test',example_input=dict(contract_mwh='100',remaining_export_mwh='120',buyer_consumption_mwh='80',environment_price='5'),expected=dict(amount='400',quantity='80'))
+        oid=op.create(self.s,'rule',payload,None,'public_reference',self.a,'测试人','接口夹具',self.key())['id']
+        rules.test_rule(self.s,oid,self.a,'测试人','手算');op.decide(self.s,oid,'check',self.a,'测试人','手算',True);op.decide(self.s,oid,'approve',self.a,'测试人','手算',True)
+        obj=op.get(self.s,oid,self.a)
+        self.assertFalse(rules.shared_official(self.s,obj,'actual_declared',self.a))
+        record(self.s,doc['version']['id'],cid,'executable','明确隔离接口算例',['核算'],self.a,oid)
+        self.assertTrue(rules.shared_official(self.s,obj,'actual_declared',self.a));self.assertFalse(rules.shared_official(self.s,obj,'synthetic',self.a))
+        r=catalog(self.s,self.a);self.assertEqual(r['total'],1);self.assertEqual(r['versions'][0]['source_url'],meta['source_url'])
+        self.assertEqual(len(phase_bindings(self.s,dict(source_kind='actual_declared',payload=dict(region='浙江')),self.day,self.day,self.a,'核算')),1)
+        with self.assertRaises(Exception):self.s.db.execute("DELETE FROM policy_clause_review")
+        self.s.db.rollback()
+        record(self.s,doc['version']['id'],cid,'conflict','发现新差异须撤销共享资格',['核算'],self.a)
+        self.assertFalse(rules.shared_official(self.s,obj,'actual_declared',self.a))
+
     def test_withdrawn_rule_blocks_new_reconciliation_review_and_closing(self):
         ids=self.inputs();rounding=self.rounding()
         spot=self.rule('spot_energy_v1',dict(method='da_rt_difference'),dict(da_mwh='8',actual_mwh='10',da_price='100',rt_price='120'),dict(amount='1040'))

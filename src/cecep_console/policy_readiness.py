@@ -34,17 +34,20 @@ def report(store,access,profile_id=None,period_start=None,period_end=None):
     if end<start:raise ValueError('业务止日不能早于起日')
     profile=ledger.get(store,profile_id,access,'profile') if profile_id else None
     records=ledger.records(store,access,profile_id) if profile else []
-    documents=[]
+    documents=[];seen_sources=set()
     for row in store.db.execute('SELECT version_id FROM knowledge_version ORDER BY rowid DESC'):
         try:v=get_version(store,row[0],access)
         except (ValueError,PermissionError):continue
         # Business applicability is evaluated below; an accessible archive remains visible.
         if v['authority']!='official':continue
+        source_key=(v['document_number'],v['source_url'])
+        if source_key in seen_sources:continue
+        seen_sources.add(source_key)
         gaps=[]
         if v['parse_status']!='ready':gaps.append('全文尚未完整识别，不能发布为可执行依据')
         if v['state']!='published':gaps.append('该版本尚未审核发布或已撤回')
         if not v['effective_from']<=start<=end<=(v['effective_to'] or '9999-12-31'):gaps.append('所选期间不在该版本声明有效期内')
-        documents.append(dict(id=v['id'],name=v['title'],region=v['region'],version=v['version'],parse_status=v['parse_status'],state=v['state'],effective_from=v['effective_from'],effective_to=v['effective_to'],missing=gaps))
+        documents.append(dict(id=v['id'],name=v['title'],issuer=v['issuer'],source_url=v['source_url'],document_number=v['document_number'],region=v['region'],version=v['version'],parse_status=v['parse_status'],state=v['state'],effective_from=v['effective_from'],effective_to=v['effective_to'],missing=gaps))
     cards=[]
     for o in records:
         if o['kind']!='rule':continue

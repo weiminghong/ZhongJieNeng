@@ -67,7 +67,7 @@ def records(store,access,profile_id=None,kind=None):
     permission(access,'reader',profile_root(store,profile_id) if profile_id else None)
     sql='SELECT record_id FROM op_record WHERE 1=1';args=[]
     if profile_id:
-        scope=profile_root(store,profile_id);sql+=' AND (profile_id=? OR record_id=?)';args += [scope,scope]
+        scope=profile_root(store,profile_id);sql+=" AND (profile_id=? OR record_id=? OR (kind='rule' AND profile_id IS NULL AND source_kind='public_reference'))";args += [scope,scope]
     if kind:sql+=' AND kind=?';args.append(kind)
     result=[]
     for r in store.db.execute(sql+' ORDER BY rowid DESC LIMIT 2000',args):
@@ -79,7 +79,9 @@ def records(store,access,profile_id=None,kind=None):
 def _scope_reference(store,access,oid,kind,profile_id,source_kind):
     obj=get(store,oid,access,kind,None if kind=='rule' else profile_id)
     if kind=='rule' and obj['profile_id'] not in (None,profile_root(store,profile_id)):raise ValueError('规则不属于当前经营画像')
-    if obj['source_kind']!=source_kind:raise ValueError("合成、公开研究和实际资料不能交叉绑定")
+    if obj['source_kind']!=source_kind:
+        from .operating_rules import shared_official
+        if not shared_official(store,obj,source_kind,access):raise ValueError("合成、公开研究和实际资料不能交叉绑定")
     if obj['state'] in {'rejected','withdrawn','released'}:raise ValueError("引用记录已退回、撤回或释放，请选择有效版本")
     return obj
 

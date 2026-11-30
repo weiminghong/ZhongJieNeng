@@ -75,7 +75,8 @@ def validate_bid(store,obj,access):
             if params['price_order']=='nondecreasing' and any(D(b)<D(a) for a,b in zip(prices,prices[1:])):blockers.append('报价段价格未按所选原文要求递增');break
             if params['price_order']=='nonincreasing' and any(D(b)>D(a) for a,b in zip(prices,prices[1:])):blockers.append('报价段价格未按所选原文要求递减');break
             if q.get('available_capacity_mw') is not None and sum((D(r['quantity_mwh']) for r in rows),D(0))>D(q['available_capacity_mw'])*D(str(minutes))/60:blockers.append('申报量超过所声明可用容量的期间电量');break
-    return dict(blockers=list(dict.fromkeys(blockers)),notices=notes,passed=not blockers,formal_submission_connected=False,notice='本地方案内容核验，不向交易平台发送申报；可用容量和规则语义仍以所绑定资料为依据。')
+    from .policy_verification import phase_bindings
+    return dict(policy_evidence=phase_bindings(store,profile,p['period_start'],p['period_end'],access,'方案'),blockers=list(dict.fromkeys(blockers)),notices=notes,passed=not blockers,formal_submission_connected=False,notice='本地方案内容核验，不向交易平台发送申报；可用容量和规则语义仍以所绑定资料为依据。')
 
 
 def infer(store,input_id,rule_id,access,actor,reason,key):
@@ -116,6 +117,8 @@ def infer(store,input_id,rule_id,access,actor,reason,key):
     values=ml.predict_payload(m,data)
     if len(values)!=len(rows) or not np.isfinite(values).all():raise ValueError('既有模型未返回完整有效结果，未保存预测')
     payload=dict(name=p['name']+' · 预测结果',period_start=day,period_end=day,task=task,unit=expected_unit,model_id=model['id'],model_name=model['display_name'],input_id=input_id,rule_id=rule_id,cutoff_at=p['cutoff_at'],time_policy='provided_history' if p['time_basis']=='provided_time' else p['time_basis'],source_kind=source['source_kind'],clause_ids=rule['payload']['clause_ids'],rows=[dict(start=r['start'],end=r['end'],value=float(v)) for r,v in zip(ordered,values)],notice='复用已有权重实际推理；本接口未训练、未优化精度，也未证明该模型具备浙江场站生产精度。')
+    from .policy_verification import phase_bindings
+    payload['policy_evidence']=phase_bindings(store,profile,day,day,access,'预测')
     payload['quality_warnings']=[]
     missing_count=int(np.isnan(data['x']).sum())
     if missing_count:payload['quality_warnings'].append(f'输入有{missing_count}个缺失特征值，沿用该模型已有缺失处理，不证明这些原始数据已齐备。')

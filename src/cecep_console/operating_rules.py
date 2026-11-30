@@ -35,6 +35,7 @@ class GreenParameters(Typed):
     allocation: Literal["minimum_of_three"]
 class MechanismParameters(Typed):
     reference_type: str=Field(min_length=1,max_length=160)
+    official_precision: bool=False
 class RoundingParameters(Typed):
     quantity_places: int=Field(ge=0,le=9)
     price_places: int=Field(ge=0,le=9)
@@ -98,7 +99,10 @@ def evaluate(tool,parameters,inputs):
     if tool=='green_value_v1':
         q=min(x['contract_mwh'],x['remaining_export_mwh'],x['buyer_consumption_mwh']);return dict(quantity=str(q),amount=str(q*x['environment_price']))
     if tool=='mechanism_monthly_v1':
-        q=min(x['actual_export_mwh']*x['ratio'],max(D(0),x['annual_limit_mwh']-x['prior_settled_mwh']));return dict(quantity=str(q),amount=str(q*(x['mechanism_price']-x['market_reference'])))
+        ratio=quantize(x['ratio']*100,2)/100 if params['official_precision'] else x['ratio']
+        quantity=x['actual_export_mwh']*ratio
+        if params['official_precision']:quantity=quantize(quantity*1000,0)/1000
+        q=min(quantity,max(D(0),x['annual_limit_mwh']-x['prior_settled_mwh']));return dict(quantity=str(q),amount=str(q*(x['mechanism_price']-x['market_reference'])))
     if tool=='rounding_v1':return dict(amount=str(quantize(quantize(x['quantity'],params['quantity_places'])*quantize(x['price'],params['price_places']),params['amount_places'])))
     if tool=='forecast_contract_v1':return dict(passed=x['intervals']==params['point_count'] and x['interval_minutes']==params['interval_minutes'] and x['unit']==params['unit'])
     if tool=='bid_constraints_v1':return dict(passed=D(params['min_price'])<=x['price']<=D(params['max_price']) and x['segments']<=params['max_segments'])
@@ -135,7 +139,7 @@ def test_rule(store,oid,access,actor,reason):
 
 def usable(store,oid,profile,day,access,tool=None,period_end=None):
     obj=ledger.get(store,oid,access,'rule');p=obj['payload'];q=profile['payload']
-    if obj['profile_id'] not in (None,ledger.profile_root(store,profile['record_id'])) or obj['source_kind']!=profile['source_kind']:raise ValueError('规则用途或经营画像不一致')
+    if obj['profile_id'] not in (None,ledger.profile_root(store,profile['record_id'])) or (obj['source_kind']!=profile['source_kind'] and not shared_official(store,obj,profile['source_kind'],access)):raise ValueError('规则用途或经营画像不一致')
     if obj['state']!='approved':raise ValueError('规则尚未完成实际算例测试及内容审核')
     if tool and p['tool']!=tool:raise ValueError('所选规则的计算工具不匹配')
     if not p['period_start']<=day<=p['period_end']:raise ValueError('规则不适用于当前业务日期')
@@ -158,3 +162,17 @@ def usable(store,oid,profile,day,access,tool=None,period_end=None):
             if c['environment']!=environment:raise ValueError('政策证据用途与业务规则不一致')
             if p['market'] not in {'通用','全部'} and c['market'] not in {p['market'],'全部'}:raise ValueError('政策原文不适用于规则所声明市场')
     return obj
+
+
+def shared_official(store,obj,target_source,access):
+    """Only independently verified public rule definitions may bind actual inputs."""
+    if obj['kind']!='rule' or obj['profile_id'] is not None or obj['source_kind']!='public_reference' or target_source!='actual_declared' or obj['state']!='approved':return False
+    if not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='policy_clause_review'").fetchone():return False
+    verified={r[0]:r[1] for r in store.db.execute("SELECT clause_id,clause_hash FROM policy_clause_review r WHERE rule_id=? AND decision='executable' AND r.rowid=(SELECT MAX(x.rowid) FROM policy_clause_review x WHERE x.clause_id=r.clause_id)",(obj['record_id'],))}
+    if not set(obj['payload']['clause_ids'])<=set(verified):return False
+    for cid in verified:
+        c=get_clause(store,cid,access,require_published=True)
+        import hashlib
+        if hashlib.sha256(c['text'].encode()).hexdigest()!=verified[cid]:return False
+        if c['authority']!='official' or c['environment']!='research':return False
+    return True

@@ -100,6 +100,7 @@ class Right(Period):
     mechanism_ratio: Decimal|None=Field(default=None,ge=0,le=1)
     annual_limit_mwh: Decimal|None=Field(default=None,ge=0)
     prior_settled_mwh: Decimal|None=Field(default=None,ge=0)
+    annual_limit_basis: str=""
     @model_validator(mode="after")
     def balances(self):
         if self.used_quantity>self.granted_quantity:raise ValueError("已使用权益不能超过获配额度")

@@ -129,6 +129,8 @@ def compute(store,b,access):
         rights=[o for o in items('right') if o['payload']['right_type']=='mechanism']
         if len(rights)!=1:raise ValueError('缺少唯一真实机制资格及年度余额')
         z=rights[0]['payload']
+        if r['parameters'].get('official_precision') and not z.get('annual_limit_basis'):
+            raise ValueError('存量年度上限在方案第5页与细则第12—13页存在表述差异，须提供本项目已核准年度限额依据；不能擅自选择公式')
         if not z['period_start']<=p['period_start']<=p['period_end']<=z['period_end']:raise ValueError('机制资格有效期未覆盖本期')
         needed=['mechanism_price','mechanism_ratio','annual_limit_mwh','prior_settled_mwh']
         if any(z.get(k) is None for k in needed):raise ValueError('机制价、比例、年度限额或前期已结算额缺失；不套默认值')
@@ -216,7 +218,8 @@ def compute(store,b,access):
     ready=all(r['status'] in {'ready','not_applicable'} for r in results) and any(r['status']=='ready' for r in results)
     subtotal=sum((D(r['amount_yuan']) for r in results if r['amount_yuan'] is not None),D(0))
     clauses=list(dict.fromkeys(cid for r in selected for cid in r['payload']['clause_ids']))
-    return dict(name=p['period_start']+'至'+p['period_end']+' · 分项核算',profile_id=b.profile_id,period_start=p['period_start'],period_end=p['period_end'],tax_basis=p['tax_basis'],scopes=p['scopes'],scope_basis=p['scope_basis'],data_ids=p['data_ids'],rule_ids=p['rule_ids'],clause_ids=clauses,components=results,available_subtotal=str(subtotal) if any(r['amount_yuan'] is not None for r in results) else None,total_yuan=str(subtotal) if ready else None,complete=ready,final_inputs=final,independently_calculated=ready and independent,contains_external_assessments=not independent,source_kind=profile['source_kind'],input_versions=[dict(id=o['record_id'],name=o['name'],kind=o['kind'],state=o['state'],payload_hash=digest(o['payload'])) for o in facts],rule_snapshots=[r['payload'] for r in selected],profile_snapshot=profile['payload'],notice='完整暂算仍须对照独立官方账单；缺失、不适用和零值分别保存。原资料、规则和历史核算不被修订覆盖。')
+    from .policy_verification import phase_bindings
+    return dict(policy_evidence=phase_bindings(store,profile,p['period_start'],p['period_end'],access,'核算'),name=p['period_start']+'至'+p['period_end']+' · 分项核算',profile_id=b.profile_id,period_start=p['period_start'],period_end=p['period_end'],tax_basis=p['tax_basis'],scopes=p['scopes'],scope_basis=p['scope_basis'],data_ids=p['data_ids'],rule_ids=p['rule_ids'],clause_ids=clauses,components=results,available_subtotal=str(subtotal) if any(r['amount_yuan'] is not None for r in results) else None,total_yuan=str(subtotal) if ready else None,complete=ready,final_inputs=final,independently_calculated=ready and independent,contains_external_assessments=not independent,source_kind=profile['source_kind'],input_versions=[dict(id=o['record_id'],name=o['name'],kind=o['kind'],state=o['state'],payload_hash=digest(o['payload'])) for o in facts],rule_snapshots=[r['payload'] for r in selected],profile_snapshot=profile['payload'],notice='完整暂算仍须对照独立官方账单；缺失、不适用和零值分别保存。原资料、规则和历史核算不被修订覆盖。')
 
 
 def calculate(store,body,access,actor,reason,key):
