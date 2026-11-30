@@ -52,3 +52,16 @@ def phase_bindings(store,profile,start,end,access,phase):
         if c['environment']!='research' or profile['source_kind']=='synthetic':continue
         result.append(dict(clause_id=c['id'],title=c['document_title'],heading=c['heading'],citation=c['citation'],impact=row['explanation'],decision=DECISIONS[row['decision']]))
     return result
+
+
+def retrieval_conflicts(store,clause_ids,access,knowledge_at=None):
+    if not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='policy_clause_review'").fetchone():return []
+    result=[]
+    from .storage import instant
+    cutoff=instant(knowledge_at) if knowledge_at else now()
+    for cid in clause_ids:
+        row=store.db.execute('SELECT * FROM policy_clause_review WHERE clause_id=? AND created_at<=? ORDER BY rowid DESC LIMIT 1',(cid,cutoff)).fetchone()
+        if not row or row['decision']!='conflict':continue
+        c=get_clause(store,cid,access,False,knowledge_at=cutoff)
+        result.append(dict(type='reviewed_clause_difference',version_ids=[c['version_id']],titles=[c['document_title']],notice=row['explanation'],citation=c['citation']))
+    return result

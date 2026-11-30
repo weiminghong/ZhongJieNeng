@@ -563,6 +563,8 @@ def search(store, question, access=None, *, region=None, market=None, business_d
         for relation in store.db.execute("SELECT source_version_id,target_version_id FROM knowledge_relation WHERE (source_version_id=? OR target_version_id=?) AND known_at<=?",(oid,oid,instant(knowledge_at))):
             relevant.update(x for x in relation if x in versions)
     conflicts=conflicts_for(store,relevant,access,knowledge_at)
+    from .policy_verification import retrieval_conflicts
+    conflicts+=retrieval_conflicts(store,[c['clause_id'] for c in selected],access,knowledge_at)
     reconstruction=bool(business_date and any(v["ingested_at"][:10]>business_date for v in selected))
     return dict(hits=selected,citations=[v["citation"] for v in selected],conflicts=conflicts,
                 status="conflict" if conflicts else "ready" if selected else "insufficient_evidence",semantic=semantic,

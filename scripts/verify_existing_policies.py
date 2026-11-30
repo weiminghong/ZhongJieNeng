@@ -19,6 +19,13 @@ def main():
         for action in ['submit','approve','publish']:
             if v['version']['state']=={'submit':'draft','approve':'submitted','publish':'approved'}[action]:v=kb.publish(s,v['version']['id'],action,ACTOR,REASON,'policy-verified-v1:'+action,a,True)
         vid=v['version']['id'];clauses=v['clauses']
+        # Stop duplicate excerpt retrieval, without claiming the policy was revoked.
+        canonical=''.join(''.join(c['text'].split()) for c in clauses)
+        for row in s.db.execute("SELECT version_id FROM knowledge_version WHERE source_url=? AND title LIKE '%摘页%'",(meta['source_url'],)).fetchall():
+            excerpt=kb.version_detail(s,row[0],a)
+            if excerpt['version']['state']=='published':
+                if not all(''.join(c['text'].split()) in canonical for c in excerpt['clauses']):raise ValueError('摘页与完整原件内容尚未匹配，不自动调整检索版本')
+                kb.publish(s,row[0],'withdraw',ACTOR,'同一官方原件已有完整核验版，停止摘页版本参与新检索；旧引用保留，不表示政策法律效力被撤回。','policy-excerpt-retrieval-v1:'+row[0],a,True)
         def find(page,prefix):
             found=[c for c in clauses if c['anchor']['page']==page and c['text'].startswith(prefix)]
             if len(found)!=1:raise ValueError('Official clause anchor no longer unique')

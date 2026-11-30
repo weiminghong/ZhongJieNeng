@@ -85,7 +85,7 @@ class OperatingTests(unittest.TestCase):
         self.assertEqual(rules.evaluate('mechanism_monthly_v1',params,inputs),dict(quantity='1',amount='-84.7'))
 
     def test_only_reviewed_shared_official_definition_binds_actual_profile(self):
-        from cecep_console.policy_verification import record,catalog,phase_bindings
+        from cecep_console.policy_verification import record,catalog,phase_bindings,retrieval_conflicts
         meta=dict(title='隔离测试的官方来源声明夹具',issuer='仅限测试',document_number='TEST',source_url='https://example.gov.test/unit-fixture',published_at='2024-01-01T00:00:00Z',effective_from='2024-01-01',effective_to=None,region='浙江',market='全部',scope='*',authority='official',environment='research',visibility='internal')
         doc=kb.upload(self.s,meta,'fixture.txt','这是隔离测试的条款，不是真实政策。'.encode(),'测试人','接口夹具',self.key(),self.a)
         for action in ['submit','approve','publish']:doc=kb.publish(self.s,doc['version']['id'],action,'测试人','接口夹具',self.key(),self.a,True)
@@ -100,8 +100,11 @@ class OperatingTests(unittest.TestCase):
         self.assertEqual(len(phase_bindings(self.s,dict(source_kind='actual_declared',payload=dict(region='浙江')),self.day,self.day,self.a,'核算')),1)
         with self.assertRaises(Exception):self.s.db.execute("DELETE FROM policy_clause_review")
         self.s.db.rollback()
+        previous_cutoff=op.now()
         record(self.s,doc['version']['id'],cid,'conflict','发现新差异须撤销共享资格',['核算'],self.a)
         self.assertFalse(rules.shared_official(self.s,obj,'actual_declared',self.a))
+        self.assertEqual(retrieval_conflicts(self.s,[cid],self.a,previous_cutoff),[])
+        self.assertEqual(len(retrieval_conflicts(self.s,[cid],self.a)),1)
 
     def test_withdrawn_rule_blocks_new_reconciliation_review_and_closing(self):
         ids=self.inputs();rounding=self.rounding()
