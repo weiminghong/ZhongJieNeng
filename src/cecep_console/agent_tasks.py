@@ -157,6 +157,10 @@ def execute(store,oid):
     started=time.monotonic();outputs={};keyroot=p["root_id"]
     def step(name,operation):
         def run(state):
+            if access.principal.startswith('local:'):
+                from .auth import access as local_access
+                from .knowledge_core import require_role
+                require_role(local_access(access.principal),'editor')
             if ml.state(store,oid)["state"]=="cancel_requested":raise Waiting("cancelled","任务已按请求取消；已保存业务对象保留")
             if time.monotonic()-started>p["budget_seconds"]:raise Waiting("failed","任务达到执行时间预算，已完成步骤保留")
             checkpoint="agent-task-step:"+keyroot+":"+name

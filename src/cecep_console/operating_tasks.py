@@ -24,7 +24,10 @@ class TaskSpec(Typed):
 def access_now(snapshot):
     captured=Access(**{k:tuple(v) if isinstance(v,list) else v for k,v in snapshot.items()})
     policy=os.environ.get('CECEP_KNOWLEDGE_ACCESS_JSON','')
-    if not policy:
+    if captured.principal.startswith('local:'):
+        from .auth import access
+        current=access(captured.principal)
+    elif not policy:
         if captured.principal!='intranet':raise PermissionError('原身份授权已变化，请重新核验任务访问权限')
         current=Access()
     else:
@@ -42,7 +45,7 @@ def create(store,spec,access,actor,reason,key,parent_id=None):
     if spec.period_end<spec.period_start:raise ValueError('任务期间结束不能早于开始')
     if spec.calculation and (spec.calculation.profile_id!=spec.profile_id or spec.calculation.period_start.isoformat()!=spec.period_start or spec.calculation.period_end.isoformat()!=spec.period_end):raise ValueError('任务与核算的画像及期间必须完全一致')
     if spec.task_type=='calculate_and_reconcile' and spec.calculation is None:raise ValueError('核算对账任务须明确选择输入和分项适用情况')
-    if bool(spec.input_id)!=bool(spec.forecast_rule_id):raise ValueError('可选模型输入和预测规格规则必须同时选择')
+    if spec.forecast_rule_id and not spec.input_id:raise ValueError('报送规格须与模型输入同时绑定；仅按模型技术规格推理时可不选政策规则')
     if spec.bill_id:ledger.get(store,spec.bill_id,access,'bill',spec.profile_id)
     fingerprint=digest(dict(spec=spec.model_dump(mode='json'),parent=parent_id,actor=actor,reason=reason,principal=access.principal))
     store.db.execute('BEGIN IMMEDIATE')

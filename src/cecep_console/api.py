@@ -303,6 +303,9 @@ def create_app():
                 log.close()
 
     app = FastAPI(title="中节能光伏交易工作台", version="1.0.0", lifespan=lifespan)
+    from .auth import router as auth_router,gate as auth_gate
+    app.include_router(auth_router)
+    app.middleware('http')(auth_gate)
     app.include_router(learning_router)
     app.include_router(research_router)
     app.include_router(unified_router)
@@ -330,6 +333,8 @@ def create_app():
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
+        if request.url.path.startswith('/api/v1/auth/'):
+            return JSONResponse(status_code=422,content={'error':'请检查账号格式、姓名、密码长度及两次密码是否一致。'})
         if request.url.path.startswith(("/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/", "/api/v1/operations/")):
             return JSONResponse(status_code=422, content={"error": "表单内容或文件格式无效，请检查必填项、日期和允许的范围。"})
         if request.url.path.startswith("/api/v1/public-data/"):

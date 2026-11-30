@@ -21,6 +21,7 @@ export async function request<T>(
     signal,
   });
   const data = await r.json();
+  if(r.status===401&&!path.startsWith('/api/v1/auth/'))window.dispatchEvent(new Event('cecep-session-expired'));
   if (!r.ok)
     throw new Error(
       businessText(data.error || (typeof data.detail==="string"?data.detail:data.detail?"输入内容不符合要求，请检查填写项。":null) || data.answer_markdown || "请求未完成，请稍后重试。"),

@@ -9,6 +9,7 @@ export XDG_CACHE_HOME="$ROOT/runtime/cache"
 export PIP_CACHE_DIR="$ROOT/runtime/cache/pip"
 export CECEP_ML_WORKER=1
 export CECEP_AGENT_WORKER=1
+export CECEP_AUTH_REQUIRED="${CECEP_AUTH_REQUIRED:-1}"
 export CECEP_AGENT_ROOT="$ROOT/runtime/agent"
 # Embedding assets are prepared and verified on this server, never auto-downloaded by API requests.
 export CECEP_KNOWLEDGE_EMBED_BACKEND="${CECEP_KNOWLEDGE_EMBED_BACKEND:-fastembed}"

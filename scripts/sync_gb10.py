@@ -114,7 +114,7 @@ def main():
                 if body is not None
                 else None
             ),
-            headers={"Content-Type": "application/json"} if body is not None else {},
+            headers={**({"Content-Type":"application/json"} if body is not None else {}),**({"Cookie":os.environ['CECEP_ACCEPTANCE_COOKIE']} if os.environ.get('CECEP_ACCEPTANCE_COOKIE') else {})},
         )
         with urlopen(req, timeout=60) as response:
             content = response.read()

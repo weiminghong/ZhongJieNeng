@@ -40,7 +40,11 @@ class Access:
 
 def access_from_request(request):
     policy = os.environ.get("CECEP_KNOWLEDGE_ACCESS_JSON", "")
+    local=getattr(getattr(request,'state',None),'local_user',None)
     if not policy:
+        if local:
+            from .auth import access
+            return access('local:'+local['user_id'])
         return Access()
     try:
         entries = json.loads(policy)
@@ -52,6 +56,9 @@ def access_from_request(request):
                               roles=tuple(values.get("roles", ["reader"])), verified=bool(values.get("verified", False)))
     except (ValueError, TypeError, KeyError):
         raise ValueError("服务器知识访问策略配置无效") from None
+    if local:
+        from .auth import access
+        return access('local:'+local['user_id'])
     return Access(principal="anonymous", visibilities=("public",), roles=("reader",), scopes=("*",))
 
 

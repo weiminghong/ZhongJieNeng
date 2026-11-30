@@ -94,8 +94,17 @@ class OperatingTests(unittest.TestCase):
         rules.test_rule(self.s,oid,self.a,'测试人','手算');op.decide(self.s,oid,'check',self.a,'测试人','手算',True);op.decide(self.s,oid,'approve',self.a,'测试人','手算',True)
         obj=op.get(self.s,oid,self.a)
         self.assertFalse(rules.shared_official(self.s,obj,'actual_declared',self.a))
+        actual_payload=copy.deepcopy(op.get(self.s,self.profile,self.a)['payload']);actual_payload['name']='仅供隔离测试的实际资料声明'
+        actual_profile=op.create(self.s,'profile',actual_payload,None,'actual_declared',self.a,'测试人','仅验证来源隔离约束',self.key())['id']
+        with self.assertRaises(Exception),self.s.db:
+            target=op.add(self.s,'calculation',dict(name='隔离关联测试'),actual_profile,'actual_declared',self.a,'测试人','不得引用未经核验定义')
+            self.s.db.execute('INSERT INTO op_link VALUES(?,?,?)',(target,oid,'calculation_input'))
         record(self.s,doc['version']['id'],cid,'executable','明确隔离接口算例',['核算'],self.a,oid)
         self.assertTrue(rules.shared_official(self.s,obj,'actual_declared',self.a));self.assertFalse(rules.shared_official(self.s,obj,'synthetic',self.a))
+        with self.s.db:
+            target=op.add(self.s,'calculation',dict(name='隔离关联测试'),actual_profile,'actual_declared',self.a,'测试人','可引用已核验定义')
+            self.s.db.execute('INSERT INTO op_link VALUES(?,?,?)',(target,oid,'calculation_input'))
+        self.assertTrue(self.s.db.execute('SELECT 1 FROM op_link WHERE source_id=? AND target_id=?',(target,oid)).fetchone())
         r=catalog(self.s,self.a);self.assertEqual(r['total'],1);self.assertEqual(r['versions'][0]['source_url'],meta['source_url'])
         self.assertEqual(len(phase_bindings(self.s,dict(source_kind='actual_declared',payload=dict(region='浙江')),self.day,self.day,self.a,'核算')),1)
         with self.assertRaises(Exception):self.s.db.execute("DELETE FROM policy_clause_review")
@@ -105,6 +114,30 @@ class OperatingTests(unittest.TestCase):
         self.assertFalse(rules.shared_official(self.s,obj,'actual_declared',self.a))
         self.assertEqual(retrieval_conflicts(self.s,[cid],self.a,previous_cutoff),[])
         self.assertEqual(len(retrieval_conflicts(self.s,[cid],self.a)),1)
+
+    def test_batch_preview_atomic_commit_and_internal_reference(self):
+        meter=dict(kind='meter',profile_id=self.profile,source_kind='synthetic',key='local-meter',actor='测试人',reason='合成原件验收',metadata=dict(name='合成批次计量',source_ref='synthetic://batch-meter',**self.period,meter_point='合成表计',boundary='合成上网边界',multiplier='1',loss_factor='1',values_basis='settlement_energy',energy_direction='export',finality='final',rows=self.hourly(dict(export_mwh='10',import_mwh='0'))))
+        bill=dict(kind='bill',profile_id=self.profile,source_kind='synthetic',key='local-bill',actor='测试人',reason='合成原件验收',metadata=dict(name='合成批次账单',source_ref='synthetic://batch-bill',**self.period,meter_id='batch:local-meter',bill_ref='synthetic-batch',tax_basis='inclusive',finality='final',rows=[dict(line_ref='a',component='spot_energy',amount_yuan='100',origin_period='2026-01')]))
+        body=dict(items=[meter,bill],actor='测试人',reason='隔离合成批次验收',key=self.key());before=self.s.db.execute('SELECT count(*) FROM op_record').fetchone()[0]
+        with TestClient(create_app()) as c:
+            p=c.post('/api/v1/operations/batch-preview',json=body);self.assertEqual(p.status_code,200,p.text);self.assertTrue(p.json()['valid'],p.text)
+            self.assertEqual(self.s.db.execute('SELECT count(*) FROM op_record').fetchone()[0],before)
+            body.update(preview_hash=p.json()['preview_hash'],confirmed=True)
+            saved=c.post('/api/v1/operations/batch-imports',json=body);self.assertEqual(saved.status_code,200,saved.text);r=saved.json();self.assertEqual(r['count'],2)
+            self.assertEqual(c.post('/api/v1/operations/batch-imports',json=body).json(),r)
+            self.assertEqual(op.get(self.s,r['records'][1]['id'],self.a)['payload']['meter_id'],r['records'][0]['id'])
+            self.assertTrue(all(op.get(self.s,x['id'],self.a)['state']=='draft' for x in r['records']))
+            invalid=copy.deepcopy(body);invalid['key']=self.key();invalid['items'][1]['metadata']['meter_id']='batch:not-found'
+            invalid_preview=c.post('/api/v1/operations/batch-preview',json=invalid);self.assertFalse(invalid_preview.json()['valid'])
+            self.assertEqual(c.post('/api/v1/operations/batch-imports',json=invalid).status_code,400)
+            self.assertEqual(self.s.db.execute('SELECT count(*) FROM op_record').fetchone()[0],before+3)
+
+    def test_batch_invalid_fields_do_not_echo_secret_or_partly_save(self):
+        body=dict(items=[dict(kind='meter',profile_id=self.profile,source_kind='synthetic',key='bad-meter',actor='测试人',reason='隔离测试',metadata=dict(name='无效隔离测试',source_ref='https://user:never-echo-unit-secret@example.test/private',**self.period))],actor='测试人',reason='隔离校验',key=self.key())
+        before=self.s.db.execute('SELECT count(*) FROM op_record').fetchone()[0]
+        with TestClient(create_app()) as c:
+            r=c.post('/api/v1/operations/batch-preview',json=body);self.assertEqual(r.status_code,200,r.text);self.assertFalse(r.json()['valid']);self.assertNotIn('never-echo-unit-secret',r.text)
+        self.assertEqual(self.s.db.execute('SELECT count(*) FROM op_record').fetchone()[0],before)
 
     def test_withdrawn_rule_blocks_new_reconciliation_review_and_closing(self):
         ids=self.inputs();rounding=self.rounding()
@@ -253,6 +286,10 @@ class OperatingTests(unittest.TestCase):
             forecast=op.get(store,result['id'],self.a)['payload'];self.assertEqual(len(forecast['rows']),96);self.assertEqual(store.db.execute('SELECT count(*) FROM ml_job').fetchone()[0],jobs)
             data=dict(x=np.array([[np.nan if v is None else v for v in r['features']] for r in rows]),days=np.array([day]*96),slots=np.arange(96),y=np.full(96,np.nan))
             np.testing.assert_array_equal([r['value'] for r in forecast['rows']],ml.predict_payload(m,data))
+            technical=flow.infer(store,input_id,None,self.a,'测试人','仅依现有模型技术规格推理，不虚构政策','model-infer-technical')
+            technical_payload=op.get(store,technical['id'],self.a)['payload']
+            self.assertFalse(technical_payload['technical_contract']['official_reporting_rule_bound'])
+            np.testing.assert_array_equal([r['value'] for r in technical_payload['rows']],[r['value'] for r in forecast['rows']])
             altered=dict(body,name='合成事后到达输入',available_at='2024-02-26T01:00:00+08:00')
             late=op.create(store,'model_input',altered,profile,'synthetic',self.a,'测试人','检验时点','late-input')['id'];op.decide(store,late,'check',self.a,'测试人','数据可留存但不能事前调用',True)
             with self.assertRaisesRegex(ValueError,'尚不可用'):flow.infer(store,late,rule,self.a,'测试人','不得偷看','late-infer')

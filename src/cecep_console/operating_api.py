@@ -52,6 +52,31 @@ class Action(Typed):
     key: str=Field(min_length=1,max_length=160)
     confirmed: bool=False
 
+class Batch(Typed):
+    items:list[Import]=Field(min_length=1,max_length=12)
+    actor:str=Field(min_length=1,max_length=100)
+    reason:str=Field(min_length=1,max_length=3000)
+    key:str=Field(min_length=1,max_length=160)
+    preview_hash:str|None=None
+    confirmed:bool=False
+
+@router.post('/batch-preview')
+def batch_preview(b:Batch,request:Request,store:Store=Depends(store_dep)):
+    from . import operating_batch as batch
+    guard(request);access=access_from_request(request);ledger.permission(access,'editor')
+    try:items,fingerprint=batch.prepare(store,b,materialize,access)
+    except ValidationError:raise ValueError('批次业务字段不符合模板，请检查必填项、日期、单位和数量范围') from None
+    result=batch.preview(store,items,access,b.actor,b.reason);result['preview_hash']=fingerprint;return result
+
+@router.post('/batch-imports')
+def batch_imports(b:Batch,request:Request,store:Store=Depends(store_dep)):
+    from . import operating_batch as batch
+    guard(request);access=access_from_request(request);ledger.permission(access,'editor')
+    try:
+        items,fingerprint=batch.prepare(store,b,materialize,access)
+        return batch.commit(store,b,items,fingerprint,access)
+    except ValidationError:raise ValueError('批次业务字段不符合模板，整批未保存') from None
+
 
 def guard(request):
     if request.headers.get('origin') and urlsplit(request.headers['origin']).netloc!=request.headers.get('host'):raise HTTPException(403,'请从本站经营业务页面操作')
@@ -80,7 +105,7 @@ def catalog(request:Request,profile_id:str|None=None,kind:str|None=None,store:St
     result=[]
     for obj in objects:
         d=ledger.display(store,obj)
-        result.append({k:d[k] for k in ['id','kind','kind_name','name','version','profile_id','parent_id','source_kind','source_name','state','state_name','created_at','actor','has_original']})
+        result.append({**{k:d[k] for k in ['id','kind','kind_name','name','version','profile_id','parent_id','source_kind','source_name','state','state_name','created_at','actor','has_original']},'tool':obj['payload'].get('tool') if obj['kind']=='rule' else None})
     return dict(records=result,kinds=[dict(key=k,name=v) for k,v in NAMES.items()],capabilities=dict(can_write='editor' in access.roles,can_review='reviewer' in access.roles,identity_verified=access.verified,can_activate_business_rules=access.verified and 'publisher' in access.roles,formal_submission_connected=False,training='reserved_not_connected',rsi='reserved_not_connected'),notice='实际资料、公开研究、合成测试分别管理；来源声明和本地核对不等于企业认证或平台正式受理。')
 
 @router.get('/schema')
@@ -198,7 +223,7 @@ def command(b:Action,request:Request,store:Store=Depends(store_dep)):
         if not b.record_id:raise ValueError('请选择规则卡')
         return rules.test_rule(store,b.record_id,access,b.actor,b.reason)
     if b.action=='infer':
-        if not b.input_id or not b.rule_id:raise ValueError('请选择模型输入快照与已审核预测规格规则')
+        if not b.input_id:raise ValueError('请选择已核对的模型输入快照；有已核准报送规格时可另行绑定')
         return workflow.infer(store,b.input_id,b.rule_id,access,b.actor,b.reason,b.key)
     if b.action=='calculate':
         if b.calculation is None:raise ValueError('请选择核算画像、期间、来源和分项适用情况')

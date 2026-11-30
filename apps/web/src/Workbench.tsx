@@ -211,7 +211,7 @@ const intelligenceNav = [
   {id:"operating-tasks",name:"现场资料盘点",icon:Sparkles},
 ];
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
-export default function Workbench() {
+export default function Workbench({account,logout}:{account?:{username:string;display_name:string};logout?:()=>Promise<void>}={}) {
   const [openNavGroup,setOpenNavGroup]=useState('');
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
@@ -255,7 +255,7 @@ export default function Workbench() {
   );
   const c = context.data;
   const [actor, setActor] = useState(
-    () => localStorage.getItem("cecep-research-actor") || "",
+    () => localStorage.getItem("cecep-research-actor") || account?.display_name || "",
   );
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -617,6 +617,7 @@ export default function Workbench() {
             )}
           </div>
           <div className="energy-actions">
+            {account&&<span className="cecep-auth-account-name">{account.display_name}</span>}{logout&&<button type="button" onClick={()=>void logout()}>退出登录</button>}
             <button onClick={() => setRevision((v) => v + 1)}>
               <RefreshCw size={16} />
               检查更新

@@ -88,8 +88,9 @@ def infer(store,input_id,rule_id,access,actor,reason,key):
     day=p['period_start']
     if date.fromisoformat(day)<=date.fromisoformat(m['selection_end'])+timedelta(days=1) or day<m['splits']['tune'][0]:raise ValueError('业务日不得早于既有模型训练和选参边界')
     if m['splits']['final_audit'][0]<=day<=m['splits']['final_audit'][1] and (ml.state(store,tasks.seal(model))['state']!='consumed' or ml.state(store,tasks.seal(model))['detail'].get('model_id')!=model['id']):raise ValueError('既有模型最终审计区间仍封存，本接口不启封或执行训练')
-    rule=rules.usable(store,rule_id,profile,day,access,'forecast_contract_v1');params=rule['payload']['parameters'];rows=p['rows']
     expected_unit=tasks.spec(task)['display_unit']
+    rows=p['rows'];rule=rules.usable(store,rule_id,profile,day,access,'forecast_contract_v1') if rule_id else None
+    params=rule['payload']['parameters'] if rule else dict(unit=expected_unit,interval_minutes=60 if tasks.spec(task)['hourly'] else 15,point_count=len(rows) if tasks.spec(task)['intraday'] else len(tasks.slots(task)))
     if params['unit']!=expected_unit:raise ValueError('预测规格单位与既有模型任务不一致')
     if p['feature_names']!=m['policy']['features']:raise ValueError('所选模型的特征合同已经不匹配')
     if len(rows)!=params['point_count'] or (not tasks.spec(task)['intraday'] and len(rows)!=len(tasks.slots(task))):raise ValueError('输入点数与所选模型和规则不一致，不自动补点')
@@ -116,7 +117,7 @@ def infer(store,input_id,rule_id,access,actor,reason,key):
     data=dict(x=np.asarray([[np.nan if v is None else v for v in r['features']] for r in ordered],dtype=np.float64),days=np.array([day]*len(rows)),slots=np.array(slots),y=np.full(len(rows),np.nan))
     values=ml.predict_payload(m,data)
     if len(values)!=len(rows) or not np.isfinite(values).all():raise ValueError('既有模型未返回完整有效结果，未保存预测')
-    payload=dict(name=p['name']+' · 预测结果',period_start=day,period_end=day,task=task,unit=expected_unit,model_id=model['id'],model_name=model['display_name'],input_id=input_id,rule_id=rule_id,cutoff_at=p['cutoff_at'],time_policy='provided_history' if p['time_basis']=='provided_time' else p['time_basis'],source_kind=source['source_kind'],clause_ids=rule['payload']['clause_ids'],rows=[dict(start=r['start'],end=r['end'],value=float(v)) for r,v in zip(ordered,values)],notice='复用已有权重实际推理；本接口未训练、未优化精度，也未证明该模型具备浙江场站生产精度。')
+    payload=dict(name=p['name']+' · 预测结果',period_start=day,period_end=day,task=task,unit=expected_unit,model_id=model['id'],model_name=model['display_name'],input_id=input_id,rule_id=rule_id,cutoff_at=p['cutoff_at'],time_policy='provided_history' if p['time_basis']=='provided_time' else p['time_basis'],source_kind=source['source_kind'],clause_ids=rule['payload']['clause_ids'] if rule else [],technical_contract=dict(unit=expected_unit,expected_grid_points=len(tasks.slots(task)),provided_points=len(rows),interval_minutes=params['interval_minutes'],official_reporting_rule_bound=bool(rule)),rows=[dict(start=r['start'],end=r['end'],value=float(v)) for r,v in zip(ordered,values)],notice='复用已有权重实际推理；技术规格来自现有模型，不冒称官方报送要求。本接口未训练、未优化精度，也未证明场站生产精度。')
     from .policy_verification import phase_bindings
     payload['policy_evidence']=phase_bindings(store,profile,day,day,access,'预测')
     payload['quality_warnings']=[]
@@ -130,7 +131,8 @@ def infer(store,input_id,rule_id,access,actor,reason,key):
             if existing['request_hash']!=fingerprint:raise ValueError('提交标记已绑定另一请求')
             store.db.rollback();return json.loads(existing['response_json'])
         oid=ledger.add(store,'forecast',payload,profile['record_id'],source['source_kind'],access,actor,reason,state='completed')
-        for target,role in [(input_id,'input'),(rule_id,'rule')]:store.db.execute('INSERT INTO op_link VALUES(?,?,?)',(oid,target,role))
+        for target,role in [(input_id,'input'),(rule_id,'rule')]:
+            if target:store.db.execute('INSERT INTO op_link VALUES(?,?,?)',(oid,target,role))
         result=dict(id=oid,name=payload['name'],state='completed')
         store.db.execute('INSERT INTO op_request VALUES(?,?,?,?,?)',(key,fingerprint,access.principal,encoded(result),now()));store.db.commit()
     except Exception:store.db.rollback();raise
