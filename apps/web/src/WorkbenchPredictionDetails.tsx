@@ -1,3 +1,5 @@
+import Chart,{baseOption,color} from './Chart';
+import type {Theme} from './types';
 import BusinessTable from "./BusinessTable";
 import { useState } from "react";
 import { fmt, useResource } from "./api";
@@ -29,13 +31,14 @@ export default function PredictionDetails({
   model,
   record,
   revision,
+  theme="standard-light",
 }: {
   source: string;
   task: string;
   date: string;
   model: string;
   record: string;
-  revision: number;
+  revision: number;theme?:Theme;
 }) {
   const [confidence, setConfidence] = useState("0.95");
   const q = new URLSearchParams({
@@ -72,6 +75,7 @@ export default function PredictionDetails({
                   {r.data.unit}
                 </p>
               )}
+              <Chart theme={theme} label="已核验模型项的日均数值贡献" option={()=>({...baseOption(),grid:{left:150,right:30,top:30,bottom:40},xAxis:{type:'value',name:r.data!.unit},yAxis:{type:'category',data:r.data!.explanation!.items.map(x=>x.name)},series:[{name:'日均模型贡献',type:'bar',data:r.data!.explanation!.items.map(x=>({value:x.value,itemStyle:{color:color(x.value>=0?'primary':'warning')}}))}]})}/><p className="research-help">条形是模型公式的数值分解；正负表示模型项方向，不证明业务因素的因果影响。</p>
               <div className="table-wrap">
                 <BusinessTable>
                   <thead>

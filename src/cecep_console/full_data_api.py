@@ -1,3 +1,4 @@
+import hashlib
 """Read-only existing-file analysis and frozen model input contracts."""
 import csv,io,math
 from datetime import date,timedelta
@@ -68,8 +69,13 @@ def export(request:Request,trading_date:date,source_hash:str|None=None,cursor:in
 
 
 @router.get('/model-input-contract')
-def model_contract(request:Request,model_id:str,trading_date:date,source_hash:str|None=None,slot:int=Query(0,ge=0,le=95),store:Store=Depends(store_dep)):
-    permit(request);model=ml.get_object(store,model_id,'model');p=model['payload'];metadata,_,days=source(store,source_hash);task=p['task'];day=trading_date.isoformat()
+def model_contract(request:Request,model_id:str,trading_date:date,source_hash:str|None=None,slot:int=Query(0,ge=0,le=95),store:Store=Depends(store_dep),record_id:str|None=None):
+    permit(request);model=ml.get_object(store,model_id,'model');p=model['payload'];task=p['task'];day=trading_date.isoformat();saved=None
+    if record_id:
+        saved=ml.get_object(store,record_id,'prediction')
+        if saved['payload']['model_id']!=model_id or saved['payload']['date']!=day or saved['payload']['task']!=task:raise ValueError('输入解释与所选预测、模型或日期不一致')
+        source_hash=saved['source_hash']
+    metadata,_,days=source(store,source_hash)
     if day not in days:raise ValueError('所选日期不在已有文件中')
     reasons=[]
     if ml.job(store,p['job_id'])['state']!='succeeded':reasons.append('模型对应作业没有成功退出记录')
@@ -84,5 +90,15 @@ def model_contract(request:Request,model_id:str,trading_date:date,source_hash:st
     from .operating_imports import FEATURE_LABELS
     grid=tasks.slots(task);target_slot=slot//4*4+3 if tasks.spec(task)['hourly'] else slot;index=grid.index(target_slot);features=p['policy']['features']
     if x.shape!=(len(grid),len(features)):raise ValueError('既有模型特征维度与冻结合同不一致')
+    if saved and hashlib.sha256(x.tobytes()).hexdigest()!=saved['payload']['feature_value_hash']:raise ValueError('重建输入与保存预测不一致，不能展示为原预测依据')
+    def group(key):
+        if any(v in key for v in ('slot_','weekday_','month_','doy_')):return '时段与季节周期'
+        if 'load_' in key:return '历史系统负荷'
+        if 'wind_' in key:return '历史风电出力'
+        if 'pv_' in key:return '历史光伏出力'
+        if 'price' in key or key.startswith('rt_'):return '历史市场价格'
+        if 'released' in key:return '日内已知观测'
+        return '本任务历史目标与统计'
+    factor_groups=[dict(name=name,count=sum(group(key)==name for key in features)) for name in dict.fromkeys(group(key) for key in features)]
     budget=p['policy'].get('information_budget','d2_history')
-    return dict(name=model['display_name'],task_name=tasks.spec(task)['name'],unit=tasks.spec(task)['display_unit'],point_count=len(grid),feature_count=len(features),information_budget='两日前历史及原合同规定的滚动观测' if budget=='d2_history' else '原合同包含前一日早间历史信息',cutoff=p['policy']['cutoff'],can_predict=not reasons,validation_only=validation_only,reasons=reasons,preview_slot=grid[index],missing_values=int((~np.isfinite(x)).sum()),features=[dict(position=i+1,name=FEATURE_LABELS.get(key,'该模型保存的历史输入项'),value=float(x[index,i]) if math.isfinite(x[index,i]) else None) for i,key in enumerate(features)],notice='只读取原模型合同，不运行预测、不训练、不改变权重。新增9个数值列和2个源日历标记用于分析，不直接加入本权重；缺失处理沿用原模型。')
+    return dict(saved_input_verified=bool(saved),factor_groups=factor_groups,weather=dict(available=False,used_by_model=False,fields=['辐照度','温度','云量','湿度','风速','数值天气预报'],reason='已有21列源文件不含天气字段，现有模型合同也未接入天气；不能解释天气对本次预测的贡献'),name=model['display_name'],task_name=tasks.spec(task)['name'],unit=tasks.spec(task)['display_unit'],point_count=len(grid),feature_count=len(features),information_budget='两日前历史及原合同规定的滚动观测' if budget=='d2_history' else '原合同包含前一日早间历史信息',cutoff=p['policy']['cutoff'],can_predict=not reasons,validation_only=validation_only,reasons=reasons,preview_slot=grid[index],missing_values=int((~np.isfinite(x)).sum()),features=[dict(position=i+1,name=FEATURE_LABELS.get(key,'该模型保存的历史输入项'),value=float(x[index,i]) if math.isfinite(x[index,i]) else None) for i,key in enumerate(features)],notice='只读取原模型合同，不运行预测、不训练、不改变权重。新增9个数值列和2个源日历标记用于分析，不直接加入本权重；缺失处理沿用原模型。')
