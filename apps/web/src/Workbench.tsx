@@ -60,6 +60,7 @@ import DailyForecasts from "./DailyForecasts";
 import BoundedSelect from "./BoundedSelect";
 import "./styles/operating.css";
 import "./styles/workbench-layout.css";
+import "./styles/product-polish.css";
 
 type Source = {
   key: string;
@@ -202,6 +203,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   });
   const [revision, setRevision] = useState(0);
   const [forecastView,setForecastView]=useState('curves');
+  const [runControlsOpen,setRunControlsOpen]=useState(false);
   const [reviewView,setReviewView]=useState('prediction');
   const [sourceFieldGroup,setSourceFieldGroup]=useState('renewable');
   const [demoAccepted,setDemoAccepted]=useState('');
@@ -817,7 +819,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           <AutomaticPrediction compact/>
                           <PredictionReadiness mode={s.mode} until={s.until} record={s.record} date={s.date} prepare={()=>change({type:"tab",tab:"plan"})}/>
                           <ResearchOutcome date={c.date} task={c.source.task_name} unit={c.source.unit} model={selectedModel?.name||""} record={c.records.find(r=>r.id===s.record)?.name||""} points={c.points} selectedSlot={s.slot} select={slot=>{setForecastView("curves");change({type:"slot",slot});}} review={()=>{setReviewView("prediction");change({type:"tab",tab:"review"});}}/>
-                          <section className="forecast-runbar" aria-label="运行与查看预测">
+                          <div className="forecast-display-actions"><span>查看保存结果，或明确运行所选模型</span><button aria-expanded={runControlsOpen} onClick={()=>setRunControlsOpen(v=>!v)}>{runControlsOpen?'收起运行与记录':'运行与记录设置'}</button></div><section hidden={!runControlsOpen} className="forecast-runbar" aria-label="运行与查看预测">
 
                             <div className="research-filters">
                               <label>
@@ -1747,7 +1749,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     </>
                   )}
                   <footer className="energy-footer">
-                    当前范围：{c.source.name} · {c.date} · {s.tab==="overview"?"当日六任务与研究进展":["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
+                    当前范围：{c.source.name} · {c.date} · {s.tab==="intraday"?"日前基线与日内修订":s.tab==="overview"?"当日六任务与研究进展":["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
                     · 检查时间 {stamp(c.checked_at)}
                   </footer>
                 </>
