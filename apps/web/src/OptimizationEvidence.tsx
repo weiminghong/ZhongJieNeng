@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { useState } from "react";
 import { fmt, stamp, time, useResource } from "./api";
 import { Panel, Status } from "./components";
@@ -136,7 +137,7 @@ export default function OptimizationEvidence({
           <div className="research-filters">
             <label>
               优化方案
-              <select
+              <BusinessSelect
                 aria-label="优化方案"
                 value={report.id}
                 onChange={(e) => setChosen(e.target.value)}
@@ -146,7 +147,7 @@ export default function OptimizationEvidence({
                     {x.name} · {stamp(x.created_at)}
                   </option>
                 ))}
-              </select>
+              </BusinessSelect>
             </label>
           </div>
           <p className="research-help">{r.data?.notice}</p>

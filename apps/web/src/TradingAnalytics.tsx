@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { businessText } from "./presentation";
 import { useCallback, useEffect, useState } from "react";
 import type { EChartsOption } from "echarts";
@@ -383,7 +384,7 @@ export function PricePanel({
           />
           <label>
             切换交易日{" "}
-            <select
+            <BusinessSelect
               aria-label="热力图交易日"
               value={scope.date}
               onChange={(e) => onDateChange(e.target.value)}
@@ -391,7 +392,7 @@ export function PricePanel({
               {data.days.map((d) => (
                 <option key={d.trading_date}>{d.trading_date}</option>
               ))}
-            </select>
+            </BusinessSelect>
           </label>
         </div>
         <Chart

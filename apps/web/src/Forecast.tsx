@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { businessText } from "./presentation";
 import { useCallback, useRef, useState } from "react";
 import { ArrowUpRight, Crosshair, GitCompareArrows } from "lucide-react";
@@ -420,7 +421,7 @@ export default function Forecast({
               subtitle={`15 分钟时间轴 · 预测峰值 ${fmt(peak?.da_forecast_mw)} MW · ${peak ? time(peak.interval_start) : "—"} · 点击联动分析`}
               action={
                 <div className="head-tools">
-                  <select
+                  <BusinessSelect
                     aria-label="对比模型版本"
                     value={chosen?.run_id ?? ""}
                     onChange={(e) => setVersion(e.target.value)}
@@ -430,7 +431,7 @@ export default function Forecast({
                         {v.model_name} v{v.version}
                       </option>
                     ))}
-                  </select>
+                  </BusinessSelect>
                   <button onClick={onRaw}>
                     <ArrowUpRight size={15} />
                     底层证据
@@ -490,7 +491,7 @@ export default function Forecast({
               action={<GitCompareArrows size={19} className="text-primary" />}
             >
               <div className="head-tools">
-                <select
+                <BusinessSelect
                   aria-label="预测小模型运行时"
                   value={runtimeId}
                   onChange={(e) => setRuntimeId(e.target.value)}
@@ -511,7 +512,7 @@ export default function Forecast({
                         {m.model_name} v{m.version}
                       </option>
                     ))}
-                </select>
+                </BusinessSelect>
                 <button disabled={inferBusy} onClick={() => void infer()}>
                   {inferBusy ? "正在推理…" : "实时推理叠加"}
                 </button>

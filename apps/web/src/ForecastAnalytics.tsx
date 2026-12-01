@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { useCallback } from "react";
 import type { EChartsOption } from "echarts";
 import type { Interval, MultiDay, Scope, Theme } from "./types";
@@ -338,7 +339,7 @@ export default function ForecastAnalytics({
         <div className="panel-note">
           <label>
             键盘选中时段{" "}
-            <select
+            <BusinessSelect
               aria-label="诊断配对时段"
               value={scope.selected_interval || ""}
               onChange={(e) => {
@@ -351,7 +352,7 @@ export default function ForecastAnalytics({
                   {stamp(r.interval_start)}
                 </option>
               ))}
-            </select>
+            </BusinessSelect>
           </label>
         </div>
       </Panel>

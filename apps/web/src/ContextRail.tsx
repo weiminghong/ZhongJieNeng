@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { businessText, analysisLabel } from "./presentation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -107,7 +108,7 @@ export default function ContextRail({
           <>
             <label className="interval-picker">
               北京时间
-              <select
+              <BusinessSelect
                 aria-label="选中分析时段"
                 value={selected.interval_start}
                 onChange={(e) => onSelect(e.target.value)}
@@ -117,7 +118,7 @@ export default function ContextRail({
                     {time(r.interval_start)}–{time(r.interval_end)}
                   </option>
                 ))}
-              </select>
+              </BusinessSelect>
             </label>
             <dl className="interval-facts">
               <div>

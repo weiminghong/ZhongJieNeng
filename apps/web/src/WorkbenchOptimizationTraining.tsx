@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
 import { useState } from "react";
 import { stamp, useResource } from "./api";
@@ -21,7 +22,7 @@ export default function OptimizationTraining({ task, revision, canSubmit, submit
     <Status loading={reports.loading} error={reports.error} />
     {!reports.loading && !reports.error && !report && <p className="research-empty">当前任务尚无已完成的优化方案；仍可使用上方线性模型训练。</p>}
     {report && <>
-      <div className="research-filters"><label>候选训练方案<select aria-label="候选训练方案" value={report.id} onChange={(e) => setChosen(e.target.value)}>{reports.data?.reports.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · {stamp(r.created_at)}</option>)}</select></label></div>
+      <div className="research-filters"><label>候选训练方案<BusinessSelect aria-label="候选训练方案" value={report.id} onChange={(e) => setChosen(e.target.value)}>{reports.data?.reports.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · {stamp(r.created_at)}</option>)}</BusinessSelect></label></div>
       <p>{businessText(report.input_notice)}</p>
       <p className="research-help">{report.candidate_eligible ? "使用上方填写的操作人与训练依据提交。任务排队完成后，在模型列表选择新候选生成独立预测，再继续复核与同口径比较。" : businessText(report.blocked_reason || "该方案尚未具备可运行候选资格，暂不能提交训练。")}</p>
       <div className="research-filters">

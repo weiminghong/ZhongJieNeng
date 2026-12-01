@@ -1,14 +1,21 @@
-import {Children,isValidElement,useEffect,useId,useRef,useState,type ReactNode,type SelectHTMLAttributes} from 'react';
+import {Children,cloneElement,isValidElement,useEffect,useId,useRef,useState,type ReactNode,type SelectHTMLAttributes} from 'react';
 import {createPortal} from 'react-dom';
 import {businessText} from './presentation';
 
 type Choice={value:string;label:string;group:string;disabled:boolean};
 type Props=Omit<SelectHTMLAttributes<HTMLSelectElement>,'onChange'> & {onChange?:(event:{target:{value:string}})=>void;defaultGroup?:string;portal?:string};
 function labelText(node:ReactNode):string{return Children.toArray(node).map(n=>typeof n==='string'||typeof n==='number'?String(n):isValidElement<{children?:ReactNode}>(n)?labelText(n.props.children):'').join('');}
+export function businessOptions(children:ReactNode,group='',disabled=false):ReactNode[]{
+ return Children.toArray(children).flatMap(node=>{
+  if(!isValidElement<{children?:ReactNode;label?:string;disabled?:boolean;'data-group'?:string}>(node))return [];
+  if(node.type==='option')return [cloneElement(node,{'data-group':node.props['data-group']||group,disabled:disabled||node.props.disabled},businessText(labelText(node.props.children)))];
+  return businessOptions(node.props.children,node.type==='optgroup'?businessText(node.props.label||''):group,disabled||!!node.props.disabled);
+ });
+}
 export default function BoundedSelect({value,children,onChange,disabled,id,'aria-label':label,defaultGroup='',className,portal}:Props){
  const generated=useId(),region=id||generated,button=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);
  const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[page,setPage]=useState(0),[group,setGroup]=useState(defaultGroup);
- const choices:Choice[]=Children.toArray(children).filter(isValidElement).map(n=>{const p=n.props as {value?:string|number;children?:ReactNode;disabled?:boolean;'data-group'?:string};const text=labelText(p.children);return {value:p.value===undefined?text:String(p.value),label:businessText(text),disabled:!!p.disabled,group:businessText(p['data-group']||'')};});
+ const choices:Choice[]=businessOptions(children).filter(isValidElement).map(n=>{const p=n.props as {value?:string|number;children?:ReactNode;disabled?:boolean;'data-group'?:string};const text=labelText(p.children);return {value:p.value===undefined?text:String(p.value),label:businessText(text),disabled:!!p.disabled,group:businessText(p['data-group']||'')};});
  const selected=choices.find(c=>c.value===String(value??''));const groups=[...new Set(choices.map(c=>c.group).filter(Boolean))];
  const filtered=choices.filter(c=>(!group||c.group===group)&&c.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));const pages=Math.max(1,Math.ceil(filtered.length/5));const current=Math.min(page,pages-1);
  useEffect(()=>{setOpen(false);setQuery('');setPage(0);},[disabled,value]);

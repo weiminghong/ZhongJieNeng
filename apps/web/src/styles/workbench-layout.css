@@ -75,6 +75,12 @@
 .daily-forecast-panel td small { display:block; font-size:10px; line-height:1.6; color:var(--ce-color-on-surface-variant); }
 .daily-forecast-panel td:first-child { min-width:120px; }
 .daily-forecast-panel td:nth-child(2) { min-width:160px; }
+.unified-workbench .table-wrap,.unified-workbench .table-scroll,.unified-workbench .raw-table,.unified-workbench .public-raw-table { height:auto; max-height:none; overflow-x:auto; overflow-y:hidden; }
+.unified-workbench .research-log,.unified-workbench .full-data-detail,.unified-workbench .knowledge-original,.unified-workbench .operating-record-focus { height:auto; max-height:none; overflow:visible; }
+.unified-workbench .research-filters .bounded-picker,.unified-workbench .business-form-grid .bounded-picker { min-width:0; max-width:100%; }
+.unified-workbench .research-filters label:has(.bounded-picker) { min-width:min(240px,100%); }
+.unified-workbench .bounded-picker-options { width:100%; max-height:none; overflow:visible; }
+.unified-workbench .bounded-picker-list button { overflow-wrap:anywhere; }
 @media(max-width:900px) {
  .unified-workbench .energy-sidebar nav { display:flex; flex-direction:row; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; gap:4px; }
  .unified-workbench .energy-sidebar .unified-nav-group { display:contents; }

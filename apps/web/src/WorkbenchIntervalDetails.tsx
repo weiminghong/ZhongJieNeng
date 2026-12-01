@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { fmt, time } from "./api";
 import { Panel } from "./components";
 import { businessText, stateLabel } from "./presentation";
@@ -18,7 +19,7 @@ export default function IntervalDetails({ points, slot, unit, sourceName, modelN
   const point = points.find((p) => p.slot === slot);
   return (
     <Panel title="当前时段与证据" subtitle="点击曲线或选择时段，后续数据核对、复核与分析沿用这一范围。">
-      <label className="unified-interval-select">查看时段<select aria-label="首页查看时段" value={slot ?? ""} onChange={(e) => e.target.value !== "" && select(Number(e.target.value))}><option value="">请选择一个时段</option>{points.map((p) => <option key={p.slot} value={p.slot}>{time(p.start)}</option>)}</select></label>
+      <label className="unified-interval-select">查看时段<BusinessSelect aria-label="首页查看时段" value={slot ?? ""} onChange={(e) => e.target.value !== "" && select(Number(e.target.value))}><option value="">请选择一个时段</option>{points.map((p) => <option key={p.slot} value={p.slot}>{time(p.start)}</option>)}</BusinessSelect></label>
       {point ? <>
         <dl className="unified-source-facts unified-interval-facts">
           <div><dt>时段</dt><dd>{time(point.start)} · {stateLabel(point.quality)}</dd></div>

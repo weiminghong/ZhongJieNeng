@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -642,7 +643,7 @@ export function ResearchComparison({
         <div className="research-filters">
           <label>
             参考模型
-            <select
+            <BusinessSelect
               value={modelId}
               onChange={(e) => setModelId(e.target.value)}
             >
@@ -656,7 +657,7 @@ export function ResearchComparison({
                   · {recordLabel(m, "研究模型")} · {states[m.state]}
                 </option>
               ))}
-            </select>
+            </BusinessSelect>
           </label>
           <label>
             评估窗口
@@ -934,7 +935,7 @@ export function ResearchDecomposition({
           </label>
           <label>
             历史窗口
-            <select
+            <BusinessSelect
               value={windowDays}
               onChange={(e) => setWindowDays(Number(e.target.value))}
             >
@@ -943,7 +944,7 @@ export function ResearchDecomposition({
                   最近 {n} 天
                 </option>
               ))}
-            </select>
+            </BusinessSelect>
           </label>
           <label>
             末日已展示时段

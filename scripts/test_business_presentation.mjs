@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdirSync,readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import ts from '../apps/web/node_modules/typescript/lib/typescript.js';
@@ -24,4 +24,23 @@ const rendered=require(output);
 assert.match(rendered.account,/张明/);assert.match(rendered.account,/退出登录/);assert.doesNotMatch(rendered.account,/staff_user_991|用户ID|登录账号/);
 assert.doesNotMatch(rendered.error,/TypeError|private|重新加载/);
 assert.doesNotMatch(rendered.picker,new RegExp(internal));assert.match(rendered.picker,/所选模型/);
+for(const file of readdirSync(path.join(root,'apps/web/src')).filter(f=>f.endsWith('.tsx'))){
+ const sourceText=readFileSync(path.join(root,'apps/web/src',file),'utf8');
+ const tree=ts.createSourceFile(file,sourceText,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function inspect(node){
+  if(ts.isJsxElement(node)){
+   const tag=node.openingElement.tagName.getText(tree);
+   if(tag==='select'&&file!=='BusinessSelect.tsx')assert.ok(!node.children.some(child=>/\.map\(/.test(child.getText(tree))),file+': dynamic options must use the bounded business control');
+   if(['select','BoundedSelect','BusinessSelect'].includes(tag))for(let p=node.parent;p;p=p.parent)if(ts.isJsxElement(p))assert.ok(!['td','th'].includes(p.openingElement.tagName.getText(tree)),file+': selectors belong outside tables');
+  }
+  if(ts.isJsxAttribute(node)&&node.name.getText(tree)==='onClick'&&node.initializer&&ts.isJsxExpression(node.initializer)){
+   const e=node.initializer.expression;if(e&&ts.isArrowFunction(e)&&ts.isCallExpression(e.body))assert.ok(!/^set(?:Rev|Revision)$/.test(e.body.expression.getText(tree)),file+': manual status refresh');
+  }
+  ts.forEachChild(node,inspect);
+ }inspect(tree);
+}
+const controls=path.join(root,'runtime/business-controls-fixture.cjs');
+esbuild.buildSync({stdin:{contents:`import React from 'react';import {renderToStaticMarkup as render} from 'react-dom/server';import BusinessSelect from './BusinessSelect';import {businessOptions} from './BoundedSelect';const many=Array.from({length:1000},(_,i)=><option key={i} value={'record_'+i}>第{i+1}个业务版本</option>);export const long=render(<BusinessSelect aria-label="业务版本" value="record_27">{many}</BusinessSelect>);export const short=render(<BusinessSelect value="false" onChange={()=>{}}><><option value="true">是 / 通过</option><option value="false">否 / 不通过</option></></BusinessSelect>);export const options=businessOptions(<><option value="">请选择</option><optgroup label="历史记录" disabled><option value="private_reference">旧版本</option></optgroup>{false}{many}</>).map(o=>({value:o.props.value,disabled:o.props.disabled,group:o.props['data-group'],label:o.props.children}));`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:controls,bundle:true,platform:'node',format:'cjs',jsx:'automatic',logLevel:'silent'});
+const lists=require(controls);assert.doesNotMatch(lists.long,/<select|<option|record_27/);assert.match(lists.long,/第28个业务版本/);assert.equal((lists.short.match(/<option /g)||[]).length,2);assert.match(lists.short,/value="false"[^>]*selected/);assert.equal(lists.options.length,1002);assert.equal(lists.options[1].value,'private_reference');assert.equal(lists.options[1].disabled,true);assert.equal(lists.options[1].group,'历史记录');
 console.log('通过：账户、状态、选择区和异常信息不展示内部标识；业务数值及单位保留。');
+console.log('通过：全部动态选择受限、表外筛选、无手动状态刷新；1000项、分组、禁选和布尔值保留。');

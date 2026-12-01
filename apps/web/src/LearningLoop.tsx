@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
 import { useEffect, useState } from "react";
 import { Play, Undo2, FileCheck2 } from "lucide-react";
@@ -535,14 +536,14 @@ export default function LearningLoop({
                 </button>
                 <label>
                   训练正则强度
-                  <select
+                  <BusinessSelect
                     value={alpha}
                     onChange={(e) => setAlpha(Number(e.target.value))}
                   >
                     {[0.1, 1, 10, 100].map((a) => (
                       <option key={a}>{a}</option>
                     ))}
-                  </select>
+                  </BusinessSelect>
                 </label>
                 <button
                   className="primary-button"
@@ -793,7 +794,7 @@ export default function LearningLoop({
                   <div className="learning-actions">
                     <label>
                       模型版本
-                      <select
+                      <BusinessSelect
                         value={modelId}
                         onChange={(e) => setModelId(e.target.value)}
                       >
@@ -803,7 +804,7 @@ export default function LearningLoop({
                             {recordLabel(m, "研究模型")} · {states[m.state]}
                           </option>
                         ))}
-                      </select>
+                      </BusinessSelect>
                     </label>
                     <label>
                       预测交易日
@@ -951,7 +952,7 @@ export default function LearningLoop({
                     </label>
                     <label>
                       预测记录
-                      <select
+                      <BusinessSelect
                         aria-label="选择预测记录"
                         value={storedId}
                         onChange={(e) => {
@@ -977,7 +978,7 @@ export default function LearningLoop({
                             {r.validation_only ? "调参验证" : "研究推理"}
                           </option>
                         ))}
-                      </select>
+                      </BusinessSelect>
                     </label>
                     <button
                       disabled={!model}
@@ -1054,7 +1055,7 @@ export default function LearningLoop({
                       />
                       <label>
                         复核时段
-                        <select
+                        <BusinessSelect
                           value={slot}
                           onChange={(e) => setSlot(Number(e.target.value))}
                         >
@@ -1063,7 +1064,7 @@ export default function LearningLoop({
                               {clock(p.slot)}
                             </option>
                           ))}
-                        </select>
+                        </BusinessSelect>
                       </label>
                       <p>
                         源行 {point?.source_line || "缺失"} · 预测{" "}
@@ -1156,7 +1157,7 @@ export default function LearningLoop({
                   >
                     <label>
                       复核记录
-                      <select
+                      <BusinessSelect
                         value={feedbackId}
                         onChange={(e) => {
                           setFeedbackId(e.target.value);
@@ -1171,7 +1172,7 @@ export default function LearningLoop({
                             {recordLabel(f, "复核记录")}
                           </option>
                         ))}
-                      </select>
+                      </BusinessSelect>
                     </label>
                     {currentFeedback && (
                       <>
@@ -1218,7 +1219,7 @@ export default function LearningLoop({
                     )}
                     <label>
                       重训提案
-                      <select
+                      <BusinessSelect
                         value={proposalId}
                         onChange={(e) => setProposalId(e.target.value)}
                       >
@@ -1229,7 +1230,7 @@ export default function LearningLoop({
                             {p.payload.alpha}
                           </option>
                         ))}
-                      </select>
+                      </BusinessSelect>
                     </label>
                     <button
                       className="primary-button"

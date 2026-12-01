@@ -1,3 +1,4 @@
+import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
 import { useEffect, useReducer, useRef, useState } from "react";
 import {
@@ -635,7 +636,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           >
             <label>
               <span>数据范围</span>
-              <select
+              <BusinessSelect
                 aria-label="数据范围"
                 value={s.source}
                 onChange={(e) =>
@@ -648,12 +649,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     {!x.available ? " · 暂无数据" : ""}
                   </option>
                 ))}
-              </select>
+              </BusinessSelect>
             </label>
             {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
-              <select
+              <BusinessSelect
                 aria-label="预测任务"
                 value={s.task || c?.source.task || ""}
                 onChange={(e) => change({ type: "task", task: e.target.value })}
@@ -664,7 +665,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     {x.name}
                   </option>
                 ))}
-              </select>
+              </BusinessSelect>
             </label>
             </>}
             <label>

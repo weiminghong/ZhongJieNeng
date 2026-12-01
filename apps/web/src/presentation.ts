@@ -138,10 +138,11 @@ export function businessText(value: unknown): string {
     .replace(/(\d+(?:\.\d+)?)-cand\b/g, "$1候选");
   if (/constraint failed|FOREIGN KEY|sqlite|ml_\w+registry/i.test(text))
     return "记录关联校验未通过，请核对当前选择与关联资料后重试。问题仍存在时请联系维护人员。";
-  if (/^\s*[\[{]\s*(?:[\]}]|"|\{)/.test(text))
+  if (/^\s*[\[{]\s*(?:[\]}]|["']|\{)/.test(text) || /^\s*\{[\s\S]*[:=][\s\S]*\}\s*$/.test(text))
     return "请在对应业务详情中查看此项内容。";
   text = text.replace(/```[\s\S]*?(?:```|$)/g, "具体内容请查看对应业务详情。")
     .replace(/(?:[A-Z]:[\\/]|\/(?:home|runtime|tmp|var|opt)\/)[^\s，。；）)]+/gi, "内部文件")
+    .replace(/\/api\/v\d+\/[^\s，。；）)]+/g, "对应业务服务")
     .replace(/\bHTTP\s*[45]\d{2}\b/gi, "服务请求未完成");
   text = text.replace(
     /(?:权重\s*)?SHA-?256\s*[:：]?\s*[a-f0-9]{64}/gi,
