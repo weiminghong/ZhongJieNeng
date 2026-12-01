@@ -73,7 +73,7 @@ def controller():
             heartbeat = 0
             source_check = 0
             while not stopping:
-                if time.monotonic()-source_check >= ml.POLICY["monitor"]["interval_seconds"]:
+                if os.environ.get("CECEP_PREDICTION_WORKER",os.environ.get("CECEP_ML_WORKER","0"))!="1" and time.monotonic()-source_check >= ml.POLICY["monitor"]["interval_seconds"]:
                     ml.monitor_source(store); source_check = time.monotonic()
                 if time.monotonic()-heartbeat >= 15:
                     ml.event(store, "worker", "ready", pid=os.getpid(), birth=birth(os.getpid()), checked_at=ml.now())

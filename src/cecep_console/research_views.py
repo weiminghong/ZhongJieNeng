@@ -171,7 +171,7 @@ def data_quality(source_hash: str | None = None):
 
 def event_history(store, limit=40):
     records = store.db.execute(
-        "SELECT subject_id,state,payload_json,created_at FROM ml_event WHERE subject_id NOT IN ('worker','monitor') ORDER BY rowid DESC LIMIT ?",
+        "SELECT subject_id,state,payload_json,created_at FROM ml_event WHERE subject_id NOT IN ('worker','monitor','automatic-prediction') ORDER BY rowid DESC LIMIT ?",
         (limit,),
     ).fetchall()
     result = []

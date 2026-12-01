@@ -244,6 +244,9 @@ def create_app():
         task_worker = None
         task_log = None
         task_supervisor = None
+        prediction_worker = None
+        prediction_log = None
+        prediction_supervisor = None
         if os.environ.get("CECEP_ML_WORKER") == "1":
             from .learning import root
             log = (root() / "controller.log").open("ab")
@@ -275,9 +278,29 @@ def create_app():
                             store.db.commit()
                         task_worker = subprocess.Popen([sys.executable, "-m", "cecep_console.agent_task_worker"], stdout=task_log, stderr=task_log, close_fds=True)
             task_supervisor = asyncio.create_task(supervise_tasks())
+        from .automatic_prediction import enabled as prediction_enabled
+        if prediction_enabled():
+            prediction_root=Path(os.environ.get('CECEP_PREDICTION_ROOT','runtime/prediction'));prediction_root.mkdir(parents=True,exist_ok=True)
+            prediction_log=(prediction_root/'controller.log').open('ab')
+            prediction_worker=subprocess.Popen([sys.executable,'-m','cecep_console.automatic_prediction'],stdout=prediction_log,stderr=prediction_log,close_fds=True)
+            async def supervise_predictions():
+                nonlocal prediction_worker
+                while True:
+                    await asyncio.sleep(2)
+                    if prediction_worker.poll() is not None:
+                        prediction_worker=subprocess.Popen([sys.executable,'-m','cecep_console.automatic_prediction'],stdout=prediction_log,stderr=prediction_log,close_fds=True)
+            prediction_supervisor=asyncio.create_task(supervise_predictions())
         try:
             yield
         finally:
+            if prediction_supervisor:
+                prediction_supervisor.cancel()
+                with suppress(asyncio.CancelledError):await prediction_supervisor
+            if prediction_worker and prediction_worker.poll() is None:
+                prediction_worker.terminate()
+                try:prediction_worker.wait(timeout=20)
+                except subprocess.TimeoutExpired:prediction_worker.kill();prediction_worker.wait()
+            if prediction_log:prediction_log.close()
             if task_supervisor:
                 task_supervisor.cancel()
                 with suppress(asyncio.CancelledError):
@@ -307,6 +330,8 @@ def create_app():
     from .auth import router as auth_router,gate as auth_gate
     app.include_router(auth_router)
     app.middleware('http')(auth_gate)
+    from .automatic_prediction import router as automatic_router
+    app.include_router(automatic_router)
     app.include_router(learning_router)
     app.include_router(research_router)
     app.include_router(unified_router)

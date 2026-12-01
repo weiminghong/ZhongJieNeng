@@ -454,7 +454,7 @@ export default function LearningLoop({
                 ? stamp(data.monitor.updated_at)
                 : "等待首次检查"}{" "}
               · 覆盖至 {data.monitor.detail.date_end || "—"}
-              。仅在文件版本变化时检查新记录并尝试主模型推理，不生成行情、不自动训练。
+              。持续检查已有文件；独立预测进程生成或复用同版本结果，详细执行情况见运行状态。
               {businessText(data.monitor.detail.error || "")}
             </p>
           )}

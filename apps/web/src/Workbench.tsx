@@ -1,3 +1,4 @@
+import AutomaticPrediction from './AutomaticPrediction';
 import ResearchOutcome from './ResearchOutcome';
 import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
@@ -924,6 +925,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       />}
                       {s.tab === "forecast" && (
                         <>
+                          <AutomaticPrediction compact/>
                           <ResearchOutcome date={c.date} task={c.source.task_name} unit={c.source.unit} model={selectedModel?.name||""} record={c.records.find(r=>r.id===s.record)?.name||""} points={c.points} selectedSlot={s.slot} select={slot=>{setForecastView("curves");change({type:"slot",slot});}} review={()=>{setReviewView("prediction");change({type:"tab",tab:"review"});}}/>
                           <section className="forecast-runbar" aria-label="运行与查看预测">
 
@@ -1013,7 +1015,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                 )}
                               </p>
                             )}
-                            {c.source.domain === "market" && <p className="forecast-run-note">历史数据按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，页面自动检查已有结果。</p>}
+                            {c.source.domain === "market" && <p className="forecast-run-note">历史数据自动检查与按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，页面自动检查已有结果。</p>}
                           </section><nav className="workspace-section-tabs" aria-label="预测结果内容">{[['curves','曲线与时段'],['contract','输入与输出'],['daily','同日六任务对照'],['explanation','解释与误差']].map(([id,name])=><button type="button" key={id} aria-current={forecastView===id?'page':undefined} onClick={()=>setForecastView(id)}>{name}</button>)}</nav>{forecastView==='contract'&&c.source.domain!=='market'&&<Panel title="当前来源的输入输出"><p>此来源为隔离演示或待接入资料；不借用区域模型的训练合同。</p></Panel>}
                           {forecastView==='curves'&&(<Panel
                             title="预测与实际值"
@@ -1625,6 +1627,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       )}
                       {s.tab === "monitor" && (
                         <>
+                          <AutomaticPrediction/>
                           <Panel title="当前范围的任务">
                             {c.jobs.length > 0 && note("任务操作依据")}
                             <div className="table-wrap">
