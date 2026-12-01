@@ -67,6 +67,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const canWrite = !!actor.trim() && !!reason.trim() && !busy&&researchConfirmed&&assumptionBasis.trim().length>=10;
   useEffect(() => { if (chosen) sessionStorage.setItem(storageKey, chosen); }, [chosen, storageKey]);
   function choosePlan(id: string) {
+    try { if(id)sessionStorage.setItem(storageKey,id);else sessionStorage.removeItem(storageKey); } catch {}
     setChosen(id);setView(id?"result":"edit"); setMessage(""); setError("");
     const found = catalog.data?.plans.find((p) => p.id === id);
     if (found) bindPrediction(found);
@@ -83,6 +84,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
         ...(action === "settle" ? {} : { energy_assumption_confirmed:energyConfirmed,parameters:parameterPayload(parameters), ...prices, rule_bundle_id: ruleBundle || null }), observation_id: observation, context_version: action === "settle" ? snapshotCatalog.data?.context_version : catalog.data?.context_version,
       });
       if (!mounted.current) return;
+      try { sessionStorage.setItem(storageKey,result.plan.id); } catch {}
       setChosen(result.plan.id);setView("result"); bindPrediction(result.plan);
       localStorage.setItem("cecep-research-actor", actor.trim());
       setMessage(action === "settle" ? "已保存新的历史核算版本；旧结算保留。" : "方案已保存并绑定预测与参数；不会覆盖已有方案。");
