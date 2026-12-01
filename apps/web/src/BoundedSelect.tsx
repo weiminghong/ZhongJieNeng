@@ -20,7 +20,7 @@ export default function BoundedSelect({value,children,onChange,disabled,id,'aria
    <span className="bounded-picker-pages"><button type="button" disabled={!current} onClick={()=>setPage(current-1)}>上一页</button><span aria-live="polite">{current+1} / {pages}页 · {filtered.length}项</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)}>下一页</button><button type="button" onClick={()=>{setOpen(false);button.current?.focus();}}>关闭选择区</button></span>
   </span>;
  return <span className={'bounded-picker '+(className||'')}>
-  <button ref={button} type="button" className="bounded-picker-trigger" aria-label={label} aria-expanded={open} aria-controls={region} disabled={disabled} onClick={()=>{setOpen(v=>!v);setPage(0);}}><span>{selected?.label||'请选择'}</span><small>{open?'收起':'选择'}</small></button>
+  <button ref={button} type="button" className="bounded-picker-trigger" title={selected?.label} aria-label={label} aria-expanded={open} aria-controls={region} disabled={disabled} onClick={()=>{setOpen(v=>!v);setPage(0);}}><span>{selected?.label||'请选择'}</span><small>{open?'收起':'选择'}</small></button>
   {portal&&document.getElementById(portal)?createPortal(content,document.getElementById(portal)!):content}
  </span>;
 }

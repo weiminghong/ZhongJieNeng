@@ -15,6 +15,8 @@ import {
   Sparkles,
   BrainCircuit,
   Layers3,
+  UserRound,
+  ChevronDown,
 } from "lucide-react";
 import { fmt, request, stamp, time, useResource } from "./api";
 import { Panel, Status } from "./components";
@@ -61,6 +63,7 @@ import DailyForecasts from "./DailyForecasts";
 import BusinessReadinessGuide from "./BusinessReadinessGuide";
 import BoundedSelect from "./BoundedSelect";
 import "./styles/operating.css";
+import "./styles/workbench-layout.css";
 
 type Source = {
   key: string;
@@ -215,7 +218,8 @@ const intelligenceNav = [
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
 export default function Workbench({account,logout}:{account?:Account;logout?:()=>Promise<void>}={}) {
   const [accountOpen,setAccountOpen]=useState(false);const accountButton=useRef<HTMLButtonElement>(null);
-  useEffect(()=>{if(accountOpen)document.getElementById('workbench-account-info')?.scrollIntoView({block:'start'});},[accountOpen]);
+  const accountPanel=useRef<HTMLElement>(null);
+  useEffect(()=>{if(!accountOpen)return;const pointer=(e:PointerEvent)=>{if(e.target instanceof Node&&!accountPanel.current?.contains(e.target)&&!accountButton.current?.contains(e.target))setAccountOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setAccountOpen(false);accountButton.current?.focus();}};document.addEventListener('pointerdown',pointer);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',pointer);document.removeEventListener('keydown',key);};},[accountOpen]);
   const [openNavGroup,setOpenNavGroup]=useState('');
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
@@ -587,7 +591,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         <nav>
           {[{ name: "日常业务 · 按需接续", items: businessNav,help:'从数据准备到复盘；供需分析可随时辅助判断' }, { name: "资料、规则与智能体", items: [...intelligenceNav.filter(n=>!['operating-tasks'].includes(n.id)),...maintenanceNav.filter(n=>n.id==='operating')],help:'按需取证、核对规则和盘点资料，不是额外必经步骤' }, { name: "研究与维护工具", items: maintenanceNav.filter(n=>n.id!=='operating'),help:'版本评估、历史诊断与服务维护，保留既有训练和审批入口' }].map((group,index) => <div className="unified-nav-group" key={group.name}>
           {index===0?<p className="unified-nav-group-label">{group.name}</p>:<button className="unified-nav-toggle" aria-expanded={openNavGroup===group.name} onClick={()=>setOpenNavGroup(openNavGroup===group.name?'':group.name)}><span><strong>{group.name}</strong></span><span aria-hidden="true">{openNavGroup===group.name?'−':'＋'}</span></button>}
-          {(index===0||openNavGroup===group.name)&&<><p className="unified-nav-help">{group.help}</p>{group.items.map((n) => (
+          {(index===0||openNavGroup===group.name)&&<>{index>0&&<p className="unified-nav-help">{group.help}</p>}{group.items.map((n) => (
             <button
               key={n.id}
               aria-current={s.tab === n.id ? "page" : undefined}
@@ -607,7 +611,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           <p>数据、预测与复核在同一范围接续</p>
         </div>
       </aside>
-      <main className="energy-main">
+      <main className={'energy-main '+(!["settings","operating","operating-tasks","knowledge","knowledge-graph"].includes(s.tab)?'has-context-controls':'')}>
         <header className="energy-heading">
           <div className="energy-page-title">
             <h1>{title}</h1>
@@ -621,23 +625,10 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             )}
           </div>
           <div className="energy-actions">
-            {account&&<><span className="cecep-auth-account-name"><strong>{account.display_name}</strong><span title={account.username}>账号：{account.username}</span></span><button ref={accountButton} type="button" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}>账户信息</button></>}{logout&&<button type="button" onClick={()=>void logout()}>退出登录</button>}
-            <button onClick={() => setRevision((v) => v + 1)}>
-              <RefreshCw size={16} />
-              检查更新
-            </button>
-            <button
-              onClick={() =>
-                setTheme((v) =>
-                  v === "standard-light"
-                    ? "high-contrast-light"
-                    : "standard-light",
-                )
-              }
-            >
-              {theme === "standard-light" ? "高对比" : "标准显示"}
-            </button>
+            <button className="workbench-refresh" type="button" aria-label="检查更新" title="检查更新" onClick={()=>setRevision(v=>v+1)}><RefreshCw size={18}/></button>
+            {account&&<button className="workbench-user" ref={accountButton} type="button" aria-label="账户信息" title="账户信息与显示偏好" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}><span className="workbench-user-icon"><UserRound size={18}/></span><span className="workbench-user-label"><strong>{account.display_name}</strong><small>{account.username}</small></span><ChevronDown size={14}/></button>}
           </div>
+        {account&&accountOpen&&<aside ref={accountPanel} id="workbench-account-info" className="workbench-account-panel" aria-label="账户信息"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}} logout={logout} theme={theme} setTheme={setTheme}/></aside>}
         </header>
         {!["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
           <div
@@ -744,7 +735,6 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           </div>
         )}
         <div className="energy-scroll">
-          {account&&accountOpen&&<div id="workbench-account-info"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}}/></div>}
           <div id="workbench-pickers"/>
           {["operating", "operating-tasks"].includes(s.tab) ? (
             <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} />
@@ -773,10 +763,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 <>
                   {!["plan", "settlement", "review"].includes(s.tab) && <>
                   <p className="unified-scope-notice">
-                    {c.source.notice}{" "}
-                    <span>
-                      当前任务：{c.source.task_name} · {c.source.unit}
-                    </span>
+                    <strong>{c.source.task_name} · {c.source.unit}</strong><span>{c.source.notice}</span>
                   </p>
                   </>}
                   {error && (
@@ -979,8 +966,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       />}
                       {s.tab === "forecast" && (
                         <>
-                          <Panel title="运行与查看预测">
-                            {c.source.domain === "market" && <p className="research-help">当前为历史数据按需推理，数据覆盖至 {c.metadata?.date_end || c.date}，尚未接入持续到达的场站实时输入。所选版本：{selectedModel?.trained ? "已训练模型，运行时加载真实权重计算" : "参考基线，按历史规则计算，不代表已训练模型效果"}。刷新页面只检查已有结果；点击“运行所选模型”才生成并保存一次新预测。</p>}
+                          <section className="forecast-runbar" aria-label="运行与查看预测">
+
                             <div className="research-filters">
                               <label>
                                 已保存预测
@@ -1067,8 +1054,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                 )}
                               </p>
                             )}
-                          </Panel>
-                          {c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});}}/>}
+                            {c.source.domain === "market" && <p className="forecast-run-note">历史数据按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，刷新仅检查结果。</p>}
+                          </section>
                           <Panel
                             title="预测与实际值"
                             subtitle={`${c.date} · ${businessText(selectedModel?.name || "未选模型")} · ${c.metrics.n} 个配对时段`}
@@ -1132,6 +1119,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               )}
                             </div>
                           </Panel>
+                          {c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>}
                           <Panel title="同一范围的电价观察">
                             {chart("price")}
                           </Panel>
