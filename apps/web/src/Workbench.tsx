@@ -54,6 +54,8 @@ import AgentTaskWorkspace from "./AgentTaskWorkspace";
 import type { KnowledgeClause } from "./knowledgeTypes";
 import "./styles/knowledge.css";
 import OperatingWorkspace from "./OperatingWorkspace";
+import AccountInfo from './AccountInfo';
+import type {Account} from './AuthGate';
 import DateNavigator from "./DateNavigator";
 import DailyForecasts from "./DailyForecasts";
 import BusinessReadinessGuide from "./BusinessReadinessGuide";
@@ -211,7 +213,9 @@ const intelligenceNav = [
   {id:"operating-tasks",name:"现场资料盘点",icon:Sparkles},
 ];
 const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
-export default function Workbench({account,logout}:{account?:{username:string;display_name:string};logout?:()=>Promise<void>}={}) {
+export default function Workbench({account,logout}:{account?:Account;logout?:()=>Promise<void>}={}) {
+  const [accountOpen,setAccountOpen]=useState(false);const accountButton=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(accountOpen)document.getElementById('workbench-account-info')?.scrollIntoView({block:'start'});},[accountOpen]);
   const [openNavGroup,setOpenNavGroup]=useState('');
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
@@ -617,7 +621,7 @@ export default function Workbench({account,logout}:{account?:{username:string;di
             )}
           </div>
           <div className="energy-actions">
-            {account&&<span className="cecep-auth-account-name">{account.display_name}</span>}{logout&&<button type="button" onClick={()=>void logout()}>退出登录</button>}
+            {account&&<><span className="cecep-auth-account-name"><strong>{account.display_name}</strong><span title={account.username}>账号：{account.username}</span></span><button ref={accountButton} type="button" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}>账户信息</button></>}{logout&&<button type="button" onClick={()=>void logout()}>退出登录</button>}
             <button onClick={() => setRevision((v) => v + 1)}>
               <RefreshCw size={16} />
               检查更新
@@ -740,6 +744,7 @@ export default function Workbench({account,logout}:{account?:{username:string;di
           </div>
         )}
         <div className="energy-scroll">
+          {account&&accountOpen&&<div id="workbench-account-info"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}}/></div>}
           <div id="workbench-pickers"/>
           {["operating", "operating-tasks"].includes(s.tab) ? (
             <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} />

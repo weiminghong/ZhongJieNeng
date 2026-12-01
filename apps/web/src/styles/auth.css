@@ -33,4 +33,8 @@
 .cecep-auth-account-note { margin:24px 0 0; font-size:12px; }
 .cecep-auth-retry { margin-top:12px; }
 .cecep-auth-account-name { font-size:12px; color:var(--ce-color-on-surface-variant); align-self:center; }
+.cecep-auth-account-name strong,.cecep-auth-account-name > span { display:block; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cecep-auth-account-name strong { color:var(--ce-color-on-surface); margin-bottom:4px; }
+#workbench-account-info { padding:16px 0; }
+#workbench-account-info .panel { padding:0 20px 20px; }
 @media(max-width:760px) { .cecep-auth-page { padding:16px; } .cecep-auth-shell { display:block; min-height:0; } .cecep-auth-brand { padding:24px; } .cecep-auth-brand-copy { margin:24px 0 0; } .cecep-auth-brand-copy h1 { font-size:28px; } .cecep-auth-brand-copy > p,.cecep-auth-flow,.cecep-auth-solar,.cecep-auth-brand-footer { display:none; } .cecep-auth-form-panel { padding:28px 24px; } }
