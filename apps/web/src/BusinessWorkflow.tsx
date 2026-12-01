@@ -101,7 +101,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     <p className="business-object-notice">研究方案 · 查看保存结果或填写新版本；已保存金额不会随表单修改。</p>
 
     {plan&&(stage==="review"||view==="evidence")&&<ResearchQualification assessment={plan.usage_assessment}/>}
-    <Panel title="研究范围与保存方案" subtitle="预测、方案和结算各自保存；选择方案后使用它绑定的预测继续操作。">
+    <Panel className={stage!=="review"&&view!=="edit"?"plan-context-panel":""} title="研究范围与保存方案" subtitle="预测、方案和结算各自保存；选择方案后使用它绑定的预测继续操作。">
       <div className="research-filters"><label>当前方案<BoundedSelect aria-label="当前申报方案" value={selected?.id || ""} onChange={(e) => choosePlan(e.target.value)}><option value="">请选择保存方案</option>{catalog.data?.plans.map((p) => <option key={p.id} value={p.id}>{businessText(p.name)} · 第{p.version}版 · {p.usage_assessment?.legacy_affected?"历史假设待确认":"已声明研究假设"}</option>)}</BoundedSelect></label></div>
       {(stage==="review"||view==="edit")&&<div className="business-form-grid"><label>操作人<input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="填写姓名" /></label><label className="business-form-wide">操作与复盘依据<textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="说明本次方案、结算或处理依据" /></label></div>}
       {stage==="review"||view==="edit"?<p className="research-help">保存操作须填写操作人与依据；当前为历史研究。</p>:null}
