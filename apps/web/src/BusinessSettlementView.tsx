@@ -10,8 +10,8 @@ import BusinessRuleEvidence from "./BusinessRuleEvidence";
 import type { Theme } from "./types";
 import type { BusinessPlan, BusinessSettlement, Observation } from "./businessTypes";
 
-export default function BusinessSettlementView({ plan, settlements, observations, busy, canSubmit, theme, settle, review, analyze }: {
-  plan: BusinessPlan; settlements: BusinessSettlement[]; observations: Observation[];
+export default function BusinessSettlementView({ mode="result", plan, settlements, observations, busy, canSubmit, theme, settle, review, analyze }: {
+  mode?:string;plan: BusinessPlan; settlements: BusinessSettlement[]; observations: Observation[];
   busy: boolean; canSubmit: boolean; theme: Theme; settle: (observation: string) => void;
   review: () => void; analyze: (settlement: BusinessSettlement) => void;
 }) {
@@ -20,18 +20,18 @@ export default function BusinessSettlementView({ plan, settlements, observations
   const selected = settlements.find((s) => s.id === chosen) || settlements[0];
   const available = observations.filter((o) => o.prediction_id === plan.record_id);
   return <>
-    <Panel title="选择历史观测并保存核算" subtitle="申报方案固定不变；每次按所选实际观测形成新的结算版本，不覆盖旧结算。">
+    {mode==="edit"&&<Panel title="选择历史观测并保存核算" subtitle="申报方案固定不变；每次按所选实际观测形成新的结算版本，不覆盖旧结算。">
       <div className="research-filters"><label>已核对的实际观测<BoundedSelect aria-label="结算实际观测" value={observed} onChange={(e) => setObserved(e.target.value)}><option value="">请选择实际观测版本</option>{available.map((o) => <option key={o.id} value={o.id}>{businessText(o.name)} · {stamp(o.checked_at)}</option>)}</BoundedSelect></label>
         <button className="primary-button" disabled={busy || !canSubmit || !available.some((o) => o.id === observed)} onClick={() => settle(observed)}>保存本次历史核算</button>
       </div>
       {plan.usage_assessment?.legacy_affected&&<p className="research-qualification">此历史方案的假设尚未逐项确认，保留原金额供查阅。请回到方案研究，带入参数并逐项核对后派生新版本；不能直接继续核算。</p>}
       {!available.length && <p className="research-empty">所选预测尚无已核对的实际观测。可以保留方案，待观测齐备后再结算。</p>}
       <p className="research-help">只对实际出力、日前价和实时价同时齐备的小时结算；缺失小时单列，不用零补齐。规则为历史研究规则。功率转电量沿用方案明确确认的平均功率研究假设；缺少官方计量及账单，不称正式结算。</p>
-    </Panel>
+    </Panel>}
     {selected ? <>
-      <ResearchQualification assessment={selected.usage_assessment}/>
-      <BusinessRuleEvidence rule={selected.rule_snapshot} evidence={selected.knowledge_evidence} />
-      <Panel title="预计与源观测研究核算对照" subtitle="预计取方案保存时的预测与参数，实际取本次选择的观测，两者均保留原快照。">
+      {mode==="evidence"&&<ResearchQualification assessment={selected.usage_assessment}/>}
+      {mode==="evidence"&&<BusinessRuleEvidence rule={selected.rule_snapshot} evidence={selected.knowledge_evidence} />}
+      {mode==="result"&&<><Panel title="预计与源观测研究核算对照" subtitle="预计取方案保存时的预测与参数，实际取本次选择的观测，两者均保留原快照。">
         <div className="research-filters"><label>查看结算版本<BoundedSelect aria-label="查看结算版本" value={selected.id} onChange={(e) => setChosen(e.target.value)}>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {stamp(s.created_at)} · {s.usage_assessment?.legacy_affected?"历史假设待确认":"已声明研究假设"}</option>)}</BoundedSelect></label></div>
         <p>{businessText(selected.observation_name)} · {stamp(selected.created_at)}</p>
         <div className="research-metrics">
@@ -59,6 +59,6 @@ export default function BusinessSettlementView({ plan, settlements, observations
       <Panel title="逐小时结算与待补数据">
         <div className="table-wrap"><BusinessTable><thead><tr><th>小时</th><th>方案估算 / MWh</th><th>源观测估算 / MWh</th><th>日前价</th><th>实时价</th><th>预计净额 / 元</th><th>研究估算费用 / 元</th><th>考核参考扣减 / 元</th><th>历史研究核算净额 / 元</th><th>实际减预计 / 元</th><th>结算状态</th></tr></thead><tbody>{selected.hours.map((h) => <tr key={h.hour}><td>{h.time}</td><td>{fmt(h.bid_mwh, 3)}</td><td>{fmt(h.actual_mwh, 3)}</td><td>{fmt(h.da_price, 2)}</td><td>{fmt(h.rt_price, 2)}</td><td>{fmt(h.expected_value, 2)}</td><td>{fmt(h.fee, 2)}</td><td>{selected.rule_snapshot?fmt(h.penalty,2):"未纳入"}</td><td>{fmt(h.value, 2)}</td><td>{fmt(h.variance, 2)}</td><td>{h.complete ? "已结算" : businessText(h.missing_reason || "数据待补齐")}</td></tr>)}</tbody></BusinessTable></div>
       </Panel>
-    </> : <Panel title="尚未形成历史核算"><p className="research-empty">先选择已核对的实际观测，填写操作人与依据，再保存结算。已有申报方案会继续保留。</p></Panel>}
+    </>}</> : <Panel title="尚未形成历史核算"><p className="research-empty">先选择已核对的实际观测，填写操作人与依据，再保存结算。已有申报方案会继续保留。</p></Panel>}
   </>;
 }

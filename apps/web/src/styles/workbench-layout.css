@@ -155,3 +155,20 @@
 .outcome-report h3 {font-size:15px;margin:0 0 8px;}.outcome-report p {font-size:14px;line-height:1.9;margin:0 0 18px;}
 .data-readiness-conclusion {font-size:16px;line-height:1.8;color:var(--ce-color-on-surface);}
 @media(max-width:600px){.outcome-summary{padding:16px;}.outcome-heading{flex-direction:column;gap:12px;}.outcome-heading h2{font-size:19px;}.outcome-numbers{grid-template-columns:1fr;gap:14px;margin:18px 0;}.outcome-numbers>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}.outcome-numbers dd{font-size:23px;}.outcome-report{padding:14px;}}
+
+/* Compact context leaves room for the primary chart; secondary tasks use local tabs. */
+.outcome-summary {padding:16px 20px;margin-bottom:14px;}
+.outcome-heading h2 {font-size:18px;margin:4px 0 6px;}
+.outcome-heading .outcome-eyebrow {display:none;}
+.outcome-numbers {margin:14px 0;gap:16px;}
+.outcome-numbers dd {font-size:23px;}
+.outcome-numbers dt {margin-bottom:4px;}
+.outcome-attention {padding-top:10px;gap:8px;}
+.outcome-attention button {min-height:32px;padding:5px 10px;font-size:12px;}
+.outcome-report {margin-top:12px;padding:14px 16px;}
+.outcome-report p:last-child {margin-bottom:0;}
+.business-workflow>.panel:first-of-type {padding:16px 20px;}
+.business-workflow>.panel:first-of-type .panel-head {margin-bottom:12px;}
+@media(max-width:600px){.outcome-summary{padding:14px;}.outcome-numbers{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}.outcome-numbers>div{display:block;}.outcome-numbers dd{font-size:20px;}.outcome-numbers small{display:block;font-size:11px;}.outcome-numbers dt{font-size:11px;}.outcome-attention strong{width:100%;}.business-workflow>.panel:first-of-type{padding:14px;}}
+
+.guide-actions {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;}.guide-actions strong {font-size:13px;color:var(--ce-color-on-surface-variant);}.existing-data-guide ol {margin-top:12px;}
