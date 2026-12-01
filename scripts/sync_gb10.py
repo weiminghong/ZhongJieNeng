@@ -147,7 +147,7 @@ s=Store(readonly=True)
 names=[r[0] for r in s.db.execute("SELECT name FROM sqlite_master WHERE type='table'") if r[0].startswith('ml_') or r[0] in {'model_lifecycle_event','review_feedback','model_version','training_dataset_version','rule_version'}]
 result={}
 for name in sorted(names):
-    query='SELECT * FROM "'+name+'"'+(" WHERE subject_id NOT IN ('worker','agent-task-worker','monitor')" if name=='ml_event' else '')+' ORDER BY rowid'
+    query='SELECT * FROM "'+name+'"'+(" WHERE subject_id NOT IN ('worker','agent-task-worker','monitor','automatic-prediction')" if name=='ml_event' else '')+' ORDER BY rowid'
     rows=[list(r) for r in s.db.execute(query)]
     result[name]={'rows':len(rows),'sha256':hashlib.sha256(json.dumps(rows,ensure_ascii=False,default=str,separators=(',',':')).encode()).hexdigest()}
 s.close();print(json.dumps(result))"""))

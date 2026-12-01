@@ -73,3 +73,6 @@ for (const tab of ["knowledge", "knowledge-graph", "rules", "agent-tasks"]) {
 console.log(
   "通过：旧链接、跨来源切换、日期/模型/时点切换及地址栏私有引用回归检查",
 );
+
+assert.equal(readSelection('',{tab:'forecast'}).tab,'overview');
+assert.equal(readSelection('?tab=forecast',{tab:'raw'}).tab,'forecast');

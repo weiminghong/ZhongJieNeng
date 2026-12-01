@@ -1,3 +1,4 @@
+import BusinessHome from './BusinessHome';
 import AutomaticPrediction from './AutomaticPrediction';
 import ResearchOutcome from './ResearchOutcome';
 import BusinessTable from "./BusinessTable";
@@ -35,7 +36,6 @@ import PredictionReviewSummary from "./PredictionReviewSummary";
 import ReviewHistory from "./WorkbenchReviewHistory";
 import OptimizationEvidence from "./OptimizationEvidence";
 import DataOverview, { type SourceMetadata } from "./WorkbenchDataOverview";
-import IntervalDetails from "./WorkbenchIntervalDetails";
 import AgentEvidence, { type Citation, type AnalysisTool } from "./WorkbenchAgentEvidence";
 import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
@@ -223,8 +223,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     window: s.window,
   });
   if (s.date) params.set("trading_date", s.date);
-  if (s.model) params.set("model_id", s.model);
-  if (s.record) params.set("record_id", s.record);
+  if (s.model&&s.tab!=="overview") params.set("model_id", s.model);
+  if (s.record&&s.tab!=="overview") params.set("record_id", s.record);
   const context = useResource<Context>(
     noSourceData||demoBlocked||["settings","knowledge","knowledge-graph","operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
     revision,
@@ -549,7 +549,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
       <aside className="energy-sidebar" aria-label="业务导航">
         <a
           className="energy-brand"
-          href="?tab=raw"
+          href="?tab=overview"
           onClick={(e) => {
             e.preventDefault();
             change({ type: "tab", tab: "raw" });
@@ -631,7 +631,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             {!["raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
-              <BoundedSelect portal="workbench-pickers" defaultGroup="已训练模型"
+              <BoundedSelect defaultGroup="已训练模型"
                 disabled={context.loading}
                 aria-label="预测模型"
                 value={s.model}
@@ -648,7 +648,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               </BoundedSelect>
             </label>
             </>}
-            {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["overview","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>查看方式</span>
               <select
@@ -692,7 +692,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         <div className="energy-scroll">
           <WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>
           {["learning","rsi"].includes(s.tab)&&<p className="research-qualification">这里保留已有模型与审核记录及原有维护入口。本轮研究直接使用现有模型，不执行训练、重训或模型反馈迭代。</p>}
-          <div id="workbench-pickers"/>
+
           {demoBlocked?<section className="research-qualification"><h2>隔离的合成演示</h2><p>这里的出力、天气、电价、合同和金额是合成示例，不会作为已有公开数据或真实场站业务。生产资料缺失时不会自动改用这些示例。</p><button onClick={()=>setDemoAccepted(s.source)}>明确查看合成演示</button><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>返回已有公开数据</button></section>:null}
 
           {!demoBlocked&&(["operating", "operating-tasks"].includes(s.tab) ? (
@@ -745,125 +745,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     </Panel>
                   ) : (
                     <>
-                      {s.tab === "overview" && (
-                        <>
-                          <ExistingDataGuide navigate={tab=>change({type:'tab',tab})}/>
-
-                          <div className="research-metrics">
-                            <div>
-                              <span>所选日期有效实际值</span>
-                              <strong>
-                                {
-                                  c.points.filter((p) => p.actual !== null)
-                                    .length
-                                }
-                                <small>
-                                  /{c.source.target_points || 96} 时段
-                                </small>
-                              </strong>
-                            </div>
-                            <div>
-                              <span>配对平均绝对误差</span>
-                              <strong>
-                                {fmt(c.metrics.mae, 2)}
-                                <small>{c.source.unit}</small>
-                              </strong>
-                              <p>{c.metrics.n} 个配对时段</p>
-                            </div>
-                            <div>
-                              <span>所选模型</span>
-                              <strong className="unified-model-title">
-                                {businessText(
-                                  selectedModel?.name || "尚未选择",
-                                )}
-                              </strong>
-                              <p>
-                                {selectedModel?.trained
-                                  ? "真实训练记录"
-                                  : "参考或历史拟合，未经生产验收"}
-                              </p>
-                            </div>
-                            <div>
-                              <span>当前日期复核</span>
-                              <strong>
-                                {c.cases.filter((x) => x.feedback_id).length}
-                                <small>条</small>
-                              </strong>
-                            </div>
-                          </div>
-                          <div className="research-two-grid unified-overview">
-                            <div>
-                              <Panel
-                                title="预测与实际值"
-                                action={
-                                  <button
-                                    onClick={() =>
-                                      change({ type: "tab", tab: "forecast" })
-                                    }
-                                  >
-                                    预测分析
-                                    <ArrowRight size={14} />
-                                  </button>
-                                }
-                              >
-                                {chart()}
-                              </Panel>
-                              <Panel title="同一范围的电价观察">
-                                {chart("price")}
-                              </Panel>
-                              <div className="research-filters">
-                                <button
-                                  onClick={() =>
-                                    change({ type: "tab", tab: "compare" })
-                                  }
-                                >
-                                  查看同口径版本比较 <ArrowRight size={14} />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    change({ type: "tab", tab: "flow" })
-                                  }
-                                >
-                                  核对数据链路 <ArrowRight size={14} />
-                                </button>
-                              </div>
-                            </div>
-                            <div className="unified-overview-evidence">
-                            <IntervalDetails
-                              points={c.points}
-                              slot={s.slot}
-                              unit={c.source.unit}
-                              sourceName={c.source.name}
-                              modelName={selectedModel?.name || ""}
-                              recordName={c.records.find((r) => r.id === s.record)?.name || ""}
-                              basis={s.basis}
-                              select={(slot) => change({ type: "slot", slot })}
-                              navigate={(tab) => change({ type: "tab", tab })}
-                              analyze={(point) => {
-                                setBusinessObject(null);
-                                setQuestion(`请分析 ${c.date} ${time(point.start)} 这一时段的${c.source.task_name}，说明预测与实际的差异、已有证据和需要人工核对的事项。`);
-                                change({ type: "tab", tab: "agent" });
-                              }}
-                            />
-                            <Panel title="业务进展">
-                              {c.flow.map((x) => (
-                                <div className="unified-flow-step" key={x.name}>
-                                  <strong>{x.name}</strong>
-                                  <span
-                                    className={`badge ${["succeeded", "archived", "matched", "confirmed"].includes(x.state) ? "success" : "warning"}`}
-                                  >
-                                    {x.state === "pending"
-                                      ? "待完成"
-                                      : stateLabel(x.state)}
-                                  </span>
-                                  <p>{x.detail}</p>
-                                </div>
-                              ))}
-                            </Panel>
-                            </div>
-                          </div>
-                        </>
-                      )}
+                      {s.tab==="overview"&&(c.source.domain==="market"?<BusinessHome source={s.source} date={c.date} revision={String(revision)} navigate={tab=>change({type:'tab',tab})} openPrediction={(task,slot)=>{setForecastView('curves');change({type:'task',task:task.task});change({type:'date',date:c.date});if(task.record_id&&task.model_id)change({type:'record',record:task.record_id,model:task.model_id,date:c.date});if(slot!==undefined)change({type:'slot',slot});change({type:'tab',tab:'forecast'});}} openPlan={(plan,review,issueId)=>{if(issueId)sessionStorage.setItem(`cecep-review-issue:${s.source}:${plan.date}:${plan.id}`,issueId);sessionStorage.setItem(`cecep-business-plan:${s.source}:${plan.date}`,plan.id);change({type:'task',task:plan.task});change({type:'record',record:plan.record_id,model:plan.model_id,date:plan.date});if(review)setReviewView('study');change({type:'tab',tab:review?'review':'plan'});}}/>:<Panel title="当前来源的业务入口"><p>此来源不包含21列区域研究数据，请核对实际接入范围。</p><button onClick={()=>change({type:'tab',tab:'raw'})}>查看当前来源数据</button></Panel>)}
                       {s.tab === "raw" && c.source.domain !== "market" && (
                         <>
                         <DataReadiness selection={s} revision={`${revision}:${c.context_version}`} />

@@ -11,7 +11,9 @@ export default function BusinessReview({ source, date, plan, predictions, settle
   source: string; date: string; plan: BusinessPlan; predictions: BusinessPrediction[]; settlements: BusinessSettlement[]; comparisonSettlements: BusinessSettlement[]; actor: string; reason: string; revision: string; analyze: (issue: Issue) => void; modelReview: () => void;
 }) {
   const [localRevision, setLocalRevision] = useState(0);
-  const [selected, setSelected] = useState("");
+  const issueSelectionKey=`cecep-review-issue:${source}:${date}:${plan.id}`;
+  const [selected, setSelected] = useState(()=>{try{return sessionStorage.getItem(issueSelectionKey)||"";}catch{return "";}});
+  function chooseIssue(value:string){setSelected(value);try{if(value)sessionStorage.setItem(issueSelectionKey,value);else sessionStorage.removeItem(issueSelectionKey);}catch{}}
   const [settlement, setSettlement] = useState("");
   const [category, setCategory] = useState("unknown");
   const [owner, setOwner] = useState("");
@@ -30,7 +32,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
     setBusy(true); setMessage(""); setError("");
     try {
       const saved = await request<Issue>("/api/v1/business/review-commands", { action, source_key: source, date, plan_id: plan.id, issue_id: action === "create" ? undefined : current?.id, settlement_id: action === "create" ? settlement || null : current?.settlement_id, category, actor: actor.trim(), reason: reason.trim(), owner: owner.trim(), evidence: evidence.trim(), ...(action === "verify" ? { verification: { kind: verificationKind, comparison_object_id: comparison } } : {}) });
-      setSelected(saved.id);
+      chooseIssue(saved.id);
       if (action === "create") { setVerificationKind(saved.category === "model" ? "prediction_comparison" : "settlement_comparison"); setComparison(""); }
       setMessage("处理记录已保存，请以更新后的处理状态与验证结果为准。");
       setLocalRevision((v) => v + 1);
@@ -51,7 +53,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
       <Status loading={resource.loading} error={resource.error} />
       {error && <p className="state error" role="alert">操作未完成：{businessText(error)}。处理证据保留，请核对后重试。</p>}
       {message && <p className="inline-success" role="status">{message}</p>}
-      <div className="research-filters"><label>选择处理项<BoundedSelect aria-label="选择偏差处理项" value={current?.id || ""} onChange={(e) => { setSelected(e.target.value); setEvidence(""); setComparison(""); setVerificationKind(resource.data?.records.find((i) => i.id === e.target.value)?.category === "model" ? "prediction_comparison" : "settlement_comparison"); }}><option value="">请选择处理项</option>{resource.data?.records.map((i) => <option key={i.id} value={i.id}>{businessText(i.name)} · {i.category_name} · {i.state_name}</option>)}</BoundedSelect></label></div>
+      <div className="research-filters"><label>选择处理项<BoundedSelect aria-label="选择偏差处理项" value={current?.id || ""} onChange={(e) => { chooseIssue(e.target.value); setEvidence(""); setComparison(""); setVerificationKind(resource.data?.records.find((i) => i.id === e.target.value)?.category === "model" ? "prediction_comparison" : "settlement_comparison"); }}><option value="">请选择处理项</option>{resource.data?.records.map((i) => <option key={i.id} value={i.id}>{businessText(i.name)} · {i.category_name} · {i.state_name}</option>)}</BoundedSelect></label></div>
       {!resource.loading && !resource.error && !resource.data?.records.length && <p className="research-empty">当前方案暂无偏差处理项。</p>}
       {current && <>
         <dl className="unified-source-facts"><div><dt>当前状态</dt><dd>{current.state_name}</dd></div><div><dt>分类</dt><dd>{current.category_name}</dd></div><div><dt>负责人</dt><dd>{businessText(current.owner || "尚未指定")}</dd></div><div><dt>发现依据</dt><dd>{businessText(current.reason)}</dd></div></dl>
