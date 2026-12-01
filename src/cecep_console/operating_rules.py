@@ -139,6 +139,7 @@ def test_rule(store,oid,access,actor,reason):
 
 def usable(store,oid,profile,day,access,tool=None,period_end=None):
     obj=ledger.get(store,oid,access,'rule');p=obj['payload'];q=profile['payload']
+    if p['region']!=q['region']:raise ValueError('规则适用地区与经营画像不一致，不能按数据集地域替代业务适用范围')
     if obj['profile_id'] not in (None,ledger.profile_root(store,profile['record_id'])) or (obj['source_kind']!=profile['source_kind'] and not shared_official(store,obj,profile['source_kind'],access)):raise ValueError('规则用途或经营画像不一致')
     if obj['state']!='approved':raise ValueError('规则尚未完成实际算例测试及内容审核')
     if tool and p['tool']!=tool:raise ValueError('所选规则的计算工具不匹配')

@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { useEffect, useState } from "react";
 import {
@@ -540,7 +541,7 @@ export function ResearchDataSummary({
           </div>
           {expanded && (
             <div className="table-scroll">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>数据项</th>
@@ -568,7 +569,7 @@ export function ResearchDataSummary({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           )}
           <p className="research-help">
@@ -736,7 +737,7 @@ export function ResearchComparison({
               })}
             />
             <div className="table-scroll">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>模型</th>
@@ -780,7 +781,7 @@ export function ResearchComparison({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           </Panel>
           <div className="research-two-grid">
@@ -1125,7 +1126,7 @@ export function ResearchMonitor({
             subtitle="选择日志后查看该任务的完整追加事件。运行任务的取消和重试仍通过训练页记录操作依据。"
           >
             <div className="table-scroll">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>任务</th>
@@ -1178,7 +1179,7 @@ export function ResearchMonitor({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
             {!d.jobs.length && <p className="research-empty">尚无计算任务。</p>}
           </Panel>

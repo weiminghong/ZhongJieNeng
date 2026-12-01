@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
-from fastapi.testclient import TestClient
+from tests.legacy_demo_client import DemoTestClient as TestClient
 from cecep_console.storage import Store, BASE, instant, CATALOG
 from cecep_console.storage_demo import seed_demo
 from cecep_console.serving import (
@@ -90,9 +90,9 @@ class WorkbenchTests(unittest.TestCase):
                 ).fetchone()[0],
                 checksum,
             )
-            self.assertEqual(old.inspect()["schema_version"], 16)
+            self.assertEqual(old.inspect()["schema_version"], 17)
             self.assertEqual(
-                len(old.db.execute("SELECT * FROM schema_migration").fetchall()), 16
+                len(old.db.execute("SELECT * FROM schema_migration").fetchall()), 17
             )
             old.initialize()
 
@@ -307,7 +307,7 @@ class WorkbenchTests(unittest.TestCase):
                 client.post(
                     "/api/v1/workbench/trading/recalculate", json={}
                 ).status_code,
-                200,
+                400,
             )
             self.assertEqual(client.get("/api/v1/does-not-exist").status_code, 404)
 
@@ -388,7 +388,7 @@ class WorkbenchTests(unittest.TestCase):
     def test_legacy_storage_routes(self):
         with TestClient(create_app()) as client:
             self.assertEqual(
-                client.get("/api/storage/health").json()["schema_version"], 16
+                client.get("/api/storage/health").json()["schema_version"], 17
             )
             common = {"cutoff": "2026-11-20T14:00:00+08:00", "demo": "1"}
             self.assertEqual(
@@ -672,7 +672,7 @@ class WorkbenchTests(unittest.TestCase):
         from cecep_console.workbench_analytics import trading_sandbox
 
         body = SandboxInput(
-            bid_multiplier=1.2, exempt_fraction=0.01, penalty_yuan_mwh=400
+            source_mode="synthetic",bid_multiplier=1.2, exempt_fraction=0.01, penalty_yuan_mwh=400
         )
         # Direct invocation also verifies total_changes, including attempted writes.
         scope = body.model_copy()
@@ -750,17 +750,24 @@ class WorkbenchTests(unittest.TestCase):
                 {"penalty_yuan_mwh": 0},
             ):
                 r = client.post("/api/v1/workbench/trading/sandbox", json=payload)
-                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.status_code, 400, r.text)
             self.assertEqual(
                 self.store.db.execute("SELECT count(*) FROM revenue_run").fetchone()[0],
                 count,
             )
 
+    def explicit_fixture_sandbox(self):
+        from cecep_console.api import SandboxInput,overview
+        from cecep_console.workbench_analytics import trading_sandbox
+        body=SandboxInput(source_mode="synthetic",bid_multiplier=1,exempt_fraction=.05,penalty_yuan_mwh=None)
+        current=overview(self.store,body)
+        return trading_sandbox(self.store,body,current['cutoff_at'],current['intervals'])
+
     def test_sandbox_default_matches_existing_and_risk_weights(self):
         with TestClient(create_app()) as client:
             r = client.post("/api/v1/workbench/trading/sandbox", json={})
-            self.assertEqual(r.status_code, 200, r.text)
-            data = r.json()
+            self.assertEqual(r.status_code, 400, r.text)
+            data = self.explicit_fixture_sandbox()
         self.assertEqual(data["baseline"], data["simulated"])
         self.assertEqual(data["delta_net_revenue_yuan"], 0)
         plan = simulate_plan(self.store, data["plan_id"])
@@ -824,8 +831,8 @@ class WorkbenchTests(unittest.TestCase):
             )
         with TestClient(create_app()) as client:
             r = client.post("/api/v1/workbench/trading/sandbox", json={})
-            self.assertEqual(r.status_code, 200, r.text)
-            data = r.json()
+            self.assertEqual(r.status_code, 400, r.text)
+            data = self.explicit_fixture_sandbox()
         self.assertEqual(data["settled_count"], 0)
         self.assertIsNone(data["simulated"]["net_revenue_yuan"])
         self.assertIsNone(data["delta_net_revenue_yuan"])

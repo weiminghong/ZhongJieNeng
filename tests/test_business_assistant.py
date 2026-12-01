@@ -1,3 +1,4 @@
+from tests.business_fixtures import research_parameters,research_scope
 import csv
 import unittest
 from types import SimpleNamespace
@@ -20,9 +21,9 @@ class BusinessAssistantTests(unittest.TestCase):
         self.pred = ml.prediction(self.s, ids[0], "2024-02-26")
         data_flow.reconcile(self.s, self.f.sha)
         self.obs = data_flow.latest_observation(self.s, self.pred["id"])
-        b = business.Command(energy_assumption_confirmed=True,action="create_plan", trading_date="2024-02-26", record_id=self.pred["id"],
+        b = business.Command(**research_scope(),energy_assumption_confirmed=True,action="create_plan", trading_date="2024-02-26", record_id=self.pred["id"],
                              actor="测试人员", reason="验证业务对象分析", key="fixture-plan",
-                             parameters=business.Parameters(bid_ratio=1.2, fee_yuan_mwh=43.5))
+                             parameters=business.Parameters(**research_parameters(bid_ratio=1.2, fee_yuan_mwh=43.5)))
         p, sha, parent = business.create_plan(self.s, b)
         pid = ml.add_object(self.s, "business_plan", p, sha, parent)
         self.plan = ml.get_object(self.s, pid)

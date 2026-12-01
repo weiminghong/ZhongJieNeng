@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { useState } from "react";
 import { request, useResource, fmt } from "./api";
 import type { Bootstrap, Inference, RuntimeModel } from "./types";
@@ -52,7 +53,7 @@ export default function RuntimeSettings() {
         error={models.error || bootstrap.error || error}
       />
       <div className="table-wrap">
-        <table>
+        <BusinessTable>
           <thead>
             <tr>
               <th>模型</th>
@@ -82,7 +83,7 @@ export default function RuntimeSettings() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </BusinessTable>
       </div>
       {result && (
         <p className="notice">

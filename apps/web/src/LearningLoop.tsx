@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
 import { useEffect, useState } from "react";
@@ -587,7 +588,7 @@ export default function LearningLoop({
                 </p>
               ) : (
                 <div className="table-scroll">
-                  <table>
+                  <BusinessTable>
                     <thead>
                       <tr>
                         <th>任务 / 提交时间</th>
@@ -659,7 +660,7 @@ export default function LearningLoop({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </BusinessTable>
                 </div>
               )}
             </Panel>
@@ -684,7 +685,7 @@ export default function LearningLoop({
                 />
               </label>
               <div className="table-scroll">
-                <table>
+                <BusinessTable>
                   <thead>
                     <tr>
                       <th>模型</th>
@@ -769,7 +770,7 @@ export default function LearningLoop({
                         );
                       })}
                   </tbody>
-                </table>
+                </BusinessTable>
               </div>
               {!data.models.length && (
                 <p className="learning-empty">
@@ -880,7 +881,7 @@ export default function LearningLoop({
                             {selectedReport.rows.toLocaleString()} 条
                           </h3>
                           <div className="table-scroll">
-                            <table>
+                            <BusinessTable>
                               <thead>
                                 <tr>
                                   <th>方法</th>
@@ -906,7 +907,7 @@ export default function LearningLoop({
                                   ),
                                 )}
                               </tbody>
-                            </table>
+                            </BusinessTable>
                           </div>
                           <p className="learning-help">
                             预测模型与基线的日均误差差异

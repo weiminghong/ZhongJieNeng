@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { ArrowRight, Database, FileCheck2 } from "lucide-react";
 import { useResource, fmt, stamp } from "./api";
 import { Panel, Status } from "./components";
@@ -303,7 +304,7 @@ export default function DataFlow({
             subtitle="每个版本分别保存，便于查看和复现历史结果。"
           >
             <div className="table-scroll">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>数据版本</th>
@@ -326,7 +327,7 @@ export default function DataFlow({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
             {!f.versions.length && (
               <p className="research-empty">尚未收录数据版本。</p>

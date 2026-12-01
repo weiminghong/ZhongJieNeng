@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { businessText } from "./presentation";
 import { useCallback, useState } from "react";
 import { Calculator, ShieldCheck } from "lucide-react";
@@ -273,7 +274,7 @@ export default function Trading({
                 subtitle="相同实测与价格齐备时段 · 确定性引擎结果"
               >
                 <div className="table-wrap">
-                  <table className="presentation-table">
+                  <BusinessTable className="presentation-table">
                     <thead>
                       <tr>
                         <th>申报方案</th>
@@ -298,7 +299,7 @@ export default function Trading({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </BusinessTable>
                 </div>
               </Panel>
             </>

@@ -243,4 +243,7 @@ def history(store, source_hash, day):
     for record in result:
         for key in ("scope", "evidence", "output"):
             record[key] = json.loads(record.pop(key+"_json"))
+        if record['kind']=='scenario' and 'usage_assessment' not in record['output']:
+            from .business_safety import assessment
+            record['output']['usage_assessment']=assessment({})
     return dict(runs=result)

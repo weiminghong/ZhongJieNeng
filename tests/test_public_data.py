@@ -129,7 +129,7 @@ class PublicDataTests(unittest.TestCase):
     def test_api_round_trip_default_scope_validation_and_explicit_scenario_save(self):
         with TestClient(create_app()) as client:
             catalog = client.get("/api/v1/public-data/catalog").json()
-            body = {"date": "2024-01-01", "cursor": 2, "source_hash": catalog["metadata"]["source_hash"]}
+            body = {"date": "2024-01-01", "cursor": 2, "source_hash": catalog["metadata"]["source_hash"],"research_confirmed":True,"assumption_basis":"明确合成的隔离研究假设，仅核对已有数据数学，不是官方费率。","quantity_mwh":1,"fee_yuan_mwh":0}
             self.assertEqual(client.get("/api/v1/public-data/series", params=body).status_code, 200)
             self.assertEqual(client.get("/api/v1/public-data/series", params={**body, "cursor": 97}).status_code, 422)
             self.assertEqual(client.post("/api/v1/public-data/scenario", json={**body, "quantity_mwh": -1}).status_code, 422)

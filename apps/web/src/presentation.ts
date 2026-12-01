@@ -6,6 +6,11 @@ export const taskLabel = (value: string) =>
     prebid_spread: "申报前价差",
     intraday_spread: "日内价差",
     rt_price_day_ahead_reference: "实时电价预测",
+    pv_day_ahead_reference: "区域光伏日前预测",
+    pv_intraday_reference: "区域光伏日内预测",
+    da_price_reference: "日前小时电价预测",
+    prebid_spread_reference: "申报前小时价差预测",
+    intraday_spread_reference: "日内小时价差预测",
   })[value] || "预测研究";
 export const stateLabel = (value?: string) =>
   ({
@@ -203,6 +208,7 @@ export function businessText(value: unknown): string {
 export function businessError(value: unknown): string {
   const message = value instanceof Error ? value.message : value;
   if (typeof message !== "string" || !message.trim()) return "请求未完成，请稍后重试；仍无法处理时请联系维护人员。";
+  if (/validation errors? for|extra_forbidden|Input should|pydantic|Field required/i.test(message))return "输入内容与所选资料或规则要求不符，请核对必填信息、单位及关联版本后重试。";
   if (/Failed to fetch|NetworkError|Network request failed|Unexpected token|Unexpected end of JSON|not valid JSON|Load failed/i.test(message))
     return "服务连接暂不可用，请检查网络；恢复后可继续当前业务。";
   if (/^(?:Internal Server Error|Not Found|Bad Gateway|Service Unavailable|Gateway Timeout)$/i.test(message.trim()))

@@ -2,24 +2,14 @@
 
 import json
 from datetime import date, timedelta
-from types import SimpleNamespace
 from uuid import uuid4
 from .model_runtime import run_model_inference
 from .serving import build_intervals, daily_kpi, day_bounds, now, rows
 from .storage import encoded, instant
-from .workbench_analytics import trading_sandbox
 
 
 def forecast_sandbox(store, scope, cutoff, intervals, base, scenario):
-    args = SimpleNamespace(**{**scope, "plan_id": None, "bid_multiplier": 1.0,
-                              "exempt_fraction": 0.05, "penalty_yuan_mwh": None})
-    before = trading_sandbox(store, args, cutoff, intervals, forecast_points=base["points"])
-    after = trading_sandbox(store, args, cutoff, intervals, forecast_points=scenario["points"])
-    b, a = before["simulated"], after["simulated"]
-    return dict(baseline=b, simulated=a, settled_count=after["settled_count"], unsettled_count=after["unsettled_count"],
-                delta_net_revenue_yuan=a["net_revenue_yuan"]-b["net_revenue_yuan"] if a["net_revenue_yuan"] is not None else None,
-                delta_penalty_yuan=a["components"]["penalty"]-b["components"]["penalty"] if a["components"]["penalty"] is not None else None,
-                warning="以相同已到达实测与电价比较两条预测的假设申报；±5%仅演示规则，不外推未来收益")
+    return dict(status="unavailable",reason="收益测算缺少逐项确认的研究参数和依据；未执行默认费用、系数或演示考核计算。")
 
 
 def run_proactive_analysis(store, scope, trigger_type="manual_scan"):
@@ -65,7 +55,7 @@ def run_proactive_analysis(store, scope, trigger_type="manual_scan"):
         sandbox = {"status": "unavailable", "reason": str(exc)}
     severity = "critical" if len(deviation) >= 8 or len(missing) >= 8 else "warning" if any(s["count"] for s in signals) else "info"
     headline = f"{len(deviation)} 个超阈偏差时段 · {len(extreme)} 个极端价差 · {len(missing)} 个应到缺测"
-    summary = headline + "。已完成 PIT 小模型复算与云量+15个百分点防御申报沙盘。气象仅为同期线索，建议人工复核。"
+    summary = headline + "。已完成已有模型复算与云量变化的预测对照；收益测算因缺少明确研究假设未执行。气象仅为同期线索，建议人工复核。"
     summary += " 合成演示输入与现场拟合不代表真实生产精度；±5%仅为演示规则。" if source == "synthetic" else " 生产输入现场拟合，尚未完成独立精度验收。"
     citations = [ref for r in intervals for ref in json.loads(r["lineage_refs_json"])]
     citations += [dict(table="drift_check_run", record_id=d["drift_run_id"], available_at=d["created_at"]) for d in drift]

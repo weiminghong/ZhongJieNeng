@@ -18,7 +18,6 @@ from .serving import (
     rows,
     now,
 )
-from .trading import trading_overview
 from .model_runtime import run_model_inference, list_runtime_models
 from .proactive import forecast_sandbox
 
@@ -157,24 +156,9 @@ def query_agent(store, question, scope, user_id="operator", session_id=None):
             )[:5]
         ],
     )
-    revenues = call(
-        "simulate_bidding_revenue",
-        lambda: [
-            {
-                k: p[k]
-                for k in (
-                    "plan_id",
-                    "plan_name",
-                    "net_revenue_yuan",
-                    "settled_count",
-                    "unsettled_count",
-                    "components",
-                    "scope",
-                )
-            }
-            for p in trading_overview(store, station, day, mode, cutoff)["plans"]
-        ],
-    ) if re.search("收益|申报|交易|合约|考核|复盘|沙盘|方案|场景", question) else []
+    revenues = []
+    if re.search("收益|申报|交易|合约|考核|复盘|沙盘|方案|场景",question):
+        call("inspect_research_eligibility",lambda: dict(status="blocked",reason="缺少本次明确选择的研究参数与依据；旧合成方案不进入默认金额计算"))
     quality = call(
         "inspect_data_quality",
         lambda: {

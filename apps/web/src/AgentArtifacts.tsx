@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { businessText, sourceLabel } from "./presentation";
 import { useCallback } from "react";
 import type { EChartsOption } from "echarts";
@@ -109,7 +110,7 @@ export default function AgentArtifacts({
             </>
           ) : a.type === "deviation_top" ? (
             <div className="table-wrap">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>时段</th>
@@ -126,12 +127,12 @@ export default function AgentArtifacts({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
               {!a.data.length && <p>暂无可见配对偏差</p>}
             </div>
           ) : Array.isArray(a.data) ? (
             <div className="table-wrap">
-              <table>
+              <BusinessTable>
                 <thead>
                   <tr>
                     <th>方案</th>
@@ -148,7 +149,7 @@ export default function AgentArtifacts({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           ) : a.data.status === "unavailable" ? (
             <p role="status">{businessText(a.data.reason)}</p>

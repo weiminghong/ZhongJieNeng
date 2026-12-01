@@ -51,6 +51,7 @@ export function readSelection(
         market: "raw",
         decompose: "analytics",
         connections: "flow",
+        trading: "plan",
       } as Record<string, string>
     )[s.tab] || s.tab;
   if (
@@ -151,6 +152,7 @@ export function selectionChange(s: Selection, c: Change): Selection {
         slot: null,
       };
     case "tab":
+      if(c.tab==='trading')return {...s,tab:'plan',mode:'post',until:'23:59'};
       return ["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(c.tab) ? { ...s, tab: c.tab, mode: "post", until: "23:59" } : { ...s, tab: c.tab };
     case "slot":
       return { ...s, slot: c.slot };

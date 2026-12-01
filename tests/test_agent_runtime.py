@@ -10,7 +10,7 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
-from fastapi.testclient import TestClient
+from tests.legacy_demo_client import DemoTestClient as TestClient
 from cecep_console.api import create_app
 from cecep_console.agent_service import query_agent, agent_history
 from cecep_console.model_runtime import (
@@ -65,7 +65,7 @@ class RuntimeTests(unittest.TestCase):
             old.append("data_source", sentinel); old.db.commit(); old.initialize()
             self.assertEqual(dict(old.db.execute("SELECT * FROM data_source").fetchone()), sentinel)
             self.assertEqual([r[0] for r in old.db.execute("SELECT checksum FROM schema_migration WHERE version<3 ORDER BY version")], checksums)
-            self.assertEqual(old.inspect()["schema_version"], 16)
+            self.assertEqual(old.inspect()["schema_version"], 17)
             self.assertEqual(old.inspect()["foreign_key_errors"], [])
             old.initialize()
 
@@ -196,8 +196,8 @@ class RuntimeTests(unittest.TestCase):
         tool = next(c for c in r["tool_calls"] if c["tool_name"] == "run_what_if_forecast")
         self.assertEqual(tool["output"]["overrides"], {"cloud_delta_pct":30})
         sandbox = tool["output"]["sandbox"]
-        self.assertEqual(sandbox["delta_net_revenue_yuan"], sandbox["simulated"]["net_revenue_yuan"]-sandbox["baseline"]["net_revenue_yuan"])
-        self.assertNotEqual(sandbox["delta_penalty_yuan"], 0)
+        self.assertEqual(sandbox["status"],"unavailable")
+        self.assertIn("研究参数",sandbox["reason"])
 
     def test_weather_evidence_question_does_not_request_hypothetical_parameters(self):
         result = query_agent(self.store, "请核对云量、辐照和限电原因，分析光伏预测偏差", self.scope)

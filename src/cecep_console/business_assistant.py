@@ -60,6 +60,9 @@ def load(store, object_id, source_key, day, task=None, model_id=None, record_id=
 def evidence(business):
     plan, settlement, issue = business["plan"], business["settlement"], business["issue"]
     facts = [f"当前分析对象：{business['title']}，交易日{plan['date']}。{business['snapshot_notice']}"]
+    from .business_safety import assessment
+    qualification=assessment(plan)
+    facts.append(qualification['name']+'。'+qualification['notice']+'参数依据：'+qualification['parameter_basis'])
     parameters = business["parameters"]
     names = {"bid_ratio":"申报系数", "fee_yuan_mwh":"每兆瓦时费用（元）", "min_ratio":"系数下限",
              "max_ratio":"系数上限", "ratio_step":"系数调整步长", "spread_threshold":"价差触发阈值（元/MWh）",
@@ -70,6 +73,7 @@ def evidence(business):
     if parameters.get("hourly_ratios") is not None:
         facts.append("该方案保存了逐小时申报系数，分析沿用这24项系数，不用单个默认系数替换。")
     facts.append("申报方式：" + ("按保存的价差预测及确定性规则调整系数。" if parameters.get("mode") == "spread_rule" else "按保存的手动申报系数。"))
+    facts.append("负预测研究处理："+("保留有符号原值。" if parameters.get('negative_power_handling')=='keep' else "本方案估算时截零；原模型预测保留，属于研究假设。"))
     def number(value, unit):
         return "未形成完整可计算结果" if value is None else f"{value:,.2f}{unit}" if unit == "元" else f"{value:,.3f}{unit}"
     tools = [dict(name="核对业务对象快照", display_name="核对业务对象快照",

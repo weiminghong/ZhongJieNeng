@@ -246,10 +246,10 @@ class UnifiedWorkbenchTests(unittest.TestCase):
                 record_id=c["record_id"],
             )
             old = client.get(
-                "/api/v1/workspace/scenario", params=dict(params, basis="snapshot")
+                "/api/v1/workspace/scenario", params=dict(params, basis="snapshot",research_confirmed=True,assumption_basis="隔离合成研究参数，逐项确认电量和费用，非官方规则。",quantity=1,fee=0,bid_ratio=1)
             )
             new = client.get(
-                "/api/v1/workspace/scenario", params=dict(params, basis="latest")
+                "/api/v1/workspace/scenario", params=dict(params, basis="latest",research_confirmed=True,assumption_basis="隔离合成研究参数，逐项确认电量和费用，非官方规则。",quantity=1,fee=0,bid_ratio=1)
             )
             self.assertEqual(old.status_code, 200, old.text)
             self.assertEqual(new.status_code, 200, new.text)

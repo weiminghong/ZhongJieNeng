@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Play,
@@ -798,7 +799,7 @@ export default function PublicWorkspace({
                           }
                         >
                           <div className="table-wrap public-raw-table">
-                            <table className="presentation-table">
+                            <BusinessTable className="presentation-table">
                               <thead>
                                 <tr>
                                   <th>时段</th>
@@ -845,7 +846,7 @@ export default function PublicWorkspace({
                                     </tr>
                                   ))}
                               </tbody>
-                            </table>
+                            </BusinessTable>
                           </div>
                         </Panel>
                         <Panel
@@ -1276,7 +1277,7 @@ export default function PublicWorkspace({
                   }
                 >
                   <div className="table-wrap">
-                    <table className="presentation-table">
+                    <BusinessTable className="presentation-table">
                       <thead>
                         <tr>
                           <th>原始行号</th>
@@ -1299,7 +1300,7 @@ export default function PublicWorkspace({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </BusinessTable>
                   </div>
                 </Panel>
               )}

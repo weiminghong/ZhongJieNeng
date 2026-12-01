@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
-from fastapi.testclient import TestClient
+from tests.legacy_demo_client import DemoTestClient as TestClient
 from cecep_console.api import create_app
 from cecep_console.model_settings import (
     load_settings, public_settings, save_settings, select_evidence,

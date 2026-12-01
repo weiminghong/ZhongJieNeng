@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { businessText, adapterLabel } from "./presentation";
 import { Cable, ArrowUpRight } from "lucide-react";
 import type { Readiness } from "./types";
@@ -34,7 +35,7 @@ export default function ConnectionStatus({
             subtitle="直接统计底层到达记录；未确认来源与合成来源不会计为真实输入。数量包含历史修订，不等同有效配对数。"
           >
             <div className="table-wrap">
-              <table className="presentation-table">
+              <BusinessTable className="presentation-table">
                 <thead>
                   <tr>
                     <th>业务输入</th>
@@ -63,7 +64,7 @@ export default function ConnectionStatus({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           </Panel>
           <Panel
@@ -91,7 +92,7 @@ export default function ConnectionStatus({
             subtitle="就绪表示协议或本地依赖可用；HTTP 服务在实际请求时验证，不等于预测精度已验收。"
           >
             <div className="table-wrap">
-              <table className="presentation-table">
+              <BusinessTable className="presentation-table">
                 <thead>
                   <tr>
                     <th>模型版本</th>
@@ -112,7 +113,7 @@ export default function ConnectionStatus({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           </Panel>
           <p className="connection-limits">{businessText(data.notice)}</p>

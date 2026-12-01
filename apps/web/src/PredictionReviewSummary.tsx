@@ -1,0 +1,8 @@
+import BusinessTable from "./BusinessTable";
+import {Panel} from './components';
+import {fmt,time} from './api';
+type Point={start:string;actual:number|null;predicted:number|null};
+export default function PredictionReviewSummary({points,unit,recordName,modelName,mae,open}:{points:Point[];unit:string;recordName:string;modelName:string;mae:number|null;open:()=>void}){
+ const paired=points.filter((p):p is Point&{actual:number;predicted:number}=>p.actual!==null&&p.predicted!==null);const largest=[...paired].sort((a,b)=>Math.abs(b.predicted-b.actual)-Math.abs(a.predicted-a.actual)).slice(0,8);
+ return <Panel title="先核对这份预测与实际观测" subtitle={modelName+' · '+recordName}><div className="source-measures"><div><span>保存预测时段</span><strong>{points.filter(p=>p.predicted!==null).length}<small> / {points.length}</small></strong></div><div><span>当前可见实际时段</span><strong>{points.filter(p=>p.actual!==null).length}</strong></div><div><span>共同有效时段</span><strong>{paired.length}</strong></div><div><span>同范围平均绝对误差 / {unit}</span><strong>{fmt(mae)}</strong></div></div><p className="research-help">差异为预测减实际；仅在同一保存版本、同一观测范围比较，不自动认定天气或设备原因。此处没有申报系数和费用假设。</p>{largest.length?<div className="table-wrap"><BusinessTable><thead><tr><th>时段</th><th>预测 / {unit}</th><th>实际 / {unit}</th><th>预测减实际 / {unit}</th></tr></thead><tbody>{largest.map(p=><tr key={p.start}><td>{time(p.start)}</td><td>{fmt(p.predicted)}</td><td>{fmt(p.actual)}</td><td>{fmt(p.predicted-p.actual)}</td></tr>)}</tbody></BusinessTable></div>:<p className="research-empty">暂无可配对的保存预测与实际值。请先选择或运行已有模型，再查看实际观测。</p>}<button onClick={open}>核对这份预测的输入输出与时段</button></Panel>;
+}

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from . import data_flow, learning as ml, task_catalog as tc
 from .learning_api import store_dep
 from .storage import Store
+from .business_safety import require_research,assessment,RESEARCH_NOTICE
 
 router = APIRouter(prefix="/api/v1/business", tags=["public-business-workflow"])
 SOURCE = "market:shandong"
@@ -23,13 +24,14 @@ PRICE_TASKS = {"da": "da_price_reference", "rt": tc.PRICE_TASK, "spread": "prebi
 
 class Parameters(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    mode: str = "manual"
-    bid_ratio: float = Field(default=1, ge=0, le=1.5, allow_inf_nan=False)
-    fee_yuan_mwh: float = Field(default=0, ge=0, allow_inf_nan=False)
-    min_ratio: float = Field(default=0, ge=0, le=1.5, allow_inf_nan=False)
-    max_ratio: float = Field(default=1.5, ge=0, le=1.5, allow_inf_nan=False)
-    spread_threshold: float = Field(default=0, ge=0, allow_inf_nan=False)
-    ratio_step: float = Field(default=.1, ge=0, le=1.5, allow_inf_nan=False)
+    mode: str
+    negative_power_handling: str
+    bid_ratio: float = Field(ge=0, le=1.5, allow_inf_nan=False)
+    fee_yuan_mwh: float = Field(ge=0, allow_inf_nan=False)
+    min_ratio: float = Field(ge=0, le=1.5, allow_inf_nan=False)
+    max_ratio: float = Field(ge=0, le=1.5, allow_inf_nan=False)
+    spread_threshold: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    ratio_step: float | None = Field(default=None, ge=0, le=1.5, allow_inf_nan=False)
     max_bid_mwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     hourly_ratios: list[float] | None = Field(default=None, min_length=24, max_length=24)
 
@@ -37,8 +39,11 @@ class Parameters(BaseModel):
     def validate_parameters(self):
         if self.mode not in {"manual", "spread_rule"}:
             raise ValueError("选择手动申报系数或确定性价差规则")
+        if self.negative_power_handling not in {'keep','clip_zero'}:raise ValueError('请明确选择负预测值的研究处理，原模型结果不会改写')
         if not self.min_ratio <= self.bid_ratio <= self.max_ratio:
             raise ValueError("申报系数必须位于设定的上下限内")
+        if self.mode=="spread_rule" and (self.spread_threshold is None or self.ratio_step is None):
+            raise ValueError("价差研究须明确填写阈值与调整步长，不能自动补值")
         if self.hourly_ratios is not None and (self.mode != "manual" or any(not math.isfinite(v) or not self.min_ratio <= v <= self.max_ratio for v in self.hourly_ratios)):
             raise ValueError("逐小时系数仅用于手动方案，且必须满足上下限")
         return self
@@ -61,6 +66,9 @@ class Command(BaseModel):
     rule_bundle_id: str | None = None
     parameters: Parameters | None = None
     energy_assumption_confirmed: bool = False
+    usage: str = "business"
+    research_confirmed: bool = False
+    assumption_basis: str = Field(default="",max_length=4000)
     actor: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=4000)
     key: str = Field(min_length=1, max_length=100)
@@ -123,7 +131,7 @@ def authorize_policy(store, payload, principal=None):
 
 def public_object(obj):
     p = obj["payload"]
-    return dict(p, id=obj["id"], created_at=obj["created_at"], status="saved",
+    return dict(p, usage_assessment=assessment(p),id=obj["id"], created_at=obj["created_at"], status="saved",
                 parent_id=p.get("parent_plan_id") if obj["kind"] == "business_plan" else p["plan_id"])
 
 
@@ -138,6 +146,7 @@ def plan_summary(store, obj):
     latest = settlements(store, obj["id"])
     result["latest_settlement"] = latest[0] if latest else None
     result["parent_name"] = p.get("parent_name")
+    result["usage_assessment"] = p["usage_assessment"]
     for key in ("rule_bundle_id", "rule_snapshot", "knowledge_evidence"):
         result[key] = p.get(key)
     return result
@@ -224,6 +233,8 @@ def hour_prices(price_objects, end):
 
 
 def create_plan(store, b, principal=None):
+    require_research(b.usage,b.research_confirmed,b.assumption_basis)
+    if b.parameters is None:raise ValueError("请逐项填写研究参数，不使用默认申报系数或默认费用，也不静默继承历史假设")
     if not b.energy_assumption_confirmed:raise ValueError("请先明确确认区域功率作为平均功率估算电量的研究假设；未确认时不生成方案金额")
     if b.source_key != SOURCE or b.task_id != PV_TASK:
         raise ValueError("当前申报方案仅支持山东区域光伏日前保存预测")
@@ -232,12 +243,11 @@ def create_plan(store, b, principal=None):
         prior = parent["payload"]
         record_id = b.record_id or prior["record_id"]
         ids = {k: getattr(b,k+"_record_id") if k+"_record_id" in b.model_fields_set else prior["price_records"].get(k,{}).get("record_id", "") for k in PRICE_TASKS}
-        changes = {k:getattr(b.parameters,k) for k in b.parameters.model_fields_set} if b.parameters else {}
-        parameters = Parameters(**{**prior["parameters"], **changes})
+        parameters = b.parameters
     else:
         record_id = b.record_id
         ids = {k:getattr(b,k+"_record_id") for k in PRICE_TASKS}
-        parameters = b.parameters or Parameters()
+        parameters = b.parameters
     rule_id = b.rule_bundle_id if "rule_bundle_id" in b.model_fields_set else (parent["payload"].get("rule_bundle_id") if parent else None)
     rule = None
     if rule_id:
@@ -265,7 +275,7 @@ def create_plan(store, b, principal=None):
     hours = []
     for end in range(3,96,4):
         raw = [byslot[s]*.25 for s in range(end-3,end+1)]
-        q = [max(v,0) for v in raw]
+        q = [max(v,0) for v in raw] if parameters.negative_power_handling=='clip_zero' else raw
         quantity = sum(q)
         da, rt, spread = hour_prices(prices,end)
         ratio = parameters.hourly_ratios[end//4] if parameters.hourly_ratios else parameters.bid_ratio
@@ -277,7 +287,7 @@ def create_plan(store, b, principal=None):
         bid = quantity*ratio
         if parameters.max_bid_mwh is not None:
             bid = min(bid,parameters.max_bid_mwh)
-        fee = quantity*parameters.fee_yuan_mwh
+        fee = sum(abs(v) for v in q)*parameters.fee_yuan_mwh
         value = bid*da+sum((v-bid/4)*p for v,p in zip(q,rt))-fee if da is not None and rt is not None else None
         penalty = 0
         if rule:
@@ -286,21 +296,22 @@ def create_plan(store, b, principal=None):
             value, penalty = measured["value"], measured["penalty"]
         hours.append(dict(hour=end//4,time=f"{end//4:02d}:00–{end//4+1:02d}:00",forecast_mwh=quantity,raw_forecast_mwh=sum(raw),bid_mwh=bid,bid_ratio=ratio,
                           da_forecast=da,rt_forecast=sum(rt)/4 if rt is not None else None,spread_forecast=spread,expected_fee=fee,expected_penalty=penalty,expected_value=value,
-                          risk_lower_mwh=max(0,quantity+risk["lower_error_mwh"]) if risk["available"] else None,
-                          risk_upper_mwh=max(0,quantity+risk["upper_error_mwh"]) if risk["available"] else None,
+                          risk_lower_mwh=(max(0,quantity+risk["lower_error_mwh"]) if parameters.negative_power_handling=="clip_zero" else quantity+risk["lower_error_mwh"]) if risk["available"] else None,
+                          risk_upper_mwh=(max(0,quantity+risk["upper_error_mwh"]) if parameters.negative_power_handling=="clip_zero" else quantity+risk["upper_error_mwh"]) if risk["available"] else None,
                           missing_reason=None if value is not None else "缺少两类可还原完整价格的保存预测，预计金额留空",
                           quarter_forecast_mwh=q,quarter_rt_forecast=rt))
     priced = [h for h in hours if h["expected_value"] is not None]
     estimated = dict(forecast_mwh=sum(h["forecast_mwh"] for h in hours),bid_mwh=sum(h["bid_mwh"] for h in hours),expected_fee=sum(h["expected_fee"] for h in hours),
                      expected_penalty=sum(h["expected_penalty"] for h in priced) if priced else None,
                      expected_value=sum(h["expected_value"] for h in priced) if priced else None,priced_hours=len(priced),total_hours=24,
-                     notice="仅使用保存预测和声明费用；预测负出力不作为可申报电量。实际电价与目标日实绩未用于预计。")
+                     notice="仅使用保存预测和明确研究费用，负预测按本方案明确选择处理；这不是正式申报量。实际电价与目标日实绩未用于预计。")
     version = parent["payload"]["version"]+1 if parent else 1
     serial = store.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_plan'").fetchone()[0]+1
     payload = dict(name=f"{b.trading_date} · 申报方案{serial}",version=version,parent_plan_id=parent["id"] if parent else None,parent_name=parent["payload"]["name"] if parent else None,
                    source_key=b.source_key,date=b.trading_date,task=PV_TASK,model_id=model["id"],record_id=record_id,input_source_hash=pv["source_hash"],information_budget=information_budget(model),cutoff_at=pv["payload"]["logical_cutoff"],
                    energy_assumption_confirmed=True,energy_basis="research_assumed_average_power",parameters=parameters.model_dump(),price_records={k:dict(record_id=o["id"],model_id=o["payload"]["model_id"],name=o["display_name"]) for k,o in prices.items()},
                    hours=hours,estimated=estimated,risk=risk,rule=RULE,actor=b.actor,reason=b.reason,actor_verification="intranet_declared",production_eligible=False,time_policy="historical_assumed",notice=NOTICE)
+    payload.update(research_contract_version=2,assumption_basis=b.assumption_basis,usage="research",research_confirmed=True)
     payload.update(rule_bundle_id=rule_id, rule_snapshot=rule, knowledge_evidence=[rule["clause"]] if rule else [])
     if rule:
         payload["rule"] = "审核通过的研究规则：日前申报与逐15分钟实时偏差核算，扣除规则版本约定的费用及偏差费用。"
@@ -373,17 +384,18 @@ def plan_detail(store, oid, source_key, day, principal=None):
 
 
 @router.get("/catalog")
-def catalog(request: Request,source_key: str=SOURCE,trading_date: str="",record_id: str="",store: Store=Depends(store_dep)):
+def catalog(request: Request,source_key: str=SOURCE,trading_date: str="",record_id: str="",usage: str="business",store: Store=Depends(store_dep)):
     date.fromisoformat(trading_date)
     from .knowledge_core import access_from_request
+    if usage!="research":return dict(source_key=source_key,date=trading_date,context_version="",predictions=[],observations=[],plans=[],notice="默认场站业务不使用公开研究方案或合成金额；请在场站业务中核对真实资料与规则。",blocked=True)
     return catalog_data(store,source_key,trading_date,record_id,access_from_request(request))
 
 
 @router.get("/plans")
-def plans(request: Request,source_key: str=SOURCE,trading_date: str="",store: Store=Depends(store_dep)):
+def plans(request: Request,source_key: str=SOURCE,trading_date: str="",usage: str="business",store: Store=Depends(store_dep)):
     date.fromisoformat(trading_date)
     from .knowledge_core import access_from_request
-    return dict(plans=list_plans(store,source_key,trading_date,access_from_request(request)),notice=NOTICE)
+    return dict(plans=list_plans(store,source_key,trading_date,access_from_request(request)) if usage=="research" else [],notice=RESEARCH_NOTICE)
 
 
 @router.get("/plans/{oid}")
@@ -403,6 +415,7 @@ def command(b: Command,request: Request,store: Store=Depends(store_dep)):
 
 
 def command_for_actor(b,store,principal):
+    require_research(b.usage,b.research_confirmed,b.assumption_basis)
     if b.action not in {"create_plan","derive_plan","settle"}:
         raise ValueError("未登记的申报与结算操作")
     fingerprint=ml.digest(dict(command=b.model_dump(),supplied=sorted(b.model_fields_set)))
@@ -431,6 +444,7 @@ def command_for_actor(b,store,principal):
             raise ValueError("实际结算必须选择已保存的实际核对版本")
         observation=ml.get_object(store,b.observation_id,"observation_match")
         payload=calculate_settlement(store,plan,observation,b.actor,b.reason)
+        payload.update(research_contract_version=2,assumption_basis=b.assumption_basis,usage="research",research_confirmed=True,source_plan_assessment=assessment(plan["payload"]))
         count=store.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_settlement' AND parent_id=?",(plan["id"],)).fetchone()[0]+1
         payload.update(name=plan["payload"]["name"]+f" · 实际结算{count}",version=count)
         source_hash,parent,kind=observation["source_hash"],plan["id"],"business_settlement"
@@ -453,6 +467,8 @@ def command_for_actor(b,store,principal):
             count=store.db.execute("SELECT count(*) FROM ml_object WHERE kind='business_settlement' AND parent_id=?",(parent,)).fetchone()[0]+1
             payload.update(name=plan["payload"]["name"]+f" · 实际结算{count}",version=count)
         oid=ml.add_object(store,kind,payload,source_hash,parent)
+        stored=store.db.execute("SELECT payload_json FROM ml_object WHERE object_id=?",(oid,)).fetchone()[0]
+        store.db.execute("INSERT INTO business_usage_assessment VALUES(?,?,?,?,?,?)",("usage:"+oid,oid,"explicit_research",RESEARCH_NOTICE,stored,ml.now()))
         plan_id=oid if kind=="business_plan" else payload["plan_id"]
         ml.event(store,oid,"saved",actor=b.actor,reason=b.reason)
         ml.event(store,subject,"saved",request_hash=fingerprint,plan_id=plan_id,object_id=oid)

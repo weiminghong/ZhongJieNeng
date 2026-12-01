@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { businessText } from "./presentation";
 import { useCallback, useRef, useState } from "react";
@@ -531,7 +532,7 @@ export default function Forecast({
               )}
               {!!compare.data?.versions.length && (
                 <div className="table-wrap">
-                  <table className="presentation-table version-table">
+                  <BusinessTable className="presentation-table version-table">
                     <thead>
                       <tr>
                         <th>模型版本</th>
@@ -601,7 +602,7 @@ export default function Forecast({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </BusinessTable>
                 </div>
               )}
               {compare.data && (

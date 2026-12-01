@@ -184,7 +184,7 @@ class MultitaskLearningTests(unittest.TestCase):
             response = client.post(
                 "/api/v1/workspace/commands",
                 json=dict(
-                    action="scenario",
+                    action="scenario",research_confirmed=True,assumption_basis="隔离合成测试选择的明确研究系数和费用，不作为正式经营依据。",bid_ratio=1,fee=0,
                     source_key="market:shandong",
                     task_id=task,
                     date="2024-02-26",
@@ -204,7 +204,7 @@ class MultitaskLearningTests(unittest.TestCase):
                 ).fetchone()[0],
                 pred["id"],
             )
-            view = client.get("/api/v1/workspace/scenario", params=q).json()
+            view = client.get("/api/v1/workspace/scenario", params={**q,"research_confirmed":True,"assumption_basis":"隔离合成测试，明确研究假设而非官方费率。","quantity":1,"fee":0,"bid_ratio":1}).json()
             self.assertTrue(view["history"])
 
     def test_intraday_replay_hides_predictions_using_later_inputs(self):

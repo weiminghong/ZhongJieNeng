@@ -1,3 +1,4 @@
+from tests.business_fixtures import research_parameters,research_scope
 import unittest
 
 from fastapi.testclient import TestClient
@@ -16,12 +17,12 @@ class BusinessReviewTests(unittest.TestCase):
         pred=ml.prediction(self.s,ids[0],"2024-02-26")
         data_flow.reconcile(self.s,self.f.sha)
         obs=data_flow.latest_observation(self.s,pred["id"])
-        body=bw.Command(energy_assumption_confirmed=True,action="create_plan",trading_date="2024-02-26",record_id=pred["id"],actor="测试处理人",reason="生成测试方案",key="review-test")
+        body=bw.Command(**research_scope(),parameters=research_parameters(),energy_assumption_confirmed=True,action="create_plan",trading_date="2024-02-26",record_id=pred["id"],actor="测试处理人",reason="生成测试方案",key="review-test")
         payload,sha,parent=bw.create_plan(self.s,body)
         self.plan=ml.add_object(self.s,"business_plan",payload,sha,parent)
         original=bw.calculate_settlement(self.s,ml.get_object(self.s,self.plan),obs,"测试处理人","核对结算")
         self.original=ml.add_object(self.s,"business_settlement",original,obs["source_hash"],self.plan)
-        derived=bw.Command(energy_assumption_confirmed=True,action="derive_plan",trading_date="2024-02-26",plan_id=self.plan,parameters=bw.Parameters(bid_ratio=.5),actor="测试处理人",reason="生成对照方案",key="review-compare")
+        derived=bw.Command(**research_scope(),energy_assumption_confirmed=True,action="derive_plan",trading_date="2024-02-26",plan_id=self.plan,parameters=bw.Parameters(**research_parameters(bid_ratio=.5)),actor="测试处理人",reason="生成对照方案",key="review-compare")
         payload,sha,parent=bw.create_plan(self.s,derived)
         new_plan=ml.add_object(self.s,"business_plan",payload,sha,parent)
         new=bw.calculate_settlement(self.s,ml.get_object(self.s,new_plan),obs,"测试处理人","核对对照结算")

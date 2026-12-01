@@ -1,3 +1,4 @@
+from tests.business_fixtures import research_parameters,research_scope
 import copy
 import csv
 import unittest
@@ -16,7 +17,7 @@ class BusinessWorkflowTests(unittest.TestCase):
             _,ids=self.f.train(task)
             self.pred[role]=ml.prediction(self.s,ids[0],"2024-02-26")
         data_flow.reconcile(self.s,self.f.sha)
-        self.base=dict(energy_assumption_confirmed=True,source_key=bw.SOURCE,trading_date="2024-02-26",record_id=self.pred['pv']['id'],
+        self.base=dict(**research_scope(),parameters=research_parameters(),energy_assumption_confirmed=True,source_key=bw.SOURCE,trading_date="2024-02-26",record_id=self.pred['pv']['id'],
                        da_record_id=self.pred['da']['id'],rt_record_id=self.pred['rt']['id'],
                        actor="测试处理人",reason="验证完整量价业务链",key="plan-first")
 
@@ -24,12 +25,12 @@ class BusinessWorkflowTests(unittest.TestCase):
 
     def test_plan_derive_settle_decomposition_and_idempotency(self):
         with TestClient(create_app()) as c:
-            body=dict(self.base,action="create_plan",parameters=dict(bid_ratio=.8))
+            body=dict(self.base,action="create_plan",parameters=research_parameters(bid_ratio=.8))
             first=c.post('/api/v1/business/commands',json=body)
             self.assertEqual(first.status_code,200,first.text)
             plan=first.json()['plan'];self.assertEqual(plan['estimated']['priced_hours'],24)
             self.assertEqual(c.post('/api/v1/business/commands',json=body).json()['plan']['id'],plan['id'])
-            wrong=dict(body,parameters=dict(bid_ratio=.7))
+            wrong=dict(body,parameters=research_parameters(bid_ratio=.7))
             self.assertEqual(c.post('/api/v1/business/commands',json=wrong).status_code,400)
             original=ml.get_object(self.s,plan['id'])['payload']
             obs=data_flow.latest_observation(self.s,self.pred['pv']['id'])
@@ -38,7 +39,7 @@ class BusinessWorkflowTests(unittest.TestCase):
             result=settlement.json()['settlement'];comparison=result['comparison']
             self.assertEqual(result['actual']['settled_hours'],24)
             self.assertAlmostEqual(comparison['delta'],comparison['power_effect']+comparison['price_effect']+comparison['fee_effect'])
-            derived=c.post('/api/v1/business/commands',json=dict(self.base,action='derive_plan',plan_id=plan['id'],parameters=dict(bid_ratio=.6),key='derive-second'))
+            derived=c.post('/api/v1/business/commands',json=dict(self.base,action='derive_plan',plan_id=plan['id'],parameters=research_parameters(bid_ratio=.6),key='derive-second'))
             self.assertEqual(derived.status_code,200,derived.text)
             self.assertEqual(derived.json()['plan']['parent_plan_id'],plan['id'])
             self.assertEqual(ml.get_object(self.s,plan['id'])['payload'],original)
@@ -69,7 +70,7 @@ class BusinessWorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"调参验证"):
             bw.create_plan(self.s,bw.Command(**invalid,action='create_plan'))
         with self.assertRaises(ValueError):
-            bw.create_plan(self.s,bw.Command(**args,action='create_plan',parameters=bw.Parameters(mode='spread_rule')))
+            bw.create_plan(self.s,bw.Command(**args,action='create_plan',parameters=bw.Parameters(**research_parameters(mode='spread_rule'))))
         bad=copy.deepcopy(p);bad['source_key']='station:lanneng:synthetic'
         with self.assertRaises(Exception):ml.add_object(self.s,'business_plan',bad,sha,parent)
         self.s.db.rollback()

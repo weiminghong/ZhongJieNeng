@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { useState } from "react";
 import Chart, { color } from "./Chart";
@@ -28,6 +29,6 @@ export default function KnowledgeGraph({ scope, version, object, revision, theme
       <div className="research-filters"><label>键盘选择图谱对象<BusinessSelect value={selected} onChange={(e) => setSelected(e.target.value)}><option value="">全部关系</option>{data?.nodes.map((n) => <option key={n.id} value={n.id}>{kindName(n.type)} · {businessText(n.name)}</option>)}</BusinessSelect></label></div>
     </Panel>
     {node && <Panel title="所选对象与关系证据"><h3>{businessText(node.name)}</h3><p>{kindName(node.type)} · {authorityName(node.authority)} · {environmentName(node.environment)}</p>{node.type === "clause" && <button onClick={() => selectClause(node.id)}>核对条款原文</button>}</Panel>}
-    {!!edges.length && <Panel title={node ? "所选对象的关联记录" : "关联记录"}><div className="table-wrap"><table><thead><tr><th>起点</th><th>业务关系</th><th>终点</th><th>核对依据</th></tr></thead><tbody>{edges.map((e) => <tr key={e.id}><td>{businessText(nodeName(e.source))}</td><td>{businessText(e.name || "业务关联")}</td><td>{businessText(nodeName(e.target))}</td><td>{businessText(e.evidence?.text || e.evidence?.reason || e.evidence?.title || (e.evidence?.citation ? citationName(e.evidence.citation) : "保存对象的原生关联"))}{e.evidence?.known_at && <p className="knowledge-source-line">记录时间 {stamp(e.evidence.known_at)}{e.evidence.actor ? " · " + businessText(e.evidence.actor) : ""}</p>}</td></tr>)}</tbody></table></div></Panel>}
+    {!!edges.length && <Panel title={node ? "所选对象的关联记录" : "关联记录"}><div className="table-wrap"><BusinessTable><thead><tr><th>起点</th><th>业务关系</th><th>终点</th><th>核对依据</th></tr></thead><tbody>{edges.map((e) => <tr key={e.id}><td>{businessText(nodeName(e.source))}</td><td>{businessText(e.name || "业务关联")}</td><td>{businessText(nodeName(e.target))}</td><td>{businessText(e.evidence?.text || e.evidence?.reason || e.evidence?.title || (e.evidence?.citation ? citationName(e.evidence.citation) : "保存对象的原生关联"))}{e.evidence?.known_at && <p className="knowledge-source-line">记录时间 {stamp(e.evidence.known_at)}{e.evidence.actor ? " · " + businessText(e.evidence.actor) : ""}</p>}</td></tr>)}</tbody></BusinessTable></div></Panel>}
   </>;
 }

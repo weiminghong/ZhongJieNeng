@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { useState } from "react";
 import { fmt, stamp, time, useResource } from "./api";
@@ -54,7 +55,7 @@ function Scores({
   const direction = family === "direction";
   return (
     <div className="table-wrap">
-      <table>
+      <BusinessTable>
         <thead>
           <tr>
             <th>方法</th>
@@ -81,7 +82,7 @@ function Scores({
             </tr>
           ))}
         </tbody>
-      </table>
+      </BusinessTable>
     </div>
   );
 }
@@ -161,7 +162,7 @@ export default function OptimizationEvidence({
           <p>{report.evidence}</p>
           <p className="research-help">相对原方法：{report.old_evidence}</p>
           <div className="table-wrap">
-            <table>
+            <BusinessTable>
               <thead>
                 <tr>
                   <th>外层验证日期</th>
@@ -190,7 +191,7 @@ export default function OptimizationEvidence({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </BusinessTable>
           </div>
           <h3>
             旧最终窗口复盘 · {report.replay.start} 至 {report.replay.end}
@@ -210,7 +211,7 @@ export default function OptimizationEvidence({
           {points.data?.available &&
             (report.family === "direction" ? (
               <div className="table-wrap">
-                <table>
+                <BusinessTable>
                   <thead>
                     <tr>
                       <th>小时开始</th>
@@ -229,7 +230,7 @@ export default function OptimizationEvidence({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </BusinessTable>
               </div>
             ) : (
               <Chart

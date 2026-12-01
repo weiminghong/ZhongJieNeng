@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { businessText } from "./presentation";
 import { useCallback, useEffect, useState } from "react";
@@ -223,7 +224,7 @@ export function SandboxPanel({
             </div>
             <div className="panel-note">{businessText(risk.basis)}</div>
             <div className="table-wrap">
-              <table className="presentation-table strategy-matrix">
+              <BusinessTable className="presentation-table strategy-matrix">
                 <caption>合成演示沙盘口径 · 风险分档参考规则</caption>
                 <thead>
                   <tr>
@@ -248,7 +249,7 @@ export function SandboxPanel({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           </>
         )}

@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessFacts from "./BusinessFacts";
 import {
   businessText,
@@ -346,7 +347,7 @@ export default function Rsi({
             })
           )}
           <div className="table-wrap">
-            <table className="presentation-table">
+            <BusinessTable className="presentation-table">
               <thead>
                 <tr>
                   <th>模型注册版本</th>
@@ -375,7 +376,7 @@ export default function Rsi({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </BusinessTable>
           </div>
         </Panel>
       )}
@@ -390,7 +391,7 @@ export default function Rsi({
             </div>
           ) : (
             <div className="table-wrap">
-              <table className="presentation-table">
+              <BusinessTable className="presentation-table">
                 <thead>
                   <tr>
                     <th>时间</th>
@@ -415,7 +416,7 @@ export default function Rsi({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </BusinessTable>
             </div>
           )}
         </Panel>

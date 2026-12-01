@@ -76,7 +76,9 @@ def owned_export(store, oid, source_key, day, principal):
     if p["source_key"] != source_key or p["date"] != day:
         raise ValueError("反馈引用包不属于当前来源和交易日期")
     _knowledge_acl(store, p, principal)
-    return dict(id=obj["id"], created_at=obj["created_at"], **p)
+    from .business_safety import assessment
+    qualified=p.get('usage_assessment') or assessment(p.get('snapshot',{}).get('plan',{}))
+    return dict(p,id=obj["id"],created_at=obj["created_at"],usage_assessment=qualified)
 
 
 class ExportCommand(BaseModel):
@@ -162,6 +164,8 @@ def export_feedback(store, command, principal=None):
                        knowledge_clause_ids=list(dict.fromkeys(clause_ids)), request_hash=request_hash,
                        training_eligible=False, automatic_label=False, production_eligible=False,
                        adapter_status="reserved_not_connected", notice=NOTICE)
+        from .business_safety import assessment
+        payload['usage_assessment']=assessment(pp)
         ml.add_object(store, "integration_feedback_export", payload, prediction["source_hash"], issue["id"], oid)
         ml.event(store, oid, "exported_reference_only", actor=command.actor.strip(), reason=command.reason.strip())
         store.db.commit()

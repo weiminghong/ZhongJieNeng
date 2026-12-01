@@ -38,6 +38,9 @@ class TaskCommand(BaseModel):
     question: str=Field(default="",max_length=4000)
     parameters: business.Parameters|None=None
     energy_assumption_confirmed: bool=False
+    usage: str="business"
+    research_confirmed: bool=False
+    assumption_basis: str=Field(default="",max_length=4000)
     actor: str=Field(min_length=1,max_length=100)
     reason: str=Field(min_length=1,max_length=4000)
     key: str=Field(min_length=1,max_length=100)
@@ -116,8 +119,11 @@ def command(b: TaskCommand,request: Request,store: Store=Depends(store_dep)):
         req=b.model_dump(mode="json",exclude={"action","key","task_ref"})
         if b.parameters is not None:
             req["parameters"]=b.parameters.model_dump(exclude_unset=True)
-    if req['task_type']=='research_workflow' and not req.get('energy_assumption_confirmed'):
-        raise ValueError('请明确确认研究平均功率估算电量假设后提交核算任务')
+    if req['task_type']=='research_workflow':
+        from .business_safety import require_research
+        require_research(req.get('usage'),req.get('research_confirmed'),req.get('assumption_basis'))
+        if not req.get('energy_assumption_confirmed'):raise ValueError('请明确确认研究平均功率估算电量假设后提交核算任务')
+        if not req.get('parameters'):raise ValueError('请逐项填写研究参数；任务不会自动补齐申报系数或费用')
     key="agent-task-submit:"+ml.digest(b.key)
     fingerprint=ml.digest(dict(request=req,parent=parent,principal=access.principal))
     store.db.execute("BEGIN IMMEDIATE")
@@ -176,6 +182,10 @@ def execute(store,oid):
             return dict(task_id=oid,outputs=dict(outputs))
         return run
     def check_inputs(out):
+        if req['task_type']=='research_workflow':
+            from .business_safety import require_research
+            try:require_research(req.get('usage'),req.get('research_confirmed'),req.get('assumption_basis'))
+            except ValueError as e:raise Waiting('waiting_evidence',str(e))
         if req["source_key"] != "market:shandong":
             raise Waiting("waiting_data","当前任务编排仅支持山东公开历史研究；其他地区请在知识页面明确筛选查询，不能借用山东预测或规则")
         if req["task_type"]=="research_workflow" and (req["source_key"]!="market:shandong" or req["task_id"]!="pv_day_ahead_reference"):
@@ -224,7 +234,7 @@ def execute(store,oid):
         return dict(prediction_id=pv["id"],model_id=model["id"],prediction_name=pv["display_name"],price_records=price,summary="已取得真实保存的功率及同条件价格预测")
     def make_plan(out):
         if req["task_type"]=="knowledge_query":return dict(summary="知识任务无需生成方案")
-        b=business.Command(action="create_plan",energy_assumption_confirmed=bool(req.get("energy_assumption_confirmed")),source_key=req["source_key"],trading_date=req["date"],model_id=out["model_id"],record_id=out["prediction_id"],
+        b=business.Command(action="create_plan",usage=req.get('usage','business'),research_confirmed=req.get('research_confirmed',False),assumption_basis=req.get('assumption_basis',''),energy_assumption_confirmed=bool(req.get("energy_assumption_confirmed")),source_key=req["source_key"],trading_date=req["date"],model_id=out["model_id"],record_id=out["prediction_id"],
                            rule_bundle_id=req["rule_bundle_id"],parameters=business.Parameters(**(req.get("parameters") or {})),actor=req["actor"],reason=req["reason"],key=keyroot+":plan",**out["price_records"])
         result=business.command_for_actor(b,store,access)
         return dict(plan_id=result["plan"]["id"],plan_name=result["plan"]["name"],summary="已保存绑定政策规则和真实预测的研究方案")
@@ -232,7 +242,7 @@ def execute(store,oid):
         if req["task_type"]=="knowledge_query":return dict(summary="知识任务无需核算实绩")
         observation=data_flow.latest_observation(store,out["prediction_id"])
         if observation is None:raise Waiting("waiting_data","方案已保存，等待该预测对应的实际观测")
-        result=business.command_for_actor(business.Command(action="settle",source_key=req["source_key"],trading_date=req["date"],plan_id=out["plan_id"],record_id=out["prediction_id"],
+        result=business.command_for_actor(business.Command(action="settle",usage=req.get('usage','business'),research_confirmed=req.get('research_confirmed',False),assumption_basis=req.get('assumption_basis',''),source_key=req["source_key"],trading_date=req["date"],plan_id=out["plan_id"],record_id=out["prediction_id"],
                                 observation_id=observation["id"],actor=req["actor"],reason=req["reason"],key=keyroot+":settlement"),store,access)
         item=result["settlement"]
         return dict(settlement_id=item["id"],settlement_name=item["name"],settlement_actual=item["actual"],summary="已按方案固定规则与观测核算，原方案不改写")

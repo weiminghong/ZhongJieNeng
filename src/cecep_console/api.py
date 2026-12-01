@@ -42,7 +42,6 @@ from .rsi import (
     approve_model,
     model_states,
 )
-from .trading import trading_overview
 from .agent_service import query_agent, agent_history
 from .model_runtime import list_runtime_models, register_runtime_model, run_model_inference
 from .proactive import run_proactive_analysis, latest_proactive_briefs
@@ -64,10 +63,12 @@ class PublicScope(BaseModel):
     question: str = Field(default="分析当前范围的量价变化与风险", min_length=1, max_length=4000)
     selected_slot: int | None = Field(default=None, ge=0, le=95)
     reason: str = Field(default="", max_length=4000)
-    quantity_mwh: float = Field(default=1, ge=0, le=1000000, allow_inf_nan=False)
-    fee_yuan_mwh: float = Field(default=0, ge=0, le=1000000, allow_inf_nan=False)
+    quantity_mwh: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
+    fee_yuan_mwh: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
     persist: bool = False
     archived: bool = False
+    research_confirmed: bool = False
+    assumption_basis: str = Field(default="",max_length=4000)
 
     @field_validator("date")
     @classmethod
@@ -81,7 +82,7 @@ class Scope(BaseModel):
     date: str = "2026-11-20"
     mode: Literal["live", "post", "replay"] = "live"
     cutoff_at: str | None = None
-    source_mode: Literal["synthetic", "production"] = "synthetic"
+    source_mode: Literal["synthetic", "production"] = "production"
     selected_interval: str | None = None
 
     @field_validator("date")
@@ -423,8 +424,13 @@ def create_app():
 
     @app.post("/api/v1/public-data/scenario")
     def public_scenario(scope: PublicScope, store: Store = Depends(get_store)):
+        from .business_safety import require_research
+        require_research("research",scope.research_confirmed,scope.assumption_basis)
+        if scope.quantity_mwh is None or scope.fee_yuan_mwh is None:raise ValueError("请明确填写研究电量与费用，不使用默认值")
         source = archived_input(scope,store)
         result = public_data.scenario(scope.date, scope.cursor, scope.quantity_mwh, scope.fee_yuan_mwh, scope.source_hash, source_dataset=source)
+        from .business_safety import assessment
+        result['usage_assessment']=assessment(dict(research_contract_version=2,assumption_basis=scope.assumption_basis))
         if scope.persist:
             if not scope.source_hash:
                 raise ValueError("保存测算必须绑定数据版本")
@@ -479,7 +485,7 @@ def create_app():
         return storage_api.response("/api/storage/" + endpoint, query)
 
     @app.get("/api/v1/workbench/bootstrap")
-    def bootstrap(station_id: str | None = None, source_mode: Literal["synthetic", "production"] = "synthetic", store: Store = Depends(get_store)):
+    def bootstrap(station_id: str | None = None, source_mode: Literal["synthetic", "production"] = "production", store: Store = Depends(get_store)):
         stations = rows(
             store,
             "SELECT s.station_id,s.station_name,s.latitude,s.longitude,c.capacity_ac_mw FROM station s JOIN station_config_version c USING(station_id) WHERE c.revision_no=(SELECT max(revision_no) FROM station_config_version c2 WHERE c2.station_id=s.station_id) ORDER BY s.station_id",
@@ -523,7 +529,7 @@ def create_app():
         }
 
     @app.get("/api/v1/workbench/readiness")
-    def readiness_status(station_id: str = "lanneng", source_mode: Literal["synthetic", "production"] = "synthetic", store: Store = Depends(get_store)):
+    def readiness_status(station_id: str = "lanneng", source_mode: Literal["synthetic", "production"] = "production", store: Store = Depends(get_store)):
         return connection_readiness(store, station_id, source_mode)
 
     @app.get("/api/v1/workbench/overview")
@@ -668,44 +674,15 @@ def create_app():
 
     @app.get("/api/v1/workbench/trading")
     def trading(scope: Scope = Depends(), store: Store = Depends(get_store)):
-        return trading_overview(
-            store,
-            scope.station_id,
-            scope.date,
-            scope.source_mode,
-            resolve_scope(scope, store),
-        )
+        return dict(plans=[],status="isolated_legacy",source_mode=scope.source_mode,notice="旧演示方案及其默认费用已隔离，不生成或汇总经营收益；请在独立研究方案中逐项声明假设。")
 
     @app.post("/api/v1/workbench/trading/recalculate")
     def recalculate(scope: Scope, store: Store = Depends(get_store)):
-        from .serving import refresh_serving_tables
-
-        with store.db:
-            result = trading_overview(
-                store,
-                scope.station_id,
-                scope.date,
-                scope.source_mode,
-                resolve_scope(scope, store),
-                persist=True,
-            )
-            refresh_serving_tables(store, scope.station_id)
-        return result
+        raise ValueError("旧演示重算已停用。请在独立研究方案中明确参数及依据；正式场站核算须有真实资料和适用规则。")
 
     @app.post("/api/v1/workbench/trading/sandbox")
     def sandbox(body: SandboxInput, store: Store = Depends(get_store)):
-        scope = Scope(
-            **body.model_dump(
-                exclude={
-                    "plan_id",
-                    "bid_multiplier",
-                    "exempt_fraction",
-                    "penalty_yuan_mwh",
-                }
-            )
-        )
-        data = overview(store, scope)
-        return trading_sandbox(store, body, data["cutoff_at"], data["intervals"])
+        raise ValueError("旧默认参数沙盘已隔离，请使用逐项填写并确认假设的研究方案。")
 
     @app.get("/api/v1/workbench/rsi")
     def rsi(scope: Scope = Depends(), store: Store = Depends(get_store)):

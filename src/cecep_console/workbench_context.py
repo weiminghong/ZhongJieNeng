@@ -17,6 +17,7 @@ from uuid import uuid4
 from .storage import Store, instant
 from .serving import rows, now, day_bounds, data_clock, build_intervals
 from .learning_api import store_dep
+from .business_safety import assessment as research_assessment
 from . import learning as ml, public_data, data_flow
 from . import research_views
 from .readiness import available_dates
@@ -1153,9 +1154,9 @@ def get_context(
 def scenario(
     source_key: str,
     trading_date: Date,
-    quantity: float = Query(default=1, ge=0, le=1000000, allow_inf_nan=False),
-    fee: float = Query(default=0, ge=0, le=1000000, allow_inf_nan=False),
-    bid_ratio: float = Query(default=1, ge=0, le=1.5, allow_inf_nan=False),
+    quantity: float | None = Query(default=None, ge=0, le=1000000, allow_inf_nan=False),
+    fee: float | None = Query(default=None, ge=0, le=1000000, allow_inf_nan=False),
+    bid_ratio: float | None = Query(default=None, ge=0, le=1.5, allow_inf_nan=False),
     mode: Literal["live", "post", "replay"] = "post",
     until: str = "23:59",
     model_id: str | None = None,
@@ -1164,7 +1165,12 @@ def scenario(
     expected_version: str = "",
     task_id: str | None = None,
     store: Store = Depends(store_dep),
+    research_confirmed: bool = False,
+    assumption_basis: str = "",
 ):
+    from .business_safety import require_research
+    require_research("research",research_confirmed,assumption_basis)
+    if quantity is None or fee is None or bid_ratio is None:raise ValueError("请明确填写研究电量、申报系数和费用，不能自动补值")
     s = source(store, source_key, task_id)
     day = trading_date.isoformat()
     if day not in s["dates"]:
@@ -1231,6 +1237,7 @@ def scenario(
                     intervals=p["result"]["settled_intervals"],
                     bid_ratio=p["bid_ratio"],
                     fee=p["fee"],
+                    usage_assessment=research_assessment(p),
                     current_observation=obj["source_hash"]
                     == view["metadata"].get("source_hash"),
                 )
@@ -1629,8 +1636,10 @@ class Command(BaseModel):
     basis: Literal["latest", "snapshot"] = "latest"
     confirmed: bool = False
     context_version: str = ""
-    bid_ratio: float = Field(default=1, ge=0, le=1.5, allow_inf_nan=False)
-    fee: float = Field(default=0, ge=0, le=1000000, allow_inf_nan=False)
+    bid_ratio: float | None = Field(default=None, ge=0, le=1.5, allow_inf_nan=False)
+    fee: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
+    research_confirmed: bool = False
+    assumption_basis: str = Field(default="",max_length=4000)
 
     @field_validator("until")
     @classmethod
@@ -1713,6 +1722,9 @@ def execute_command(b, request, store, s, day, m):
             raise ValueError("请先选择公开光伏线性模型")
         return ml.guard_power_model(store, m["id"], b.actor, b.reason)
     if b.action == "scenario":
+        from .business_safety import require_research
+        require_research("research",b.research_confirmed,b.assumption_basis)
+        if b.bid_ratio is None or b.fee is None:raise ValueError("请明确填写研究申报系数和费用，不使用默认值")
         view = context(
             store,
             b.source_key,
@@ -1751,6 +1763,8 @@ def execute_command(b, request, store, s, day, m):
                 evidence_snapshot=view["points"],
                 source_mode="public_reference",
                 production_eligible=False,
+                research_contract_version=2,
+                assumption_basis=b.assumption_basis,
             ),
             sha,
             view["record_id"],

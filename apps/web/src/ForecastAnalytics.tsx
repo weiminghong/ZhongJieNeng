@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { useCallback } from "react";
 import type { EChartsOption } from "echarts";
@@ -259,7 +260,7 @@ export default function ForecastAnalytics({
           subtitle="点击日期行切换全局日期并返回单日精看；电量与误差保留有效配对口径"
         >
           <div className="table-wrap">
-            <table className="presentation-table">
+            <BusinessTable className="presentation-table">
               <thead>
                 <tr>
                   {[
@@ -315,7 +316,7 @@ export default function ForecastAnalytics({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </BusinessTable>
           </div>
         </Panel>
       </>

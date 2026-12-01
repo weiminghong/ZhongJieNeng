@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { useState } from "react";
 import { Download, ExternalLink, Search } from "lucide-react";
 import type { Scope, Overview, Lineage } from "./types";
@@ -217,7 +218,7 @@ export default function Raw({
         />
         {!!filtered.length && (
           <div className="table-wrap raw-table">
-            <table className="presentation-table">
+            <BusinessTable className="presentation-table">
               <thead>
                 <tr>
                   <th>时段 / 北京时间</th>
@@ -280,7 +281,7 @@ export default function Raw({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </BusinessTable>
           </div>
         )}
       </Panel>

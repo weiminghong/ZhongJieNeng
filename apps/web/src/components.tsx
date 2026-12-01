@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { AlertCircle, Inbox, X } from "lucide-react";
 import { businessError } from "./presentation";
+import {TableContext} from './tableContext';
 export function Status({
   loading,
   error,
@@ -58,7 +59,7 @@ export function Panel({
         </div>
         {action}
       </header>
-      {children}
+      <TableContext.Provider value={title}>{children}</TableContext.Provider>
     </section>
   );
 }

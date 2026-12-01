@@ -133,7 +133,7 @@ class ControlledCandidateTests(unittest.TestCase):
             details=client.get("/api/v1/workspace/prediction-details",params=q)
             self.assertEqual(details.status_code,200,details.text)
             self.assertIsNone(details.json()["explanation"])
-            response=client.post("/api/v1/workspace/commands",json=dict(action="scenario",source_key=q["source_key"],task_id=q["task_id"],date=q["trading_date"],model_id=model["id"],record_id=pred["id"],context_version=context["context_version"],actor="fixture",reason="合成测试量价链路"))
+            response=client.post("/api/v1/workspace/commands",json=dict(action="scenario",research_confirmed=True,assumption_basis="隔离合成测试选择的研究参数，不作为官方规则或真实经营依据。",bid_ratio=1,fee=0,source_key=q["source_key"],task_id=q["task_id"],date=q["trading_date"],model_id=model["id"],record_id=pred["id"],context_version=context["context_version"],actor="fixture",reason="合成测试量价链路"))
             self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(self.s.db.execute("SELECT count(*) FROM ml_business_scenario_v3").fetchone()[0],1)
         self.assertEqual(self.s.db.execute("PRAGMA foreign_key_check").fetchall(),[])

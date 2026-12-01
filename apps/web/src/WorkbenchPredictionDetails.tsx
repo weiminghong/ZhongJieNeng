@@ -1,3 +1,4 @@
+import BusinessTable from "./BusinessTable";
 import { useState } from "react";
 import { fmt, useResource } from "./api";
 import { Panel, Status } from "./components";
@@ -72,7 +73,7 @@ export default function PredictionDetails({
                 </p>
               )}
               <div className="table-wrap">
-                <table>
+                <BusinessTable>
                   <thead>
                     <tr>
                       <th>模型项</th>
@@ -87,7 +88,7 @@ export default function PredictionDetails({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </BusinessTable>
               </div>
             </>
           ) : (

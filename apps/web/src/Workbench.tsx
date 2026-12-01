@@ -1,20 +1,10 @@
+import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
 import { useEffect, useReducer, useRef, useState } from "react";
 import {
-  Activity,
   ArrowRight,
-  ClipboardCheck,
-  Database,
-  GitCompare,
-  LayoutDashboard,
-  Radio,
-  Settings2,
   Sun,
-  ChartNoAxesCombined,
-  Sparkles,
-  BrainCircuit,
-  Layers3,
   UserRound,
   ChevronDown,
 } from "lucide-react";
@@ -39,6 +29,7 @@ import "./styles/settings.css";
 import "./styles/unified.css";
 import ModelSettings from "./ModelSettings";
 import PredictionDetails from "./WorkbenchPredictionDetails";
+import PredictionReviewSummary from "./PredictionReviewSummary";
 import ReviewHistory from "./WorkbenchReviewHistory";
 import OptimizationEvidence from "./OptimizationEvidence";
 import DataOverview, { type SourceMetadata } from "./WorkbenchDataOverview";
@@ -48,7 +39,7 @@ import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
 import FullDataWorkspace,{FullModelContract,FullForecastReference,type DataEvidenceScope} from "./FullDataWorkspace";
 import "./styles/full-data.css";
-import BusinessOverview from "./BusinessOverview";
+import {WorkbenchNavigation,WorkspaceSectionTabs,ExistingDataGuide,workspaceTitle} from "./WorkspaceStructure";
 import DataReadiness from "./WorkbenchDataReadiness";
 import KnowledgeWorkspace from "./KnowledgeWorkspace";
 import RulesWorkspace from "./RulesWorkspace";
@@ -60,7 +51,7 @@ import AccountInfo from './AccountInfo';
 import type {Account} from './AuthGate';
 import DateNavigator from "./DateNavigator";
 import DailyForecasts from "./DailyForecasts";
-import BusinessReadinessGuide from "./BusinessReadinessGuide";
+
 import BoundedSelect from "./BoundedSelect";
 import "./styles/operating.css";
 import "./styles/workbench-layout.css";
@@ -186,41 +177,11 @@ type Context = {
     analysis_mode: string;
   };
 };
-const businessNav = [
-  {id:"raw",name:"数据概览与准备",icon:Database},
-  {id:"forecast",name:"预测分析",icon:Activity},
-  {id:"supply",name:"供需与价格",icon:Layers3},
-  {id:"plan",name:"方案比较",icon:ChartNoAxesCombined},
-  {id:"settlement",name:"历史核算",icon:ClipboardCheck},
-  {id:"review",name:"复盘与证据",icon:GitCompare},
-];
-const researchNav = businessNav;
-const maintenanceNav = [
-  {id:"overview",name:"历史总览",icon:LayoutDashboard},
-  {id:"operating",name:"现场资料接入",icon:ClipboardCheck},
-  {id:"rules",name:"研究规则历史",icon:ClipboardCheck},
-  {id:"learning",name:"训练与模型",icon:BrainCircuit},
-  {id:"compare",name:"评估对比",icon:GitCompare},
-  {id:"analytics",name:"历史分解",icon:Layers3},
-  {id:"rsi",name:"模型复核与审批",icon:ClipboardCheck},
-  {id:"monitor",name:"运行监测",icon:Radio},
-  {id:"flow",name:"数据链路",icon:Layers3},
-  {id:"trading",name:"研究测算",icon:ChartNoAxesCombined},
-  {id:"settings",name:"服务设置",icon:Settings2},
-];
-const intelligenceNav = [
-  {id:"agent-tasks",name:"任务助手",icon:Sparkles},
-  {id:"knowledge",name:"已有政策与资料",icon:Database},
-  {id:"knowledge-graph",name:"业务知识图谱",icon:Layers3},
-  {id:"agent",name:"证据分析",icon:BrainCircuit},
-  {id:"operating-tasks",name:"现场资料盘点",icon:Sparkles},
-];
-const nav = [...businessNav, ...intelligenceNav, ...maintenanceNav];
 export default function Workbench({account,logout}:{account?:Account;logout?:()=>Promise<void>}={}) {
   const [accountOpen,setAccountOpen]=useState(false);const accountButton=useRef<HTMLButtonElement>(null);
   const accountPanel=useRef<HTMLElement>(null);
   useEffect(()=>{if(!accountOpen)return;const pointer=(e:PointerEvent)=>{if(e.target instanceof Node&&!accountPanel.current?.contains(e.target)&&!accountButton.current?.contains(e.target))setAccountOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setAccountOpen(false);accountButton.current?.focus();}};document.addEventListener('pointerdown',pointer);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',pointer);document.removeEventListener('keydown',key);};},[accountOpen]);
-  const [openNavGroup,setOpenNavGroup]=useState('');
+
   const [s, change] = useReducer(selectionChange, undefined, () => {
     let saved: Partial<Selection> | undefined;
     try {
@@ -234,6 +195,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     return selection;
   });
   const [revision, setRevision] = useState(0);
+  const [forecastView,setForecastView]=useState('curves');
+  const [reviewView,setReviewView]=useState('prediction');
+  const [sourceFieldGroup,setSourceFieldGroup]=useState('renewable');
+  const [demoAccepted,setDemoAccepted]=useState('');
+  const demoBlocked=s.source.endsWith(':synthetic')&&demoAccepted!==s.source;
   const [ruleClause, setRuleClause] = useState<KnowledgeClause | null>(null);
   const [theme, setTheme] = useState<Theme>(() =>
     localStorage.getItem("cecep-theme") === "high-contrast-light"
@@ -245,6 +211,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     revision,
     30000,
   );
+  const noSourceData=!!catalog.data&&catalog.data.sources.some(x=>x.key===s.source&&!x.available);
   const params = new URLSearchParams({
     source_key: s.source,
     task_id: s.task,
@@ -257,7 +224,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   if (s.model) params.set("model_id", s.model);
   if (s.record) params.set("record_id", s.record);
   const context = useResource<Context>(
-    ["operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
+    noSourceData||demoBlocked||["settings","knowledge","knowledge-graph","operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
     revision,
     10000,
   );
@@ -370,10 +337,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         ? 10
         : 1
       : retrainAlpha;
-  const title =
-    s.tab === "settings"
-      ? "服务设置"
-      : nav.find((n) => n.id === s.tab)?.name || "总览";
+  const title=workspaceTitle(s.tab);
   async function act(
     action: string,
     extra: Record<string, unknown> = {},
@@ -431,6 +395,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
       if (current.current !== captured) return;
       if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence)) return;
       if (action === "predict") {
+        setForecastView("curves");
         const id = String(r.id || "");
         if (id) {
           savedPredictionNotice.current = id;
@@ -580,33 +545,15 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           href="?tab=raw"
           onClick={(e) => {
             e.preventDefault();
-            change({ type: "tab", tab: "overview" });
+            change({ type: "tab", tab: "raw" });
           }}
         >
           <Sun size={26} />
           <strong>
-            中节能<span>光伏交易工作台</span>
+            中节能<span>光伏数据研究工作台</span>
           </strong>
         </a>
-        <nav>
-          {[{ name: "日常业务 · 按需接续", items: businessNav,help:'从数据准备到复盘；供需分析可随时辅助判断' }, { name: "资料、规则与智能体", items: [...intelligenceNav.filter(n=>!['operating-tasks'].includes(n.id)),...maintenanceNav.filter(n=>n.id==='operating')],help:'按需取证、核对规则和盘点资料，不是额外必经步骤' }, { name: "研究与维护工具", items: maintenanceNav.filter(n=>n.id!=='operating'),help:'版本评估、历史诊断与服务维护，保留既有训练和审批入口' }].map((group,index) => <div className="unified-nav-group" key={group.name}>
-          {index===0?<p className="unified-nav-group-label">{group.name}</p>:<button className="unified-nav-toggle" aria-expanded={openNavGroup===group.name} onClick={()=>setOpenNavGroup(openNavGroup===group.name?'':group.name)}><span><strong>{group.name}</strong></span><span aria-hidden="true">{openNavGroup===group.name?'−':'＋'}</span></button>}
-          {(index===0||openNavGroup===group.name)&&<>{index>0&&<p className="unified-nav-help">{group.help}</p>}{group.items.map((n) => (
-            <button
-              key={n.id}
-              aria-current={s.tab === n.id ? "page" : undefined}
-              className={s.tab === n.id ? "is-active" : ""}
-              onClick={() => change({ type: "tab", tab: n.id })}
-            >
-              <n.icon size={19} />
-              <span>
-                <strong>{n.name}</strong>
-              </span>
-            </button>
-          ))}</>}
-          {index>0&&openNavGroup!==group.name&&group.items.some(n=>n.id===s.tab)&&<button className="is-active" aria-current="page" onClick={()=>setOpenNavGroup(group.name)}>{group.items.find(n=>n.id===s.tab)?.name}</button>}
-          </div>)}
-        </nav>
+        <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab==='review')setReviewView('prediction');change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
         <div className="energy-sidebar-bottom">
           <p>数据、预测与复核在同一范围接续</p>
         </div>
@@ -643,7 +590,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                   change({ type: "source", source: e.target.value })
                 }
               >
-                {catalog.data?.sources.map((x) => (
+                {catalog.data?.sources.filter(x=>s.source.startsWith("market:")?x.key===s.source:x.source_mode===(s.source.endsWith(":synthetic")?"synthetic":"production")).map((x) => (
                   <option key={x.key} value={x.key}>
                     {x.name}
                     {!x.available ? " · 暂无数据" : ""}
@@ -651,7 +598,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 ))}
               </BusinessSelect>
             </label>
-            {!["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
               <BusinessSelect
@@ -673,7 +620,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               <DateNavigator dates={(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
 
             </label>
-            {!["analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
               <BoundedSelect portal="workbench-pickers" defaultGroup="已训练模型"
@@ -734,9 +681,13 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           </div>
         )}
         <div className="energy-scroll">
+          <WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>
+          {["learning","rsi"].includes(s.tab)&&<p className="research-qualification">这里保留已有模型与审核记录及原有维护入口。本轮研究直接使用现有模型，不执行训练、重训或模型反馈迭代。</p>}
           <div id="workbench-pickers"/>
-          {["operating", "operating-tasks"].includes(s.tab) ? (
-            <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} />
+          {demoBlocked?<section className="research-qualification"><h2>隔离的合成演示</h2><p>这里的出力、天气、电价、合同和金额是合成示例，不会作为已有公开数据或真实场站业务。生产资料缺失时不会自动改用这些示例。</p><button onClick={()=>setDemoAccepted(s.source)}>明确查看合成演示</button><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>返回已有公开数据</button></section>:null}
+
+          {!demoBlocked&&(["operating", "operating-tasks"].includes(s.tab) ? (
+            <><section className="research-qualification"><h2>扩展场站接入与缺口核对</h2><p>项目目标为岚能112MW、凌光82MW等浙江光伏场站，岚能先行。当前主流程使用已有山东区域公开数据；本页的合同、回执、计量及账单接口属于后续接入，未提供的资料明确标缺，不用研究数据代替。</p></section>            <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} /></>
           ) : s.tab === "settings" ? (
             <ModelSettings />
           ) : ["knowledge", "knowledge-graph"].includes(s.tab) ? (
@@ -758,11 +709,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 loading={context.loading || catalog.loading}
                 error={context.error || catalog.error}
               />
+              {noSourceData&&<Panel title="这个资料范围尚未接入数据"><p className="research-empty">没有可用的场站记录、观测或模型输入；页面保持为空，不借用公开研究或合成演示资料。</p><div className="research-filters"><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>查看已有公开数据</button><button onClick={()=>change({type:'tab',tab:'operating'})}>查看后续接入与缺口</button></div></Panel>}
               {c && (
                 <>
                   {!["plan", "settlement", "review"].includes(s.tab) && <>
                   <p className="unified-scope-notice">
-                    <strong>{c.source.task_name} · {c.source.unit}</strong><span>{c.source.notice}</span>
+                    <strong>{["raw","supply","analytics","overview","flow"].includes(s.tab)?"已有21列公开历史数据":c.source.task_name+" · "+c.source.unit}</strong><span>{c.source.notice}</span>
                   </p>
                   </>}
                   {error && (
@@ -786,11 +738,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     <>
                       {s.tab === "overview" && (
                         <>
-                          <BusinessOverview source={s.source} date={s.date} revision={`${revision}:${c.context_version}`} navigate={(tab) => { if (tab === "forecast" && s.source === "market:shandong" && s.task !== "pv_day_ahead_reference") { change({ type: "task", task: "pv_day_ahead_reference" }); change({ type: "date", date: s.date }); } change({ type: "tab", tab }); }} />
-                          <Panel title="今天的业务怎么继续" subtitle="数据、预测、申报方案、实绩结算与偏差处理按同一来源和日期接续。">
-                            <div className="business-stage-nav">{researchNav.slice(1).map((item, i) => <button key={item.id} onClick={() => change({ type: "tab", tab: item.id })}><span>{i + 1}</span>{item.name}</button>)}</div>
-                            <p className="research-help">先在预测分析保存模型结果，再形成申报方案；实际值到达后保存结算，最后用可比结果验证处理效果。模型训练与审批保留在左侧维护分组。</p>
-                          </Panel>
+                          <ExistingDataGuide navigate={tab=>change({type:'tab',tab})}/>
+
                           <div className="research-metrics">
                             <div>
                               <span>所选日期有效实际值</span>
@@ -940,10 +889,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                         </Panel>
                         </>
                       )}
-                      {s.tab==="raw"&&c.date&&<BusinessReadinessGuide params={new URLSearchParams({...Object.fromEntries(params),trading_date:c.date})} revision={String(revision)} hasPrediction={!!s.record&&c.source.task==="pv_day_ahead_reference"} navigate={tab=>change({type:"tab",tab})}/>}
-                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} navigate={tab=>change({type:"tab",tab})} selectSlot={slot=>change({type:"slot",slot})} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
+                      {s.tab==='raw'&&c.source.domain==='market'&&<ExistingDataGuide navigate={tab=>change({type:'tab',tab})}/>}
+
+                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} selectedSlot={s.slot} initialSlice={s.slot!==null?sourceFieldGroup:undefined} navigate={tab=>change({type:"tab",tab})} selectSlot={(slot,fieldGroup)=>{if(fieldGroup)setSourceFieldGroup(fieldGroup);change({type:"slot",slot});}} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
-                      {["plan", "settlement", "review"].includes(s.tab) && <BusinessWorkflow
+                      {s.tab==='review'&&<><nav className="workspace-section-tabs" aria-label="复盘对象"><button aria-current={reviewView==='prediction'?'page':undefined} onClick={()=>setReviewView('prediction')}>预测与观测复盘</button><button aria-current={reviewView==='study'?'page':undefined} onClick={()=>setReviewView('study')}>明确选择研究方案复盘</button></nav>{reviewView==='prediction'&&<PredictionReviewSummary points={c.points} unit={c.source.unit} recordName={businessText(c.records.find(r=>r.id===s.record)?.name||'尚未选择保存预测')} modelName={businessText(selectedModel?.name||'尚未选择模型')} mae={c.metrics.mae} open={()=>{setForecastView('contract');change({type:'tab',tab:'forecast'});}}/>}</>}
+                      {(["plan", "settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
                         selection={s}
                         stage={s.tab as "plan" | "settlement" | "review"}
@@ -953,7 +904,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           if (s.task !== prediction.task) change({ type: "task", task: prediction.task });
                           change({ type: "record", record: prediction.record_id, model: prediction.model_id, date: prediction.date });
                         }}
-                        navigate={(tab) => { if (tab === "forecast" && s.source === "market:shandong" && s.task !== "pv_day_ahead_reference") { change({ type: "task", task: "pv_day_ahead_reference" }); change({ type: "date", date: s.date }); } change({ type: "tab", tab }); }}
+                        navigate={(tab) => { if(tab==="review")setReviewView("study");if (tab === "forecast" && s.source === "market:shandong" && s.task !== "pv_day_ahead_reference") { change({ type: "task", task: "pv_day_ahead_reference" }); change({ type: "date", date: s.date }); } change({ type: "tab", tab }); }}
                         analyze={(id, name, plan) => {
                           if (s.task !== plan.task) change({ type: "task", task: plan.task });
                           change({ type: "record", record: plan.record_id, model: plan.model_id, date: plan.date });
@@ -1054,8 +1005,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               </p>
                             )}
                             {c.source.domain === "market" && <p className="forecast-run-note">历史数据按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，页面自动检查已有结果。</p>}
-                          </section>
-                          <Panel
+                          </section><nav className="workspace-section-tabs" aria-label="预测结果内容">{[['curves','曲线与时段'],['contract','输入与输出'],['daily','同日六任务对照'],['explanation','解释与误差']].map(([id,name])=><button type="button" key={id} aria-current={forecastView===id?'page':undefined} onClick={()=>setForecastView(id)}>{name}</button>)}</nav>{forecastView==='contract'&&c.source.domain!=='market'&&<Panel title="当前来源的输入输出"><p>此来源为隔离演示或待接入资料；不借用区域模型的训练合同。</p></Panel>}
+                          {forecastView==='curves'&&(<Panel
                             title="预测与实际值"
                             subtitle={`${c.date} · ${businessText(selectedModel?.name || "未选模型")} · ${c.metrics.n} 个配对时段`}
                           >
@@ -1082,9 +1033,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                 </BoundedSelect>
                               </label>
                               <button
-                                onClick={() =>
-                                  change({ type: "tab", tab: "raw" })
-                                }
+                                onClick={() => { setSourceFieldGroup(c.source.task.includes('price')||c.source.task.includes('spread')?'price':'renewable');change({type:'tab',tab:'raw'}); }}
                               >
                                 查看原始数据
                               </button>
@@ -1117,12 +1066,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                 </a>
                               )}
                             </div>
-                          </Panel>
-                          {c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>}
-                          <Panel title="同一范围的电价观察">
+                          </Panel>)}
+                          {forecastView==='daily'&&(c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{setForecastView("curves");change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>)}
+                          {forecastView==='curves'&&(<Panel title="同一范围的电价观察">
                             {chart("price")}
-                          </Panel>
-                          {c.record_id && (
+                          </Panel>)}
+                          {forecastView==='explanation'&&(c.record_id && (
                             <PredictionDetails
                               source={s.source}
                               task={s.task}
@@ -1131,8 +1080,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               record={s.record}
                               revision={revision}
                             />
-                          )}
-                          {c.source.domain==="market"&&s.model&&<FullModelContract model={s.model} date={c.date} sourceHash={c.metadata?.source_hash} slot={s.slot??0}/>}
+                          ))}
+                          {forecastView==='contract'&&(c.source.domain==="market"&&s.model&&<FullModelContract model={s.model} date={c.date} sourceHash={c.metadata?.source_hash} slot={s.slot??0}/>)}
                         </>
                       )}
                       {s.tab === "learning" && (
@@ -1258,7 +1207,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               )}
                             </p>
                             <div className="table-wrap">
-                              <table>
+                              <BusinessTable>
                                 <thead>
                                   <tr>
                                     <th>模型或记录</th>
@@ -1327,7 +1276,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                     </tr>
                                   ))}
                                 </tbody>
-                              </table>
+                              </BusinessTable>
                             </div>
                           </Panel>
                         </>
@@ -1670,7 +1619,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           <Panel title="当前范围的任务">
                             {c.jobs.length > 0 && note("任务操作依据")}
                             <div className="table-wrap">
-                              <table>
+                              <BusinessTable>
                                 <thead>
                                   <tr>
                                     <th>任务</th>
@@ -1748,7 +1697,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                     </tr>
                                   ))}
                                 </tbody>
-                              </table>
+                              </BusinessTable>
                             </div>
                             {!c.jobs.length && (
                               <p className="research-help">
@@ -1832,28 +1781,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           </Panel>
                         </>
                       )}
-                      {s.tab === "trading" && (
-                        <Panel title="当前范围交易测算">
-                          <p>
-                            此页沿用现有数据范围。市场电价只能用于价差情景，场站收益还需要合约与规则；两者不互相替代。
-                          </p>
-                          {note("测算保存依据")}
-                          <Scenario
-                            key={s.source}
-                            selection={s}
-                            revision={`${revision}:${c.context_version}`}
-                            contextVersion={c.context_version}
-                            canSave={!!actor.trim() && !!reason.trim() && !busy}
-                            save={(parameters) =>
-                              void act(
-                                "scenario",
-                                parameters,
-                                "量价测算已保存并关联所选预测、观测与规则",
-                              )
-                            }
-                          />
-                        </Panel>
-                      )}
+
                       {s.tab === "agent" && (
                         <>
                         <Panel
@@ -1923,7 +1851,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 </>
               )}
             </>
-          )}
+          ))}
         </div>
       </main>
     </div>
@@ -1942,7 +1870,7 @@ function DataTable({
 }) {
   return (
     <div className="table-wrap">
-      <table>
+      <BusinessTable>
         <thead>
           <tr>
             <th>时段</th>
@@ -1967,7 +1895,7 @@ function DataTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </BusinessTable>
     </div>
   );
 }
@@ -1980,7 +1908,7 @@ function ModelTable({
 }) {
   return (
     <div className="table-wrap">
-      <table>
+      <BusinessTable>
         <thead>
           <tr>
             <th>模型版本</th>
@@ -2004,237 +1932,11 @@ function ModelTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </BusinessTable>
     </div>
   );
 }
-function Scenario({
-  selection: s,
-  revision,
-  contextVersion,
-  canSave,
-  save,
-}: {
-  selection: Selection;
-  revision: string;
-  contextVersion: string;
-  canSave: boolean;
-  save: (parameters: Record<string, unknown>) => void;
-}) {
-  const [quantity, setQuantity] = useState(1);
-  const [fee, setFee] = useState(0);
-  const [bidRatio, setBidRatio] = useState(1);
-  const p = new URLSearchParams({
-    source_key: s.source,
-    task_id: s.task,
-    trading_date: s.date,
-    mode: s.mode,
-    until: s.until,
-    basis: s.basis,
-    expected_version: contextVersion,
-    quantity: String(quantity),
-    fee: String(fee),
-    bid_ratio: String(bidRatio),
-  });
-  if (s.model) p.set("model_id", s.model);
-  if (s.record) p.set("record_id", s.record);
-  const r = useResource<{
-    settlement?: {
-      value: number | null;
-      reference: number | null;
-      delta: number | null;
-      settled_intervals: number;
-      excluded_intervals: number;
-      negative_intervals: number;
-      rule: string;
-      notice: string;
-      hours: {
-        hour: number;
-        bid_mwh: number;
-        actual_mwh: number;
-        value: number;
-        reference: number;
-      }[];
-    } | null;
-    history?: {
-      name: string;
-      model_name: string;
-      created_at: string;
-      value: number;
-      delta: number;
-      intervals: number;
-      bid_ratio: number;
-      fee: number;
-      current_observation: boolean;
-    }[];
-    available: boolean;
-    notice: string;
-    quantity: number;
-    value: number | null;
-    points: number;
-    plans: { name: string; value: number | null; settled: number }[];
-  }>("/api/v1/workspace/scenario?" + p, revision, 10000);
-  return (
-    <>
-      <div className="research-filters">
-        <label>
-          假设电量 / MWh
-          <input
-            type="number"
-            min={0}
-            max={1000000}
-            value={quantity}
-            onChange={(e) => setQuantity(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          单位费用 / 元/MWh
-          <input
-            type="number"
-            min={0}
-            max={1000000}
-            value={fee}
-            onChange={(e) => setFee(Number(e.target.value))}
-          />
-        </label>
-      </div>
-      <Status loading={r.loading} error={r.error} />
-      {r.data && (
-        <>
-          {r.data.settlement && (
-            <section>
-              <h3>所选日前出力预测的历史结算</h3>
-              <label>
-                预测申报系数
-                <input
-                  aria-label="预测申报系数"
-                  type="number"
-                  min={0}
-                  max={1.5}
-                  step={0.05}
-                  value={bidRatio}
-                  onChange={(e) => setBidRatio(Number(e.target.value))}
-                />
-              </label>
-              <p>{r.data.settlement.rule}</p>
-              <p className="research-help">{r.data.settlement.notice}</p>
-              <div className="research-metrics">
-                <div>
-                  <span>预测申报情景 / 元</span>
-                  <strong>{fmt(r.data.settlement.value, 2)}</strong>
-                </div>
-                <div>
-                  <span>全实时对照 / 元</span>
-                  <strong>{fmt(r.data.settlement.reference, 2)}</strong>
-                </div>
-                <div>
-                  <span>同范围差额 / 元</span>
-                  <strong>{fmt(r.data.settlement.delta, 2)}</strong>
-                </div>
-                <div>
-                  <span>完整结算时段</span>
-                  <strong>{r.data.settlement.settled_intervals}/96</strong>
-                </div>
-              </div>
-              <p className="research-help">
-                未结算 {r.data.settlement.excluded_intervals} 个时段；保留{" "}
-                {r.data.settlement.negative_intervals} 个源负出力观测。
-              </p>
-              <button
-                disabled={
-                  !canSave ||
-                  !r.data.settlement.settled_intervals ||
-                  r.refreshing
-                }
-                onClick={() => save({ bid_ratio: bidRatio, fee })}
-              >
-                保存当前量价测算
-              </button>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>小时</th>
-                      <th>预测申报 / MWh</th>
-                      <th>源实绩 / MWh</th>
-                      <th>测算净额 / 元</th>
-                      <th>全实时对照 / 元</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.data.settlement.hours.map((h) => (
-                      <tr key={h.hour}>
-                        <td>
-                          {String(h.hour).padStart(2, "0")}:00–
-                          {String(h.hour + 1).padStart(2, "0")}:00
-                        </td>
-                        <td>{fmt(h.bid_mwh, 3)}</td>
-                        <td>{fmt(h.actual_mwh, 3)}</td>
-                        <td>{fmt(h.value, 2)}</td>
-                        <td>{fmt(h.reference, 2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-          {!!r.data.history?.length && (
-            <section>
-              <h3>已保存的量价测算</h3>
-              {r.data.history.map((h, i) => (
-                <article className="unified-review-history" key={i}>
-                  <strong>
-                    {h.name} · {businessText(h.model_name)}
-                  </strong>
-                  <p>
-                    {stamp(h.created_at)} · 系数 {h.bid_ratio} · 费用 {h.fee}{" "}
-                    元/MWh · {h.intervals} 个时段
-                  </p>
-                  <p>
-                    净额 {fmt(h.value, 2)} 元 · 与全实时对照差额{" "}
-                    {fmt(h.delta, 2)} 元 ·{" "}
-                    {h.current_observation
-                      ? "与当前观测版本相同"
-                      : "保存时的历史观测版本"}
-                  </p>
-                </article>
-              ))}
-            </section>
-          )}
-          <h3>假设电量的价差敞口</h3>
-          <p>{r.data.notice}</p>
-          <p>
-            所选范围的假设价差敞口：{fmt(r.data.value, 2)} 元 · {r.data.points}{" "}
-            个有效时段
-          </p>
-          {r.data.plans?.length > 0 && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>已登记方案</th>
-                    <th>结算净额 / 元</th>
-                    <th>已结算时段</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.data.plans.map((p, i) => (
-                    <tr key={i}>
-                      <td>{businessText(p.name)}</td>
-                      <td>{fmt(p.value, 2)}</td>
-                      <td>{p.settled}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
-    </>
-  );
-}
+
 
 function HistoryAnalysis({
   selection: s,
