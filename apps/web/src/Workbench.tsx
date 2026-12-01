@@ -8,7 +8,6 @@ import {
   GitCompare,
   LayoutDashboard,
   Radio,
-  RefreshCw,
   Settings2,
   Sun,
   ChartNoAxesCombined,
@@ -625,8 +624,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             )}
           </div>
           <div className="energy-actions">
-            <button className="workbench-refresh" type="button" aria-label="检查更新" title="检查更新" onClick={()=>setRevision(v=>v+1)}><RefreshCw size={18}/></button>
-            {account&&<button className="workbench-user" ref={accountButton} type="button" aria-label="账户信息" title="账户信息与显示偏好" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}><span className="workbench-user-icon"><UserRound size={18}/></span><span className="workbench-user-label"><strong>{account.display_name}</strong><small>{account.username}</small></span><ChevronDown size={14}/></button>}
+            {account&&<button className="workbench-user" ref={accountButton} type="button" aria-label="账户信息" title="账户信息与显示偏好" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}><span className="workbench-user-icon"><UserRound size={18}/></span><span className="workbench-user-label"><strong>{account.display_name}</strong></span><ChevronDown size={14}/></button>}
           </div>
         {account&&accountOpen&&<aside ref={accountPanel} id="workbench-account-info" className="workbench-account-panel" aria-label="账户信息"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}} logout={logout} theme={theme} setTheme={setTheme}/></aside>}
         </header>
@@ -1054,7 +1052,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                                 )}
                               </p>
                             )}
-                            {c.source.domain === "market" && <p className="forecast-run-note">历史数据按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，刷新仅检查结果。</p>}
+                            {c.source.domain === "market" && <p className="forecast-run-note">历史数据按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，页面自动检查已有结果。</p>}
                           </section>
                           <Panel
                             title="预测与实际值"

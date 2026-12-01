@@ -13,6 +13,11 @@ class BusinessPresentationTests(unittest.TestCase):
             self.assertIsNone(re.search(r"<(details|summary|pre|code)\b",text),file.name)
             self.assertIsNone(re.search(r">\s*\{\s*[\w?.]+\.(source_hash|weights_hash|dataset_id|model_version_id|feedback_id)\s*\}",text),file.name)
             self.assertIsNone(re.search(r">\s*\{\s*(llmMode|\w+\.llm_mode)\s*\}",text),file.name)
+            self.assertNotIn("location.reload()",text,file.name)
+            self.assertNotIn("RefreshCw",text,file.name)
+            self.assertNotIn("检查更新",text,file.name)
+            self.assertNotIn("用户ID",text,file.name)
+            self.assertIsNone(re.search(r">\s*\{\s*[\w?.]+\.(id|username|code|status_code)\s*\}",text),file.name)
         self.assertNotIn("/api/v1/research/schema",(frontend/"DataFlow.tsx").read_text(encoding="utf-8"))
 
     def test_display_names_are_stable_and_do_not_change_stored_evidence(self):

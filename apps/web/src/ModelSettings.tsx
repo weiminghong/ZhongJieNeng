@@ -1,4 +1,4 @@
-import { businessText, analysisLabel } from "./presentation";
+import { businessText, businessError, analysisLabel } from "./presentation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Check,
@@ -99,7 +99,7 @@ export default function ModelSettings() {
         if (active) apply(config);
       })
       .catch((e) => {
-        if (active) setError((e as Error).message);
+        if (active) setError(businessError(e));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -139,7 +139,7 @@ export default function ModelSettings() {
         "配置已保存，后续 Agent 请求立即使用新配置。连接状态请单独测试。",
       );
     } catch (e) {
-      setError((e as Error).message);
+      setError(businessError(e));
     } finally {
       setBusy(null);
     }
@@ -152,7 +152,7 @@ export default function ModelSettings() {
     try {
       setConnection(await call<Connection>("/api/v1/settings/llm/test", {}));
     } catch (e) {
-      setError((e as Error).message);
+      setError(businessError(e));
     } finally {
       setBusy(null);
     }
@@ -182,8 +182,7 @@ export default function ModelSettings() {
         </section>
       ) : !saved ? (
         <section className="panel model-settings-loading" role="alert">
-          <p>{error || "配置读取失败"}</p>
-          <button onClick={() => location.reload()}>重新加载</button>
+          <p>{businessError(error || "配置读取失败，请检查连接后重新进入设置。")}</p>
         </section>
       ) : (
         <div className="model-settings-layout">

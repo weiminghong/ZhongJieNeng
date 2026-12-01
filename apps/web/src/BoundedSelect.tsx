@@ -1,5 +1,6 @@
 import {Children,isValidElement,useEffect,useId,useRef,useState,type ReactNode,type SelectHTMLAttributes} from 'react';
 import {createPortal} from 'react-dom';
+import {businessText} from './presentation';
 
 type Choice={value:string;label:string;group:string;disabled:boolean};
 type Props=Omit<SelectHTMLAttributes<HTMLSelectElement>,'onChange'> & {onChange?:(event:{target:{value:string}})=>void;defaultGroup?:string;portal?:string};
@@ -7,7 +8,7 @@ function labelText(node:ReactNode):string{return Children.toArray(node).map(n=>t
 export default function BoundedSelect({value,children,onChange,disabled,id,'aria-label':label,defaultGroup='',className,portal}:Props){
  const generated=useId(),region=id||generated,button=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null);
  const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[page,setPage]=useState(0),[group,setGroup]=useState(defaultGroup);
- const choices:Choice[]=Children.toArray(children).filter(isValidElement).map(n=>{const p=n.props as {value?:string|number;children?:ReactNode;disabled?:boolean;'data-group'?:string};const text=labelText(p.children);return {value:p.value===undefined?text:String(p.value),label:text,disabled:!!p.disabled,group:p['data-group']||''};});
+ const choices:Choice[]=Children.toArray(children).filter(isValidElement).map(n=>{const p=n.props as {value?:string|number;children?:ReactNode;disabled?:boolean;'data-group'?:string};const text=labelText(p.children);return {value:p.value===undefined?text:String(p.value),label:businessText(text),disabled:!!p.disabled,group:businessText(p['data-group']||'')};});
  const selected=choices.find(c=>c.value===String(value??''));const groups=[...new Set(choices.map(c=>c.group).filter(Boolean))];
  const filtered=choices.filter(c=>(!group||c.group===group)&&c.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));const pages=Math.max(1,Math.ceil(filtered.length/5));const current=Math.min(page,pages-1);
  useEffect(()=>{setOpen(false);setQuery('');setPage(0);},[disabled,value]);

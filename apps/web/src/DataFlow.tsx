@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { ArrowRight, Database, RefreshCw, FileCheck2 } from "lucide-react";
+import { ArrowRight, Database, FileCheck2 } from "lucide-react";
 import { useResource, fmt, stamp } from "./api";
 import { Panel, Status } from "./components";
 import { states } from "./LearningLoop";
@@ -71,10 +70,9 @@ export default function DataFlow({
     query.set("prediction_id", params.get("ml_prediction")!);
   else if (params.get("ml_model"))
     query.set("model_id", params.get("ml_model")!);
-  const [rev, setRev] = useState(0);
   const resource = useResource<Flow>(
     "/api/v1/research/flow?" + query,
-    `${revision}:${rev}`,
+    revision,
     5000,
   );
   const f = resource.data;
@@ -135,10 +133,6 @@ export default function DataFlow({
           <h2>数据流与版本</h2>
           <p>查看数据如何用于训练、预测、实际值核对和人工复核。</p>
         </div>
-        <button onClick={() => setRev((v) => v + 1)}>
-          <RefreshCw size={16} />
-          检查最新进展
-        </button>
       </div>
       <Status loading={resource.loading} error={resource.error} />
       {f && (

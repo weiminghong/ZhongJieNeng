@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { AlertCircle, Inbox, X } from "lucide-react";
+import { businessError } from "./presentation";
 export function Status({
   loading,
   error,
@@ -15,8 +16,7 @@ export function Status({
         <AlertCircle size={22} />
         <div>
           <strong>数据读取失败</strong>
-          <p>{error}</p>
-          <button onClick={() => location.reload()}>重新加载</button>
+          <p>{businessError(error)}</p>
         </div>
       </div>
     );
@@ -24,7 +24,7 @@ export function Status({
     return (
       <div className="state" role="status">
         <div className="skeleton" />
-        <p>正在读取数据库与证据…</p>
+        <p>正在读取业务数据…</p>
       </div>
     );
   if (empty)

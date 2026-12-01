@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Scope } from "./types";
-import { businessText } from "./presentation";
+import { businessError } from "./presentation";
 export function query(scope: Scope) {
   const p = new URLSearchParams();
   Object.entries(scope).forEach(([k, v]) => {
@@ -13,18 +13,20 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const r = await fetch(path, {
+  let r: Response;
+  try { r = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
     headers:
       body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
-  });
-  const data = await r.json();
+  }); } catch (error) { if (signal?.aborted) throw error; throw new Error(businessError(error)); }
+  let data;
+  try { data = await r.json(); } catch (error) { throw new Error(businessError(r.ok ? error : r.statusText)); }
   if(r.status===401&&!path.startsWith('/api/v1/auth/'))window.dispatchEvent(new Event('cecep-session-expired'));
   if (!r.ok)
     throw new Error(
-      businessText(data.error || (typeof data.detail==="string"?data.detail:data.detail?"输入内容不符合要求，请检查填写项。":null) || data.answer_markdown || "请求未完成，请稍后重试。"),
+      businessError(data.error || (typeof data.detail==="string"?data.detail:data.detail?"输入内容不符合要求，请检查填写项。":null) || data.answer_markdown || "请求未完成，请稍后重试。"),
     );
   return data as T;
 }
@@ -71,7 +73,7 @@ export function useResource<T>(
         if (!stopped && !current.signal.aborted)
           setState((s) => ({
             ...s,
-            error: (e as Error).message,
+            error: businessError(e),
             checking: false,
           }));
       }

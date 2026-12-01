@@ -1,6 +1,6 @@
 import { requestKey } from "./requestKey";
 import { useEffect, useState } from "react";
-import { RefreshCw, Play, Undo2, FileCheck2 } from "lucide-react";
+import { Play, Undo2, FileCheck2 } from "lucide-react";
 import type { Theme } from "./types";
 import type { PublicCatalog } from "./publicTypes";
 import { fmt, request, stamp, useResource } from "./api";
@@ -401,10 +401,6 @@ export default function LearningLoop({
           </h2>
           <p>已有山东市场历史数据 · 实时电价日前预测 · 元/MWh</p>
         </div>
-        <button disabled={!!busy} onClick={() => setRev((v) => v + 1)}>
-          <RefreshCw size={16} />
-          检查状态
-        </button>
         <button
           onClick={() =>
             onNavigate?.(
@@ -457,7 +453,7 @@ export default function LearningLoop({
                 : "等待首次检查"}{" "}
               · 覆盖至 {data.monitor.detail.date_end || "—"}
               。仅在文件版本变化时检查新记录并尝试主模型推理，不生成行情、不自动训练。
-              {data.monitor.detail.error}
+              {businessText(data.monitor.detail.error || "")}
             </p>
           )}
           <section className="research-action-identity">
@@ -609,7 +605,7 @@ export default function LearningLoop({
                           </td>
                           <td>训练参数 {j.config.alpha}</td>
                           <td>
-                            {states[j.state] || j.state}
+                            {states[j.state] || stateLabel(j.state)}
                             <small>
                               {businessText(j.detail.stage || j.detail.error)}
                             </small>
@@ -721,10 +717,10 @@ export default function LearningLoop({
                               <small>{recordLabel(m, "研究模型")}</small>
                             </td>
                             <td>
-                              {states[m.state] || m.state}
+                              {states[m.state] || stateLabel(m.state)}
                               <small>
                                 {j
-                                  ? states[j.state] || j.state
+                                  ? states[j.state] || stateLabel(j.state)
                                   : "查看任务记录"}
                               </small>
                             </td>

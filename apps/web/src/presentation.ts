@@ -127,8 +127,9 @@ export const toolLabel = (value?: string) =>
 
 /** Display only. The stored evidence and machine identifiers remain unchanged. */
 export function businessText(value: unknown): string {
+  if (value !== null && typeof value === "object") return "请在对应业务详情中查看此项内容。";
   let text = String(value ?? "");
-  if (/ufunc|dtype\(|Traceback|did not contain a loop/i.test(text))
+  if (/ufunc|dtype\(|Traceback|did not contain a loop|(?:Type|Value|Key|Runtime|Syntax|Reference|Attribute|ModuleNotFound)Error\b|\[object Object\]/i.test(text))
     return "计算未完成，执行环境或数据格式需要核验；失败记录已保留。";
   text = text
     .replace(/intraday-corr-demo/g, "日内修正参考模型")
@@ -136,7 +137,12 @@ export function businessText(value: unknown): string {
     .replace(/demo-scenario/g, "演示参考模型")
     .replace(/(\d+(?:\.\d+)?)-cand\b/g, "$1候选");
   if (/constraint failed|FOREIGN KEY|sqlite|ml_\w+registry/i.test(text))
-    return "记录关联校验未通过，请刷新后重试。问题仍存在时请联系维护人员。";
+    return "记录关联校验未通过，请核对当前选择与关联资料后重试。问题仍存在时请联系维护人员。";
+  if (/^\s*[\[{]\s*(?:[\]}]|"|\{)/.test(text))
+    return "请在对应业务详情中查看此项内容。";
+  text = text.replace(/```[\s\S]*?(?:```|$)/g, "具体内容请查看对应业务详情。")
+    .replace(/(?:[A-Z]:[\\/]|\/(?:home|runtime|tmp|var|opt)\/)[^\s，。；）)]+/gi, "内部文件")
+    .replace(/\bHTTP\s*[45]\d{2}\b/gi, "服务请求未完成");
   text = text.replace(
     /(?:权重\s*)?SHA-?256\s*[:：]?\s*[a-f0-9]{64}/gi,
     "数据版本已校验",
@@ -193,9 +199,19 @@ export function businessText(value: unknown): string {
   return text;
 }
 
+export function businessError(value: unknown): string {
+  const message = value instanceof Error ? value.message : value;
+  if (typeof message !== "string" || !message.trim()) return "请求未完成，请稍后重试；仍无法处理时请联系维护人员。";
+  if (/Failed to fetch|NetworkError|Network request failed|Unexpected token|Unexpected end of JSON|not valid JSON|Load failed/i.test(message))
+    return "服务连接暂不可用，请检查网络；恢复后可继续当前业务。";
+  if (/^(?:Internal Server Error|Not Found|Bad Gateway|Service Unavailable|Gateway Timeout)$/i.test(message.trim()))
+    return "服务暂时无法处理本次请求，请稍后重试；仍无法处理时请联系维护人员。";
+  return businessText(message);
+}
+
 export function recordLabel(
   record?: { display_name?: string; created_at?: string } | null,
   fallback = "研究记录",
 ) {
-  return record?.display_name || fallback;
+  return businessText(record?.display_name || fallback);
 }

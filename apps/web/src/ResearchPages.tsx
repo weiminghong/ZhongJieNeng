@@ -5,7 +5,6 @@ import {
   BrainCircuit,
   Database,
   FileSearch,
-  RefreshCw,
   Terminal,
 } from "lucide-react";
 import { fmt, stamp, useResource } from "./api";
@@ -753,7 +752,7 @@ export function ResearchComparison({
                     <tr key={r.model_id + ":" + r.algorithm + ":" + i}>
                       <td>
                         {rowName(r)}
-                        <small>{states[r.state] || r.state}</small>
+                        <small>{states[r.state] || stateLabel(r.state)}</small>
                       </td>
                       <td>{fmt(r.scores.mae, 3)}</td>
                       <td>{fmt(r.scores.rmse, 3)}</td>
@@ -1018,15 +1017,14 @@ export function ResearchMonitor({
   revision: number;
   navigate: NavigateResearch;
 }) {
-  const [rev, setRev] = useState(0);
   const resource = useResource<Overview>(
     "/api/v1/ml/overview",
-    `${revision}:${rev}`,
+    revision,
     5000,
   );
   const events = useResource<{ events: Event[] }>(
     "/api/v1/research/events",
-    `${revision}:${rev}`,
+    revision,
     5000,
   );
   const [jobId, setJobId] = useState(
@@ -1040,7 +1038,7 @@ export function ResearchMonitor({
         created_at: string;
       }[];
     }
-  >(jobId ? `/api/v1/ml/jobs/${encodeURIComponent(jobId)}` : null, rev, 3000);
+  >(jobId ? `/api/v1/ml/jobs/${encodeURIComponent(jobId)}` : null, revision, 3000);
   const d = resource.data;
   return (
     <div className="research-page">
@@ -1049,10 +1047,6 @@ export function ResearchMonitor({
           <h2>运行监测</h2>
           <p>区分数据到了、任务正在跑，以及结果已经成功保存。</p>
         </div>
-        <button onClick={() => setRev((v) => v + 1)}>
-          <RefreshCw size={16} />
-          检查最新状态
-        </button>
       </div>
       <Status loading={resource.loading} error={resource.error} />
       {d && (
