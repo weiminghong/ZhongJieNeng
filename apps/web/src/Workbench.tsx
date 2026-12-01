@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { fmt, request, stamp, time, useResource } from "./api";
 import { Panel, Status } from "./components";
-import Chart, { baseOption } from "./Chart";
+import Chart, { baseOption, color } from "./Chart";
 import {
   businessText,
   sourceLabel,
@@ -490,6 +490,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             ? [
                 {
                   name: c?.source.domain === "market" && !selectedModel?.trained ? "参考基线计算" : "模型预测",
+                  lineStyle:{color:color("primary"),width:3},itemStyle:{color:color("primary")},z:4,
                   type: "line",
                   symbol: "none",
                   data: c?.points.map((p) => p.predicted) || [],
@@ -498,7 +499,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                   name: "实际值",
                   type: "line",
                   symbol: "none",
-                  lineStyle: { type: "dashed" },
+                  lineStyle: { type: "dashed",color:color("warning"),width:2 },itemStyle:{color:color("warning")},
                   data: c?.points.map((p) => p.actual) || [],
                 },
               ]
@@ -899,6 +900,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                             )}
                             {c.source.domain === "market" && <p className="forecast-run-note">历史数据自动检查与按需推理 · 覆盖至 {c.metadata?.date_end||c.date} · 未接场站实时输入。{selectedModel?.trained?"当前为已训练模型":"当前为参考基线"}；运行后保存新预测，页面自动检查已有结果。</p>}
                           </section><nav className="workspace-section-tabs" aria-label="预测结果内容">{[['curves','曲线与时段'],['contract','输入与输出'],['daily','同日六任务对照'],['explanation','解释与误差']].map(([id,name])=><button type="button" key={id} aria-current={forecastView===id?'page':undefined} onClick={()=>setForecastView(id)}>{name}</button>)}</nav>{forecastView==='contract'&&c.source.domain!=='market'&&<Panel title="当前来源的输入输出"><p>此来源为隔离演示或待接入资料；不借用区域模型的训练合同。</p></Panel>}
+                          {forecastView==='curves'&&<p className={c.points.some(p=>p.predicted!==null)?'research-help':'research-qualification'} role="status">{c.points.some(p=>p.predicted!==null)?`本模型已显示 ${c.points.filter(p=>p.predicted!==null).length} 个预测点，当前可见实际值 ${c.points.filter(p=>p.actual!==null).length} 点。实线为预测，虚线为实际；可点击图例单独查看。`:'当前所选模型和日期没有可见保存预测，下面的实际曲线不能当作预测。请运行所选模型，或在“已保存预测”中明确选择其他记录。'}</p>}
                           {forecastView==='curves'&&(<Panel
                             title="预测与实际值"
                             subtitle={`${c.date} · ${businessText(selectedModel?.name || "未选模型")} · ${c.metrics.n} 个配对时段`}
@@ -960,6 +962,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               )}
                             </div>
                           </Panel>)}
+                          {forecastView==='curves'&&<Panel title="逐时段模型预测与实际值" subtitle="与主图使用同一保存记录；缺少预测或观测显示为空，不用另一来源补齐。"><DataTable points={c.points} unit={c.source.unit} slot={s.slot} choose={slot=>change({type:'slot',slot})}/></Panel>}
                           {forecastView==='daily'&&(c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{setForecastView("curves");change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>)}
                           {forecastView==='curves'&&(<Panel title="同一范围的电价观察">
                             {chart("price")}

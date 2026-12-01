@@ -20,6 +20,14 @@ class UnifiedWorkbenchTests(unittest.TestCase):
     def tearDown(self):
         self.fixture.tearDown()
 
+    def test_default_task_opens_saved_trained_prediction_but_explicit_model_does_not_borrow(self):
+        default=wb.context(self.store,'market:shandong','2024-02-26',task_id=ml.TASK)
+        self.assertEqual(default['record_id'],self.price['id'])
+        self.assertEqual(sum(p['predicted'] is not None for p in default['points']),96)
+        other=next(mid for mid in self.ids if mid!=self.price['payload']['model_id'])
+        exact=wb.context(self.store,'market:shandong','2024-02-26',mid=other,task_id=ml.TASK)
+        self.assertIsNone(exact['record_id']);self.assertTrue(all(p['predicted'] is None for p in exact['points']))
+
     def test_daily_forecast_summary_uses_saved_records_without_inference_or_cross_task_fill(self):
         before=[tuple(r) for r in self.store.db.execute('SELECT * FROM ml_object ORDER BY rowid')]
         with TestClient(create_app()) as client:

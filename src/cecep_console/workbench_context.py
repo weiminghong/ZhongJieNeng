@@ -726,6 +726,13 @@ def context(
         r = owned_record(store, s, rid, day, mid, mode, until)
         mid = r["model_id"]
     if not mid and s["domain"] == "market":
+        # Opening a task should show an existing trained result for this date.
+        # An explicit model selection remains exact and never borrows another model.
+        trained_ids={m['id'] for m in mm if m['trained']}
+        saved_candidate=next((r for r in rr if r['model_id'] in trained_ids),None)
+        if saved_candidate:
+            mid=saved_candidate['model_id'];rid=saved_candidate['id']
+    if not mid and s["domain"] == "market":
         active_id=ml.active(store,s["task"])["detail"].get("model_id")
         mid=next((m["id"] for m in mm if m["id"]==active_id and m["trained"] and m["can_predict"]),None) or next((m["id"] for m in mm if m["trained"] and m["can_predict"]),None)
     if not mid:

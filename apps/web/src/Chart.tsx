@@ -143,7 +143,7 @@ export default function Chart({
     };
   }, [theme, group, linked]);
   useEffect(() => {
-    instance.current?.setOption(option(), { replaceMerge: ["series"] });
+    instance.current?.setOption(option(), { replaceMerge: ["series","legend"] });
   }, [option, theme, group, linked]);
   return (
     <div
