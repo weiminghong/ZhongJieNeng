@@ -1,3 +1,4 @@
+import ResearchOutcome from './ResearchOutcome';
 import BusinessTable from "./BusinessTable";
 import BusinessSelect from "./BusinessSelect";
 import { requestKey } from "./requestKey";
@@ -607,7 +608,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             <label>
               <span>预测任务</span>
               <BusinessSelect
-                disabled={context.loading||context.refreshing}
+                disabled={context.loading}
                 aria-label="预测任务"
                 value={s.task || c?.source.task || ""}
                 onChange={(e) => change({ type: "task", task: e.target.value })}
@@ -630,7 +631,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             <label>
               <span>模型</span>
               <BoundedSelect portal="workbench-pickers" defaultGroup="已训练模型"
-                disabled={context.loading||context.refreshing}
+                disabled={context.loading}
                 aria-label="预测模型"
                 value={s.model}
                 onChange={(e) =>
@@ -923,6 +924,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       />}
                       {s.tab === "forecast" && (
                         <>
+                          <ResearchOutcome date={c.date} task={c.source.task_name} unit={c.source.unit} model={selectedModel?.name||""} record={c.records.find(r=>r.id===s.record)?.name||""} points={c.points} selectedSlot={s.slot} select={slot=>{setForecastView("curves");change({type:"slot",slot});}} review={()=>{setReviewView("prediction");change({type:"tab",tab:"review"});}}/>
                           <section className="forecast-runbar" aria-label="运行与查看预测">
 
                             <div className="research-filters">

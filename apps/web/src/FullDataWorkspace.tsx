@@ -38,8 +38,8 @@ export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stag
  return <div className="full-data-workspace">
  <Status loading={view.loading} error={view.error}/>
  {v&&<>
- <Panel title={stage==='data'?'已有数据 · 21列完整接入':'供需与价格 · 同范围证据'} subtitle="数值来自已有公开历史文件；源文件预测、本模型预测和实际值分别保存。">
- <div className="source-measures"><div><span>已有原始列</span><strong>{v.schema.filter(f=>f.present).length}<small> / 21</small></strong></div><div><span>当前已揭示时段</span><strong>{a!.visible_rows}<small> / 96</small></strong></div><div><span>完整小时价差</span><strong>{a!.complete_price_hours}<small> / 24</small></strong></div><div><span>完整小时平均价差 / 元每MWh</span><strong>{fmt(a!.mean_spread,2)}</strong></div></div>
+ <Panel title={stage==='data'?`${date} · 数据准备情况`:'供需与价格 · 同范围证据'} subtitle="数值来自已有公开历史文件；源文件预测、本模型预测和实际值分别保存。">
+ <p className="data-readiness-conclusion">{a!.visible_rows===96?"当天96个时段已展示，可继续核对各任务输入。":"当前按回放位置显示已有时段，未到达实际值保持隐藏。"}{a!.complete_price_hours<24?` 仅${a!.complete_price_hours}个小时具备完整价格配对，不能当作完整日金额。`:" 24个小时具备完整价格配对。"}</p><div className="source-measures"><div><span>已有原始列</span><strong>{v.schema.filter(f=>f.present).length}<small> / 21</small></strong></div><div><span>当前已揭示时段</span><strong>{a!.visible_rows}<small> / 96</small></strong></div><div><span>完整小时价差</span><strong>{a!.complete_price_hours}<small> / 24</small></strong></div><div><span>完整小时平均价差 / 元每MWh</span><strong>{fmt(a!.mean_spread,2)}</strong></div></div>
  <p className="research-help">数据覆盖 {v.metadata.date_start} 至 {v.metadata.date_end} · {v.metadata.day_count}天 · {v.metadata.row_count.toLocaleString('zh-CN')}条。当前源日历：{a!.calendar_name}。</p>
  <p className="research-help">{a!.notice}</p><p className="research-help">{a!.physical_balance.reason}</p>
  <div className="research-filters">{stage==='analysis'&&<button onClick={()=>navigate('plan')}>继续方案研究</button>}<button onClick={()=>ask({group,lookback:Number(lookback),calendar_filter:calendarFilter},(g?.name||"当前指标")+" · 前"+lookback+"天 · "+(calendarFilter==="all"?"全部源日历组合":calendarData[0]?.name||"源日历待核"))}>请智能体核对当前证据</button><a className="button" href={'/api/v1/workspace/data21-export?'+params}>导出当前可见原始记录</a></div>

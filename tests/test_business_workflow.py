@@ -23,6 +23,24 @@ class BusinessWorkflowTests(unittest.TestCase):
 
     def tearDown(self):self.f.tearDown()
 
+    def test_saved_plan_comparison_rejects_mixed_forecasts_and_preserves_missing(self):
+        with TestClient(create_app()) as client:
+            plans=[]
+            for index,ratio in enumerate((.8,.9)):
+                response=client.post('/api/v1/business/commands',json={**self.base,'action':'create_plan','key':'compare-'+str(index),'parameters':research_parameters(bid_ratio=ratio)})
+                self.assertEqual(response.status_code,200,response.text);plans.append(response.json()['plan'])
+            query=dict(source_key=bw.SOURCE,trading_date='2024-02-26',plan_id=plans[0]['id'],comparison_id=plans[1]['id'])
+            response=client.get('/api/v1/business/plan-comparison',params=query)
+            self.assertEqual(response.status_code,200,response.text);result=response.json();self.assertTrue(result['comparable']);self.assertEqual(result['matched_hours'],24)
+            self.assertAlmostEqual(result['delta'],plans[1]['estimated']['expected_value']-plans[0]['estimated']['expected_value'])
+            report=client.get('/api/v1/business/study-report',params={k:v for k,v in query.items() if k!='comparison_id'}).json()
+            self.assertEqual(report['estimated'],plans[0]['estimated']);self.assertIsNone(report['settlement']);self.assertFalse(report['qualification']['production_eligible'])
+            a,b=[ml.get_object(self.s,p['id']) for p in plans]
+            b=copy.deepcopy(b);b['payload']['price_records']={};self.assertFalse(bw.comparison_data(a,b)['comparable'])
+            b=copy.deepcopy(a);b['id']='isolated-comparison';b['payload']['hours'][0]['expected_value']=None
+            missing=bw.comparison_data(a,b);self.assertEqual(missing['matched_hours'],23);self.assertIsNone(missing['hours'][0]['delta'])
+            b['payload'].pop('research_contract_version');self.assertFalse(bw.comparison_data(a,b)['comparable'])
+
     def test_plan_derive_settle_decomposition_and_idempotency(self):
         with TestClient(create_app()) as c:
             body=dict(self.base,action="create_plan",parameters=research_parameters(bid_ratio=.8))

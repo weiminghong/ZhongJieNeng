@@ -1,0 +1,13 @@
+import {useState} from 'react';
+import {fmt,time} from './api';
+import {businessText} from './presentation';
+type Point={slot:number;start:string;actual:number|null;predicted:number|null};
+export default function ResearchOutcome({date,task,unit,model,record,points,selectedSlot,select,review}:{date:string;task:string;unit:string;model:string;record:string;points:Point[];selectedSlot:number|null;select:(slot:number)=>void;review:()=>void}){
+ const [report,setReport]=useState(false);
+ const predicted=points.filter(p=>p.predicted!==null),paired=points.filter((p):p is Point&{predicted:number;actual:number}=>p.predicted!==null&&p.actual!==null);
+ const mae=paired.length?paired.reduce((n,p)=>n+Math.abs(p.predicted-p.actual),0)/paired.length:null;
+ const largest=[...paired].sort((a,b)=>Math.abs(b.predicted-b.actual)-Math.abs(a.predicted-a.actual)).slice(0,3);
+ const selected=points.find(p=>p.slot===selectedSlot);
+ const title=!record?'先选择或运行一份预测':!predicted.length?'这份预测当前没有可见输出':paired.length?'已有预测与观测可配对复盘':'已有预测，等待对应观测';
+ return <section className="outcome-summary" aria-label="当前预测结论"><div className="outcome-heading"><div><p className="outcome-eyebrow">{date} · {businessText(task)}</p><h2>{title}</h2><p>{businessText(model||'尚未选择模型')} · {businessText(record||'尚无保存预测')}</p></div><button disabled={!record||!predicted.length} onClick={()=>setReport(v=>!v)}>{report?'返回预测结果':'查看汇报摘要'}</button></div><dl className="outcome-numbers"><div><dt>可见预测</dt><dd>{predicted.length}<small> / {points.length} 时段</small></dd></div><div><dt>配对观测</dt><dd>{paired.length}<small> 时段</small></dd></div><div><dt>配对平均绝对误差</dt><dd>{fmt(mae,2)}<small> {unit}</small></dd></div></dl>{largest.length>0&&<div className="outcome-attention"><strong>先核对偏差最大的时段</strong>{largest.map(p=><button key={p.slot} onClick={()=>select(p.slot)}>{time(p.start)} · {fmt(p.predicted-p.actual,2)} {unit}</button>)}<button onClick={review}>进入配对复盘</button></div>}{selected&&<div className="outcome-report" aria-label="所选时段核对"><h3>{time(selected.start)} · 当前选中时段</h3><p>本模型预测 {fmt(selected.predicted,2)} {unit} · 可见观测 {fmt(selected.actual,2)} {unit} · 预测减实际 {fmt(selected.predicted!==null&&selected.actual!==null?selected.predicted-selected.actual:null,2)} {unit}</p></div>}{report&&<article className="outcome-report" aria-label="本次预测汇报摘要"><h3>本次研究结果</h3><p>使用已有区域公开历史数据，查看{date}的{businessText(task)}，模型为{businessText(model)}。</p><p>所选保存记录有{predicted.length}个当前可见预测点，与观测配对{paired.length}点。{mae===null?'暂无配对误差结果。':`配对平均绝对误差为${fmt(mae,2)} ${unit}。`}</p><h3>结果如何使用</h3><p>可用于当前历史范围的预测核对与研究方案输入。该日误差不代表跨日期独立评估或生产精度验收。</p><h3>下一阶段缺口</h3><p>真实场站输入、来源发布时间、合同、实际申报、独立计量和官方账单仍须接入核验。本摘要没有计算或宣称经营收益。</p></article>}</section>;
+}

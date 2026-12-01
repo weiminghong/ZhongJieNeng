@@ -483,3 +483,43 @@ def command_for_actor(b,store,principal):
     if kind=="business_settlement":
         result["settlement"]=public_object(ml.get_object(store,oid,"business_settlement"))
     return result
+
+
+@router.get("/plan-comparison")
+def compare_saved_plans(request: Request, source_key: str, trading_date: str, plan_id: str, comparison_id: str, store: Store=Depends(store_dep)):
+    """Compare fixed expected outputs only when their source and forecasts match."""
+    from .knowledge_core import access_from_request
+    principal=access_from_request(request)
+    objects=[owned_plan(store,oid,source_key,trading_date) for oid in (plan_id,comparison_id)]
+    for obj in objects:authorize_policy(store,obj["payload"],principal)
+    return comparison_data(objects[0],objects[1])
+
+
+def comparison_data(left,right):
+    a,b=left["payload"],right["payload"]
+    reasons=[]
+    if left['id']==right['id']:reasons.append('请选择不同方案')
+    if any(assessment(p)['legacy_affected'] for p in (a,b)):reasons.append('历史假设尚未逐项确认，不能直接作效果比较')
+    for key,label in [('source_key','数据来源'),('date','交易日期'),('input_source_hash','数据版本'),('record_id','功率预测'),('information_budget','信息条件'),('cutoff_at','决策时点'),('price_records','价格预测'),('rule_bundle_id','研究规则'),('rule','计算口径')]:
+        if a.get(key)!=b.get(key):reasons.append(label+'不一致')
+    hours=[]
+    for x,y in zip(a.get('hours',[]),b.get('hours',[])):
+        if x['hour']!=y['hour']:reasons.append('小时顺序不一致');break
+        av,bv=x.get('expected_value'),y.get('expected_value')
+        hours.append(dict(hour=x['hour'],time=x['time'],left=av,right=bv,delta=bv-av if av is not None and bv is not None else None,left_mwh=x.get('bid_mwh'),right_mwh=y.get('bid_mwh')))
+    if len(a.get('hours',[]))!=24 or len(b.get('hours',[]))!=24:reasons.append('方案未保存完整24小时结构')
+    paired=[h for h in hours if h['delta'] is not None]
+    return dict(comparable=not reasons,reasons=reasons,left=dict(name=a['name'],version=a['version']),right=dict(name=b['name'],version=b['version']),hours=hours if not reasons else [],matched_hours=len(paired) if not reasons else 0,delta=sum(h['delta'] for h in paired) if paired and not reasons else None,notice='对照方案减当前方案，仅比较共同有预测价格的小时。结果是已声明假设下的预计差异，不是实际经营增益。')
+
+
+@router.get("/study-report")
+def study_report(request: Request,source_key:str,trading_date:str,plan_id:str,store:Store=Depends(store_dep)):
+    from .knowledge_core import access_from_request
+    obj=owned_plan(store,plan_id,source_key,trading_date);p=obj['payload']
+    authorize_policy(store,p,access_from_request(request))
+    prediction=ml.get_object(store,p['record_id'],'prediction');model=ml.get_object(store,p['model_id'],'model')
+    latest=settlements(store,plan_id);actual=latest[0] if latest else None
+    states={}
+    for row in store.db.execute("SELECT object_id FROM ml_object WHERE kind='business_review_issue' AND json_extract(payload_json,'$.plan_id')=?",(plan_id,)):
+        state=ml.get_object(store,row[0])['state'];states[state]=states.get(state,0)+1
+    return dict(date=p['date'],name=p['name'],version=p['version'],source_name='山东区域公开历史数据',model_name=model['display_name'],prediction_name=prediction['display_name'],created_at=obj['created_at'],parameter_basis=assessment(p)['parameter_basis'],qualification=assessment(p),parameters=p['parameters'],estimated=p['estimated'],settlement=dict(name=actual['name'],created_at=actual['created_at'],actual=actual['actual'],comparison=actual['comparison'],qualification=actual['usage_assessment']) if actual else None,review=dict(total=sum(states.values()),verified=states.get('verified',0),pending=sum(v for k,v in states.items() if k!='verified')),notice='摘要只读取此方案保存的输入、预计结果及其最新保存核算。已验证表示完成对照，不等于效果改善；研究金额不代表正式经营业绩。')
