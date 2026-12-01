@@ -721,7 +721,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               {noSourceData&&<Panel title="这个资料范围尚未接入数据"><p className="research-empty">没有可用的场站记录、观测或模型输入；页面保持为空，不借用公开研究或合成演示资料。</p><div className="research-filters"><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>查看已有公开数据</button><button onClick={()=>change({type:'tab',tab:'operating'})}>查看后续接入与缺口</button></div></Panel>}
               {c && (
                 <>
-                  {!["plan", "settlement", "review"].includes(s.tab) && <>
+                  {!["overview","plan", "settlement", "review"].includes(s.tab) && <>
                   <p className="unified-scope-notice">
                     <strong>{["raw","supply","analytics","overview","flow"].includes(s.tab)?"已有21列公开历史数据":c.source.task_name+" · "+c.source.unit}</strong><span>{c.source.notice}</span>
                   </p>
@@ -1735,7 +1735,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                     </>
                   )}
                   <footer className="energy-footer">
-                    当前范围：{c.source.name} · {c.date} · {["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
+                    当前范围：{c.source.name} · {c.date} · {s.tab==="overview"?"当日六任务与研究进展":["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
                     · 检查时间 {stamp(c.checked_at)}
                   </footer>
                 </>
