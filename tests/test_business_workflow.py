@@ -23,6 +23,28 @@ class BusinessWorkflowTests(unittest.TestCase):
 
     def tearDown(self):self.f.tearDown()
 
+    def test_prepare_prices_uses_existing_models_and_reuses_saved_results(self):
+        pv=ml.prediction(self.s,self.pred['pv']['payload']['model_id'],'2024-02-27')
+        chosen={role:self.pred[role]['payload']['model_id'] for role in ('da','rt')}
+        jobs=self.s.db.execute('SELECT count(*) FROM ml_job').fetchone()[0]
+        with TestClient(create_app()) as c:
+            scope=dict(record_id=pv['id'],trading_date='2024-02-27')
+            ready=c.get('/api/v1/business/price-preparation',params=scope)
+            self.assertEqual(ready.status_code,200,ready.text)
+            self.assertEqual(len(ready.json()['groups']),3)
+            body=dict(**scope,models=chosen,actor='组合验收',reason='使用已有权重核验同条件价格组合，不进行训练')
+            first=c.post('/api/v1/business/prepare-prices',json=body)
+            self.assertEqual(first.status_code,200,first.text);self.assertTrue(first.json()['complete'])
+            self.assertEqual({r['status'] for r in first.json()['results']},{'created'})
+            second=c.post('/api/v1/business/prepare-prices',json=body)
+            self.assertEqual({r['status'] for r in second.json()['results']},{'reused'})
+            self.assertEqual([r['record_id'] for r in first.json()['results']],[r['record_id'] for r in second.json()['results']])
+            invalid=c.post('/api/v1/business/prepare-prices',json={**body,'models':{'da':chosen['rt']}})
+            self.assertEqual(invalid.status_code,400)
+            for item in first.json()['results']:
+                obj=ml.get_object(self.s,item['record_id']);self.assertEqual(obj['source_hash'],pv['source_hash']);self.assertEqual(obj['payload']['logical_cutoff'],pv['payload']['logical_cutoff'])
+        self.assertEqual(self.s.db.execute('SELECT count(*) FROM ml_job').fetchone()[0],jobs)
+
     def test_saved_plan_comparison_rejects_mixed_forecasts_and_preserves_missing(self):
         with TestClient(create_app()) as client:
             plans=[]
@@ -37,6 +59,10 @@ class BusinessWorkflowTests(unittest.TestCase):
             self.assertEqual(report['estimated'],plans[0]['estimated']);self.assertIsNone(report['settlement']);self.assertFalse(report['qualification']['production_eligible'])
             a,b=[ml.get_object(self.s,p['id']) for p in plans]
             b=copy.deepcopy(b);b['payload']['price_records']={};self.assertFalse(bw.comparison_data(a,b)['comparable'])
+            from cecep_console import knowledge_core as knowledge
+            graph=knowledge.graph(self.s,knowledge.Access(),object_id=a['id']);nodes={n['id'] for n in graph['nodes']}
+            self.assertIn(self.pred['da']['id'],nodes);self.assertIn(self.pred['rt']['id'],nodes)
+            self.assertIn(data_flow.revision_id(self.f.sha),nodes)
             b=copy.deepcopy(a);b['id']='isolated-comparison';b['payload']['hours'][0]['expected_value']=None
             missing=bw.comparison_data(a,b);self.assertEqual(missing['matched_hours'],23);self.assertIsNone(missing['hours'][0]['delta'])
             b['payload'].pop('research_contract_version');self.assertFalse(bw.comparison_data(a,b)['comparable'])

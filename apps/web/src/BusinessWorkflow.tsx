@@ -1,3 +1,4 @@
+import PricePreparation from './PricePreparation';
 import StudyReport from './StudyReport';
 import SavedPlanComparison from './SavedPlanComparison';
 import BusinessTable from "./BusinessTable";
@@ -107,6 +108,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     {stage!=="review"&&<nav className="workspace-section-tabs" aria-label="方案操作分区">{(stage==='plan'?([['result','保存结果'],['edit','新建或调整'],['compare','方案对比'],['evidence','输入与依据'],['report','汇报']] as const):([['result','核算结果'],['edit','新增核算'],['evidence','输入与依据'],['report','汇报']] as const)).map(([id,name])=><button key={id} disabled={id!=="edit"&&!plan} aria-current={view===id?'page':undefined} onClick={()=>setView(id)}>{name}</button>)}</nav>}
     {(stage!=="review"&&view==="edit")&&<section className="research-assumption-form" aria-label="独立研究用途与假设"><h2>本页是独立研究，不是实际交易与官方结算</h2><label className="unified-confirm"><input type="checkbox" checked={researchConfirmed} onChange={e=>setResearchConfirmed(e.target.checked)}/>明确选择历史研究，并已查看本次填写或沿用的系数、费用及功率估算假设</label><label>本次研究假设的来源与用途<textarea rows={2} value={assumptionBasis} onChange={e=>setAssumptionBasis(e.target.value)} placeholder="逐项说明参数从哪里来、用于什么比较；至少十字。研究假设不能作为官方依据。"/></label><p>参数留空时不生成新金额。历史方案需明确选择，旧金额保留并标明未具备正式经营适用资格。</p></section>}
     {stage === "plan" && <>
+      {view==="edit"&&<PricePreparation key={record} record={record} date={s.date} actor={actor} ready={records=>{setPrices(records);setLocalRevision(v=>v+1);setResearchConfirmed(false);}}/>}
       {view==="edit"&&<Panel title="形成新方案或派生调整版本" subtitle="只绑定已保存的光伏日前预测；调整参数后保存新版本，原方案和原预测均保留。">
         <Status loading={rules.loading || inputRule.loading} error={rules.error || inputRule.error} />
         <div className="research-filters"><label>方案绑定的研究规则<BoundedSelect value={ruleBundle} onChange={(e) => setRuleBundle(e.target.value)}><option value="">未绑定规则包，沿用原研究公式</option>{rules.data?.rules.filter((r) => r.can_use === true && r.usage === "research_only").map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版</option>)}</BoundedSelect></label></div>

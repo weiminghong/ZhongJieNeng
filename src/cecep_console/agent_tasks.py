@@ -227,9 +227,16 @@ def execute(store,oid):
                     cm=ml.get_object(store,cp["model_id"],"model")
                     if business.information_budget(cm)==business.information_budget(model):found=candidate;break
             if found is None:
-                mid=ml.active(store,task_id)["detail"].get("model_id")
-                if not mid or business.information_budget(ml.get_object(store,mid))!=business.information_budget(model):raise Waiting("waiting_data","缺少与功率预测信息条件一致的价格模型或保存预测")
-                try:found=ml.prediction(store,mid,req["date"])
+                group=next(g for g in business.price_preparation(store,pv['id'],req['date'])['groups'] if g['role']==role)
+                available=[m for m in group['models'] if m['available']]
+                active=ml.active(store,task_id)['detail'].get('model_id')
+                candidate=next((m for m in available if m['id']==active),None) or next(iter(available),None)
+                if not candidate:raise Waiting('waiting_data','缺少兼容的'+group['name']+'模型；请在方案研究的组合准备中核对具体缺口')
+                try:
+                    prepared=business.prepare_price_records(store,pv['id'],req['date'],{role:candidate['id']},req['actor'],req['reason'])
+                    item=prepared['results'][0]
+                    if item['status']=='failed':raise ValueError(item['reason'])
+                    found=ml.get_object(store,item['record_id'],'prediction')
                 except ValueError as e:raise Waiting("waiting_data",str(e))
             price[role+"_record_id"]=found["id"]
         data_flow.reconcile(store,pv["source_hash"])

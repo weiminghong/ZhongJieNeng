@@ -719,7 +719,12 @@ def _structured_graph(store,access,oid,cutoff,nodes,edges):
         from .learning import get_object
         name=p.get("name") or get_object(store,row["object_id"])["display_name"]
         nodes[row["object_id"]]=dict(id=row["object_id"],name=name,type=row["kind"],authority="confirmed_case" if "case" in row["kind"] else "enterprise",environment=environment,visibility="internal")
-        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","record_id","observation_id","plan_id","settlement_id","feedback_id","source_revision_id")}}
+        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","dataset_id","prediction_id","record_id","observation_id","plan_id","settlement_id","feedback_id","source_revision_id")}}
+        for role,reference in (p.get('price_records') or {}).items():
+            if isinstance(reference,dict) and reference.get('record_id'):refs['price_'+role]=reference['record_id']
+        if row['kind'] in {'prediction','model','dataset','business_plan','business_settlement','observation_match'} and row['source_hash']:
+            from .data_flow import revision_id
+            refs.setdefault('archived_input',revision_id(row['source_hash']))
         latest=store.db.execute("SELECT payload_json FROM ml_event WHERE subject_id=? AND created_at<=? ORDER BY rowid DESC LIMIT 1",(row["object_id"],cutoff)).fetchone()
         if latest:
             verification=json.loads(latest[0]).get("verification") or {}
@@ -736,7 +741,7 @@ def _structured_graph(store,access,oid,cutoff,nodes,edges):
             if not allowed(dict(scope=other_scope,visibility="internal",environment=other_env),access):
                 continue
             queue.append(other)
-            edges.append(dict(id=row["object_id"]+":"+relation,source=row["object_id"],target=target,relation=relation,name="引用业务证据",status="native_foreign_key" if relation=="parent_id" else "saved_reference",evidence=dict(object_id=row["object_id"],known_at=row["created_at"],extraction="sqlite_authoritative_fact")))
+            edges.append(dict(id=row["object_id"]+":"+relation,source=row["object_id"],target=target,relation=relation,name={"price_da":"绑定日前价格预测","price_rt":"绑定实时价格预测","price_spread":"绑定价差预测","model_id":"使用模型版本","dataset_id":"使用冻结数据集","archived_input":"引用归档数据版本","observation_id":"绑定观测版本","record_id":"绑定保存预测","settlement_id":"绑定核算结果","comparison_object_id":"效果验证对照"}.get(relation,"引用业务证据"),status="native_foreign_key" if relation=="parent_id" else "saved_reference",evidence=dict(object_id=row["object_id"],known_at=row["created_at"],extraction="sqlite_authoritative_fact")))
     allowed_nodes=set(nodes)
     edges[:]=[e for e in edges if e["source"] in allowed_nodes and e["target"] in allowed_nodes]
 

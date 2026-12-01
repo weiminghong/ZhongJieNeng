@@ -189,7 +189,7 @@ def catalog_data(store, source_key, day, record_id="", principal=None):
                 observations=observations, plans=list_plans(store, source_key, day, principal), notice=NOTICE)
 
 
-def training_risk(model):
+def training_risk(model, negative_power_handling="clip_zero"):
     """Training-only residual description, without tune/promotion/final labels."""
     p = model["payload"]
     arrays = ml.read_npz(p["arrays"])
@@ -205,7 +205,7 @@ def training_risk(model):
     predicted = ml.predict_payload(p, data)
     groups = {}
     for d, slot, actual, value in zip(data["days"], data["slots"], data["y"], predicted):
-        groups.setdefault((str(d), int(slot)//4), []).append((int(slot), float(actual), max(float(value), 0)))
+        groups.setdefault((str(d), int(slot)//4), []).append((int(slot), float(actual), max(float(value), 0) if negative_power_handling=="clip_zero" else float(value)))
     residuals = [sum((a-v)*.25 for _,a,v in values) for values in groups.values() if len(values)==4 and len({s for s,_,_ in values})==4]
     if not residuals:
         return dict(available=False, sample_hours=0, lower_error_mwh=None, upper_error_mwh=None, mean_error_mwh=None,
@@ -270,7 +270,7 @@ def create_plan(store, b, principal=None):
         if obj["source_hash"] != pv["source_hash"] or information_budget(price_model) != information_budget(model) or obj["payload"]["logical_cutoff"] != pv["payload"]["logical_cutoff"]:
             raise ValueError("量价预测必须绑定同一输入版本、交易日、信息预算和预测截止时点")
         prices[role] = obj
-    risk = training_risk(model)
+    risk = training_risk(model,parameters.negative_power_handling)
     byslot = {v["slot"]:v["predicted"] for v in pv["payload"]["points"]}
     hours = []
     for end in range(3,96,4):
@@ -523,3 +523,81 @@ def study_report(request: Request,source_key:str,trading_date:str,plan_id:str,st
     for row in store.db.execute("SELECT object_id FROM ml_object WHERE kind='business_review_issue' AND json_extract(payload_json,'$.plan_id')=?",(plan_id,)):
         state=ml.get_object(store,row[0])['state'];states[state]=states.get(state,0)+1
     return dict(date=p['date'],name=p['name'],version=p['version'],source_name='山东区域公开历史数据',model_name=model['display_name'],prediction_name=prediction['display_name'],created_at=obj['created_at'],parameter_basis=assessment(p)['parameter_basis'],qualification=assessment(p),parameters=p['parameters'],estimated=p['estimated'],settlement=dict(name=actual['name'],created_at=actual['created_at'],actual=actual['actual'],comparison=actual['comparison'],qualification=actual['usage_assessment']) if actual else None,review=dict(total=sum(states.values()),verified=states.get('verified',0),pending=sum(v for k,v in states.items() if k!='verified')),notice='摘要只读取此方案保存的输入、预计结果及其最新保存核算。已验证表示完成对照，不等于效果改善；研究金额不代表正式经营业绩。')
+
+
+def price_preparation(store,record_id,day):
+    """List compatible saved predictions and eligible existing weights, without inference."""
+    from datetime import timedelta
+    from . import public_data,task_catalog
+    pv,model=prediction(store,record_id,PV_TASK,day)
+    budget=information_budget(model)
+    current_hash=public_data.dataset()[0]['source_hash']
+    expected_cutoff=(date.fromisoformat(day)-timedelta(days=1)).isoformat()+'T09:00:00+08:00'
+    source_current=pv['source_hash']==current_hash
+    groups=[]
+    saved=catalog_data(store,SOURCE,day)['predictions']
+    for role,task in PRICE_TASKS.items():
+        records=[r for r in saved if r['task']==task and r['input_source_hash']==pv['source_hash'] and r['information_budget']==budget and r['cutoff_at']==pv['payload']['logical_cutoff']]
+        candidates=[]
+        for obj in ml.objects(store,'model',10000):
+            p=obj['payload']
+            if p['task']!=task or information_budget(obj)!=budget or obj['state']=='rejected':continue
+            if not ml.is_trained_algorithm(p['algorithm']) or p.get('selected_recipe',{}).get('kind')=='reference':continue
+            reason=''
+            if not source_current:reason='当前原文件版本已变化，保留旧预测；不能借新源生成旧范围结果'
+            elif pv['payload']['logical_cutoff']!=expected_cutoff:reason='功率预测的决策时点与现有价格任务不一致'
+            elif ml.job(store,p['job_id'])['state']!='succeeded':reason='模型没有成功完成记录'
+            elif day<p['splits']['tune'][0] or date.fromisoformat(day)<=date.fromisoformat(p['selection_end'])+timedelta(days=1):reason='日期不满足模型训练与选择边界'
+            elif p['splits']['final_audit'][0]<=day<=p['splits']['final_audit'][1] and not (ml.state(store,task_catalog.seal(obj))['state']=='consumed' and ml.state(store,task_catalog.seal(obj))['detail'].get('model_id')==obj['id']):reason='该日期在此模型尚未启封的最终评估范围'
+            candidates.append(dict(id=obj['id'],name=obj['display_name'],available=not reason,reason=reason))
+        groups.append(dict(role=role,name=tc.spec(task)['name'],records=records,models=candidates))
+    return dict(record_id=record_id,date=day,source_current=source_current,groups=groups,notice='只复用或运行同数据版本、同信息条件、同决策时点的已有模型。最多组合两类价格；不训练、不自动切换功率模型、不生成方案金额。')
+
+
+@router.get('/price-preparation')
+def price_preparation_api(request:Request,record_id:str,trading_date:str,store:Store=Depends(store_dep)):
+    from .knowledge_core import access_from_request,require_role
+    require_role(access_from_request(request),'reader')
+    return price_preparation(store,record_id,trading_date)
+
+
+class PricePreparationCommand(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    record_id:str
+    trading_date:str
+    models:dict[str,str]
+    actor:str=Field(min_length=1,max_length=100)
+    reason:str=Field(min_length=10,max_length=4000)
+
+
+@router.post('/prepare-prices')
+def prepare_prices(body:PricePreparationCommand,request:Request,store:Store=Depends(store_dep)):
+    from .knowledge_core import access_from_request,require_role
+    require_role(access_from_request(request),'reader')
+    origin=request.headers.get('origin')
+    if origin and urlsplit(origin).netloc!=request.headers.get('host'):raise HTTPException(403,'请从本站操作')
+    if not body.actor.strip() or len(body.reason.strip())<10:raise ValueError('请填写操作人与至少十字的组合准备依据')
+    return prepare_price_records(store,body.record_id,body.trading_date,body.models,body.actor,body.reason)
+
+
+def prepare_price_records(store,record_id,day,chosen,actor,reason):
+    if not 1<=len(chosen)<=2 or any(role not in PRICE_TASKS for role in chosen):raise ValueError('请明确选择一到两类价格模型')
+    ready=price_preparation(store,record_id,day);pv,_=prediction(store,record_id,PV_TASK,day)
+    groups={g['role']:g for g in ready['groups']}
+    for role,mid in chosen.items():
+        candidate=next((m for m in groups[role]['models'] if m['id']==mid),None)
+        if not candidate or not candidate['available']:raise ValueError((candidate or {}).get('reason') or '所选价格模型不属于当前兼容范围')
+    results=[]
+    for role,mid in chosen.items():
+        existing=next((r for r in groups[role]['records'] if r['model_id']==mid),None)
+        try:
+            if existing:obj=ml.get_object(store,existing['record_id'],'prediction');state='reused'
+            else:obj=ml.prediction(store,mid,day,input_source_hash=pv['source_hash']);state='created'
+            validated,model=prediction(store,obj['id'],PRICE_TASKS[role],day)
+            if validated['source_hash']!=pv['source_hash'] or validated['payload']['logical_cutoff']!=pv['payload']['logical_cutoff']:raise ValueError('运行结果与绑定功率预测的来源或时点不一致，未带入方案')
+            data_flow.reconcile(store,obj['source_hash'])
+            ml.event(store,'price-preparation:'+obj['id'],'price_prepared',actor=actor,reason=reason,power_prediction_id=record_id,reused=state=='reused');store.db.commit()
+            results.append(dict(role=role,status=state,name=model['display_name']+' · '+obj['display_name'],record_id=obj['id']))
+        except (ValueError,OSError) as exc:
+            results.append(dict(role=role,status='failed',name=tc.spec(PRICE_TASKS[role])['name'],reason=str(exc)))
+    return dict(complete=all(r['status']!='failed' for r in results),results=results,notice='已完成结果独立保存，失败项不补造、不生成方案；可修正后再次准备，已有同版本结果会复用。')
