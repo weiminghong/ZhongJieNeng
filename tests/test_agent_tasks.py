@@ -54,6 +54,8 @@ class AgentTaskTests(unittest.TestCase):
             task=c.post('/api/v1/agent/task-commands',json=body).json()
             waiting=at.execute(self.s,task['id']);self.assertEqual(waiting['status'],'waiting_rule')
             self.assertNotIn('plan_id',waiting['outputs'])
+            self.assertEqual(waiting['steps'][-1]['status_name'],'等待规则核验')
+            self.assertFalse(any(step['status_name']=='执行中' for step in waiting['steps']))
             retry=c.post('/api/v1/agent/task-commands',json=dict(self.base,action='retry',task_ref=task['id'],key='retry')).json()
             self.assertNotEqual(retry['id'],task['id'])
             cancel=c.post('/api/v1/agent/task-commands',json=dict(self.base,action='cancel',task_ref=retry['id'],key='cancel'))

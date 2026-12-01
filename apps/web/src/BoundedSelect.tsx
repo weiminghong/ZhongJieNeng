@@ -20,6 +20,7 @@ export default function BoundedSelect({value,children,onChange,disabled,id,'aria
  const filtered=choices.filter(c=>(!group||c.group===group)&&c.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));const pages=Math.max(1,Math.ceil(filtered.length/5));const current=Math.min(page,pages-1);
  useEffect(()=>{setOpen(false);setQuery('');setPage(0);},[disabled,value]);
  useEffect(()=>{if(open)search.current?.focus();},[open]);
+ useEffect(()=>{if(!open)return;const close=(e:PointerEvent)=>{const target=e.target as Node;if(!button.current?.contains(target)&&!document.getElementById(region)?.contains(target))setOpen(false);};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[open,region]);
  function choose(v:string){onChange?.({target:{value:v}});setOpen(false);button.current?.focus();}
  const content=open&&<span id={region} role="region" aria-label={(label||'业务记录')+'选择区'} className="bounded-picker-options" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setOpen(false);button.current?.focus();}}}>
    <input ref={search} type="search" aria-label={'搜索'+(label||'业务记录')} placeholder="按名称、日期或版本搜索" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}/>

@@ -156,6 +156,10 @@ def execute(body, store, principal):
     if body.action == "draft":
         if body.draft is None:
             raise ValueError("请填写规则草稿、条款引用和手算样例")
+        rules._role(principal,"editor")
+        required={"fee_yuan_mwh","min_bid_mwh","deviation_tolerance_mwh","penalty_yuan_mwh"}
+        if "parameters" not in body.draft.model_fields_set or not required <= body.draft.parameters.model_fields_set:
+            raise ValueError("请逐项填写费用、最低申报量、偏差容许量和参考扣减，并在依据中说明研究假设；缺省不能代替零")
         return rules.create_rule(store, body.draft, body.actor, body.reason, principal)
     if not body.rule_id:
         raise ValueError("请选择规则包")

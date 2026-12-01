@@ -88,6 +88,9 @@ def verify_result(store, issue, selection):
             raise ValueError("请选择与原结算不同的同日结算记录")
         original = owned_settlement(store, p["settlement_id"], p["source_key"], p["date"])["payload"]
         new = owned_settlement(store, oid, p["source_key"], p["date"])["payload"]
+        from .business_safety import assessment
+        if any(assessment(v)["legacy_affected"] for v in (original,new)):
+            raise ValueError("历史假设未确认的核算只供查阅，不能作为效果验证；请先派生并逐项确认研究假设")
         if original["observation_source_hash"] != new["observation_source_hash"]:
             raise ValueError("实际观测版本不同，不能把数据修订当作策略改善")
         if original.get("rule") != new.get("rule") or original.get("rule_bundle_id") != new.get("rule_bundle_id"):

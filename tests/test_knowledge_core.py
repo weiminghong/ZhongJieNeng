@@ -57,6 +57,12 @@ class KnowledgeTests(unittest.TestCase):
             return JSONResponse(status_code=403,content={"detail":str(exc)})
         return app
 
+    def test_standalone_page_and_chapter_markers_are_not_retrieval_answers(self):
+        self.assertFalse(kc.substantive_text('— 15 —'))
+        self.assertFalse(kc.substantive_text('第二章 电力市场成员'))
+        self.assertTrue(kc.substantive_text('第二条 本规则适用于各类电力市场。'))
+        self.assertTrue(kc.substantive_text('— 15 —\n机制结算需要独立计量。'))
+
     def test_publication_scope_two_clocks_and_original_are_real_and_immutable(self):
         result=self.add()
         oid=result["version"]["id"]

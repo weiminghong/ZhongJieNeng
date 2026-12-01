@@ -244,9 +244,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [auditConfirmedKey, setAuditConfirmedKey] = useState("");
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
+  const [answerSections,setAnswerSections]=useState<{title:string;paragraphs:string[]}[]>([]);
   const [answerVersion, setAnswerVersion] = useState("");
-  const [businessObject, setBusinessObject] = useState<{ scope: string; id: string; name: string } | null>(null);
+  const [businessObject, setBusinessObject] = useState<{ scope: string; id: string; name: string; task:string;model:string;record:string } | null>(null);
   const [dataEvidenceScope,setDataEvidenceScope]=useState<{scope:string;parameters:DataEvidenceScope;label:string}|null>(null);
+  const businessObjectRef=useRef(businessObject);businessObjectRef.current=businessObject;
+  useEffect(()=>{setBusinessObject(obj=>obj&&(obj.scope!==`${s.source}:${s.date}`||obj.task!==s.task||obj.model!==s.model||obj.record!==s.record)?null:obj);},[s.source,s.date,s.task,s.model,s.record]);
   const dataEvidenceRef=useRef(dataEvidenceScope);dataEvidenceRef.current=dataEvidenceScope;
   const dataEvidenceKey=`${s.source}:${s.date}:${s.mode}:${s.until}:${s.basis}:${c?.metadata?.source_hash||""}`;
   const [analysisEvidence, setAnalysisEvidence] = useState<{ citations: Citation[]; tools: AnalysisTool[]; notice: string }>({ citations: [], tools: [], notice: "" });
@@ -366,6 +369,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     }
     const captured = scopeKey;
     const capturedSlot = s.slot;
+    const capturedObject=JSON.stringify(businessObject);
     const capturedEvidence=JSON.stringify(dataEvidenceScope);
     setBusy(action);
     setError("");
@@ -393,7 +397,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         },
       );
       if (current.current !== captured) return;
-      if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence)) return;
+      if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence||JSON.stringify(businessObjectRef.current)!==capturedObject)) return;
       if (action === "predict") {
         setForecastView("curves");
         const id = String(r.id || "");
@@ -412,6 +416,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           tools: Array.isArray(r.tools) ? r.tools as AnalysisTool[] : [],
           notice: String(r.knowledge_notice || ""),
         });
+        setAnswerSections(Array.isArray(r.answer_sections)?r.answer_sections as {title:string;paragraphs:string[]}[]:[]);
         setAnswerVersion(String(r.context_version || c?.context_version || ""));
         setAnswer(
           businessText(
@@ -602,6 +607,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             <label>
               <span>预测任务</span>
               <BusinessSelect
+                disabled={context.loading||context.refreshing}
                 aria-label="预测任务"
                 value={s.task || c?.source.task || ""}
                 onChange={(e) => change({ type: "task", task: e.target.value })}
@@ -624,6 +630,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             <label>
               <span>模型</span>
               <BoundedSelect portal="workbench-pickers" defaultGroup="已训练模型"
+                disabled={context.loading||context.refreshing}
                 aria-label="预测模型"
                 value={s.model}
                 onChange={(e) =>
@@ -908,7 +915,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                         analyze={(id, name, plan) => {
                           if (s.task !== plan.task) change({ type: "task", task: plan.task });
                           change({ type: "record", record: plan.record_id, model: plan.model_id, date: plan.date });
-                          setBusinessObject({ scope: `${s.source}:${plan.date}`, id, name });
+                          setBusinessObject({ scope: `${s.source}:${plan.date}`, id, name,task:plan.task,model:plan.model_id,record:plan.record_id });
                           setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});
                           setQuestion(`请分析${name}，按该业务对象保存的预测、参数、实际观测与处理证据说明结果和下一步核对事项。`);
                           change({ type: "tab", tab: "agent" });
@@ -1785,7 +1792,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       {s.tab === "agent" && (
                         <>
                         <Panel
-                          title="分析当前范围"
+                          title={businessObject?.scope===`${s.source}:${s.date}`?"分析所选保存对象":"分析当前预测范围"}
                           subtitle={analysisLabel(
                             c.capabilities?.analysis_mode,
                           )}
@@ -1794,8 +1801,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                             {c.source.name} · {c.date} · {c.source.task_name}
                           </p>
                           {!businessObject&&dataEvidenceScope?.scope===dataEvidenceKey&&<p className="business-object-notice">本次供需分析范围：{dataEvidenceScope.label}。将随请求和证据一起保存。</p>}
-                          {businessObject?.scope === `${s.source}:${s.date}` && <p className="business-object-notice">本次围绕：{businessText(businessObject.name)}。分析沿用该对象保存的参数和快照。<button onClick={() => setBusinessObject(null)}>改为当前预测分析</button></p>}
-                          <p className="research-help">{s.slot !== null ? `重点时段：${c.points.find((p) => p.slot === s.slot) ? time(c.points.find((p) => p.slot === s.slot)!.start) : "当前范围无此时段"}。分析同时保留当日背景。` : "当前分析当日范围；可在首页选择一个时段后继续。"}</p>
+                          {businessObject?.scope === `${s.source}:${s.date}` && <p className="business-object-notice">本次围绕：{businessText(businessObject.name)}。分析沿用该对象保存的参数和快照。<button onClick={() => {setBusinessObject(null);setAnswer("");setQuestion("请核对当前保存预测与源观测的差异，列出可追溯证据和待核问题。");}}>改为当前预测分析</button></p>}
+                          <p className="research-help">{businessObject?.scope===`${s.source}:${s.date}`?"使用该对象的原参数、关联预测及观测快照，不使用当前未保存的表单输入。":s.slot !== null ? `重点时段：${c.points.find((p) => p.slot === s.slot) ? time(c.points.find((p) => p.slot === s.slot)!.start) : "当前范围无此时段"}。分析同时保留当日背景。` : "当前分析当日范围；可在首页选择一个时段后继续。"}</p>
                           <label className="unified-question">
                             业务问题
                             <textarea
@@ -1821,14 +1828,10 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               void act("analyze", s.slot === null ? {} : { slot: s.slot }, "分析结果已保存")
                             }
                           >
-                            分析当前来源的数据
+                            {businessObject?.scope===`${s.source}:${s.date}`?"分析这个保存对象":"分析当前预测与证据"}
                           </button>
                           {answer && (
-                            <p className="learning-answer">
-                              {answerVersion === c.context_version
-                                ? answer
-                                : "当前数据已更新，请重新分析；原分析记录已保留。"}
-                            </p>
+                            <div className="learning-answer" aria-label="分析结论与依据">{answerVersion===c.context_version?(answerSections.length?answerSections.map((section,i)=><section key={i}><h3>{businessText(section.title)}</h3>{section.paragraphs.map((text,j)=><p key={j}>{businessText(text)}</p>)}</section>):answer.split(/\n\n+/).map((part,i)=><p key={i}>{businessText(part)}</p>)):<p>当前数据已更新，请重新分析；原分析记录已保留。</p>}</div>
                           )}
                         </Panel>
                         <AgentEvidence

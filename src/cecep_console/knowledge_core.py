@@ -479,6 +479,11 @@ def catalog(store, access, environment=None, **scope):
 principal = access_from_request
 
 
+def substantive_text(text):
+    value=text.strip()
+    return not (re.fullmatch(r"[—–－\-\s]*\d+[—–－\-\s]*",value) or ("\n" not in value and len(value)<40 and re.fullmatch(r"第[一二三四五六七八九十百0-9]+章\s*[^。；]+",value)))
+
+
 def search(store, question, access=None, *, region=None, market=None, business_date=None, knowledge_at=None,
            knowledge_cutoff=None, environment=None, principal=None, limit=10):
     access = access or principal or Access()
@@ -504,9 +509,9 @@ def search(store, question, access=None, *, region=None, market=None, business_d
         return dict(hits=[],citations=[],conflicts=[],status="insufficient_evidence",semantic=semantic,
                     notice="未找到当前权限、地区、市场、有效日期及知识时点都符合的已发布条款。")
     marks=','.join('?' for _ in versions)
-    rows=store.db.execute(f"SELECT c.*,q.version_id FROM knowledge_chunk c JOIN knowledge_clause q USING(clause_id) WHERE q.version_id IN ({marks}) ORDER BY q.ordinal,c.ordinal LIMIT 5001",list(versions)).fetchall()
+    rows=store.db.execute(f"SELECT c.*,q.version_id,q.text AS clause_text FROM knowledge_chunk c JOIN knowledge_clause q USING(clause_id) WHERE q.version_id IN ({marks}) ORDER BY q.ordinal,c.ordinal LIMIT 5001",list(versions)).fetchall()
     truncated=len(rows)>5000
-    rows=rows[:5000]
+    rows=[r for r in rows[:5000] if substantive_text(r["clause_text"])]
     byid={r["chunk_id"]:r for r in rows}
     semantic["eligible_chunks"]=len(rows)
     if not rows:
@@ -680,6 +685,18 @@ def graph(store, access, version_id=None, object_id=None, *, region=None, market
     _rule_graph(store,access,visible,object_id,cutoff,nodes,edges)
     from .operating_graph import append_graph
     append_graph(store,access,visible,object_id,cutoff,nodes,edges,scope)
+    if object_id:
+        # Follow saved business references and actual citations, never fan out via a shared region or document.
+        keep={object_id} if object_id in nodes else set()
+        structural={"contains","has_version","declared_applicability","declared_market","declared_issuer"}
+        for _ in range(80):
+            extra={v for e in edges if e["relation"] not in structural and (e["source"] in keep or e["target"] in keep) for v in (e["source"],e["target"])}
+            if extra<=keep:break
+            keep.update(extra)
+        for relation in ("contains","has_version"):
+            keep.update(e["source"] for e in edges if e["relation"]==relation and e["target"] in keep)
+        nodes={k:v for k,v in nodes.items() if k in keep}
+        edges=[e for e in edges if e["source"] in nodes and e["target"] in nodes]
     return dict(nodes=list(nodes.values()),edges=edges,notice="文档关系由原件定位、人工确认或原生外键支持；推断未自动成为正式适用关系。图索引不替代原始业务事实。")
 
 
@@ -702,7 +719,11 @@ def _structured_graph(store,access,oid,cutoff,nodes,edges):
         from .learning import get_object
         name=p.get("name") or get_object(store,row["object_id"])["display_name"]
         nodes[row["object_id"]]=dict(id=row["object_id"],name=name,type=row["kind"],authority="confirmed_case" if "case" in row["kind"] else "enterprise",environment=environment,visibility="internal")
-        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","record_id","observation_id","plan_id","feedback_id","source_revision_id")}}
+        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","record_id","observation_id","plan_id","settlement_id","feedback_id","source_revision_id")}}
+        latest=store.db.execute("SELECT payload_json FROM ml_event WHERE subject_id=? AND created_at<=? ORDER BY rowid DESC LIMIT 1",(row["object_id"],cutoff)).fetchone()
+        if latest:
+            verification=json.loads(latest[0]).get("verification") or {}
+            if verification.get("comparison_object_id"):refs["comparison_object_id"]=verification["comparison_object_id"]
         for relation,target in refs.items():
             if not target:
                 continue

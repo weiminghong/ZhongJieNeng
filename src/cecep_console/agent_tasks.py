@@ -73,6 +73,8 @@ def view(store,obj):
             else:steps.append(step)
         outputs.update(detail.get("outputs",{}))
     detail=obj["detail"]
+    if steps and steps[-1]["status_name"]=="执行中" and obj["state"] in TERMINAL:
+        steps[-1].update(status=obj["state"],status_name=STATES[obj["state"]],summary=detail.get("error") or "本步骤已停止；已完成证据保留")
     return dict(id=obj["id"],name=("政策知识查询" if p["request"]["task_type"]=="knowledge_query" else "预测与规则业务研判")+" · "+p["date"],
                 status=obj["state"],status_name=STATES.get(obj["state"],"待核对"),created_at=obj["created_at"],request=p["request"],
                 steps=steps,outputs=outputs,error=detail.get("error",""),notice=NOTICE,planner="LangGraph bounded workflow",agent_mode="deterministic_tools_only")

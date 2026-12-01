@@ -39,7 +39,7 @@ class RuleTests(unittest.TestCase):
         self.hour = dict(hour=0, bid_mwh=8, actual_mw=[10,10,10,10], da_price=100, rt_prices=[120,120,120,120])
         self.draft = dict(name="合成小时费用规则", clause_id=self.clause, region="山东", market="现货",
                           effective_from="2024-01-01", effective_to="2025-12-31", usage="research_only",
-                          parameters=dict(fee_yuan_mwh=10), examples=[dict(name="手算：800+240-100=940",
+                          parameters=dict(fee_yuan_mwh=10,min_bid_mwh=0,max_bid_mwh=None,deviation_tolerance_mwh=0,penalty_yuan_mwh=0), examples=[dict(name="手算：800+240-100=940",
                           input=dict(hours=[self.hour]), expected=dict(value=940, reference=1100, delta=-160, fee=100, penalty=0, settled_hours=1))])
 
     def tearDown(self):
@@ -60,6 +60,14 @@ class RuleTests(unittest.TestCase):
         async def invalid(request, exc):
             return JSONResponse(status_code=400, content=dict(detail=str(exc)))
         return TestClient(app)
+
+    def test_http_draft_cannot_invent_missing_zero_parameters(self):
+        body=dict(action='draft',draft=copy.deepcopy(self.draft),actor='测试规则人',reason='明确测试缺省数值拒绝')
+        body['draft']['parameters'].pop('fee_yuan_mwh')
+        with self.client() as client:
+            result=client.post('/api/v1/rules/commands',json=body)
+        self.assertEqual(result.status_code,400,result.text)
+        self.assertIn('缺省不能代替零',result.json()['detail'])
 
     def test_hand_totals_real_test_receipts_and_actual_run(self):
         created = self.create()

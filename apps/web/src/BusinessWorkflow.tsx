@@ -47,7 +47,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   const catalogParams = new URLSearchParams(base);
   if (record) catalogParams.set("record_id", record);
   const catalog = useResource<BusinessCatalog>("/api/v1/business/catalog?" + catalogParams, `${revision}:${localRevision}`, 10000);
-  const selected = catalog.data?.plans.find((p) => p.id === chosen) || (record ? catalog.data?.plans.find((p) => p.record_id === record) : undefined);
+  const selected = catalog.data?.plans.find((p) => p.id === chosen);
   const detail = useResource<{ plan: BusinessPlan; settlements: BusinessSettlement[]; notice: string }>(selected ? `/api/v1/business/plans/${encodeURIComponent(selected.id)}?` + base : null, `${revision}:${localRevision}`, 10000);
   const plan = detail.data?.plan;
   useEffect(()=>{setResearchConfirmed(false);},[plan?.id]);
@@ -87,8 +87,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
   }
   const comparisonSettlements = [...new Map([...(catalog.data?.plans.flatMap((p) => p.latest_settlement ? [p.latest_settlement] : []) || []), ...settlements].map((x) => [x.id, x])).values()];
   return <div className="business-workflow">
-    <section className="research-assumption-form" aria-label="独立研究用途与假设"><h2>本页是独立研究，不是实际交易与官方结算</h2><label className="unified-confirm"><input type="checkbox" checked={researchConfirmed} onChange={e=>setResearchConfirmed(e.target.checked)}/>明确选择历史研究，并已查看本次填写或沿用的系数、费用及功率估算假设</label><label>本次研究假设的来源与用途<textarea rows={2} value={assumptionBasis} onChange={e=>setAssumptionBasis(e.target.value)} placeholder="逐项说明参数从哪里来、用于什么比较；至少十字。研究假设不能作为官方依据。"/></label><p>参数留空时不生成新金额。历史方案需明确选择，旧金额保留并标明未具备正式经营适用资格。</p></section>
-    <div className="business-stage-nav" aria-label="方案业务步骤">{[{ key: "plan", name: "形成研究方案" }, { key: "settlement", name: "核对历史核算" }, { key: "review", name: "处理与验证偏差" }].map((item, i) => <button key={item.key} aria-current={stage === item.key ? "step" : undefined} onClick={() => navigate(item.key)}><span>{i + 1}</span>{item.name}</button>)}</div>
+    {stage!=="review"&&<section className="research-assumption-form" aria-label="独立研究用途与假设"><h2>本页是独立研究，不是实际交易与官方结算</h2><label className="unified-confirm"><input type="checkbox" checked={researchConfirmed} onChange={e=>setResearchConfirmed(e.target.checked)}/>明确选择历史研究，并已查看本次填写或沿用的系数、费用及功率估算假设</label><label>本次研究假设的来源与用途<textarea rows={2} value={assumptionBasis} onChange={e=>setAssumptionBasis(e.target.value)} placeholder="逐项说明参数从哪里来、用于什么比较；至少十字。研究假设不能作为官方依据。"/></label><p>参数留空时不生成新金额。历史方案需明确选择，旧金额保留并标明未具备正式经营适用资格。</p></section>}
     <Status loading={catalog.loading} error={catalog.error} />
     {error && <p className="state error" role="alert">操作未完成：{businessText(error)}。已填写的内容保留，请核对后重试。</p>}
     {message && <p className="inline-success" role="status">{message}</p>}
@@ -96,7 +95,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     <p className="research-help">{businessText(catalog.data?.notice || "正在读取当前来源与日期的业务记录。")}</p>
     {plan&&<ResearchQualification assessment={plan.usage_assessment}/>}
     <Panel title="研究范围与保存方案" subtitle="预测、方案和结算各自保存；选择方案后使用它绑定的预测继续操作。">
-      <div className="research-filters"><label>当前方案<BoundedSelect aria-label="当前申报方案" value={selected?.id || ""} onChange={(e) => choosePlan(e.target.value)}><option value="">请选择保存方案</option>{catalog.data?.plans.map((p) => <option key={p.id} value={p.id}>{businessText(p.name)} · 第{p.version}版</option>)}</BoundedSelect></label></div>
+      <div className="research-filters"><label>当前方案<BoundedSelect aria-label="当前申报方案" value={selected?.id || ""} onChange={(e) => choosePlan(e.target.value)}><option value="">请选择保存方案</option>{catalog.data?.plans.map((p) => <option key={p.id} value={p.id}>{businessText(p.name)} · 第{p.version}版 · {p.usage_assessment?.legacy_affected?"历史假设待确认":"已声明研究假设"}</option>)}</BoundedSelect></label></div>
       <div className="business-form-grid"><label>操作人<input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="填写姓名" /></label><label className="business-form-wide">操作与复盘依据<textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="说明本次方案、结算或处理依据" /></label></div>
       <p className="research-help">操作身份为内网声明，所有保存动作需填写依据。当前为历史研究，不向交易平台发送申报。</p>
       {plan && <dl className="unified-source-facts"><div><dt>方案版本</dt><dd>{businessText(plan.name)} · 第{plan.version}版{plan.parent_name ? ` · 派生自${businessText(plan.parent_name)}` : ""}</dd></div><div><dt>绑定的功率预测</dt><dd>{businessText(catalog.data?.predictions.find((p) => p.record_id === plan.record_id)?.name || "方案保存的光伏日前预测")}</dd></div><div><dt>预测决策时点</dt><dd>{plan.cutoff_at ? stamp(plan.cutoff_at) : "保存对象中未列出"}</dd></div><div><dt>预测日期</dt><dd>{plan.date}</dd></div><div><dt>保存时间</dt><dd>{stamp(plan.created_at)}</dd></div><div><dt>保存依据</dt><dd>{businessText(plan.reason)}</dd></div>{Object.entries(plan.price_records || {}).map(([key, value]) => <div key={key}><dt>{key === "da" ? "日前价格依据" : key === "rt" ? "实时价格依据" : "价差依据"}</dt><dd>{businessText(value?.name || "未绑定")}</dd></div>)}</dl>}
@@ -125,7 +124,7 @@ export default function BusinessWorkflow({ selection: s, stage, revision, theme,
     </>}
     {stage !== "plan" && <Status loading={detail.loading} error={detail.error} />}
     {stage !== "plan" && !selected && !catalog.loading && <Panel title="先形成并选择申报方案"><p className="research-empty">当前选定预测尚无对应保存方案；可先形成方案，或明确选择本日其他方案核对。</p><button onClick={() => navigate("plan")}>前往形成研究方案</button></Panel>}
-    {stage === "settlement" && plan && <><Status loading={snapshotCatalog.loading} error={snapshotCatalog.error} /><BusinessSettlementView key={plan.id} plan={plan} settlements={settlements} observations={snapshotCatalog.data?.observations || []} busy={busy} canSubmit={canWrite && snapshotReady} theme={theme} settle={(observation) => void command("settle", observation)} review={() => navigate("review")} analyze={(settlement) => analyze(settlement.id, settlement.name, plan)} /></>}
+    {stage === "settlement" && plan && <><Status loading={snapshotCatalog.loading} error={snapshotCatalog.error} /><BusinessSettlementView key={plan.id} plan={plan} settlements={settlements} observations={snapshotCatalog.data?.observations || []} busy={busy} canSubmit={canWrite && snapshotReady && plan.usage_assessment?.legacy_affected===false} theme={theme} settle={(observation) => void command("settle", observation)} review={() => navigate("review")} analyze={(settlement) => analyze(settlement.id, settlement.name, plan)} /></>}
     {stage === "review" && plan && <BusinessReview key={plan.id} source={s.source} date={s.date} plan={plan} predictions={catalog.data?.predictions || []} settlements={settlements} comparisonSettlements={comparisonSettlements} actor={actor} reason={reason} revision={`${revision}:${localRevision}`} analyze={(issue) => analyze(issue.id, issue.name, plan)} modelReview={() => { bindPrediction(plan); navigate("rsi"); }} />}
   </div>;
 }

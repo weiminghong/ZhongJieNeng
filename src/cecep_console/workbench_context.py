@@ -725,6 +725,9 @@ def context(
     if rid:
         r = owned_record(store, s, rid, day, mid, mode, until)
         mid = r["model_id"]
+    if not mid and s["domain"] == "market":
+        active_id=ml.active(store,s["task"])["detail"].get("model_id")
+        mid=next((m["id"] for m in mm if m["id"]==active_id and m["trained"] and m["can_predict"]),None) or next((m["id"] for m in mm if m["trained"] and m["can_predict"]),None)
     if not mid:
         mid = (
             ml.active(store, s["task"])["detail"].get("model_id")
@@ -2123,6 +2126,8 @@ def analyze_context(store, b, principal=None):
         if failure
         else "\n\n".join(facts[i] for i in indices)
     )
+    from .business_assistant import report_sections
+    answer_sections=report_sections([facts[i] for i in indices]) if business and not failure else []
     sha = c.get("metadata", {}).get("source_hash") or digest(
         dict(source=b.source_key, date=c["date"], points=c["points"])
     )
@@ -2145,7 +2150,7 @@ def analyze_context(store, b, principal=None):
             citations=citations,
             business_object_id=business["id"] if business else None,
             business_snapshot=business,
-            answer=answer,
+            answer=answer,answer_sections=answer_sections,
             llm_mode=mode,
             provider_error=failure,
             context_version=c["context_version"],
@@ -2172,7 +2177,7 @@ def analyze_context(store, b, principal=None):
         raise HTTPException(502, answer)
     return dict(
         id=oid,
-        answer_markdown=answer,
+        answer_markdown=answer,answer_sections=answer_sections,
         llm_mode=mode,
         context_version=c["context_version"],
         tools=tools,

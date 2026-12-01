@@ -374,6 +374,7 @@ def calculate_settlement(store, plan, observation, actor, reason):
     comparison=dict(expected_value=total("expected_value",matched),actual_value=total("value",matched),delta=total("variance",matched),power_effect=total("power_effect",matched),price_effect=total("price_effect",matched),fee_effect=total("fee_effect",matched),penalty_effect=total("penalty_effect",matched),matched_hours=len(matched),unmatched_hours=24-len(matched),notice="仅比较预计与实际都完整的同一小时；正负差额为代数分解，不是天气或设备的因果诊断。")
     return dict(source_key=p["source_key"],date=p["date"],task=PV_TASK,plan_id=plan["id"],record_id=p["record_id"],model_id=p["model_id"],observation_id=observation["id"],observation_name=observation["display_name"],
                 observation_source_hash=observation["source_hash"],source_revision_id=o["source_revision_id"],hours=hours,actual=actual,comparison=comparison,parameters=p["parameters"],rule=p["rule"],rule_bundle_id=p.get("rule_bundle_id"),rule_snapshot=p.get("rule_snapshot"),knowledge_evidence=p.get("knowledge_evidence",[]),
+                research_contract_version=p.get("research_contract_version"),assumption_basis=p.get("assumption_basis"),source_plan_assessment=assessment(p),
                 actor=actor,reason=reason,actor_verification="intranet_declared",production_eligible=False,time_policy="historical_assumed",notice=NOTICE)
 
 
@@ -438,6 +439,8 @@ def command_for_actor(b,store,principal):
     else:
         plan=owned_plan(store,b.plan_id,b.source_key,b.trading_date)
         authorize_policy(store,plan["payload"],principal)
+        if assessment(plan["payload"])["legacy_affected"]:
+            raise ValueError("历史方案尚未逐项确认假设；请带入并核对全部参数，派生新的研究方案后再核算，原金额保持不变")
         if b.record_id and b.record_id!=plan["payload"]["record_id"]:
             raise ValueError("方案与当前选中预测不一致")
         if not b.observation_id:

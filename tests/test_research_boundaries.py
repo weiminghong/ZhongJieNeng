@@ -47,4 +47,13 @@ class ResearchBoundaryTests(unittest.TestCase):
   body=bw.Command(**{**self.f.base,'assumption_basis':''},action='create_plan')
   with self.assertRaisesRegex(ValueError,'来源'):bw.create_plan(self.s,body)
 
+ def test_legacy_plan_cannot_be_reclassified_by_settlement_confirmation(self):
+  payload,sha,parent=bw.create_plan(self.s,bw.Command(**self.f.base,action='create_plan'))
+  payload.pop('research_contract_version');oid=ml.add_object(self.s,'business_plan',payload,sha,parent);self.s.db.commit()
+  body={**self.f.base,'action':'settle','plan_id':oid,'observation_id':'missing','key':'legacy-settle'}
+  with TestClient(create_app()) as c:
+   result=c.post('/api/v1/business/commands',json=body)
+   self.assertEqual(result.status_code,400);self.assertIn('派生',result.json()['error'])
+  self.assertNotIn('research_contract_version',ml.get_object(self.s,oid)['payload'])
+
 if __name__=='__main__':unittest.main()

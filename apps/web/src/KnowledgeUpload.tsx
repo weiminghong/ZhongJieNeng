@@ -6,6 +6,7 @@ import { businessText } from "./presentation";
 import type { KnowledgeVersion } from "./knowledgeTypes";
 
 export default function KnowledgeUpload({ scope, parent, canUpload, saved,initialRegion="山东" }: { scope: string; initialRegion?:string; parent?: KnowledgeVersion; canUpload: boolean; saved: (version: KnowledgeVersion) => void }) {
+  const [open,setOpen]=useState(false);
   const [inputMode, setInputMode] = useState("file");
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
@@ -25,7 +26,9 @@ export default function KnowledgeUpload({ scope, parent, canUpload, saved,initia
     } catch (e) { setError(businessText((e as Error).message)); }
     finally { setBusy(false); }
   }
-  return <Panel title="第一步 · 收录文件或文本" subtitle="收录后先解析和核对条款，审核发布前不作为正式可引用政策。">
+  if(!open)return <Panel title="扩展资料收录"><p>已有资料可直接核对。新增文件是独立输入，不参与21列模型特征。</p><button onClick={()=>setOpen(true)}>展开收录文件或文本</button></Panel>;
+  return <Panel title="收录文件或文本" subtitle="收录后先解析和核对条款，审核发布前不作为正式可引用政策。">
+    <button onClick={()=>setOpen(false)}>收起资料收录表单</button>
     {error && <p className="inline-error" role="alert">{error}</p>}
     <div className="business-form-grid">
       <label>输入方式<select value={inputMode} onChange={(e) => setInputMode(e.target.value)}><option value="file">上传文件</option><option value="text">粘贴原文</option></select></label>

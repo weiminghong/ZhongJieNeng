@@ -17,7 +17,7 @@ export default function RulesWorkspace({ source, date, clause, chooseKnowledge }
   const selectionSerial = useRef(0);
   const ruleAnchor = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState({ name: "", region: "山东", market: "现货", effective_from: date, effective_to: "", usage: "research_only", actor: "", reason: "" });
-  const [parameters, setParameters] = useState<RuleParameters>({ fee_yuan_mwh: 0, min_bid_mwh: 0, max_bid_mwh: null, deviation_tolerance_mwh: 0, penalty_yuan_mwh: 0 });
+  const [parameters, setParameters] = useState<{[K in keyof RuleParameters]:RuleParameters[K]|''}>({ fee_yuan_mwh: '', min_bid_mwh: '', max_bid_mwh: null, deviation_tolerance_mwh: '', penalty_yuan_mwh: '' });
   const [example, setExample] = useState(emptyRuleExample); const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [message, setMessage] = useState("");
   const params = new URLSearchParams({ region: form.region, market: form.market, business_date: date });
@@ -29,6 +29,7 @@ export default function RulesWorkspace({ source, date, clause, chooseKnowledge }
   const detail = useResource<RuleDetail>(selectedRuleId ? `/api/v1/rules/${encodeURIComponent(selectedRuleId)}` : null, revision);
   const current = detail.data || (pinnedRule?.id === selectedRuleId ? pinnedRule : rule);
   const set = (key: keyof typeof form, value: string) => setForm((p) => ({ ...p, [key]: value }));
+  const parametersReady=Object.entries(parameters).every(([k,v])=>k==="max_bid_mwh"?v===null||typeof v==="number"&&Number.isFinite(v):typeof v==="number"&&Number.isFinite(v));
   const allowed = !!form.actor.trim() && !!form.reason.trim() && !busy;
   function selectRule(id: string) { selectionSerial.current += 1; setSelected(id); setPinnedRule(null); setPendingFocus(null); setConfirmed(false); setError(""); setMessage(""); setForm((p) => ({ ...p, reason: "" })); }
   useEffect(() => {
@@ -55,11 +56,11 @@ export default function RulesWorkspace({ source, date, clause, chooseKnowledge }
     <Panel title="第一步 · 从原文条款形成规则草稿" subtitle="只配置白名单业务参数，不执行资料中的代码或指令。">
       {clause ? <article className="knowledge-citation"><h3>{businessText(citationName(clause.citation))}</h3><p className="knowledge-original">{clause.text}</p></article> : <p className="research-empty">先到知识政策中核对已发布条款，再带入这里起草规则。</p>}<button onClick={chooseKnowledge}>前往核对引用条款</button>
       <div className="business-form-grid"><label className="business-form-wide">规则业务名称<input value={form.name} onChange={(e) => set("name", e.target.value)} /></label><label>地区<input value={form.region} onChange={(e) => set("region", e.target.value)} /></label><label>市场<input value={form.market} onChange={(e) => set("market", e.target.value)} /></label><label>适用起日<input type="date" value={form.effective_from} onChange={(e) => set("effective_from", e.target.value)} /></label><label>适用止日<input type="date" value={form.effective_to} onChange={(e) => set("effective_to", e.target.value)} /></label><label>执行用途<select value={form.usage} onChange={(e) => set("usage", e.target.value)}><option value="research_only">历史研究</option><option value="synthetic_only">合成演示</option></select></label>
-        {([{ key: "fee_yuan_mwh", name: "单位费用 / 元/MWh" }, { key: "min_bid_mwh", name: "最低申报量 / MWh" }, { key: "max_bid_mwh", name: "最高申报量 / MWh（可空）" }, { key: "deviation_tolerance_mwh", name: "偏差容许量 / MWh" }, { key: "penalty_yuan_mwh", name: "超限参考扣减 / 元/MWh" }] as const).map((x) => <label key={x.key}>{x.name}<input type="number" min={0} value={parameters[x.key] ?? ""} onChange={(e) => setParameters({ ...parameters, [x.key]: x.key === "max_bid_mwh" && e.target.value === "" ? null : Number(e.target.value) })} /></label>)}
+        {([{ key: "fee_yuan_mwh", name: "单位费用 / 元/MWh" }, { key: "min_bid_mwh", name: "最低申报量 / MWh" }, { key: "max_bid_mwh", name: "最高申报量 / MWh（可空）" }, { key: "deviation_tolerance_mwh", name: "偏差容许量 / MWh" }, { key: "penalty_yuan_mwh", name: "超限参考扣减 / 元/MWh" }] as const).map((x) => <label key={x.key}>{x.name}<input type="number" min={0} value={parameters[x.key] ?? ""} onChange={(e) => setParameters({ ...parameters, [x.key]: e.target.value === "" ? (x.key === "max_bid_mwh"?null:"") : Number(e.target.value) })} /></label>)}
       </div>
       <h3>可复核的边界测试样例</h3><RuleExampleForm value={example} change={setExample} />
       <div className="business-form-grid"><label>操作人<input value={form.actor} onChange={(e) => set("actor", e.target.value)} /></label><label className="business-form-wide">操作依据<textarea rows={2} value={form.reason} onChange={(e) => set("reason", e.target.value)} /></label></div>
-      <button className="primary-button" disabled={!allowed || !catalog.data?.capabilities?.can_draft || !clause || !form.name.trim() || !form.effective_from} onClick={() => void act("draft")}>保存带条款依据的规则草稿</button>
+      <button className="primary-button" disabled={!parametersReady || !allowed || !catalog.data?.capabilities?.can_draft || !clause || !form.name.trim() || !form.effective_from} onClick={() => void act("draft")}>保存带条款依据的规则草稿</button>
     </Panel>
     <Status loading={catalog.loading} error={catalog.error || error} />{message && <p className="inline-success" role="status">{message}</p>}
     <Panel title="第二步 · 测试与审核启用"><p className="research-help">{businessText(catalog.data?.notice)}</p><p className="research-help">上方是待保存的新草稿；这里的测试与审核只使用所选已保存版本的参数和样例。切换版本会清除原确认和运行结果。</p><div className="research-filters"><label>规则版本<BoundedSelect value={selectedRuleId || ""} onChange={(e) => selectRule(e.target.value)}><option value="">选择规则</option>{records.map((r) => <option key={r.id} value={r.id}>{businessText(r.name)} · 第{r.version}版 · {r.state_name}</option>)}</BoundedSelect></label></div>

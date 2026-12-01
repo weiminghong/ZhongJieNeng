@@ -25,7 +25,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
   const resource = useResource<{ records: Issue[]; categories: { key: string; name: string }[] }>("/api/v1/business/reviews?" + scope, `${revision}:${localRevision}`, 10000);
   const current = resource.data?.records.find((i) => i.id === selected);
   const canWrite = actor.trim() && reason.trim() && !busy;
-  const comparisons = comparisonSettlements.filter((s) => s.id !== current?.settlement_id);
+  const comparisons = comparisonSettlements.filter((s) => s.id !== current?.settlement_id && s.usage_assessment?.legacy_affected===false);
   async function act(action: string) {
     setBusy(true); setMessage(""); setError("");
     try {
@@ -40,7 +40,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
   return <>
     <Panel title="新增偏差处理项" subtitle="先区分数据、事件、模型或申报策略问题，再记录负责人和处理依据；人工意见不会自动成为训练标签。">
       <div className="business-form-grid">
-        <label>关联本次结算<BoundedSelect value={settlement} onChange={(e) => setSettlement(e.target.value)}><option value="">暂不关联结算</option>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)}</option>)}</BoundedSelect></label>
+        <label>关联本次结算<BoundedSelect value={settlement} onChange={(e) => setSettlement(e.target.value)}><option value="">暂不关联结算</option>{settlements.map((s) => <option key={s.id} value={s.id}>{businessText(s.name)} · {s.usage_assessment?.legacy_affected?"历史假设待确认":"已声明研究假设"}</option>)}</BoundedSelect></label>
         <label>问题分类<BoundedSelect value={category} onChange={(e) => setCategory(e.target.value)}>{(resource.data?.categories || []).map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</BoundedSelect></label>
         <label>处理负责人<input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="填写负责人" /></label>
       </div>
@@ -65,7 +65,7 @@ export default function BusinessReview({ source, date, plan, predictions, settle
           <button disabled={!canWrite || current.state !== "resolved" || (verificationKind === "settlement_comparison" && !current.settlement_id) || !comparison} onClick={() => void act("verify")}>按所选对照验证效果</button>
           <button disabled={!canWrite || !["resolved", "verified"].includes(current.state)} onClick={() => void act("reopen")}>重新打开处理</button>
           <button onClick={() => analyze(current)}>请智能体分析这个处理项</button>
-          {current.category === "model" && <button onClick={modelReview}>转模型复核与真实重训</button>}
+          {current.category === "model" && <button onClick={modelReview}>查看模型复核记录（本轮不重训）</button>}
         </div>
         <p className="research-help">验证会检查是否为同一实际观测、同一小时和同一规则；可比性不足将拒绝。无改善也会如实记录，不因保存证据自动宣称问题已解决。</p>
         {current.evidence && <p>已保存处理证据：{businessText(current.evidence)}</p>}
