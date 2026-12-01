@@ -56,6 +56,7 @@ export function readSelection(
     )[s.tab] || s.tab;
   if (
     ![
+      "intraday",
       "overview",
       "operating",
       "operating-tasks",

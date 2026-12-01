@@ -504,12 +504,13 @@ def snapshot(
                     da_price=(
                         (
                             tasks.hour_value(day_rows, slot, "da_price")
-                            if hourly
-                            else p["da_price"]
+                            if slot//4*4+3 < visible
+                            else None
                         )
                         if slot < visible
                         else None
                     ),
+                    da_price_status=('aligned_hour' if tasks.hour_value(day_rows,slot,'da_price') is not None else 'missing_hour') if slot//4*4+3<visible else 'not_revealed',
                     rt_price=(
                         (
                             tasks.hour_value(day_rows, slot, "rt_price")
@@ -1550,6 +1551,9 @@ def daily_forecasts(source_key:str,trading_date:Date,mode:Literal['live','post',
             result.append(dict(task=task,name=spec['name'],unit=spec['display_unit'],expected_points=len(tasks.slots(task)),predicted_points=len(values),actual_points=sum(p['actual'] is not None for p in points),record_id=candidate['id'] if candidate else None,model_id=candidate['model_id'] if candidate else None,model_name=model['name'] if model else None,created_at=candidate['created_at'] if candidate else None,minimum=min(values) if values else None,maximum=max(values) if values else None,points=[{k:p[k] for k in ('slot','start','predicted','actual','quality')} for p in points],state='saved' if candidate else 'missing',reason='' if candidate else '当前日期和查看时点尚无可用保存预测；不借用其他日期或源文件预测填充。'))
         except ValueError as exc:
             result.append(dict(task=task,name=spec['name'],unit=spec['display_unit'],expected_points=len(tasks.slots(task)),predicted_points=0,actual_points=0,record_id=None,model_id=None,model_name=None,created_at=None,minimum=None,maximum=None,points=[],state='unavailable',reason=str(exc)))
+    from .research_workflow import prediction_status
+    for item in result:
+        if item.get('record_id'):item['eligibility']=prediction_status(store,item['record_id'],day)
     return dict(source_key=source_key,date=day,mode=mode,until=until,tasks=result,notice='逐项显示最新符合当前查看时点的保存记录，模型版本和输入快照可能不同；这里只汇总，不自动组合为方案。金额与申报量在明确绑定同口径预测后计算。')
 
 

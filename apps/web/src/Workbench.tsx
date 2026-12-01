@@ -1,3 +1,5 @@
+import IntradayTracking from './IntradayTracking';
+import PredictionReadiness from './PredictionReadiness';
 import InputFactorView from './InputFactorView';
 import BusinessHome from './BusinessHome';
 import AutomaticPrediction from './AutomaticPrediction';
@@ -111,6 +113,7 @@ type Point = {
   actual: number | null;
   predicted: number | null;
   da_price: number | null;
+  da_price_status?:string;
   rt_price: number | null;
   pv_actual: number | null;
   quality: string;
@@ -506,13 +509,14 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               ]
             : [
                 {
-                  name: "日前电价",
+                  name: "历史日前小时价（对齐）",
+                  step:"end",
                   type: "line",
                   symbol: "none",
                   data: c?.points.map((p) => p.da_price) || [],
                 },
                 {
-                  name: "实时电价",
+                  name: "历史实时电价",
                   type: "line",
                   symbol: "none",
                   data: c?.points.map((p) => p.rt_price) || [],
@@ -607,7 +611,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 ))}
               </BusinessSelect>
             </label>
-            {!["raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["intraday","raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
               <BusinessSelect
@@ -617,7 +621,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 onChange={(e) => change({ type: "task", task: e.target.value })}
               >
                 <option value="">选择任务</option>
-                {c?.source.tasks?.map((x) => (
+                {c?.source.tasks?.filter(x=>!x.intraday||x.id===s.task).map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
                   </option>
@@ -630,7 +634,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               <DateNavigator dates={(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
 
             </label>
-            {!["raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["intraday","raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
               <BoundedSelect defaultGroup="已训练模型"
@@ -650,7 +654,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               </BoundedSelect>
             </label>
             </>}
-            {!["overview","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!["intraday","overview","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>查看方式</span>
               <select
@@ -723,7 +727,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               {noSourceData&&<Panel title="这个资料范围尚未接入数据"><p className="research-empty">没有可用的场站记录、观测或模型输入；页面保持为空，不借用公开研究或合成演示资料。</p><div className="research-filters"><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>查看已有公开数据</button><button onClick={()=>change({type:'tab',tab:'operating'})}>查看后续接入与缺口</button></div></Panel>}
               {c && (
                 <>
-                  {!["overview","plan", "settlement", "review"].includes(s.tab) && <>
+                  {!["intraday","overview","plan", "settlement", "review"].includes(s.tab) && <>
                   <p className="unified-scope-notice">
                     <strong>{["raw","supply","analytics","overview","flow"].includes(s.tab)?"已有21列公开历史数据":c.source.task_name+" · "+c.source.unit}</strong><span>{c.source.notice}</span>
                   </p>
@@ -807,9 +811,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           change({ type: "tab", tab: "agent" });
                         }}
                       />}
+                      {s.tab==='intraday'&&<IntradayTracking key={s.date} date={s.date} theme={theme}/>}
                       {s.tab === "forecast" && (
                         <>
                           <AutomaticPrediction compact/>
+                          <PredictionReadiness mode={s.mode} until={s.until} record={s.record} date={s.date} prepare={()=>change({type:"tab",tab:"plan"})}/>
                           <ResearchOutcome date={c.date} task={c.source.task_name} unit={c.source.unit} model={selectedModel?.name||""} record={c.records.find(r=>r.id===s.record)?.name||""} points={c.points} selectedSlot={s.slot} select={slot=>{setForecastView("curves");change({type:"slot",slot});}} review={()=>{setReviewView("prediction");change({type:"tab",tab:"review"});}}/>
                           <section className="forecast-runbar" aria-label="运行与查看预测">
 
@@ -964,7 +970,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               )}
                             </div>
                           </Panel>)}
-                          {forecastView==='curves'&&<Panel title="逐时段模型预测与实际值" subtitle="与主图使用同一保存记录；缺少预测或观测显示为空，不用另一来源补齐。"><DataTable points={c.points} unit={c.source.unit} slot={s.slot} choose={slot=>change({type:'slot',slot})}/></Panel>}
+                          {forecastView==='curves'&&<Panel title="逐时段模型预测与实际值" subtitle="与主图使用同一保存记录。日前小时价在该小时内对齐展示，不增加独立观测条数；原始空格在数据准备页保留。"><DataTable points={c.points} unit={c.source.unit} slot={s.slot} choose={slot=>change({type:'slot',slot})}/></Panel>}
                           {forecastView==='daily'&&(c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{setForecastView("curves");change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>)}
                           {forecastView==='curves'&&(<Panel title="同一范围的电价观察">
                             {chart("price")}
@@ -1772,8 +1778,8 @@ function DataTable({
             <th>时段</th>
             <th>实际值 / {unit}</th>
             <th>模型预测 / {unit}</th>
-            <th>日前电价 / 元/MWh</th>
-            <th>实时电价 / 元/MWh</th>
+            <th>历史日前小时价 / 元/MWh</th>
+            <th>历史实时价 / 元/MWh</th>
             <th>实际值状态</th>
           </tr>
         </thead>
@@ -1785,7 +1791,7 @@ function DataTable({
               </td>
               <td>{fmt(p.actual, 3)}</td>
               <td>{fmt(p.predicted, 3)}</td>
-              <td>{fmt(p.da_price, 2)}</td>
+              <td>{p.da_price===null?(p.da_price_status==="not_revealed"?"该小时尚未揭示":"该小时价格缺失"):fmt(p.da_price,2)}</td>
               <td>{fmt(p.rt_price, 2)}</td>
               <td>{stateLabel(p.quality)}</td>
             </tr>
