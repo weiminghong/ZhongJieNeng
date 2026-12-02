@@ -17,7 +17,7 @@ function visit(file){
  }
  walk(ast);
 }
-for(const name of ['main.tsx','settings-main.tsx'])visit(path.join(root,name));
+for(const name of ['main.tsx','settings-main.tsx','replay-main.tsx'])visit(path.join(root,name));
 const unused=readdirSync(root).filter(f=>f.endsWith('.tsx')&&!seen.has(path.join(root,f)));
-console.log(JSON.stringify({entries:['main.tsx','settings-main.tsx'],reachable:seen.size,unused},null,2));
+console.log(JSON.stringify({entries:['main.tsx','settings-main.tsx','replay-main.tsx'],reachable:seen.size,unused},null,2));
 if(process.argv.includes('--strict')&&unused.length)process.exitCode=1;

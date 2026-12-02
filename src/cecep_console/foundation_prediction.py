@@ -33,14 +33,15 @@ def baseline(c,scope,task,run_id=None):
   if [p['slot'] for p in points]==tc.slots(target) and all(p['logical_cutoff']<=scope['information_cutoff'] for p in points):return dict(row),[dict(p) for p in points]
  raise ValueError('缺少同来源、同目标日且在截止前可用的完整日前基线')
 
-def prepare(c,sid,task,model=None,baseline_id=None):
+def prepare(c,sid,task,model=None,baseline_id=None,input_days=None):
  from .research_workflow import cutoff_inputs
  scope=read(c,sid);day=scope['target_date'];cutoff=datetime.fromisoformat(scope['information_cutoff']);spec=tc.spec(task)
  if spec['intraday'] and cutoff.date().isoformat()!=day:raise ValueError('日内修订截止须在目标业务日内')
  earliest=(datetime.fromisoformat(day).replace(tzinfo=e.TZ)-timedelta(days=1)).replace(hour=9)
  if not spec['intraday'] and cutoff<earliest:raise ValueError('当前模型日前输入合同尚未满足，最早为目标日前一日09:00')
  model=model or frozen_model(c,task,day)
- data,eligible,availability=cutoff_inputs(e.days_from_l1(c,scope['batch_id'],(date.fromisoformat(day)-timedelta(days=28)).isoformat(),day),day,task,model['payload']['policy'],scope['information_cutoff'])
+ days=input_days if input_days is not None else e.days_from_l1(c,scope['batch_id'],(date.fromisoformat(day)-timedelta(days=28)).isoformat(),day)
+ data,eligible,availability=cutoff_inputs(days,day,task,model['payload']['policy'],scope['information_cutoff'])
  base,base_points=baseline(c,scope,task,baseline_id) if spec['intraday'] else (None,[])
  snapshot=dict(features=model['payload']['policy']['features'],x=[[float(v) if np.isfinite(v) else None for v in row] for row in data['x']],slots=data['slots'].tolist(),input_batch=scope['batch_id'],policy=model['payload']['policy'],availability=availability,baseline_run_id=base['id'] if base else None,information_cutoff=scope['information_cutoff'],method='baseline_bound_supported_window_v2' if base else 'existing_day_ahead_pit_v2')
  statuses=[];allowed=[]

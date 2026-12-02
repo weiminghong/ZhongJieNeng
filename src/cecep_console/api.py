@@ -249,6 +249,14 @@ def create_app():
         prediction_worker = None
         prediction_log = None
         prediction_supervisor = None
+        replay_supervisor = None
+        if os.environ.get('CECEP_REPLAY_WORKER',os.environ.get('CECEP_PREDICTION_WORKER','0'))=='1':
+            async def replay_controller():
+                from .replay_runtime import tick
+                while True:
+                    await asyncio.sleep(1)
+                    await asyncio.to_thread(tick)
+            replay_supervisor=asyncio.create_task(replay_controller())
         if os.environ.get("CECEP_ML_WORKER") == "1":
             from .learning import root
             log = (root() / "controller.log").open("ab")
@@ -295,6 +303,9 @@ def create_app():
         try:
             yield
         finally:
+            if replay_supervisor:
+                replay_supervisor.cancel()
+                with suppress(asyncio.CancelledError):await replay_supervisor
             if prediction_supervisor:
                 prediction_supervisor.cancel()
                 with suppress(asyncio.CancelledError):await prediction_supervisor
@@ -338,6 +349,8 @@ def create_app():
     app.include_router(workflow_router)
     from .foundation_api import router as simulation_router
     app.include_router(simulation_router)
+    from .replay_api import router as replay_router
+    app.include_router(replay_router)
     app.include_router(learning_router)
     app.include_router(research_router)
     app.include_router(unified_router)
@@ -367,7 +380,7 @@ def create_app():
     async def invalid_request(request, exc):
         if request.url.path.startswith('/api/v1/auth/'):
             return JSONResponse(status_code=422,content={'error':'请检查账号格式、姓名、密码长度及两次密码是否一致。'})
-        if request.url.path.startswith(("/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/", "/api/v1/operations/")):
+        if request.url.path.startswith(("/api/v1/replay/", "/api/v1/knowledge/", "/api/v1/rules/", "/api/v1/agent/", "/api/v1/integrations/", "/api/v1/operations/")):
             return JSONResponse(status_code=422, content={"error": "表单内容或文件格式无效，请检查必填项、日期和允许的范围。"})
         if request.url.path.startswith("/api/v1/public-data/"):
             return JSONResponse(status_code=422, content={"error": "公开数据参数无效，请检查日期、回放位置、电量和费用。"})
@@ -766,6 +779,9 @@ def create_app():
     def spa(path: str):
         if path.startswith("api/"):
             raise HTTPException(404, "接口不存在")
+        if path in {'replay','replay/'}:
+            if (dist/'replay.html').is_file():return FileResponse(dist/'replay.html')
+            raise HTTPException(503,'实时接入模拟页面尚未构建')
         if path in {"settings", "settings/"}:
             if (dist / "settings.html").is_file():
                 return FileResponse(dist / "settings.html")
