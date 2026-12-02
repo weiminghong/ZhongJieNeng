@@ -50,6 +50,7 @@ def identity(request, write=False):
         raise HTTPException(401, "请登录工作台后继续模拟电厂业务。")
     access = access_from_request(request)
     require_role(access, 'reader')
+    if write:require_role(access,'editor')
     if 'research' not in access.environments or ('*' not in access.scopes and 'market:shandong' not in access.scopes):
         raise PermissionError('当前身份无权使用此公开数据研究范围')
     return user, access
@@ -87,6 +88,14 @@ def detail(c, vid, access, main):
     row = c.execute('SELECT v.*,p.day,p.batch_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=?',(vid,)).fetchone()
     if not row: raise ValueError('所选方案不存在')
     version=dict(row); candidates=[]
+    def actor_name(actor):
+        if actor.startswith('local:'):
+            who=main.db.execute('SELECT display_name FROM auth_account WHERE user_id=?',(actor[6:],)).fetchone()
+            if who:return who[0]
+        return '历史记录操作人（身份待核）'
+    history=[]
+    for action in c.execute('SELECT h.*,v.version,p.version AS parent_version FROM human_action h JOIN plan_version v ON v.id=h.version_id LEFT JOIN plan_version p ON p.id=h.parent_version_id WHERE v.plan_id=? ORDER BY h.created_at',(version['plan_id'],)):
+        history.append(dict(action={'revise':'人工另存','confirm':'确认归档','review_confirm':'确认复盘意见'}[action['action']],version=action['version'],parent_version=action['parent_version'],actor_name=actor_name(action['actor']),reason=action['reason'],created_at=action['created_at']))
     for candidate in c.execute('SELECT * FROM plan_candidate WHERE version_id=?',(vid,)):
         v=dict(candidate)
         v['advice']=[dict(r) for r in c.execute('SELECT a.*,r.task_id,r.id AS run_id,p.slot,p.target_start,p.prediction,t.name,t.unit FROM interval_advice a JOIN forecast_point p ON p.id=a.point_id JOIN forecast_run r ON r.id=p.run_id JOIN forecast_task t ON t.id=r.task_id WHERE a.candidate_id=? ORDER BY t.id,p.slot',(v['id'],))]
@@ -122,7 +131,11 @@ def detail(c, vid, access, main):
             for point in v['points']:
                 point['modified']=point['reference_value']!=point['prediction']
                 point['absolute_error_change']=abs(point['reference_error'])-abs(point['model_error']) if point['actual'] is not None else None
-            v['cases']=[dict(x) for x in c.execute('SELECT id,case_kind,text,known_at FROM experience_case WHERE review_id=?',(r['id'],))];reviews.append(v)
+            v['cases']=[dict(x) for x in c.execute('SELECT e.id,e.case_kind,e.text,e.known_at,e.conditions_json,h.actor FROM experience_case e JOIN human_action h ON h.id=e.confirmation_id WHERE e.review_id=?',(r['id'],))]
+            for case in v['cases']:
+                case['actor_name']=actor_name(case.pop('actor'));case['conditions']=json.loads(case.pop('conditions_json')).get('user_conditions','本来源、任务与固定归档窗口，按共同样本核对')
+            v['pairing']=[dict(x) for x in c.execute('SELECT t.name AS task_name,t.unit,b.created_at,COUNT(o.id) AS total,SUM(o.actual IS NOT NULL) AS paired FROM review_match m JOIN observation_batch b ON b.id=m.match_id JOIN forecast_run f ON f.id=b.run_id JOIN forecast_task t ON t.id=f.task_id JOIN observation_point o ON o.match_id=b.id WHERE m.review_id=? GROUP BY b.id',(r['id'],))]
+            reviews.append(v)
     agent=c.execute('SELECT mode,result_json FROM agent_execution WHERE id=?',(version['agent_id'],)).fetchone()
     generated=json.loads(agent['result_json']) if agent else {}
     generated_ids={a['point_id'] for a in generated.get('advice',[])}
@@ -150,7 +163,7 @@ def detail(c, vid, access, main):
                 item['evidence_ids']=[r[0] for r in c.execute('SELECT evidence_id FROM advice_evidence WHERE advice_id=?',(item['id'],))]
     from .foundation_evidence import selected_summary
     selected_claims=selected_summary(c,vid,generated) if generated.get('protocol')=='evidence_selection_v1' else []
-    return dict(version=version,candidates=candidates,evidence=evidence,business_evidence=business_evidence,scope=saved_scope,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
+    return dict(version=version,history=history,candidates=candidates,evidence=evidence,business_evidence=business_evidence,scope=saved_scope,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
                 agent=dict(mode=agent['mode'],status=generated['status'],protocol=generated.get('protocol'),selected_claims=selected_claims,selected_advice_count=len(generated_ids)) if agent else None)
 
 
@@ -209,16 +222,17 @@ def legacy_records(request:Request,day:str,task_id:str,model_id:str|None=None,re
 
 @router.get('/context')
 def context(request: Request, day: str, until: str='12:00', view_mode: Literal['as_of','historical']='as_of',plan_version_id:str|None=None,candidate_id:str|None=None,cutoff_at:str|None=None,knowledge_mode:Literal['as_known','retrospective_learning']='as_known',task_id:str|None=None,baseline_id:str|None=None,batch_id:str|None=None):
-    identity(request); end=cutoff(day,until,cutoff_at)
+    _,access=identity(request); end=cutoff(day,until,cutoff_at)
+    capabilities=dict(edit='editor' in access.roles,confirm='editor' in access.roles and 'reviewer' in access.roles)
     with closing(connect()) as c:
         bid=owned_batch(c,batch_id,day)
         if cutoff_at:
             from .foundation_scope import BusinessScope
             from .foundation_scoped_views import context as scoped_context
-            return dict(notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**scoped_context(c,bid,BusinessScope(day,cutoff_at,knowledge_mode),view_mode,plan_version_id,candidate_id,task_id,baseline_id))
+            return dict(capabilities=capabilities,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**scoped_context(c,bid,BusinessScope(day,cutoff_at,knowledge_mode),view_mode,plan_version_id,candidate_id,task_id,baseline_id))
         if not c.execute('SELECT 1 FROM standard_interval WHERE batch_id=? AND trading_date=?',(bid,day)).fetchone():raise ValueError('所选日期不在已有数据范围内')
         from .simulation_views import context as business_context
-        return dict(day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**business_context(c,bid,day,end,view_mode,plan_version_id,candidate_id))
+        return dict(capabilities=capabilities,day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**business_context(c,bid,day,end,view_mode,plan_version_id,candidate_id))
 
 
 @router.get('/point')
@@ -314,6 +328,7 @@ class Command(BaseModel):
     reason: str=Field(min_length=1,max_length=4000)
     changes: list[dict]=Field(default_factory=list,max_length=360)
     text: str=Field(default='',max_length=4000)
+    case_conditions: str=Field(default='',max_length=4000)
     case_kind: Literal['supported','counterexample','uncertain']='uncertain'
     key: str=Field(min_length=8,max_length=100)
     cutoff_at: str|None=None
@@ -331,12 +346,14 @@ def command(b: Command, request: Request, main: Store=Depends(store_dep)):
     from urllib.parse import urlsplit
     if request.headers.get('origin') and urlsplit(request.headers['origin']).netloc!=request.headers.get('host'):raise HTTPException(403,'请从本站操作')
     user,access=identity(request,True); actor='local:'+user['user_id']
+    if b.action in {'archive','confirm_review'}:require_role(access,'reviewer')
     if not b.reason.strip():raise ValueError('请填写本次操作依据')
     if b.cutoff_at:
         from .foundation_commands import run_command
         return run_command(b,user,access,main)
+    if b.case_conditions:raise ValueError('经验条件补充需要完整信息截止')
     if b.action in {'configure_automatic','retry_task'}:raise ValueError('此操作需要完整信息截止日期时间')
-    end=cutoff(b.day,b.until); signature=engine.digest(b.model_dump(exclude={'key','cutoff_at','knowledge_mode','baseline_ids','batch_id','task_id','task_ids','automatic_enabled','follow_latest'}))
+    end=cutoff(b.day,b.until); signature=engine.digest(b.model_dump(exclude={'key','cutoff_at','knowledge_mode','baseline_ids','batch_id','task_id','task_ids','case_conditions','automatic_enabled','follow_latest'}))
     c=connect(True)
     try:
         c.execute('BEGIN IMMEDIATE')

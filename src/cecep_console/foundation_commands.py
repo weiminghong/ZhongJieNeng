@@ -12,6 +12,7 @@ def run_command(b,user,access,main):
  from . import foundation_api as api
  actor='local:'+user['user_id'];scope=scopes.BusinessScope(b.day,b.cutoff_at,b.knowledge_mode)
  canonical=b.model_dump(exclude={'key'});canonical['cutoff_at']=scope.cutoff_at
+ if not b.case_conditions:canonical.pop('case_conditions',None)
  signature=e.digest(dict(protocol='scoped_command_v2',**canonical))
  with closing(api.connect(True)) as c:
   c.execute('BEGIN IMMEDIATE')
@@ -89,7 +90,7 @@ def run_command(b,user,access,main):
      result=e.revise(c,version_id,actor,b.reason,b.changes)
     elif b.action=='archive':result=dict(archive_id=e.archive(c,version_id,b.candidate_id,actor,b.reason),version_id=version_id)
     elif b.action=='review':result=dict(review_id=e.review(c,archive_id),version_id=version_id)
-    else:result=dict(case_id=e.confirm_review(c,b.review_id,actor,b.reason,b.case_kind,b.text),version_id=version_id)
+    else:result=dict(case_id=e.confirm_review(c,b.review_id,actor,b.reason,b.case_kind,b.text,b.case_conditions),version_id=version_id)
    c.execute('INSERT INTO product_command VALUES(?,?,?,?,?)',(b.key,actor,signature,e.enc(result),e.now()))
    c.execute('INSERT INTO product_operation_event VALUES(?,?,?,?,?)',(e.ident('operation'),b.key,'completed',INSTANCE,e.now()))
    sqlite3.Connection.commit(c);return result

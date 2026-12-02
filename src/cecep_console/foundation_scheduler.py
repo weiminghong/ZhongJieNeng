@@ -78,7 +78,12 @@ def status(c,sid=None):
  tasks=[]
  for t in c.execute('SELECT q.*,f.name FROM runtime_task q JOIN forecast_task f ON f.id=q.task_id WHERE (? IS NULL OR q.scope_id=?) ORDER BY q.rowid DESC LIMIT 48',(sid,sid)):
   state=last(c,t['id'])
-  tasks.append(dict(id=t['id'],task_id=t['task_id'],name=t['name'],state=state['state'],message=state['message'],result=json.loads(state['result_json']),updated_at=state['created_at'],retry_at=state['retry_at']))
+  parameters=json.loads(t['parameters_json']);model=c.execute('SELECT name FROM forecast_model WHERE id=?',(parameters.get('model_id'),)).fetchone()
+  started=c.execute("SELECT created_at FROM runtime_task_event WHERE task_id=? AND state='running' ORDER BY rowid DESC LIMIT 1",(t['id'],)).fetchone()
+  result=json.loads(state['result_json']);run=c.execute('SELECT created_at FROM forecast_run WHERE id=?',(result.get('run_id'),)).fetchone()
+  called=c.execute("SELECT e.created_at FROM run_event e WHERE e.run_id=? AND e.message='existing_weights_inference' ORDER BY e.rowid DESC LIMIT 1",(result.get('run_id'),)).fetchone()
+  scope=scopes.read(c,t['scope_id']);base=c.execute('SELECT m.name FROM forecast_run r JOIN forecast_model m ON m.id=r.model_id WHERE r.id=?',(parameters.get('baseline_id'),)).fetchone();attempts=c.execute("SELECT count(*) FROM runtime_task_event WHERE task_id=? AND state='running'",(t['id'],)).fetchone()[0]
+  tasks.append(dict(source_name=scopes.source_name(c,scope['batch_id']),baseline_name=base[0] if base else None,attempts=attempts,model_called_at=called[0] if called else None,model_name=model[0] if model else None,started_at=started[0] if started else None,result_saved_at=run[0] if run else None,id=t['id'],task_id=t['task_id'],name=t['name'],state=state['state'],message=state['message'],result=json.loads(state['result_json']),updated_at=state['created_at'],retry_at=state['retry_at']))
  check=c.execute('SELECT * FROM automation_check ORDER BY rowid DESC LIMIT 1').fetchone()
  config=c.execute('SELECT * FROM automation_scope ORDER BY rowid DESC LIMIT 1').fetchone()
  return dict(tasks=tasks,automatic=json.loads(check['result_json']) if check else None,checked_at=check['created_at'] if check else None,configuration=dict(config) if config else None)

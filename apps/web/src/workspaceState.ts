@@ -80,6 +80,7 @@ export function readSelection(
       "rules",
       "agent-tasks",
       "settings",
+      "runtime",
     ].includes(s.tab)
   )
     s.tab = "overview";

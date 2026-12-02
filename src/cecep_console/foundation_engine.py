@@ -416,20 +416,20 @@ def review(c,aid):
   for mid in set(matches.values()):c.execute('INSERT INTO review_match VALUES(?,?)',(rid,mid))
  return rid
 
-def confirm_review(c,rid,actor,reason,case_kind,text):
+def confirm_review(c,rid,actor,reason,case_kind,text,conditions=''):
  require_actor(actor,reason);assert case_kind in ('supported','counterexample','uncertain') and isinstance(text,str) and text.strip()
  r=c.execute('SELECT r.*,a.version_id FROM review_record r JOIN plan_archive a ON a.id=r.archive_id WHERE r.id=?',(rid,)).fetchone();assert r
  if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():
   prior=c.execute('SELECT e.*,h.actor FROM review_confirmation m JOIN experience_case e ON e.id=m.case_id JOIN human_action h ON h.id=e.confirmation_id WHERE m.review_id=?',(rid,)).fetchone()
   if prior:
-   if prior['actor']==actor and prior['case_kind']==case_kind and prior['text']==text:return prior['id']
+   if prior['actor']==actor and prior['case_kind']==case_kind and prior['text']==text and json.loads(prior['conditions_json']).get('user_conditions','')==conditions:return prior['id']
    raise ValueError('该复盘已有确认意见，请通过新的复盘版本补充，不覆盖旧确认')
  result=json.loads(r['result_json']);n=sum(g['n'] for g in result['tasks'].values())
  assert n>0,'no observations: cannot create reviewed experience'
  action=ident('action');eid=ident('case');stamp=now()
  with c:
   c.execute('INSERT INTO human_action VALUES(?,?,?,?,?,?,?,?)',(action,r['version_id'],None,actor,reason,'review_confirm',enc(dict(review_id=rid,case_kind=case_kind)),stamp))
-  c.execute('INSERT INTO experience_case VALUES(?,?,?,?,?,?,?)',(eid,rid,action,case_kind,text,enc(dict(scope='public_dataset_simulation',review=result)),stamp))
+  c.execute('INSERT INTO experience_case VALUES(?,?,?,?,?,?,?)',(eid,rid,action,case_kind,text,enc(dict(scope='public_dataset_simulation',review=result,user_conditions=conditions)),stamp))
   if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():c.execute('INSERT INTO review_confirmation VALUES(?,?)',(rid,eid))
  return eid
 

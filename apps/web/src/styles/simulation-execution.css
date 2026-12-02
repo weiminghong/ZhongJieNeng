@@ -1,0 +1,1 @@
+.simulation-execution{padding:16px 20px}.simulation-execution .execution-states{display:flex;gap:12px;margin:16px 0}.simulation-execution .execution-states button[aria-pressed=true]{background:var(--ce-color-primary-container);border-color:var(--ce-color-primary)}.simulation-execution .table-wrap{max-height:none;overflow-x:auto}

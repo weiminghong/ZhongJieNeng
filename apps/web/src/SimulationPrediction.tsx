@@ -9,6 +9,7 @@ import SimulationDetailPane from './SimulationDetailPane';
 import SimulationHeatmaps from './SimulationHeatmaps';
 import BusinessSelect from './BusinessSelect';
 import SimulationInputs from './SimulationInputs';
+import SimulationExecution from './SimulationExecution';
 import SimulationDifference from './SimulationDifference';
 import SimulationSupplyComparison from './SimulationSupplyComparison';
 import {simTime,simTaskName,type SimTask,type SimPoint} from './simulationTypes';
@@ -39,7 +40,7 @@ export default function SimulationPrediction({day,until,view,task,all,slot,selec
  const index=displayPoints.findIndex(x=>x.slot===p?.slot);const canModify=!baselineOnly&&!!modify&&!!p&&!!editableSlots?.includes(p.slot);
  return <section className="simulation-prediction" aria-label="预测与时段详情">
   {!raw&&!inputs&&<>
-  <nav className="desktop-view-tabs" aria-label="预测工作内容">{[['chart','走势与时段'],['deviation','偏差与历史'],...(isRevision?[['changes','本次修订']]:[])].map(([id,name])=><button key={id} aria-pressed={workspaceTab===id} onClick={()=>setWorkspaceTab(id)}>{name}</button>)}</nav>
+  <nav className="desktop-view-tabs" aria-label="预测工作内容">{[['chart','走势与时段'],['deviation','偏差与历史'],['execution','执行与范围'],...(isRevision?[['changes','本次修订']]:[])].map(([id,name])=><button key={id} aria-pressed={workspaceTab===id} onClick={()=>setWorkspaceTab(id)}>{name}</button>)}</nav>
   <div className="simulation-task-tabs" role="group" aria-label="六项预测任务">{all.map(t=><button key={t.id} type="button" aria-pressed={task?.id===t.id} onClick={()=>selectTask(t.id)}><span>{simTaskName(t.id)}</span>{!t.points.length&&<small>暂无结果</small>}</button>)}</div>
   {workspaceTab==='chart'&&<div className="simulation-chart-layout"><div className="simulation-chart-main">
    <div className="simulation-chart-title"><h2>{task?.name||'当前任务暂无结果'}</h2><button className="simulation-text-button simulation-model-button" disabled={!detailRun} onClick={openInputs}>{baselineOnly?task?.baseline?.selected?.name:task?.model_name||'模型与输入'}<ArrowUpRight size={14}/></button></div>
@@ -56,6 +57,7 @@ export default function SimulationPrediction({day,until,view,task,all,slot,selec
    {section==='evidence'&&<div className="simulation-evidence-links"><button onClick={()=>openRaw()}>原始数据与小时组成<ArrowUpRight size={14}/></button><button onClick={openInputs}>模型输入记录<ArrowUpRight size={14}/></button><button onClick={()=>navigate('knowledge')}>政策资料<ArrowUpRight size={14}/></button></div>}
    <button className="simulation-text-button simulation-raw-link" disabled={!p} onClick={()=>openRaw()}>本时段原始数据<ArrowUpRight size={14}/></button>
   </aside></div>}
+  {workspaceTab==='execution'&&<SimulationExecution task={task} day={day} until={until} slot={p?.slot??null} selectSlot={selectSlot} inputs={openInputs}/>}
   {workspaceTab==='changes'&&isRevision&&<SimulationDifference revision rows={points.filter(p=>p.revision_status==='revised').map(p=>({...p,prediction:p.baseline_prediction!,reference_value:p.prediction}))} review={false} theme={theme} unit={task?.unit||''} select={selectSlot}/>}
   {workspaceTab==='deviation'&&<SimulationHeatmaps day={day} until={until} view={view} task={task} slot={p?.slot??null} selectSlot={selectSlot} selectDay={selectDay} batchId={batchId} baselineId={task?.baseline?.selected?.id}/>}
   </>}

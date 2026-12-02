@@ -73,7 +73,9 @@ def task_view(c,bid,day,end,known,t,run_id=None):
     features=payload.get('policy',{}).get('features',[])
     inputs=json.loads(run['input_json']) if run else {}
     name={'rt_price_day_ahead_reference':'实时价格的历史记录和周期信息','pv_day_ahead_reference':'历史光伏、负荷、风电和价格记录','pv_intraday_reference':'历史光伏、延迟观测和周期信息'}.get(t['id'],'目标量的历史记录与周期信息')
-    return dict(t,unit=t['unit'].replace('CNY','元'),points=points,expected=len(task_catalog.slots(t['id'])),paired=len(paired),mae=sum(abs(p['error']) for p in paired)/len(paired) if paired else None,
+    state=c.execute('SELECT state FROM run_event WHERE run_id=? ORDER BY rowid DESC LIMIT 1',(run['id'],)).fetchone() if run else None
+    execution=dict(saved_at=run['created_at'] if run else None,state='已保存' if state and state[0]=='succeeded' else '尚无执行结果',model_type={'ridge':'已训练线性模型','controlled_optimization':'已训练优化模型'}.get(payload.get('algorithm'),'按保存模型记录核对'),input_start=inputs.get('availability',{}).get('source_window_start'),observed_until=inputs.get('availability',{}).get('observed_until'),logical_first=min((p['logical_cutoff'] for p in points),default=None),logical_last=max((p['logical_cutoff'] for p in points),default=None),source_version=bid,original_publication_verified=False)
+    return dict(t,execution=execution,unit=t['unit'].replace('CNY','元'),points=points,expected=len(task_catalog.slots(t['id'])),paired=len(paired),mae=sum(abs(p['error']) for p in paired)/len(paired) if paired else None,
                 model_name=run['model_name'] if run else None,run_id=run['id'] if run else None,model_id=run['model_id'] if run else None,created_at=run['created_at'] if run else None,
                 inputs=dict(feature_count=len(features),description=name,rows=len(inputs.get('x',[])),notice='当前时段供需只作背景；核电、联络线、自备、地方电厂和抽蓄未自动加入现有权重。特征构成不等于因果贡献。'))
 
@@ -164,4 +166,18 @@ def source_view(c,bid,day,end,view):
         last=c.execute('SELECT end_at FROM standard_interval WHERE batch_id=? AND trading_date=? AND slot=?',(bid,day,h['hour']*4+3)).fetchone()
         visible=bool(last and last[0]<=known)
         hours.append(dict(hour=h['hour'],visible=visible,da=h['da'] if visible else None,rt=h['rt'] if visible else None,spread=h['spread'] if visible else None,da_count=h['da_count'] if visible else None,rt_count=h['rt_count'] if visible else None,method={'hour_end_single':'原生小时末单值','four_quarter_mean':'四季度均值','missing':'缺少小时价格','incomplete':'季度不完整'}.get(h['da_method'],'已保存的对齐方式') if visible else '尚未到可见时点'))
-    return dict(groups=[dict(g,fields=[dict(key=key,name=name) for key,name in g['fields']]) for g in groups],rows=rows,hours=hours,observed_until=known,visible_rows=sum(r['visible'] for r in rows),column_count=21,notice='日期与时刻为源字段；所有原值来自同一归档版本，原始空白保留，小时对齐值另列。')
+    from .foundation_scope import source_name
+    from .public_columns import schema
+    batch=c.execute('SELECT * FROM processing_batch WHERE id=?',(bid,)).fetchone()
+    contract=json.loads(batch['field_contract_json'])
+    columns=contract if isinstance(contract,list) else schema({'source_columns':[]})
+    mapping={'pv_forecast_mw':'pv_source_forecast','pv_actual_mw':'pv_actual','load_forecast_mw':'load_source_forecast','load_actual_mw':'load_actual','wind_forecast_mw':'wind_source_forecast','wind_actual_mw':'wind_actual','import_forecast':'import_source_forecast','nuclear_forecast':'nuclear_source_forecast','self_forecast':'self_source_forecast','local_forecast':'local_source_forecast'}
+    columns=[dict(col,key=mapping.get(col['key'],col['key'])) for col in columns]
+    span=c.execute('SELECT min(trading_date),max(trading_date),count(DISTINCT trading_date),count(*) FROM standard_interval WHERE batch_id=?',(bid,)).fetchone()
+    metadata=dict(name='山东区域公开历史数据',version_name=source_name(c,bid),source_mode='public_reference',first_date=span[0],last_date=span[1],days=span[2],row_count=span[3],column_count=len(columns),publication_time_verified=False)
+    labels={col['key']:col['name'] for col in columns};issues=[]
+    for issue in c.execute('SELECT q.*,s.slot,s.start_at FROM quality_issue q JOIN standard_interval s ON s.id=q.interval_id WHERE q.batch_id=? AND s.trading_date=? AND s.end_at<=? ORDER BY s.slot,q.field',(bid,day,known)):
+        sparse=issue['field']=='da_price' and next((h['method'] for h in hours if h['hour']==issue['slot']//4),None)=='原生小时末单值'
+        group=next((g['id'] for g in groups if any(key==issue['field'] for key,_ in g['fields'])),'calendar')
+        issues.append(dict(slot=issue['slot'],time=issue['start_at'][11:16],group=group,field_name=labels.get(issue['field'],'源字段'),kind='原生小时稀疏' if sparse else {'parse_failed':'无法解析','missing':'源值为空','negative_source':'源值为负','unknown_calendar':'日历待核'}.get(issue['kind'],'待核'),raw_value=issue['raw_value'],explanation=issue['explanation'],state='按小时对齐核对' if sparse else '保留有符号原值' if issue['kind']=='negative_source' else '待核对；未登记人工处理'))
+    return dict(quality_records=issues,metadata=metadata,columns=columns,groups=[dict(g,fields=[dict(key=key,name=name) for key,name in g['fields']]) for g in groups],rows=rows,hours=hours,observed_until=known,visible_rows=sum(r['visible'] for r in rows),column_count=21,notice='日期与时刻为源字段；所有原值来自同一归档版本，原始空白保留，小时对齐值另列。')

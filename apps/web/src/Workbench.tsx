@@ -220,7 +220,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [simulationUntil,setSimulationUntil]=useState(()=>cutoffLocal(new URLSearchParams(location.search).get('cutoff_at')||sessionStorage.getItem('simulation-cutoff')||''));
   const cutoffTarget=useRef(new URLSearchParams(location.search).has('cutoff_at')?s.date:sessionStorage.getItem('simulation-cutoff-target')||'');
   useEffect(()=>{if(!s.date)return;if(cutoffTarget.current!==s.date||!simulationUntil){setSimulationUntil(value=>shiftBusinessCutoff(value||'12:00',cutoffTarget.current,s.date));cutoffTarget.current=s.date;sessionStorage.setItem('simulation-cutoff-target',s.date);}},[s.date]);
-  const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review'].includes(s.tab);
+  const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review','runtime'].includes(s.tab);
   const historyActive=s.source==='market:shandong'&&(s.tab==='history'||simulationRoute&&legacyBusiness&&!checkingEvidence);
   const showSimulation=simulationRoute&&!legacyBusiness&&!checkingEvidence;
   const [simulationBatch,setSimulationBatch]=useState(''),[simulationVersionToken,setSimulationVersionToken]=useState(0);

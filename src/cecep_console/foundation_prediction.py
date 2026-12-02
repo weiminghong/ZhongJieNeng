@@ -111,7 +111,7 @@ def execute(c,prepared,predict=None):
    for i,point in enumerate(p['base_points']):
     status=snap['revision_states'][i];reason={'revised':'截止内延迟观测满足现有模型输入合同','executed_baseline':'已发生时段保留日前基线','unsupported_baseline':'本未来时段所需观测尚不可用，未修订，延续日前基线'}[status]
     c.execute('INSERT INTO revision_point VALUES(?,?,?,?,?)',(revision,rid+':'+str(point['slot']),point['id'],status,reason))
-  c.execute('INSERT INTO run_event VALUES(?,?,?,?,?)',(e.ident('event'),rid,'succeeded','reused_numeric_input' if prior or model_prior else 'existing_weights_inference',e.now()))
+  c.execute('INSERT INTO run_event VALUES(?,?,?,?,?)',(e.ident('event'),rid,'succeeded','reused_numeric_input' if prior or model_prior else 'existing_weights_inference' if p['allowed'] else 'baseline_only_no_model_call',e.now()))
   c.commit()
  except BaseException:c.rollback();raise
  return dict(run_id=rid,reused=bool(prior or model_prior),revision=bool(p['baseline']),revised_points=sum(s=='revised' for s in snap['revision_states']))

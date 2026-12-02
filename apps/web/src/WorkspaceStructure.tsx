@@ -8,7 +8,7 @@ export const researchStages=[
  {id:'plan',name:'量价方案',routes:[['plan','假设与方案'],['settlement','历史研究核算']]},
  {id:'review',name:'复盘与证据',routes:[['review','预测与方案复盘'],['agent','证据助手']]},
 ];
-export const supportingPages=[['history','历史研究记录'],['knowledge','政策与资料'],['knowledge-graph','业务关系'],['rules','研究规则'],['agent-tasks','任务运行'],['learning','模型记录（维护）'],['rsi','模型审核（维护）'],['operating','扩展接入'],['settings','服务设置']];
+export const supportingPages=[['runtime','资料与运行'],['history','历史研究记录'],['knowledge','政策与资料'],['knowledge-graph','业务关系'],['rules','研究规则'],['agent-tasks','任务运行'],['learning','模型记录（维护）'],['rsi','模型审核（维护）'],['operating','扩展接入'],['settings','服务设置']];
 export const researchStage=(tab:string)=>researchStages.find(s=>s.routes.some(r=>r[0]===tab));
 export const workspaceTitle=(tab:string)=>tab==='overview'?'业务总览':researchStages.find(s=>s.id===tab)?.name||researchStages.flatMap(s=>s.routes).concat(supportingPages).find(r=>r[0]===tab)?.[1]||'已有数据研究';
 export function WorkbenchNavigation({tab,navigate,source,changeSource}:{tab:string;navigate:(tab:string)=>void;source:string;changeSource:(source:string)=>void}){

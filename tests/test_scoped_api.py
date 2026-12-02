@@ -62,13 +62,13 @@ class ScopedApiTests(unittest.TestCase):
    bad=self.client.post('/api/v1/simulation/commands',json=dict(action=action,day='2025-11-29',until='09:00',version_id=p['version_id'],key=uuid4().hex,reason='只给钟点不能操作完整时点方案',**extra))
    self.assertEqual(bad.status_code,400,bad.text)
   self.assertEqual(self.f.c.execute('SELECT count(*) FROM human_action').fetchone()[0],0)
- def reviewed_case(self):
+ def reviewed_case(self,conditions=''):
   self.ahead();p=self.command('plan').json()
   detail=self.client.get('/api/v1/simulation/plans/'+p['version_id']).json();point=detail['candidates'][0]['advice'][0]
   revised=self.command('revise',version_id=p['version_id'],changes=[dict(point_id=point['point_id'],reference_value=point['prediction']+1,reason='共同样本修改对照')]);self.assertEqual(revised.status_code,200,revised.text)
   p=revised.json();a=self.command('archive',version_id=p['version_id'],candidate_id=p['candidate_id']);self.assertEqual(a.status_code,200,a.text)
   review=self.command('review',archive_id=a.json()['archive_id']);self.assertEqual(review.status_code,200,review.text)
-  confirmed=self.command('confirm_review',review_id=review.json()['review_id'],case_kind='counterexample',text='本次修改不构成改善证据');self.assertEqual(confirmed.status_code,200,confirmed.text)
+  confirmed=self.command('confirm_review',review_id=review.json()['review_id'],case_kind='counterexample',text='本次修改不构成改善证据',case_conditions=conditions);self.assertEqual(confirmed.status_code,200,confirmed.text)
   return p,review.json(),confirmed.json()
  def test_duplicate_confirmation_is_controlled_and_shared_samples_are_saved(self):
   p,review,case=self.reviewed_case()
@@ -98,6 +98,20 @@ class ScopedApiTests(unittest.TestCase):
  def test_automatic_target_keeps_full_cutoff(self):
   r=self.command('configure_automatic',follow_latest=True);self.assertEqual(r.status_code,200,r.text)
   row=self.f.c.execute('SELECT * FROM automation_scope ORDER BY rowid DESC LIMIT 1').fetchone();self.assertEqual(row['information_cutoff'],'2025-11-28T09:00:00+08:00');self.assertEqual(row['follow_latest'],1)
+ def test_readonly_identity_can_read_but_cannot_enqueue_or_confirm(self):
+  with patch.dict(os.environ,CECEP_KNOWLEDGE_ACCESS_JSON='{}'):
+   response=self.client.get('/api/v1/simulation/context',params=dict(day='2025-11-29',cutoff_at='2025-11-28T09:00+08:00'))
+   self.assertEqual(response.status_code,200,response.text);self.assertFalse(response.json()['capabilities']['edit'])
+   self.assertEqual(self.command('predict').status_code,403)
+  self.assertEqual(self.f.c.execute('SELECT count(*) FROM runtime_task').fetchone()[0],0)
+ def test_business_history_has_readable_actor_and_fixed_pairing(self):
+  plan,review,_=self.reviewed_case('仅核对当前归档窗口，不推广到其他场站')
+  d=self.client.get('/api/v1/simulation/plans/'+plan['version_id']).json()
+  self.assertEqual([h['action'] for h in d['history']],['人工另存','确认归档','确认复盘意见'])
+  self.assertTrue(all(h['actor_name']=='范围验收' and h['created_at'] for h in d['history']))
+  self.assertEqual(d['reviews'][0]['cases'][0]['conditions'],'仅核对当前归档窗口，不推广到其他场站')
+  self.assertTrue(d['reviews'][0]['pairing']);self.assertTrue(d['reviews'][0]['cases'][0]['actor_name'])
+  self.assertTrue(all(p['paired']==p['total'] for p in d['reviews'][0]['pairing']))
  def test_model_selected_assertions_persist_exact_support_and_mode(self):
   from cecep_console import foundation_analysis as analysis
   from cecep_console.model_settings import ModelSettings
