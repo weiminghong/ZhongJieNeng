@@ -68,6 +68,13 @@ class FoundationProductTests(unittest.TestCase):
         stale=self.command('archive',version_id=version,candidate_id=candidate);self.assertEqual(stale.status_code,400)
         a=self.command('archive',version_id=r['version_id'],candidate_id=r['candidate_id']).json()
         review=self.command('review',archive_id=a['archive_id']).json()
+        frozen=self.client.get('/api/v1/simulation/plans/'+r['version_id']).json()['reviews'][0]['points']
+        self.assertEqual(len(frozen),1)
+        self.assertEqual((frozen[0]['prediction'],frozen[0]['reference_value'],frozen[0]['actual']),(9,10,10))
+        self.assertEqual((frozen[0]['model_error'],frozen[0]['reference_error']),(-1,0))
+        with closing(sqlite3.connect(self.db)) as c:
+            c.execute("UPDATE plant_market SET pv_actual=99 WHERE interval_id='0'");c.commit()
+        self.assertEqual(self.client.get('/api/v1/simulation/plans/'+r['version_id']).json()['reviews'][0]['points'],frozen)
         case=self.command('confirm_review',review_id=review['review_id'],text='本例人工参考误差较低，因果尚待核验',case_kind='uncertain');self.assertEqual(case.status_code,200,case.text)
         later=self.command('plan',day='2025-11-30').json();d=self.client.get('/api/v1/simulation/plans/'+later['version_id']).json()
         self.assertTrue(any(x['experience_id']==case.json()['case_id'] for x in d['evidence']))
@@ -82,6 +89,20 @@ class FoundationProductTests(unittest.TestCase):
         bad=self.command('revise',version_id=p['version_id'],changes=[dict(point_id='foreign',reference_value=1,reason='invalid')]);self.assertEqual(bad.status_code,400)
         cross=self.command('archive',day='2025-11-30',version_id=p['version_id'],candidate_id=p['candidate_id']);self.assertEqual(cross.status_code,400)
         with closing(sqlite3.connect(self.db)) as c:self.assertEqual(c.execute('select count(*) from plan_version').fetchone()[0],before)
+
+    def test_calendar_uses_saved_matches_and_time_bounds_without_creating_them(self):
+        path='/api/v1/simulation/calendar?day=2025-11-29&month=2025-11&task_id=pv_day_ahead_reference'
+        initial=self.client.get(path+'&view_mode=historical').json()
+        saved=next(d for d in initial['days'] if d['day']=='2025-11-29')
+        self.assertEqual((saved['state'],saved['mae']),('saved',None))
+        plan=self.command('plan').json()
+        archive=self.command('archive',version_id=plan['version_id'],candidate_id=plan['candidate_id']).json()
+        self.command('review',archive_id=archive['archive_id'])
+        before=self.client.get(path).json();after=self.client.get(path+'&view_mode=historical').json()
+        self.assertIsNone(next(d for d in before['days'] if d['day']=='2025-11-29')['mae'])
+        point=next(d for d in after['days'] if d['day']=='2025-11-29')
+        self.assertEqual((point['mae'],point['paired'],point['predicted']),(1,1,1))
+        self.assertEqual(after['unit'],'MW');self.assertEqual(after['scale_max'],1)
 
     def test_hourly_prices_and_spreads_use_complete_hour_and_visibility(self):
         from datetime import datetime,timedelta

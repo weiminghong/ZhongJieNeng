@@ -33,6 +33,15 @@ def main():
     check(bool(point['inputs']['features']) and all(f['position']==i+1 for i,f in enumerate(point['inputs']['features'])),'实际保存输入矩阵可核对')
     raw=next(r for r in source['rows'] if r['slot']==40)
     check(point['original_rows'][0]['source_line']==raw['source_line'],'原始文件行定位一致')
+    calendar=api('/api/v1/simulation/calendar',**scope,month=args.day[:7],task_id='pv_day_ahead_reference')
+    check(all(d['paired']<=d['predicted']<=d['expected'] for d in calendar['days']),'日历配对与保存覆盖一致')
+    check(all(d['mae'] is None or d['paired']>0 for d in calendar['days']),'日历无配对不填造误差')
+    check(calendar['scale_max']>=max((d['mae'] for d in calendar['days'] if d['mae'] is not None),default=0),'历史日历使用统一色阶')
+    for plan in before['plans']:
+        detail=api('/api/v1/simulation/plans/'+plan['id'])
+        for review in detail['reviews']:
+            check(all(p['actual'] is None or abs(p['prediction']-p['actual']-p['model_error'])<1e-8 for p in review['points']),'复盘模型误差与保存配对点一致')
+            check(all(p['actual'] is None or abs(p['reference_value']-p['actual']-p['reference_error'])<1e-8 for p in review['points']),'复盘采用误差与保存配对点一致')
     hour=point['alignment'];quarter=[r for r in source['rows'] if 40<=r['slot']<=43]
     if len(quarter)==4 and all(r['values']['rt_price'] not in (None,'') for r in quarter):
         check(abs(sum(float(r['values']['rt_price']) for r in quarter)/4-hour['rt_price'])<1e-8,'实时小时均价与四季度原值一致')

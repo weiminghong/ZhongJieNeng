@@ -6,6 +6,38 @@ from . import task_catalog
 def visible_end(day,end,view):
     return (datetime.fromisoformat(day)+timedelta(days=1)).replace(tzinfo=datetime.fromisoformat(end).tzinfo).isoformat() if view=='historical' else (datetime.fromisoformat(end)-timedelta(hours=1)).isoformat()
 
+
+def history_calendar(c,bid,task_id,end,view,month):
+    first=date.fromisoformat(month+'-01')
+    t=c.execute('SELECT * FROM forecast_task WHERE id=?',(task_id,)).fetchone()
+    if not t:raise ValueError('所选预测任务不存在')
+    source_days=[r[0] for r in c.execute('SELECT DISTINCT trading_date FROM standard_interval WHERE batch_id=? ORDER BY trading_date',(bid,))]
+    latest={}
+    for r in c.execute("SELECT * FROM forecast_run WHERE batch_id=? AND task_id=? AND site_id='public-data-plant' AND (SELECT state FROM run_event WHERE run_id=forecast_run.id ORDER BY rowid DESC LIMIT 1)='succeeded' ORDER BY rowid DESC",(bid,task_id)):
+        latest.setdefault(r['day'],r)
+    days={};scale=[]
+    for day,run in latest.items():
+        target=datetime.fromisoformat(day).replace(hour=datetime.fromisoformat(end).hour,minute=datetime.fromisoformat(end).minute,tzinfo=datetime.fromisoformat(end).tzinfo).isoformat()
+        known=visible_end(day,target,view)
+        match=c.execute('SELECT id FROM observation_batch WHERE run_id=? AND batch_id=? ORDER BY rowid DESC LIMIT 1',(run['id'],bid)).fetchone()
+        values=[]
+        points=c.execute('SELECT id,prediction,target_end FROM forecast_point WHERE run_id=? AND logical_cutoff<=?',(run['id'],target)).fetchall()
+        if match:
+            for p in points:
+                obs=c.execute('SELECT actual FROM observation_point WHERE match_id=? AND point_id=?',(match['id'],p['id'])).fetchone()
+                if obs and obs[0] is not None and p['target_end']<=known:values.append(abs(p['prediction']-obs[0]))
+        mae=sum(values)/len(values) if values else None
+        if mae is not None:scale.append(mae)
+        days[day]=dict(day=day,state='paired' if values else 'saved',mae=mae,paired=len(values),predicted=len(points),expected=len(task_catalog.slots(task_id)))
+    result=[]
+    next_month=(first.replace(day=28)+timedelta(days=4)).replace(day=1)
+    cursor=first
+    while cursor<next_month:
+        day=cursor.isoformat()
+        result.append(days.get(day,dict(day=day,state='raw' if day in source_days else 'unavailable',mae=None,paired=0,predicted=0,expected=len(task_catalog.slots(task_id)))))
+        cursor+=timedelta(days=1)
+    return dict(month=month,task_id=task_id,unit=t['unit'].replace('CNY','元'),days=result,scale_max=max(scale,default=0),first=source_days[0] if source_days else None,last=source_days[-1] if source_days else None)
+
 def actual(c,bid,day,slot,target,known_end):
     if target in {'da_price','spread'}:
         r=c.execute('SELECT * FROM hourly_market WHERE batch_id=? AND trading_date=? AND hour=?',(bid,day,slot//4)).fetchone()

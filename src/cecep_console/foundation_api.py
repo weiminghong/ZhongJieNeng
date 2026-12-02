@@ -94,6 +94,14 @@ def detail(c, vid, access, main):
     for a in archives:
         for r in c.execute('SELECT * FROM review_record WHERE archive_id=? ORDER BY rowid DESC',(a['id'],)):
             v=dict(r);v['result']=json.loads(v.pop('result_json'))
+            v['points']=[dict(x) for x in c.execute('''SELECT p.id AS point_id,r.task_id,p.slot,p.target_start,
+                t.unit,p.prediction,coalesce(i.reference_value,p.prediction) AS reference_value,
+                o.actual,p.prediction-o.actual AS model_error,
+                coalesce(i.reference_value,p.prediction)-o.actual AS reference_error
+                FROM review_match m JOIN observation_point o ON o.match_id=m.match_id
+                JOIN forecast_point p ON p.id=o.point_id JOIN forecast_run r ON r.id=p.run_id
+                JOIN forecast_task t ON t.id=r.task_id JOIN interval_advice i ON i.point_id=p.id
+                WHERE m.review_id=? AND i.candidate_id=? ORDER BY r.task_id,p.slot''',(r['id'],a['candidate_id']))]
             v['cases']=[dict(x) for x in c.execute('SELECT id,case_kind,text,known_at FROM experience_case WHERE review_id=?',(r['id'],))];reviews.append(v)
     agent=c.execute('SELECT mode,result_json FROM agent_execution WHERE id=?',(version['agent_id'],)).fetchone()
     versions=[dict(r) for r in c.execute('SELECT id,version,logical_cutoff,summary,created_at FROM plan_version WHERE plan_id=? ORDER BY version DESC',(version['plan_id'],))]
@@ -139,6 +147,13 @@ def source(request: Request,day:str,until:str='12:00',view_mode:Literal['as_of',
     identity(request)
     from .simulation_views import source_view
     with closing(connect()) as c:return source_view(c,batch(c),day,cutoff(day,until),view_mode)
+
+
+@router.get('/calendar')
+def calendar(request:Request,day:str,task_id:str,month:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of'):
+    identity(request)
+    from .simulation_views import history_calendar
+    with closing(connect()) as c:return history_calendar(c,batch(c),task_id,cutoff(day,until),view_mode,month)
 
 
 @router.get('/plans/{vid}')
