@@ -19,13 +19,11 @@ def history_calendar(c,bid,task_id,end,view,month):
     for day,run in latest.items():
         target=datetime.fromisoformat(day).replace(hour=datetime.fromisoformat(end).hour,minute=datetime.fromisoformat(end).minute,tzinfo=datetime.fromisoformat(end).tzinfo).isoformat()
         known=visible_end(day,target,view)
-        match=c.execute('SELECT id FROM observation_batch WHERE run_id=? AND batch_id=? ORDER BY rowid DESC LIMIT 1',(run['id'],bid)).fetchone()
         values=[]
-        points=c.execute('SELECT id,prediction,target_end FROM forecast_point WHERE run_id=? AND logical_cutoff<=?',(run['id'],target)).fetchall()
-        if match:
-            for p in points:
-                obs=c.execute('SELECT actual FROM observation_point WHERE match_id=? AND point_id=?',(match['id'],p['id'])).fetchone()
-                if obs and obs[0] is not None and p['target_end']<=known:values.append(abs(p['prediction']-obs[0]))
+        points=c.execute('SELECT id,slot,prediction,target_end FROM forecast_point WHERE run_id=? AND logical_cutoff<=?',(run['id'],target)).fetchall()
+        for p in points:
+            value=actual(c,bid,day,p['slot'],t['target'],known)
+            if value is not None:values.append(abs(p['prediction']-value))
         mae=sum(values)/len(values) if values else None
         if mae is not None:scale.append(mae)
         days[day]=dict(day=day,state='paired' if values else 'saved',mae=mae,paired=len(values),predicted=len(points),expected=len(task_catalog.slots(task_id)))
@@ -126,9 +124,16 @@ def point(c,bid,day,end,task_id,slot,view,run_id=None):
     hour=c.execute('SELECT * FROM hourly_market WHERE batch_id=? AND trading_date=? AND hour=?',(bid,day,slot//4)).fetchone()
     last=c.execute('SELECT end_at FROM standard_interval WHERE batch_id=? AND trading_date=? AND slot=?',(bid,day,slot//4*4+3)).fetchone()
     aligned_visible=bool(hour and last and last['end_at']<=known)
+    background=[]
+    for name in ['光伏','直调负荷','风电','联络线','核电','自备机组','地方电厂','抽蓄']:
+        group=[f for f in fields if f['name']==name]
+        finite=[f['actual'] for f in group if f['actual'] is not None]
+        expected=4 if hourly else 1
+        background.append(dict(name=name,actual=sum(finite)/expected if len(finite)==expected else None,
+            observed_quarters=len(finite),expected_quarters=expected,unit=group[0]['unit'] if group else '源值（口径待核）'))
     method={'hour_end_single':'源文件小时末单值','four_quarter_mean':'四个季度均值','four_quarters':'四个季度均值','missing':'小时价格缺失','incomplete':'原始季度不完整'}.get(hour['da_method'],'按保存的小时对齐记录') if hour else '暂无小时对齐记录'
     alignment=dict(visible=aligned_visible,da_price=hour['da'] if aligned_visible else None,rt_price=hour['rt'] if aligned_visible else None,spread=hour['spread'] if aligned_visible else None,da_count=hour['da_count'] if aligned_visible else None,rt_count=hour['rt_count'] if aligned_visible else None,method=method if aligned_visible else '完整小时尚未可见',notice='日前价保留原生小时口径；实时均价要求四个季度齐备，价差为实时小时均价减日前小时价。')
-    return dict(point=p,task=dict(id=task_id,name=t['name'],unit=task['unit']),inputs=dict(task['inputs'],features=input_features),model_name=task['model_name'],fields=fields,original_rows=original_rows,alignment=alignment,observed_until=known,
+    return dict(point=p,task=dict(id=task_id,name=t['name'],unit=task['unit']),inputs=dict(task['inputs'],features=input_features),model_name=task['model_name'],fields=fields,background=background,original_rows=original_rows,alignment=alignment,observed_until=known,
                 notice='数据点、原始区间和背景使用同一数据批次。没有气象与设备记录，不能由偏差确认原因。')
 
 

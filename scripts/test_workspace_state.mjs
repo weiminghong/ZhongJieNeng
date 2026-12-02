@@ -76,3 +76,5 @@ console.log(
 
 assert.equal(readSelection('',{tab:'forecast'}).tab,'overview');
 assert.equal(readSelection('?tab=forecast',{tab:'raw'}).tab,'forecast');
+
+assert.equal(readSelection("?source=market%3Ashandong&tab=history&date=2025-11-29").tab,"history","历史只读目录刷新后保留路由");

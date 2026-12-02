@@ -130,3 +130,12 @@
 .simulation-document-chart{display:flex;flex-direction:column}.simulation-document-chart>.chart{flex:1;min-height:280px}
 .simulation-overview-main>.simulation-flat-section{display:flex;flex-direction:column}.simulation-overview-main>.simulation-flat-section>.chart{flex:1;min-height:260px}
 @media(max-width:760px){.simulation-document-chart>.chart{flex:none;min-height:260px}.simulation-overview-main>.simulation-flat-section>.chart{flex:none}}
+
+.simulation-point-header strong{font-size:20px;white-space:nowrap}.simulation-point-issued{font-size:12px!important;color:var(--ce-color-on-surface-variant);margin:10px 0 0}
+.heat-hour,.heat-quarter{font-size:12px}.energy-shell .simulation-business .heat-cell{font-size:12px}.history-day small{font-size:12px!important}.heat-weekday{font-size:12px}
+@media(max-width:600px){.energy-shell .simulation-business .history-day{min-height:60px;padding:4px!important}.history-day small{font-size:12px!important}.simulation-point-header strong{font-size:19px}}
+
+.simulation-history-document{background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:6px;min-width:0}.simulation-history-document>.simulation-inline-tabs{margin:8px 24px 0!important}.simulation-history-body{padding:20px 24px}.simulation-history-body .chart{height:320px}.simulation-history-body h3{margin:24px 0 12px}.simulation-history-body>p{font-size:14px}.simulation-plan-highlights{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:12px 24px;font-size:13px}.simulation-plan-highlights>label{display:flex;align-items:center;gap:6px}.simulation-plan-highlights input{min-height:0!important;accent-color:var(--ce-color-primary)}
+@media(max-width:600px){.simulation-history-body{padding:16px}.simulation-history-document>.simulation-inline-tabs{margin-inline:16px!important}.simulation-history-document .simulation-data-controls label{width:100%}.simulation-plan-highlights{padding:12px 16px}}
+
+.simulation-history-document .table-wrap{overflow-x:auto;overflow-y:visible;max-height:none;margin:12px 0}.energy-shell.simulation-shell .energy-brand>strong>span{font-size:12px}

@@ -39,8 +39,12 @@ def main():
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--read-only-acceptance", action="store_true",
                         help="Verify deployment using GET and database reads only; do not seed demo facts or exercise research/RSI commands")
+    parser.add_argument('--defer-authenticated-acceptance',action='store_true',
+                        help='Deploy without creating an account; verify public assets, authentication boundary and protected DBs, and record signed-in UI/API acceptance as pending')
     parser.add_argument("--release-manifest", type=Path)
     args = parser.parse_args()
+    if args.defer_authenticated_acceptance and (not args.read_only_acceptance or os.environ.get('CECEP_ACCEPTANCE_COOKIE')):
+        parser.error('Deferred authenticated acceptance requires read-only mode and no acceptance cookie')
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
     ).strip()
@@ -159,7 +163,7 @@ s.close();print(json.dumps(result))"""))
         receipt["other_ports_before"] = run(
             "ss -ltn '( sport = :8501 or sport = :8502 )'"
         )
-        settings_before = api("/api/v1/settings/llm")
+        settings_before = None if args.defer_authenticated_acceptance else api("/api/v1/settings/llm")
         private_before = python("import hashlib;from cecep_console.model_settings import settings_path;p=settings_path();print(hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else 'absent')")
         if args.read_only_acceptance:
             receipt['protected_before'] = protected_snapshot()
@@ -272,18 +276,27 @@ print(json.dumps({'uploaded_files':len(files),'bytes':sum(f['bytes'] for f in fi
         for asset in re.findall(r'(?:src|href)="(/assets/[^"]+)"', settings_html):
             local = dist / asset.removeprefix("/")
             assert local.is_file() and hashlib.sha256(http(asset)).hexdigest() == sha(local)
-        model_settings = api("/api/v1/settings/llm")
-        assert "api_key" not in model_settings
-        receipt["model_settings"] = {
-            "model": model_settings["model"],
-            "ready": model_settings["ready"],
-            "api_key_configured": model_settings["api_key_configured"],
-        }
+        model_settings = None if args.defer_authenticated_acceptance else api("/api/v1/settings/llm")
+        if model_settings is not None:
+            assert "api_key" not in model_settings
+            receipt["model_settings"] = {k:model_settings[k] for k in ('model','ready','api_key_configured')}
         if args.read_only_acceptance:
-            for path in ['/api/health','/api/storage/health','/api/v1/operations/catalog','/api/v1/operations/models',
+            authenticated_paths=['/api/storage/health','/api/v1/operations/catalog','/api/v1/operations/models',
                          '/api/v1/operations/schema?kind=profile','/api/v1/knowledge/catalog',
-                         '/api/v1/workspace/data21?trading_date=2025-11-29&cursor=4','/api/v1/workspace/data21-quality']:
+                         '/api/v1/workspace/data21?trading_date=2025-11-29&cursor=4','/api/v1/workspace/data21-quality']
+            for path in ['/api/health']+([] if args.defer_authenticated_acceptance else authenticated_paths):
                 api(path)
+            if args.defer_authenticated_acceptance:
+                from urllib.error import HTTPError
+                assert api('/api/v1/auth/session')['authenticated'] is False
+                try:
+                    http('/api/v1/simulation/context?day=2025-11-29&until=12:00')
+                except HTTPError as exc:
+                    assert exc.code==401
+                    receipt['unauthenticated_business_request_rejected']=True
+                else:raise RuntimeError('Business API accepted an unauthenticated request')
+                receipt['pending_acceptance']=['Authenticated business API checks','Live signed-in route, dialog and screenshot review']
+                receipt['no_account_created']=True
             receipt['db_after'] = inspect()
             assert receipt['db_after']['schema_version'] == EXPECTED_SCHEMA
             assert receipt['db_after']['integrity'] == 'ok' and not receipt['db_after']['foreign_key_errors']
@@ -300,7 +313,7 @@ print(json.dumps({'uploaded_files':len(files),'bytes':sum(f['bytes'] for f in fi
             if 'db_before' in receipt:
                 assert all(receipt['db_after']['tables'].get(t,0)>=n for t,n in receipt['db_before']['tables'].items() if not t.startswith('serving_'))
             receipt['acceptance_mode'] = 'read_only_no_seed_no_research_or_rsi_commands'
-            receipt['status'] = 'passed'
+            receipt['status'] = 'deployed_pending_authenticated_acceptance' if args.defer_authenticated_acceptance else 'passed'
             return
         bootstrap = api("/api/v1/workbench/bootstrap")
         assert (

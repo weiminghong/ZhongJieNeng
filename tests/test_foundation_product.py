@@ -90,11 +90,12 @@ class FoundationProductTests(unittest.TestCase):
         cross=self.command('archive',day='2025-11-30',version_id=p['version_id'],candidate_id=p['candidate_id']);self.assertEqual(cross.status_code,400)
         with closing(sqlite3.connect(self.db)) as c:self.assertEqual(c.execute('select count(*) from plan_version').fetchone()[0],before)
 
-    def test_calendar_uses_saved_matches_and_time_bounds_without_creating_them(self):
+    def test_calendar_and_curve_share_pairing_and_do_not_create_observations(self):
         path='/api/v1/simulation/calendar?day=2025-11-29&month=2025-11&task_id=pv_day_ahead_reference'
         initial=self.client.get(path+'&view_mode=historical').json()
         saved=next(d for d in initial['days'] if d['day']=='2025-11-29')
-        self.assertEqual((saved['state'],saved['mae']),('saved',None))
+        self.assertEqual((saved['state'],saved['mae']),('paired',1))
+        with closing(sqlite3.connect(self.db)) as c:self.assertEqual(c.execute('select count(*) from observation_batch').fetchone()[0],0)
         plan=self.command('plan').json()
         archive=self.command('archive',version_id=plan['version_id'],candidate_id=plan['candidate_id']).json()
         self.command('review',archive_id=archive['archive_id'])
@@ -103,6 +104,8 @@ class FoundationProductTests(unittest.TestCase):
         point=next(d for d in after['days'] if d['day']=='2025-11-29')
         self.assertEqual((point['mae'],point['paired'],point['predicted']),(1,1,1))
         self.assertEqual(after['unit'],'MW');self.assertEqual(after['scale_max'],1)
+        current=self.client.get('/api/v1/simulation/context?day=2025-11-29&view_mode=historical').json()
+        self.assertEqual(current['tasks'][0]['mae'],point['mae'])
 
     def test_hourly_prices_and_spreads_use_complete_hour_and_visibility(self):
         from datetime import datetime,timedelta
@@ -128,6 +131,15 @@ class FoundationProductTests(unittest.TestCase):
         for task in ('prebid_spread_reference','intraday_spread_reference'):
             self.assertEqual(ready[task]['points'][0]['actual'],20)
         post=query('12:00','historical');self.assertEqual(post['da_price_reference']['points'][0]['actual'],200)
+        with closing(sqlite3.connect(self.db)) as c:
+            for interval,value in [('0',10),('49',20),('50',30),('51',40)]:c.execute('UPDATE supply_standard SET load_actual=? WHERE interval_id=?',(value,interval))
+            c.commit()
+        for task in ('da_price_reference','prebid_spread_reference','intraday_spread_reference'):
+            detail=self.client.get('/api/v1/simulation/point',params=dict(day='2025-11-29',task_id=task,slot=51,until='14:00')).json()
+            load=next(f for f in detail['background'] if f['name']=='直调负荷')
+            self.assertEqual((load['actual'],load['observed_quarters'],load['expected_quarters']),(25,4,4))
+            early=self.client.get('/api/v1/simulation/point',params=dict(day='2025-11-29',task_id=task,slot=51,until='13:30')).json()
+            self.assertIsNone(next(f for f in early['background'] if f['name']=='直调负荷')['actual'])
 
     def test_point_background_never_reveals_future_values(self):
         args=dict(day='2025-11-29',until='12:00',task_id='pv_day_ahead_reference',slot=48)

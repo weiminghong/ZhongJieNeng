@@ -1,6 +1,6 @@
 import {selectSimulationTask} from './simulationNavigation';
 import SimulationBusiness from './SimulationBusiness';
-import SimulationWorkflow from './SimulationWorkflow';
+import HistoricalRecords from './HistoricalRecords';
 import IntradayTracking from './IntradayTracking';
 import PredictionReadiness from './PredictionReadiness';
 import InputFactorView from './InputFactorView';
@@ -214,12 +214,13 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [forecastView,setForecastView]=useState('curves');
   const [runControlsOpen,setRunControlsOpen]=useState(false);
   const [reviewView,setReviewView]=useState('prediction');
-  const [planMode,setPlanMode]=useState('simulation');
-  const [legacyBusiness,setLegacyBusiness]=useState(()=>new URLSearchParams(location.search).get('history')==='1'||!!new URLSearchParams(location.search).get('model'));
+  const [legacyBusiness,setLegacyBusiness]=useState(()=>new URLSearchParams(location.search).get('history')==='1'||['model','ml_model','record','ml_prediction'].some(key=>new URLSearchParams(location.search).has(key)));
   const [checkingEvidence,setCheckingEvidence]=useState(false);
   const [simulationUntil,setSimulationUntil]=useState(()=>sessionStorage.getItem('simulation-until')||'12:00');
   const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review'].includes(s.tab);
+  const historyActive=s.source==='market:shandong'&&(s.tab==='history'||simulationRoute&&legacyBusiness&&!checkingEvidence);
   const showSimulation=simulationRoute&&!legacyBusiness&&!checkingEvidence;
+  useEffect(()=>{if(historyActive&&s.tab!=='history')change({type:'tab',tab:'history'});},[historyActive,s.tab]);
   useEffect(()=>{sessionStorage.setItem('simulation-until',simulationUntil);},[simulationUntil]);
   const [sourceFieldGroup,setSourceFieldGroup]=useState('renewable');
   const [demoAccepted,setDemoAccepted]=useState('');
@@ -248,12 +249,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   if (s.model&&s.tab!=="overview") params.set("model_id", s.model);
   if (s.record&&s.tab!=="overview") params.set("record_id", s.record);
   const context = useResource<Context>(
-    noSourceData||demoBlocked||showSimulation||["settings","knowledge","knowledge-graph","operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
+    noSourceData||demoBlocked||showSimulation||historyActive||["settings","knowledge","knowledge-graph","operating", "operating-tasks"].includes(s.tab) ? null : "/api/v1/workspace/context?" + params,
     revision,
     10000,
   );
   const c = context.data;
-  useEffect(()=>{if(showSimulation&&!s.date){const current=catalog.data?.sources.find(x=>x.key===s.source);if(current?.default_date)change({type:'date',date:current.default_date});}},[showSimulation,s.date,catalog.data]);
+  useEffect(()=>{if((showSimulation||historyActive)&&!s.date){const current=catalog.data?.sources.find(x=>x.key===s.source);if(current?.default_date)change({type:'date',date:current.default_date});}},[showSimulation,historyActive,s.date,catalog.data]);
   const [actor, setActor] = useState(
     () => localStorage.getItem("cecep-research-actor") || account?.display_name || "",
   );
@@ -379,7 +380,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         ? 10
         : 1
       : retrainAlpha;
-  const title=workspaceTitle(s.tab);
+  const title=historyActive?'历史记录':workspaceTitle(s.tab);
   const activeBusinessObject=s.tab==='agent'&&businessObject?.source===s.source&&businessObject.date===s.date?businessObject:null;
   const objectSourceName=activeBusinessObject?catalog.data?.sources.find(item=>item.key===activeBusinessObject.source)?.name||'保存对象的数据来源':'';
   function openEvidenceData(link:EvidenceDataLink,item:EvidenceItem){
@@ -593,7 +594,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     </div>
   );
   return (
-    <div className={"energy-shell research-shell unified-workbench"+(showSimulation?" simulation-shell":"")}>
+    <div className={"energy-shell research-shell unified-workbench"+((showSimulation||historyActive)?" simulation-shell":"")}>
       <aside className="energy-sidebar" aria-label="业务导航">
         <a
           className="energy-brand"
@@ -605,11 +606,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         >
           <Sun size={26} />
           <strong>
-            中节能<span>光伏数据研究工作台</span>
+            中节能<span>光伏研究工作台</span>
           </strong>
         </a>
-        <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab==='review')setReviewView('prediction');if(!legacyBusiness&&s.source==='market:shandong'&&['forecast','intraday'].includes(tab)){change({type:'restore',selection:{...s,tab,task:tab==='intraday'?'pv_intraday_reference':'pv_day_ahead_reference',slot:null}});}else change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
-        {!showSimulation&&<div className="energy-sidebar-bottom">
+        <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab!=='history')setLegacyBusiness(false);if(tab==='review')setReviewView('prediction');if(s.source==='market:shandong'&&['forecast','intraday'].includes(tab)){change({type:'restore',selection:{...s,tab,task:tab==='intraday'?'pv_intraday_reference':'pv_day_ahead_reference',slot:null}});}else change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
+        {!showSimulation&&!historyActive&&<div className="energy-sidebar-bottom">
           <p>数据、预测与复核在同一范围接续</p>
         </div>}
       </aside>
@@ -618,16 +619,16 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           <div className="energy-page-title">
             <h1>{title}</h1>
             {["operating", "operating-tasks"].includes(s.tab) && <span className="badge info">浙江经营资料 · 按画像与账期核对</span>}
-            {(c||showSimulation) && !activeBusinessObject && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
+            {(c||showSimulation||historyActive) && !activeBusinessObject && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
               <span
                 className={`badge ${c?.source.source_mode === "synthetic" ? "warning" : "info"}`}
               >
-                {sourceLabel(showSimulation?"public_reference":c!.source.source_mode)}
+                {sourceLabel(showSimulation||historyActive?"public_reference":c!.source.source_mode)}
               </span>
             )}
           </div>
           <div className="energy-actions">
-            {simulationRoute&&<button className="business-history-button" onClick={()=>setLegacyBusiness(v=>!v)}>{showSimulation?"历史记录与工具":"返回当前业务"}</button>}
+            {historyActive&&<button className="business-history-button" onClick={()=>{setLegacyBusiness(false);change({type:"tab",tab:"overview"});}}>返回当前业务</button>}
             {account&&<button className="workbench-user" ref={accountButton} type="button" aria-label="账户信息" title="账户信息与显示偏好" aria-expanded={accountOpen} aria-controls="workbench-account-info" onClick={()=>setAccountOpen(v=>!v)}><span className="workbench-user-icon"><UserRound size={18}/></span><span className="workbench-user-label"><strong>{account.display_name}</strong></span><ChevronDown size={14}/></button>}
           </div>
         {account&&accountOpen&&<aside ref={accountPanel} id="workbench-account-info" className="workbench-account-panel" aria-label="账户信息"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}} logout={logout} theme={theme} setTheme={setTheme}/></aside>}
@@ -654,7 +655,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 ))}
               </BusinessSelect>
             </label>
-            {!showSimulation&&!["intraday","raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!showSimulation&&!historyActive&&!["intraday","raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
               <BusinessSelect
@@ -673,11 +674,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             </label>
             </>}
             <label>
-              <span>日期</span>
+              <span>业务日期</span>
               <DateNavigator dates={(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
 
             </label>
-            {!showSimulation&&!["intraday","raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!showSimulation&&!historyActive&&!["intraday","raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>模型</span>
               <BoundedSelect defaultGroup="已训练模型"
@@ -697,7 +698,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               </BoundedSelect>
             </label>
             </>}
-            {!showSimulation&&!["intraday","overview","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
+            {!showSimulation&&!historyActive&&!["intraday","overview","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>查看方式</span>
               <select
@@ -718,7 +719,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               </select>
             </label>
             </>}
-            {!showSimulation&&s.mode === "replay" && !["knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && (
+            {!showSimulation&&!historyActive&&s.mode === "replay" && !["knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && (
               <label>
                 <span>截至</span>
                 <input
@@ -736,20 +737,20 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 />
               </label>
             )}
-            {showSimulation&&<label><span>查看截至</span><input aria-label="业务查看截止" type="time" value={simulationUntil} onChange={e=>{if(e.target.value)setSimulationUntil(e.target.value);}}/></label>}
+            {showSimulation&&<label><span>查看时刻</span><input aria-label="业务查看截止" type="time" value={simulationUntil} onChange={e=>{if(e.target.value)setSimulationUntil(e.target.value);}}/></label>}
           </div>
         )}
         {activeBusinessObject&&<div className="energy-filters unified-filters rag-object-scope" aria-label="保存对象分析范围"><div><span>分析对象</span><strong>{businessText(activeBusinessObject.name)}</strong></div><div><span>数据来源与日期</span><strong>{businessText(objectSourceName)} · {activeBusinessObject.date}</strong></div><div><span>对象所属任务</span><strong>{taskLabel(activeBusinessObject.task)}</strong></div>{activeBusinessObject.kind==='intraday'&&<><div><span>日前保存基线</span><strong>{businessText(activeBusinessObject.baselineName||'本次修订绑定的日前基线')}</strong></div><div><span>输入已知截止</span><strong>{activeBusinessObject.cutoff||'按保存修订核对'}</strong></div></>}</div>}
         <div className="energy-scroll">
-          {simulationRoute&&legacyBusiness&&<p className="business-history-switch">历史保存记录与已有研究工具</p>}
-          {!showSimulation&&<WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>}
+
+          {!showSimulation&&!historyActive&&<WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>}
           {checkingEvidence&&s.tab==='raw'&&<div className="rag-return-bar" role="status"><span>正在核对本次分析引用的数据，选中时段和字段分组已保留。</span><button type="button" onClick={returnToEvidence}>返回分析结论</button></div>}
           {snapshotEvidence&&<EvidenceSnapshotDialog evidence={snapshotEvidence.item} versionMismatch={snapshotEvidence.versionMismatch} close={()=>setSnapshotEvidence(null)}/>}
           {["learning","rsi"].includes(s.tab)&&<p className="research-qualification">这里保留已有模型与审核记录及原有维护入口。本轮研究直接使用现有模型，不执行训练、重训或模型反馈迭代。</p>}
 
           {demoBlocked?<section className="research-qualification"><h2>隔离的合成演示</h2><p>这里的出力、天气、电价、合同和金额是合成示例，不会作为已有公开数据或真实场站业务。生产资料缺失时不会自动改用这些示例。</p><button onClick={()=>setDemoAccepted(s.source)}>明确查看合成演示</button><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>返回已有公开数据</button></section>:null}
 
-          {!demoBlocked&&(showSimulation ? (<SimulationBusiness key={s.source+':'+s.date} day={s.date} until={simulationUntil} setUntil={setSimulationUntil} stage={s.tab} task={s.task} slot={s.slot} theme={theme} selectTask={task=>change({type:'restore',selection:selectSimulationTask(s,task)})} selectSlot={slot=>change({type:'slot',slot})} navigate={(tab,task,slot)=>change({type:'restore',selection:{...s,tab,task:task||s.task,slot:slot??s.slot}})} selectDay={(date,task)=>change({type:'restore',selection:{...selectSimulationTask(s,task),date,tab:task.includes('intraday')?'intraday':'forecast',slot:null}})}/>) : ["operating", "operating-tasks"].includes(s.tab) ? (
+          {!demoBlocked&&(historyActive ? <HistoricalRecords key={s.source+":"+s.date} source={s.source} day={s.date} task={s.task} model={s.model} record={s.record} theme={theme}/> : showSimulation ? (<SimulationBusiness key={s.source+':'+s.date} day={s.date} until={simulationUntil} setUntil={setSimulationUntil} stage={s.tab} task={s.task} slot={s.slot} theme={theme} selectTask={task=>change({type:'restore',selection:selectSimulationTask(s,task)})} selectSlot={slot=>change({type:'slot',slot})} navigate={(tab,task,slot)=>change({type:'restore',selection:{...s,tab,task:task||s.task,slot:slot??s.slot}})} selectDay={(date,task)=>change({type:'restore',selection:{...selectSimulationTask(s,task),date,tab:task.includes('intraday')?'intraday':'forecast',slot:null}})} nextDay={catalog.data?.sources.find(x=>x.key===s.source)?.dates.filter(d=>d>s.date).sort()[0]}/>) : ["operating", "operating-tasks"].includes(s.tab) ? (
             <><section className="research-qualification"><h2>扩展场站接入与缺口核对</h2><p>项目目标为岚能112MW、凌光82MW等浙江光伏场站，岚能先行。当前主流程使用已有山东区域公开数据；本页的合同、回执、计量及账单接口属于后续接入，未提供的资料明确标缺，不用研究数据代替。</p></section>            <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} /></>
           ) : s.tab === "settings" ? (
             <ModelSettings />
@@ -839,8 +840,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={checkingEvidence?evidenceNavigation.current?.sourceHash:c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} selectedSlot={s.slot} initialSlice={sourceFieldGroup} focusRecords={checkingEvidence} navigate={tab=>change({type:"tab",tab})} selectSlot={(slot,fieldGroup)=>{if(fieldGroup)setSourceFieldGroup(fieldGroup);change({type:"slot",slot});}} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
                       {s.tab==='review'&&<><div className="research-filters"><button type="button" onClick={()=>askPrediction('请复盘当前预测与实际观测的偏差，区分已验证数值、相关线索和待核原因，并列出对应数据与原文依据。')}>分析当前预测复盘依据</button></div><nav className="workspace-section-tabs" aria-label="复盘对象"><button aria-current={reviewView==='prediction'?'page':undefined} onClick={()=>setReviewView('prediction')}>预测与观测复盘</button><button aria-current={reviewView==='study'?'page':undefined} onClick={()=>setReviewView('study')}>明确选择研究方案复盘</button></nav>{reviewView==='prediction'&&<PredictionReviewSummary points={c.points} unit={c.source.unit} recordName={businessText(c.records.find(r=>r.id===s.record)?.name||'尚未选择保存预测')} modelName={businessText(selectedModel?.name||'尚未选择模型')} mae={c.metrics.mae} open={()=>{setForecastView('contract');change({type:'tab',tab:'forecast'});}}/>}</>}
-                      {s.tab==='plan'&&c.source.domain==='market'&&<><nav className="workspace-section-tabs" aria-label="方案用途"><button aria-current={planMode==='simulation'?'page':undefined} onClick={()=>setPlanMode('simulation')}>模拟电厂业务闭环</button><button aria-current={planMode==='legacy'?'page':undefined} onClick={()=>setPlanMode('legacy')}>历史量价测算</button></nav>{planMode==='simulation'&&<SimulationWorkflow key={s.date} day={s.date} theme={theme}/>}</>}
-                      {((s.tab==='plan'&&planMode==='legacy')||["settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
+
+                      {(s.tab==='plan'||["settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
                         selection={s}
                         stage={s.tab as "plan" | "settlement" | "review"}

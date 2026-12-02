@@ -18,7 +18,9 @@ class BusinessPresentationTests(unittest.TestCase):
             self.assertNotIn("检查更新",text,file.name)
             self.assertNotIn("用户ID",text,file.name)
             self.assertIsNone(re.search(r">\s*\{\s*[\w?.]+\.(id|username|code|status_code)\s*\}",text),file.name)
-        self.assertNotIn("/api/v1/research/schema",(frontend/"DataFlow.tsx").read_text(encoding="utf-8"))
+        self.assertNotIn('request(', (frontend/'HistoricalRecords.tsx').read_text(encoding='utf-8'))
+        for name in ['SimulationData.tsx','SimulationPrediction.tsx','SimulationOverview.tsx','SimulationPlanView.tsx']:
+            self.assertNotIn('/api/v1/research/schema',(frontend/name).read_text(encoding='utf-8'))
 
     def test_display_names_are_stable_and_do_not_change_stored_evidence(self):
         f=fixtures.LearningTests();f.setUp()
