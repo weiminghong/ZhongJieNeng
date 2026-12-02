@@ -211,8 +211,8 @@ s.close();print(json.dumps(result))"""))
             run("mkdir -p " + shlex.quote(staging + "/assets"))
             with client.open_sftp() as sftp:
                 for rel in files:
-                    # Vite emits only index + assets; no arbitrary path traversal.
-                    if not re.fullmatch(r"((?:index|settings)\.html|assets/[A-Za-z0-9_.-]+)", rel):
+                    # Vite's three declared HTML entries and assets only.
+                    if not re.fullmatch(r"((?:index|settings|replay)\.html|assets/[A-Za-z0-9_.-]+)", rel):
                         raise RuntimeError("Unexpected dist path: " + rel)
                     sftp.put(str(dist / rel), staging + "/" + rel)
             check_code = (
