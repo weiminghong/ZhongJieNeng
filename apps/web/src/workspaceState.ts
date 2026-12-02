@@ -1,3 +1,4 @@
+export const normalizeBusinessTab=(tab:string,source:string)=>source==="market:shandong"&&["flow","supply","analytics"].includes(tab)?"raw":tab;
 export type Selection = {
   source: string;
   task: string;
@@ -54,6 +55,7 @@ export function readSelection(
         trading: "plan",
       } as Record<string, string>
     )[s.tab] || s.tab;
+  s.tab=normalizeBusinessTab(s.tab,s.source);
   if (
     ![
       "intraday",
@@ -135,9 +137,9 @@ export type Change =
 export function selectionChange(s: Selection, c: Change): Selection {
   switch (c.type) {
     case "restore":
-      return { ...c.selection };
+      return { ...c.selection,tab:normalizeBusinessTab(c.selection.tab,c.selection.source) };
     case "source":
-      return { ...defaultSelection, source: c.source, tab: s.tab };
+      return { ...defaultSelection, source: c.source, tab: normalizeBusinessTab(s.tab,c.source) };
     case "task":
       return {
         ...defaultSelection,
@@ -158,6 +160,7 @@ export function selectionChange(s: Selection, c: Change): Selection {
         slot: null,
       };
     case "tab":
+      c={...c,tab:normalizeBusinessTab(c.tab,s.source)};
       if(c.tab==='trading')return {...s,tab:'plan',mode:'post',until:'23:59'};
       return ["plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(c.tab) ? { ...s, tab: c.tab, mode: "post", until: "23:59" } : { ...s, tab: c.tab };
     case "slot":

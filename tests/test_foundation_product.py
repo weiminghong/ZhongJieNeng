@@ -213,4 +213,18 @@ class FoundationProductTests(unittest.TestCase):
         foreign=self.client.get('/api/v1/simulation/context',params=dict(args,day='2025-11-30'));self.assertEqual(foreign.status_code,400)
 
 
+
+    def test_old_string_availability_remains_readable_without_fabricated_window(self):
+        from contextlib import closing
+        with closing(sqlite3.connect(self.db)) as c:
+            c.execute('INSERT INTO forecast_run VALUES(?,?,?,?,?,?,?,?,?,?)',('old-string-input','batch','public-data-plant','pv_day_ahead_reference','model','2025-11-29','old-shape',json.dumps(dict(availability='historical_assumed')), 'legacy',e.now()))
+            c.execute('INSERT INTO run_event VALUES(?,?,?,?,?)',(uuid4().hex,'old-string-input','running','',e.now()))
+            c.execute('INSERT INTO forecast_point VALUES(?,?,?,?,?,?,?,?)',('old-string-point','old-string-input',48,'2025-11-29T12:00:00+08:00','2025-11-29T12:15:00+08:00','2025-11-29T09:00:00+08:00',9,9))
+            c.execute('INSERT INTO run_event VALUES(?,?,?,?,?)',(uuid4().hex,'old-string-input','succeeded','',e.now()));c.commit()
+        response=self.client.get('/api/v1/simulation/context?day=2025-11-29&until=12:00')
+        self.assertEqual(response.status_code,200,response.text)
+        task=response.json()['tasks'][0]
+        self.assertEqual(task['points'][0]['prediction'],9)
+        self.assertIsNone(task['execution']['input_start']);self.assertIsNone(task['execution']['observed_until'])
+
 if __name__=='__main__':unittest.main()

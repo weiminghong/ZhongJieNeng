@@ -78,3 +78,9 @@ assert.equal(readSelection('',{tab:'forecast'}).tab,'overview');
 assert.equal(readSelection('?tab=forecast',{tab:'raw'}).tab,'forecast');
 
 assert.equal(readSelection("?source=market%3Ashandong&tab=history&date=2025-11-29").tab,"history","历史只读目录刷新后保留路由");
+
+for(const tab of ['flow','supply','analytics']){
+ const loaded=readSelection('?source=market%3Ashandong&tab='+tab+'&date=2025-11-29&slot=48');assert.equal(loaded.tab,'raw');assert.equal(loaded.date,'2025-11-29');assert.equal(loaded.slot,48);
+ assert.equal(selectionChange({...selected,source:'market:shandong'},{type:'tab',tab}).tab,'raw');
+}
+console.log('通过：公开数据旧链路/供需/历史入口统一到运行数据，日期和所选时段保留。');

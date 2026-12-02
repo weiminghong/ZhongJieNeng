@@ -215,7 +215,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [forecastView,setForecastView]=useState('curves');
   const [runControlsOpen,setRunControlsOpen]=useState(false);
   const [reviewView,setReviewView]=useState('prediction');
-  const [legacyBusiness,setLegacyBusiness]=useState(()=>new URLSearchParams(location.search).get('history')==='1'||['model','ml_model','record','ml_prediction'].some(key=>new URLSearchParams(location.search).has(key)));
+  const [legacyBusiness,setLegacyBusiness]=useState(()=>new URLSearchParams(location.search).get('history')==='1'||!['raw','runtime'].includes(s.tab)&&['model','ml_model','record','ml_prediction'].some(key=>new URLSearchParams(location.search).has(key)));
   const [checkingEvidence,setCheckingEvidence]=useState(false);
   const [simulationUntil,setSimulationUntil]=useState(()=>cutoffLocal(new URLSearchParams(location.search).get('cutoff_at')||sessionStorage.getItem('simulation-cutoff')||''));
   const cutoffTarget=useRef(new URLSearchParams(location.search).has('cutoff_at')?s.date:sessionStorage.getItem('simulation-cutoff-target')||'');
@@ -644,7 +644,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             className="energy-filters unified-filters"
             aria-label="统一业务范围"
           >
-            {showSimulation&&foundationCatalog.data?<label><span>数据版本</span><BusinessSelect aria-label="业务数据版本" value={simulationBatch} onChange={e=>{setSimulationBatch(e.target.value);setSimulationVersionToken(n=>n+1);}}><option value="">业务日最新可用版本</option>{foundationCatalog.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · 整理于 {stamp(v.created_at)}</option>)}</BusinessSelect></label>:<label>
+            {showSimulation&&foundationCatalog.data&&foundationCatalog.data.versions.length<=1?<span className="business-source-context">山东公开数据 · {foundationCatalog.data.versions[0]?.name||'当前版本'}</span>:showSimulation&&foundationCatalog.data?<label><span>数据版本</span><BusinessSelect aria-label="业务数据版本" value={simulationBatch} onChange={e=>{setSimulationBatch(e.target.value);setSimulationVersionToken(n=>n+1);}}><option value="">业务日最新可用版本</option>{foundationCatalog.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · 整理于 {stamp(v.created_at)}</option>)}</BusinessSelect></label>:<label>
               <span>数据范围</span>
               <BusinessSelect
                 aria-label="数据范围"
@@ -1027,7 +1027,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               )}
                             </div>
                           </Panel>)}
-                          {forecastView==='curves'&&<Panel className="forecast-values-panel" title="逐时段模型预测与实际值" subtitle="与主图使用同一保存记录。日前小时价在该小时内对齐展示，不增加独立观测条数；原始空格在数据准备页保留。"><DataTable points={c.points} unit={c.source.unit} slot={s.slot} choose={slot=>change({type:'slot',slot})}/></Panel>}
+                          {forecastView==='curves'&&<Panel className="forecast-values-panel" title="逐时段模型预测与实际值" subtitle="与主图使用同一保存记录。日前小时价在该小时内对齐展示，不增加独立观测条数；原始空格在运行数据页保留。"><DataTable points={c.points} unit={c.source.unit} slot={s.slot} choose={slot=>change({type:'slot',slot})}/></Panel>}
                           {forecastView==='daily'&&(c.source.domain==="market"&&<DailyForecasts source={s.source} date={c.date} mode={s.mode} until={s.until} revision={String(revision)+":"+s.record} open={t=>{setForecastView("curves");change({type:"task",task:t.task});if(t.record_id&&t.model_id)change({type:"record",record:t.record_id,model:t.model_id,date:c.date});else change({type:"date",date:c.date});change({type:"tab",tab:"forecast"});document.querySelector('.energy-scroll')?.scrollTo({top:0});}}/>)}
                           {forecastView==='curves'&&(<Panel className="forecast-price-panel" title="同一范围的电价观察">
                             {chart("price")}
