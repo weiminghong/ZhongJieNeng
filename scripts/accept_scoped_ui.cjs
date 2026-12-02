@@ -18,7 +18,7 @@ if(new URL(base).hostname!=='127.0.0.1'||new URL(base).port!=='18503')throw new 
    await page.locator('.energy-scroll').waitFor();
    if(['overview','raw','forecast','intraday','plan','review'].includes(tab))await page.locator('.simulation-runtime-line').waitFor();
   }
-  await goto('overview');await page.getByRole('heading',{name:'量价走势',exact:true}).waitFor();
+  await goto('overview');await page.getByRole('heading',{name:'重点核对时段',exact:true}).waitFor();
   await page.screenshot({path:directory+'/01-home.png'});checks.push('home_real_scoped_results');
   await page.getByRole('button',{name:'日前预测核对',exact:true}).click();
   await page.locator('.heat-cell').first().waitFor();
@@ -73,7 +73,7 @@ if(new URL(base).hostname!=='127.0.0.1'||new URL(base).port!=='18503')throw new 
   if(!draft.version_id)throw new Error('No acceptance draft');
   await page.evaluate(id=>sessionStorage.setItem('sim-plan:2025-11-29',id),draft.version_id);
   await goto('plan');
-  await page.getByLabel('本条建议证据关系').waitFor();
+  await page.getByRole('button',{name:'核对本时段依据',exact:true}).waitFor();
   await page.getByRole('button',{name:'修改本时段',exact:true}).click();
   const number=page.getByRole('dialog').getByLabel('人工参考值');
   await page.waitForFunction(()=>document.querySelector('dialog input[type=number]')?.value!=='');
@@ -88,7 +88,7 @@ if(new URL(base).hostname!=='127.0.0.1'||new URL(base).port!=='18503')throw new 
   await page.getByRole('button',{name:'配对实际',exact:true}).click();
   await page.getByLabel('本次操作依据',{exact:true}).fill('隔离副本共同区间对照');
   await page.getByRole('button',{name:'确认执行',exact:true}).click();
-  await page.getByLabel('同点修改效果').waitFor();
+  await page.getByLabel('共同样本复盘图表').waitFor();
   await page.getByRole('button',{name:'保存复盘意见',exact:true}).click();
   await page.getByLabel('复盘意见',{exact:true}).fill('本次副本对照尚不能证明策略改善');
   await page.getByLabel('本次操作依据',{exact:true}).fill('隔离副本意见提交验收');
@@ -101,8 +101,8 @@ if(new URL(base).hostname!=='127.0.0.1'||new URL(base).port!=='18503')throw new 
    else await page.getByRole('heading',{name:tab==='plan'?'方案对照':'实际对照',exact:true}).waitFor();
    await page.screenshot({path:directory+'/05-'+tab+'.png'});
    if(tab==='plan')await page.getByLabel('人工修改差量').screenshot({path:directory+'/05-plan-difference.png'});
-   if(tab==='review')await page.getByLabel('同点修改效果').screenshot({path:directory+'/05-review-difference.png'});
-   if(tab==='plan'){const graph=page.getByLabel('本条建议证据关系');await graph.scrollIntoViewIfNeeded();if(await graph.evaluate(e=>e.scrollWidth>e.clientWidth+1))throw new Error('Evidence relationship overflow');await graph.screenshot({path:directory+'/05-plan-evidence.png'});await page.screenshot({path:directory+'/05-plan-evidence-page.png'});}
+   if(tab==='review')await page.getByLabel('共同样本复盘图表').screenshot({path:directory+'/05-review-difference.png'});
+   if(tab==='plan'){await page.getByRole('button',{name:'核对本时段依据',exact:true}).click();const graph=page.getByLabel('证据核对工作区');await graph.scrollIntoViewIfNeeded();if(await graph.evaluate(e=>e.scrollWidth>e.clientWidth+1))throw new Error('Evidence relationship overflow');await graph.screenshot({path:directory+'/05-plan-evidence.png'});await page.screenshot({path:directory+'/05-plan-evidence-page.png'});}
   }
   for(const tab of ['overview','raw','forecast','intraday','plan','review','history','knowledge','knowledge-graph','rules','agent-tasks','learning','rsi','operating','settings']){
    await goto(tab);await page.locator('.energy-scroll').waitFor();
