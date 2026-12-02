@@ -97,6 +97,8 @@ class ReplayRuntimeTests(unittest.TestCase):
   before=r.input_view(self.c,'pv_intraday_reference',48);calls=self.f.calls
   r.inject(self.c,'2025-11-29',43,'pv_actual',0,'2025-11-29T12:00:00+08:00','改变真实依赖的模拟输入','owner')
   self.run_models();after=r.input_view(self.c,'pv_intraday_reference',48)
+  saved=self.c.execute("SELECT f.input_json FROM replay_result r JOIN forecast_run f ON f.id=r.run_id WHERE r.task='pv_intraday_reference' ORDER BY r.seq DESC LIMIT 1").fetchone()
+  self.assertEqual(json.loads(saved[0])['source_mode'],'synthetic')
   self.assertNotEqual([f['value'] for f in before['features']],[f['value'] for f in after['features']])
   self.assertGreater(self.f.calls,calls)
   unmodified=r.input_view(self.c,'pv_intraday_reference',60)

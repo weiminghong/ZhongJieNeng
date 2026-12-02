@@ -167,6 +167,7 @@ def run(c,model_lookup=None,predict=None):
    prepared=prediction.prepare(c,sid,task,model,base[0] if base else None,input_days=days)
    prepared['snapshot']['replay_session']=s['id']
    prepared['snapshot']['released_input_hash']=e.digest(days)
+   prepared['snapshot']['source_mode']='synthetic' if c.execute("SELECT 1 FROM replay_input WHERE kind='manual' AND available_at<=?",(cl['clock_at'],)).fetchone() else 'public_reference'
    c.commit()
    result=prediction.execute(c,prepared,predict)
    c.execute('INSERT OR IGNORE INTO scoped_forecast VALUES(?,?,?,?)',(sid,task,result['run_id'],'intraday_revision' if spec['intraday'] else 'day_ahead'))
@@ -210,7 +211,7 @@ def inject(c,day,slot,field,value,arrival,reason,actor):
  if at<end+timedelta(hours=1) or at<dt(clock(c)['clock_at']) or at>dt(s['end_at']):raise ValueError('模拟到达不能早于区间结束及既定一小时延迟，也不能回写已过去时点')
  if value is not None and (type(value) not in (int,float) or not math.isfinite(value)):raise ValueError('输入数值无效')
  if not reason.strip():raise ValueError('请填写注入依据')
- c.execute('INSERT INTO replay_input(day,slot,available_at,kind,values_json,reason,actor,created_at) VALUES(?,?,?,?,?,?,?,?)',(day,slot,at.isoformat(),'manual',e.enc({field:value}),reason,actor,e.now()));c.commit()
+ c.execute('INSERT INTO replay_input(day,slot,available_at,kind,values_json,reason,actor,created_at) VALUES(?,?,?,?,?,?,?,?)',(day,slot,at.isoformat(),'manual',e.enc({field:value,'source_mode':'synthetic'}),reason,actor,e.now()));c.commit()
 
 def actual(c,task,slot,days):
  s=session(c);day=days.get(s['target_day'],{})
@@ -232,6 +233,7 @@ def view(c):
   tasks.append(dict(id=task,name=spec['name'],unit=spec['display_unit'],expected=len(tc.slots(task)),hourly=spec['hourly'],intraday=spec['intraday'],points=points,new_points=sum(p['revision_status']=='revised' for p in points),state=row['state'] if row else 'waiting',message=row['message'] if row else '等待日前准备或目标日内输入',run_id=reference['run_id'] if reference else None))
  events=[dict(r) for r in c.execute('SELECT seq,day,slot,available_at,kind,values_json,reason FROM replay_input WHERE available_at<=? ORDER BY available_at DESC,seq DESC LIMIT 16',(cl['clock_at'],))]
  for event in events:
+  event['source_mode']='synthetic' if event['kind']=='manual' else 'public_reference'
   event['values']=[dict(name=LABELS.get(f,'源数据'),field=f,value=v,unit='元/MWh' if 'price' in f else 'MW' if f.startswith(('pv_','load_','wind_')) else '源值（口径待核）') for f,v in json.loads(event.pop('values_json')).items() if f in e.NUMERIC]
  objects=[dict(r) for r in c.execute('SELECT * FROM replay_object ORDER BY created_at DESC')]
  total=c.execute('SELECT count(*) FROM replay_input').fetchone()[0];released=c.execute('SELECT count(*) FROM replay_input WHERE available_at<=?',(cl['clock_at'],)).fetchone()[0]
@@ -300,7 +302,7 @@ def business(c,action,actor,reason,extra,main=None,access=None):
    observed=[row[af] for row in target_rows if row.get(af) is not None]
    pairs=[abs(row[af]-row[rf]) for row in target_rows if row.get(af) is not None and row.get(rf) is not None]
    market.append(dict(name=label,n=len(observed),paired_n=len(pairs),actual_mean=sum(observed)/len(observed) if observed else None,source_mae=sum(pairs)/len(pairs) if pairs else None))
-  facts=dict(replay=True,information_cutoff=info['information_cutoff'],visible_actual_points=len(released),supply=market,historical_experiences=[],replay_input_hash=e.digest(days))
+  facts=dict(replay=True,source_mode='synthetic' if c.execute("SELECT 1 FROM replay_input WHERE kind='manual' AND available_at<=?",(info['information_cutoff'],)).fetchone() else 'public_reference',information_cutoff=info['information_cutoff'],visible_actual_points=len(released),supply=market,historical_experiences=[],replay_input_hash=e.digest(days))
   from .foundation_cases import candidates
   allowed_cases={r[0] for r in c.execute("SELECT object_id FROM replay_object WHERE kind='experience'")}
   facts['historical_experiences']=[case for case in candidates(c,s['batch_id'],'public-data-plant',s['target_day'],info['knowledge_cutoff'],{p['task_id'] for p in points}) if case['id'] in allowed_cases]
