@@ -11,6 +11,32 @@ import type {Theme} from './types';
 import {simTaskName,simTime,type SimAdvice,type SimDetail,type SimReviewPoint} from './simulationTypes';
 
 type Row={point_id:string;slot:number;target_start:string;prediction:number;reference_value:number|null;unit:string};
+export function analysisPresentation(agent:SimDetail['agent']){
+ if(agent?.status==='provider_failed')return {title:'分析未完成',description:'大模型分析未完成；以下保留数据工具事实供核对。',verified:false};
+ if(agent?.mode==='deterministic_tools_only')return {title:'工具整理（未启用大模型）',description:'预测、数值与事实由数据工具整理，可逐项核对。',verified:false};
+ if(agent?.mode==='llm_assisted'&&agent.protocol==='evidence_selection_v1')return {title:'大模型辅助分析',description:'大模型选择分析重点；数值与事实由数据工具核对。',verified:true};
+ if(agent?.mode==='llm_assisted')return {title:'旧文字草案 · 待核对',description:'旧记录未保存逐条选用的依据关系，仅作可查上下文。',verified:false};
+ return {title:'保存整理记录',description:'生成方式尚未完整登记，请结合保存依据核对。',verified:false};
+}
+export function adviceSupportText(advice:SimAdvice|undefined,agent:SimDetail['agent']){
+ if(advice?.reference_reason)return '人工参考修改 · 按保存理由核对';
+ if(advice?.support_kind==='selected_support'&&analysisPresentation(agent).verified)return '大模型选中重点 · 已关联核验依据';
+ if(advice?.support_kind==='tool_evidence')return '数据工具整理 · 可核对依据';
+ return '保存建议上下文 · 待核对';
+}
+export function SimulationAnalysis({detail:d}:{detail:SimDetail}){
+ const presentation=analysisPresentation(d.agent),claims=presentation.verified?d.agent?.selected_claims||[]:[];
+ const [selected,setSelected]=useState('');
+ const picked=claims.find(c=>c.key===selected)||claims[0];
+ const evidence=(d.business_evidence||[]).filter(e=>picked?.evidence_ids.includes(e.id));
+ const toolFacts=(d.business_evidence||[]).filter(e=>e.kind==='statistic'||e.kind==='rule_check');
+ const evidenceKind=(kind:string|undefined)=>kind==='clause'?'clause':kind==='rule_check'?'rule':kind==='experience'?'experience':'numbers';
+ return <div className="simulation-analysis-copy"><h3>{presentation.title}</h3><p role={d.agent?.status==='provider_failed'?'status':undefined}>{presentation.description}</p>
+  {claims.length?<><ol aria-label="已选分析重点">{claims.map(claim=><li key={claim.key}><button className="simulation-text-button" aria-pressed={picked?.key===claim.key} onClick={()=>setSelected(claim.key)}>{claim.text}</button></li>)}</ol><section aria-label="本条概要对应依据"><h4>对应保存依据</h4>{evidence.length?<SimulationEvidence key={picked?.key} initialKind={evidenceKind(evidence[0].kind)} planId={d.version.id} items={evidence}/>:<p>这条概要的保存依据暂不能读取，请核对原记录。</p>}</section></>:<><p>{d.version.summary}</p>{toolFacts.length>0&&<section aria-label="保留的数据工具事实"><h4>保存工具事实</h4><SimulationEvidence initialKind={evidenceKind(toolFacts[0].kind)} planId={d.version.id} items={toolFacts}/></section>}</>}
+  {presentation.verified&&d.agent?.selected_advice_count!==undefined&&<p>已选分时重点 {d.agent.selected_advice_count} 处</p>}
+  {d.version.limitations&&<p>{d.version.limitations}</p>}
+ </div>;
+}
 function IntervalRows({rows,slot,select,review,disabled,modify}:{rows:Row[];slot:number|null;select:(n:number)=>void;review?:boolean;disabled?:boolean;modify?:(row:Row)=>void}){
  const [page,setPage]=useState(0);
  const found=rows.findIndex(r=>r.slot===slot),pages=Math.max(1,Math.ceil(rows.length/12));
@@ -49,13 +75,13 @@ export default function SimulationPlanView({detail,stage,task,slot,theme,candida
      <Chart theme={theme} label={isReview?'归档模型、采用参考与实际对照':'保存模型与人工参考对照'} onPoint={i=>{if(rows[i])selectSlot(rows[i].slot);}} option={()=>({...baseOption(),grid:{left:64,right:20,top:48,bottom:34},legend:{top:0,left:55,textStyle:{color:color('on-surface-variant')}},xAxis:{type:'category',boundaryGap:false,data:rows.map(simTime)},yAxis:{type:'value',name:unit,scale:true,splitLine:{lineStyle:{color:color('outline'),type:'dashed'}}},series:[{name:'模型预测',type:'line',showSymbol:false,lineStyle:{width:2,color:color('data')},itemStyle:{color:color('data')},data:rows.map(r=>r.prediction)},{name:'采用参考',type:'line',showSymbol:false,lineStyle:{width:2.5,color:color('primary')},itemStyle:{color:color('primary')},data:rows.map(r=>r.reference_value),markLine:{silent:true,symbol:'none',data:picked?[{xAxis:simTime(picked),lineStyle:{color:color('on-surface'),type:'dotted'},label:{formatter:simTime(picked)}}]:[]}},...(isReview?[{name:'配对实际',type:'line' as const,showSymbol:false,lineStyle:{type:'dashed' as const,color:color('warning')},itemStyle:{color:color('warning')},data:(rows as SimReviewPoint[]).map(r=>r.actual)}]:[])]})}/>
      <SimulationDifference rows={rows} review={isReview} theme={theme} unit={unit} select={selectSlot}/>
     </div><aside className="simulation-document-detail" aria-label="方案所选时段"><span>所选时段</span><h3>{picked&&simTime(picked)}</h3><dl><div><dt>模型预测</dt><dd>{fmt(picked?.prediction,2)}</dd></div><div><dt>采用参考</dt><dd>{fmt(picked?.reference_value,2)}</dd></div><div><dt>{isReview?'配对实际':'调整差值'}</dt><dd>{fmt(isReview?(picked as SimReviewPoint)?.actual:picked?.reference_value==null?null:picked.reference_value-picked.prediction,2)}</dd></div></dl><small>{unit}</small>
-     {isReview?<><button className="simulation-text-button" disabled={!picked} onClick={()=>picked&&curve(picked as SimAdvice)}>核对归档输入<ArrowUpRight size={14}/></button><p className="simulation-review-change">{change===null?'尚不能评价':change===0?'平均误差未变':`平均误差${change>0?'增加':'减少'} ${fmt(Math.abs(change),2)} ${unit}`}</p></>:<>{(picked as SimAdvice)?.reason_origin==='assistant_draft'&&<small>智能体定性草案 · 待人工核对</small>}<p>{(picked as SimAdvice)?.reference_reason||(picked as SimAdvice)?.reason}</p><button disabled={disabled||archived||!picked} onClick={()=>picked&&modify(active,picked.slot)}>修改本时段</button><button className="simulation-text-button" onClick={()=>picked&&curve(picked as SimAdvice)}>预测输入<ArrowUpRight size={14}/></button><button className="simulation-text-button" onClick={()=>setPointEvidence(v=>!v)}>{pointEvidence?'收起本点依据':'本时段保存依据'}</button>{pointEvidence&&<SimulationEvidenceGraph planId={d.version.id} items={d.business_evidence?.filter(e=>(picked as SimAdvice)?.evidence_ids?.includes(e.id))||[]}/>}</>}
+     {isReview?<><button className="simulation-text-button" disabled={!picked} onClick={()=>picked&&curve(picked as SimAdvice)}>核对归档输入<ArrowUpRight size={14}/></button><p className="simulation-review-change">{change===null?'尚不能评价':change===0?'平均误差未变':`平均误差${change>0?'增加':'减少'} ${fmt(Math.abs(change),2)} ${unit}`}</p></>:<><small>{adviceSupportText(picked as SimAdvice,d.agent)}</small><p>{(picked as SimAdvice)?.reference_reason||(picked as SimAdvice)?.reason}</p><button disabled={disabled||archived||!picked} onClick={()=>picked&&modify(active,picked.slot)}>修改本时段</button><button className="simulation-text-button" onClick={()=>picked&&curve(picked as SimAdvice)}>预测输入<ArrowUpRight size={14}/></button><button className="simulation-text-button" onClick={()=>setPointEvidence(v=>!v)}>{pointEvidence?'收起本点依据':(picked as SimAdvice)?.support_kind==='context_only'||!(picked as SimAdvice)?.support_kind?'本时段可查上下文':'本时段保存依据'}</button>{pointEvidence&&<SimulationEvidenceGraph planId={d.version.id} items={d.business_evidence?.filter(e=>(picked as SimAdvice)?.evidence_ids?.includes(e.id))||[]}/>}</>}
     </aside></div>
     <IntervalRows key={active+':'+d.version.id+':'+(review?.id||'plan')} rows={rows} slot={picked?.slot??null} select={selectSlot} review={isReview} disabled={disabled||archived} modify={isReview?undefined:r=>modify(active,r.slot)}/>
    </>}
    {isReview&&review&&<section className="simulation-review-notes"><header className="simulation-section-heading"><h3>已确认意见</h3><span>{review.cases.length}条</span></header>{review.cases.length?review.cases.map((c,i)=><div key={i}><strong>{{uncertain:'尚不确定',supported:'本次对照支持',counterexample:'本次对照不支持'}[c.case_kind]||'已确认'}</strong><p>{c.text}</p></div>):<p>尚未保存复盘意见。</p>}{!!review.cases.length&&nextAnalysis&&<button onClick={nextAnalysis}>进入下一业务日分析</button>}</section>}
   </>}
-  {!isReview&&section==='analysis'&&<div className="simulation-analysis-copy"><h3>智能体分析</h3>{d.agent?.status==='provider_failed'&&<p role="status">文字分析未完成。</p>}<p>{d.version.summary}</p>{d.version.limitations&&<p>{d.version.limitations}</p>}</div>}
+  {!isReview&&section==='analysis'&&<SimulationAnalysis key={d.version.id} detail={d}/>}
   {!isReview&&section==='evidence'&&<div className="simulation-reference-document"><SimulationEvidence showExperience={false} planId={d.version.id} items={d.business_evidence||[]}/>{!d.business_evidence?.length&&<h3>旧保存原文</h3>}{!d.business_evidence?.length&&d.evidence.filter(e=>e.citation).map(e=><div key={e.id}><strong>{e.title}</strong><p>{e.text?.slice(0,160)}</p><button className="simulation-text-button" onClick={()=>original({id:e.id,kind:'clause',title:e.title||'原文依据',summary:e.text||'',citation:e.citation})}>查看原文<ArrowUpRight size={14}/></button></div>)}<h3>经验检索记录</h3>{d.experience_retrievals.length?d.experience_retrievals.map((e,i)=><div key={i}><strong>{e.disposition==='used'?'已引用':'未引用'}</strong><p>{e.text}</p><small>{e.reason}</small></div>):<p>暂无符合范围的历史经验。</p>}</div>}
  </section>;
 }

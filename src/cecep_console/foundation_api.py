@@ -124,9 +124,12 @@ def detail(c, vid, access, main):
                 point['absolute_error_change']=abs(point['reference_error'])-abs(point['model_error']) if point['actual'] is not None else None
             v['cases']=[dict(x) for x in c.execute('SELECT id,case_kind,text,known_at FROM experience_case WHERE review_id=?',(r['id'],))];reviews.append(v)
     agent=c.execute('SELECT mode,result_json FROM agent_execution WHERE id=?',(version['agent_id'],)).fetchone()
-    generated_ids={a['point_id'] for a in json.loads(agent['result_json']).get('advice',[])} if agent else set()
+    generated=json.loads(agent['result_json']) if agent else {}
+    generated_ids={a['point_id'] for a in generated.get('advice',[])}
     for candidate in candidates:
-        for item in candidate['advice']:item['reason_origin']='assistant_draft' if item['point_id'] in generated_ids else 'deterministic_tool'
+        for item in candidate['advice']:
+            item['reason_origin']='assistant_draft' if item['point_id'] in generated_ids else 'deterministic_tool'
+            item['support_kind']='selected_support' if item['point_id'] in generated_ids and generated.get('protocol')=='evidence_selection_v1' else 'context_only' if item['point_id'] in generated_ids else 'tool_evidence'
     versions=[dict(r) for r in c.execute('SELECT id,version,logical_cutoff,summary,created_at FROM plan_version WHERE plan_id=? ORDER BY version DESC',(version['plan_id'],))]
     retrievals=[dict(r) for r in c.execute('SELECT r.disposition,r.reason,e.text,e.case_kind FROM experience_retrieval r JOIN experience_case e ON e.id=r.case_id WHERE r.version_id=?',(vid,))]
     business_evidence=[];saved_scope=None
@@ -145,8 +148,10 @@ def detail(c, vid, access, main):
         for candidate in candidates:
             for item in candidate['advice']:
                 item['evidence_ids']=[r[0] for r in c.execute('SELECT evidence_id FROM advice_evidence WHERE advice_id=?',(item['id'],))]
+    from .foundation_evidence import selected_summary
+    selected_claims=selected_summary(c,vid,generated) if generated.get('protocol')=='evidence_selection_v1' else []
     return dict(version=version,candidates=candidates,evidence=evidence,business_evidence=business_evidence,scope=saved_scope,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
-                agent=dict(mode=agent['mode'],status=json.loads(agent['result_json'])['status']) if agent else None)
+                agent=dict(mode=agent['mode'],status=generated['status'],protocol=generated.get('protocol'),selected_claims=selected_claims,selected_advice_count=len(generated_ids)) if agent else None)
 
 
 def background(c,bid,day,end,knowledge_cutoff=None,task_ids=None):

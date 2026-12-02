@@ -3,7 +3,7 @@ import json,math
 from datetime import datetime
 from . import foundation_engine as e
 
-FACT_NAMES={'plan_visible_prediction_window':'本方案预测窗口','prediction_summary':'保存预测统计','human_adjustment_delta':'人工修改差量','available_supply_calendar_context':'截止内供需与日历','observation_errors':'保存观测配对误差'}
+FACT_NAMES={'plan_visible_prediction_window':'本方案预测窗口','prediction_summary':'保存预测统计','human_adjustment_delta':'人工修改差量','available_supply_calendar_context':'截止内供需与日历','observation_errors':'保存观测配对误差','verified_assistant_claim':'已核对的分析事实'}
 RESULT_NAMES={'pass':'检查通过','fail':'检查未通过','not_applicable':'不适用','missing_input':'缺少输入依据'}
 
 def evidence_rows(c,vid,clause_reader):
@@ -28,6 +28,10 @@ def evidence_rows(c,vid,clause_reader):
    if value.get('point_id'):dto['references'].append(dict(point_id=value['point_id'],kind='prediction_point'))
    dto['groups']=[dict(name=g['name'],sample_count=g.get('n'),metrics=[dict(name='可见实际均值',value=g.get('actual_mean'),unit='MW' if g['name'] in {'直调负荷','风电'} else '源值（口径待核）'),dict(name='源预测平均绝对偏差',value=g.get('source_mae'),unit='MW' if g['name'] in {'直调负荷','风电'} else '源值（口径待核）')]) for g in value.get('supply',[])]
    if value.get('calendar'):dto['groups'].append(dict(name='同日历历史',sample_count=value['calendar'].get('days'),metrics=[dict(name='历史平均价格',value=value['calendar'].get('mean_price'),unit='元/MWh'),dict(name='历史平均出力',value=value['calendar'].get('mean_pv'),unit='MW')]))
+   if fact['kind']=='verified_assistant_claim':
+    dto.update(text=value['text'],category='大模型选择 · 数据事实已核对',formula='依据固定来源、时间窗口与保存结果生成；大模型未改写事实数值。',claim_key=value['claim_key'])
+    support=value['support']
+    if support.get('clause_id'):dto['citation']=clause_reader(support['clause_id'])['citation']
   elif raw['rule_check_id']:
    rule=c.execute('SELECT k.*,r.name,r.kind,r.clause_id FROM rule_check k JOIN rule_version r ON r.id=k.rule_id WHERE k.id=?',(raw['rule_check_id'],)).fetchone()
    dto.update(kind='rule_check',title=rule['name'],category='技术检查' if rule['kind']=='technical' else '保存规则检查',result=RESULT_NAMES[rule['result']],check_id=rule['id'],reason=json.loads(rule['evidence_json']).get('explanation','按保存的输入核验'))
@@ -42,17 +46,28 @@ def evidence_rows(c,vid,clause_reader):
 
 def bind_advice(c,vid):
  """Only attach the point's own forecast, its task statistics and shared saved context."""
+ agent=c.execute('SELECT x.request_json,x.result_json FROM plan_version v JOIN agent_execution x ON x.id=v.agent_id WHERE v.id=?',(vid,)).fetchone()
+ result=json.loads(agent['result_json']) if agent else {};request=json.loads(agent['request_json']) if agent else {}
+ controlled=result.get('protocol')=='evidence_selection_v1';claims={x['key']:x for x in request.get('claims',[])}
+ chosen={a['point_id']:set(a.get('claim_keys',[])) for a in result.get('advice',[])} if controlled else {}
  rows=c.execute('SELECT a.id,a.point_id,p.run_id,r.task_id FROM interval_advice a JOIN plan_candidate ca ON ca.id=a.candidate_id JOIN forecast_point p ON p.id=a.point_id JOIN forecast_run r ON r.id=p.run_id WHERE ca.version_id=?',(vid,)).fetchall()
  for advice in rows:
-  for ev in c.execute('SELECT e.*,f.run_id AS fact_run,f.value_json AS fact_value FROM plan_evidence e LEFT JOIN analysis_fact f ON f.id=e.fact_id WHERE version_id=?',(vid,)):
+  selected=[claims[k]['support'] for k in chosen.get(advice['point_id'],set()) if k in claims]
+  for ev in c.execute('SELECT e.*,f.run_id AS fact_run,f.kind AS fact_kind,f.value_json AS fact_value FROM plan_evidence e LEFT JOIN analysis_fact f ON f.id=e.fact_id WHERE version_id=?',(vid,)):
    if ev['point_id'] and ev['point_id']!=advice['point_id']:continue
    if ev['fact_run'] and ev['fact_run']!=advice['run_id']:continue
-   if ev['fact_value'] and json.loads(ev['fact_value']).get('point_id',advice['point_id'])!=advice['point_id']:continue
+   if ev['fact_value'] and json.loads(ev['fact_value']).get('point_id') not in (None,advice['point_id']):continue
    if ev['experience_id']:
     case=c.execute('SELECT conditions_json FROM experience_case WHERE id=?',(ev['experience_id'],)).fetchone()
     task_ids=json.loads(case[0]).get('review',{}).get('tasks',{})
     if task_ids and advice['task_id'] not in task_ids:continue
-   c.execute('INSERT OR IGNORE INTO advice_evidence VALUES(?,?,?)',(advice['id'],ev['id'],'保存建议的本点证据' if ev['point_id'] else '本任务统计或方案共享依据'))
+   if controlled:
+    value=json.loads(ev['fact_value']) if ev['fact_value'] else {}
+    if ev['fact_kind']=='verified_assistant_claim' and value['claim_key'] not in chosen.get(advice['point_id'],set()):continue
+    if ev['clause_id'] and not any(s.get('clause_id')==ev['clause_id'] for s in selected):continue
+    if ev['experience_id'] and not any(s.get('case_id')==ev['experience_id'] for s in selected):continue
+    if ev['fact_kind']=='available_supply_calendar_context' and not any(s['kind']=='background' for s in selected):continue
+   c.execute('INSERT OR IGNORE INTO advice_evidence VALUES(?,?,?)',(advice['id'],ev['id'],'大模型实际选中的保存依据' if controlled and (ev['fact_kind']=='verified_assistant_claim' or ev['clause_id'] or ev['experience_id']) else '保存建议的本点证据' if ev['point_id'] else '本任务统计或方案共享依据'))
 
 def components(c,vid,evidence_id):
  ev=c.execute('SELECT e.*,p.batch_id,p.day,v.logical_cutoff FROM plan_evidence e JOIN plan_version v ON v.id=e.version_id JOIN analysis_plan p ON p.id=v.plan_id WHERE e.id=? AND e.version_id=?',(evidence_id,vid)).fetchone()
@@ -74,3 +89,22 @@ def components(c,vid,evidence_id):
   if target:
    calendar_rows=[dict(r) for r in c.execute('SELECT s.trading_date,s.start_at,p.rt_price,p.pv_actual FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date>=? AND s.trading_date<? AND s.end_at<=? AND s.holiday IS ? AND s.weekend IS ? ORDER BY s.start_at',(ev['batch_id'],start,ev['day'],value['observed_until'],target['holiday'],target['weekend']))]
  return dict(title=FACT_NAMES.get(fact['kind'],'保存统计组成'),rows=rows,calendar_rows=calendar_rows,source='固定方案来源版本',cutoff_at=ev['logical_cutoff'])
+
+def selected_summary(c,vid,result):
+ """Resolve selected assertions to their saved primary evidence, not newly retrieved context."""
+ evidence=[dict(r) for r in c.execute('SELECT e.*,f.kind AS fact_kind,f.value_json FROM plan_evidence e LEFT JOIN analysis_fact f ON f.id=e.fact_id WHERE e.version_id=?',(vid,))]
+ claims={json.loads(e['value_json'])['claim_key']:e for e in evidence if e['fact_kind']=='verified_assistant_claim'}
+ out=[]
+ for key in result.get('summary_claim_keys',[]):
+  claim=claims.get(key)
+  if not claim:continue
+  value=json.loads(claim['value_json']);support=value['support'];ids=[claim['id']]
+  for ev in evidence:
+   if support.get('point_id') and ev['point_id']==support['point_id']:ids.append(ev['id'])
+   if support.get('clause_id') and ev['clause_id']==support['clause_id']:ids.append(ev['id'])
+   if support.get('case_id') and ev['experience_id']==support['case_id']:ids.append(ev['id'])
+   if support['kind']=='background' and ev['fact_kind']=='available_supply_calendar_context':ids.append(ev['id'])
+   if support['kind']=='coverage' and ev['fact_kind']=='plan_visible_prediction_window':ids.append(ev['id'])
+   if support['kind']=='rule' and ev['rule_check_id']:ids.append(ev['id'])
+  out.append(dict(key=key,text=value['text'],evidence_ids=list(dict.fromkeys(ids))))
+ return out

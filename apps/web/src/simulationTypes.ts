@@ -6,7 +6,7 @@ export const simTime=(p:{target_start:string})=>p.target_start.slice(11,16);
 export const simTaskName=(id:string)=>({pv_day_ahead_reference:'光伏日前',pv_intraday_reference:'光伏日内',rt_price_day_ahead_reference:'实时电价',da_price_reference:'日前电价',prebid_spread_reference:'申报前价差',intraday_spread_reference:'日内价差'}[id]||'预测任务');
 
 import type {EvidenceItem} from './evidenceTypes';
-export type SimAdvice={reason_origin?:string;id:string;evidence_ids?:string[];point_id:string;task_id:string;run_id:string;name:string;unit:string;slot:number;target_start:string;prediction:number;reference_value:number|null;delta:number|null;reason:string;reference_reason:string|null};
+export type SimAdvice={reason_origin?:string;support_kind?:'selected_support'|'tool_evidence'|'context_only';id:string;evidence_ids?:string[];point_id:string;task_id:string;run_id:string;name:string;unit:string;slot:number;target_start:string;prediction:number;reference_value:number|null;delta:number|null;reason:string;reference_reason:string|null};
 export type SimReviewPoint={modified?:boolean;absolute_error_change?:number|null;point_id:string;task_id:string;slot:number;target_start:string;unit:string;prediction:number;reference_value:number;actual:number|null;model_error:number|null;reference_error:number|null};
 export type SimDetail={
  scope?:BusinessScope|null;business_evidence?:BusinessEvidence[];
@@ -17,7 +17,7 @@ export type SimDetail={
  archives:{id:string;candidate_id:string}[];
  reviews:{id:string;points:SimReviewPoint[];result:{tasks:Record<string,{n:number;expected:number;model_mae:number|null;chosen_mae:number|null;modified_paired?:number;improved_points?:number;worsened_points?:number;model_modified_mae?:number|null;chosen_modified_mae?:number|null;missing_points?:number;unit:string}>};cases:{text:string;case_kind:string}[]}[];
  experience_retrievals:{disposition:string;reason:string;text:string;case_kind:string}[];
- agent:{mode:string;status:string}|null;
+ agent:{mode:string;status:string;protocol?:string;selected_claims?:{key:string;text:string;evidence_ids:string[]}[];selected_advice_count?:number}|null;
 };
 
 export type BusinessScope={source_name?:string;id:string|null;batch_id:string;target_date:string;information_cutoff:string;knowledge_mode:string;knowledge_cutoff:string};

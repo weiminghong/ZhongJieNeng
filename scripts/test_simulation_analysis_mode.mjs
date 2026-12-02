@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const require=createRequire(import.meta.url),root=fileURLToPath(new URL('../',import.meta.url));
+const esbuild=require('../apps/web/node_modules/esbuild');
+const output=path.join(root,'runtime','simulation-analysis-mode-fixture.cjs');mkdirSync(path.dirname(output),{recursive:true});
+esbuild.buildSync({stdin:{contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {SimulationAnalysis,analysisPresentation,adviceSupportText} from './SimulationPlanView';export {analysisPresentation,adviceSupportText};export const render=(detail)=>renderToStaticMarkup(<SimulationAnalysis detail={detail}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:output,bundle:true,platform:'node',format:'cjs',jsx:'automatic',logLevel:'silent'});
+const {render,analysisPresentation,adviceSupportText}=require(output);
+const facts=[{id:'fact_private_001',kind:'statistic',title:'保存预测窗口',explanation:'',scope:{day:'2025-11-29',cutoff_at:'2025-11-29T12:00:00+08:00'},metrics:[{name:'样本数',value:24,unit:'个'}],references:[]}];
+const detail={version:{id:'plan_private_001',summary:'保存工具摘要',limitations:''},business_evidence:facts};
+for(const status of ['not_configured','explicit_tools_only']){
+ const agent={mode:'deterministic_tools_only',status},html=render({...detail,agent});
+ assert.match(html,/工具整理（未启用大模型）/);assert.match(html,/保存预测窗口/);assert.doesNotMatch(html,/大模型辅助分析|智能体分析/);
+ assert.equal(analysisPresentation(agent).verified,false);
+}
+const failed=render({...detail,agent:{mode:'llm_assisted',status:'provider_failed',protocol:'evidence_selection_v1'}});
+assert.match(failed,/分析未完成/);assert.match(failed,/保留数据工具事实/);assert.match(failed,/保存预测窗口/);assert.doesNotMatch(failed,/大模型辅助分析/);
+const old=render({...detail,agent:{mode:'llm_assisted',status:'succeeded'}});
+assert.match(old,/旧文字草案/);assert.match(old,/可查上下文/);assert.doesNotMatch(old,/已选分析重点/);
+const agent={mode:'llm_assisted',status:'succeeded',protocol:'evidence_selection_v1',selected_claims:[{key:'internal_claim_key',text:'下午有24个保存时段需要核对',evidence_ids:['fact_private_001']}],selected_advice_count:2};
+const verified=render({...detail,agent});
+assert.match(verified,/大模型辅助分析/);assert.match(verified,/大模型选择分析重点/);assert.match(verified,/下午有24个保存时段需要核对/);assert.match(verified,/本条概要对应依据/);assert.match(verified,/保存预测窗口/);assert.doesNotMatch(verified,/保存工具摘要/);
+assert.doesNotMatch(verified,/internal_claim_key|fact_private_001|plan_private_001/);
+assert.match(adviceSupportText({support_kind:'selected_support'},agent),/大模型选中重点/);
+assert.match(adviceSupportText({support_kind:'selected_support'},{mode:'llm_assisted',status:'succeeded'}),/上下文/);
+assert.match(adviceSupportText({support_kind:'tool_evidence'},agent),/数据工具/);
+assert.match(adviceSupportText({support_kind:'context_only'},agent),/上下文/);
+assert.match(adviceSupportText({reference_reason:'人工修改理由',support_kind:'selected_support'},agent),/人工参考修改/);
+console.log('通过：工具整理、调用失败、旧草案和大模型选重点分别呈现；概要绑定保存依据，内部标识不显示。');

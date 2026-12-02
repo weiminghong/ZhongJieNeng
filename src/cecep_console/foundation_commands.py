@@ -50,7 +50,10 @@ def run_command(b,user,access,main):
      local=read_c.execute('SELECT id FROM document_clause WHERE legacy_id=?',(hit['id'],)).fetchone()
      if local:clauses.append(dict(id=local[0],title=hit['document_title'],text=hit['text'],role='background_only_scope_not_executable'))
     facts=api.background(read_c,bid,b.day,scope.cutoff_at,saved['knowledge_cutoff'],{p['task_id'] for p in points})
-    prepared=e.llm_analysis(points,clauses,facts)
+    from .foundation_analysis import scoped_inputs
+    points,analysis_context=scoped_inputs(read_c,bid,b.day,scope.cutoff_at,points,saved)
+    analysis_context['retrieval']=dict(status=policy['status'],trace=policy.get('retrieval_trace'),semantic_status=policy.get('semantic',{}).get('status'),matched_clauses=len(clauses))
+    prepared=e.llm_analysis(points,clauses,facts,analysis_context)
   with closing(api.connect(True)) as c:
    c.execute('BEGIN IMMEDIATE');saved=scopes.read(c,sid) if sid else None
    # A completed retry wins before any second domain write.

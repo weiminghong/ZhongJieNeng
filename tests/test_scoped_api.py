@@ -98,6 +98,26 @@ class ScopedApiTests(unittest.TestCase):
  def test_automatic_target_keeps_full_cutoff(self):
   r=self.command('configure_automatic',follow_latest=True);self.assertEqual(r.status_code,200,r.text)
   row=self.f.c.execute('SELECT * FROM automation_scope ORDER BY rowid DESC LIMIT 1').fetchone();self.assertEqual(row['information_cutoff'],'2025-11-28T09:00:00+08:00');self.assertEqual(row['follow_latest'],1)
+ def test_model_selected_assertions_persist_exact_support_and_mode(self):
+  from cecep_console import foundation_analysis as analysis
+  from cecep_console.model_settings import ModelSettings
+  import io
+  self.ahead()
+  def transport(req,timeout):
+   request=json.loads(json.loads(req.data)['messages'][1]['content']);claims=request['claims'];index=next(i for i,c in enumerate(claims) if c['point_id'])
+   response=dict(summary_claim_indices=[index],advice=[dict(point_id=claims[index]['point_id'],action='review',claim_indices=[index])])
+   return io.BytesIO(json.dumps(dict(choices=[dict(message=dict(content=json.dumps(response)))])).encode())
+  with patch.object(analysis,'load_settings',return_value=ModelSettings(enabled=True,base_url='https://example.test',model='existing',api_key='test-only')),patch.object(analysis,'provider_open',side_effect=transport):
+   response=self.command('plan');self.assertEqual(response.status_code,200,response.text)
+  d=self.client.get('/api/v1/simulation/plans/'+response.json()['version_id']).json()
+  self.assertEqual(d['agent']['mode'],'llm_assisted');self.assertEqual(d['agent']['protocol'],analysis.PROTOCOL)
+  self.assertEqual(len(d['agent']['selected_claims']),1)
+  claim=d['agent']['selected_claims'][0];self.assertTrue(claim['evidence_ids'])
+  chosen=[p for p in d['candidates'][0]['advice'] if p['support_kind']=='selected_support'];self.assertEqual(len(chosen),1)
+  self.assertEqual(chosen[0]['reason'],claim['text'])
+  self.assertTrue(set(claim['evidence_ids'])<=set(chosen[0]['evidence_ids']))
+  for p in d['candidates'][0]['advice']:
+   if p['point_id']!=chosen[0]['point_id']:self.assertFalse(set(claim['evidence_ids'])&set(p['evidence_ids']))
  def test_input_lineage_reconstructs_saved_value_and_refuses_changed_components(self):
   self.ahead();context=self.client.get('/api/v1/simulation/context',params=dict(day='2025-11-29',cutoff_at='2025-11-28T09:00+08:00')).json()
   task=next(t for t in context['tasks'] if t['id']=='pv_day_ahead_reference')
