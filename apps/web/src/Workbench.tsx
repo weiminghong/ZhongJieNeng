@@ -593,7 +593,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     </div>
   );
   return (
-    <div className="energy-shell research-shell unified-workbench">
+    <div className={"energy-shell research-shell unified-workbench"+(showSimulation?" simulation-shell":"")}>
       <aside className="energy-sidebar" aria-label="业务导航">
         <a
           className="energy-brand"
@@ -609,9 +609,9 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           </strong>
         </a>
         <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab==='review')setReviewView('prediction');if(!legacyBusiness&&s.source==='market:shandong'&&['forecast','intraday'].includes(tab)){change({type:'restore',selection:{...s,tab,task:tab==='intraday'?'pv_intraday_reference':'pv_day_ahead_reference',slot:null}});}else change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
-        <div className="energy-sidebar-bottom">
+        {!showSimulation&&<div className="energy-sidebar-bottom">
           <p>数据、预测与复核在同一范围接续</p>
-        </div>
+        </div>}
       </aside>
       <main className={'energy-main '+(!["settings","operating","operating-tasks","knowledge","knowledge-graph"].includes(s.tab)?'has-context-controls':'')}>
         <header className="energy-heading">
