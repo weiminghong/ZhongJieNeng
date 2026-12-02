@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from '../apps/web/node_modules/typescript/lib/typescript.js';
 const code=ts.transpileModule(readFileSync(new URL('../apps/web/src/simulationNavigation.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {selectSimulationTask}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {selectSimulationTask,simulationTaskPage}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const s={source:'market:shandong',date:'2025-11-29',task:'pv_day_ahead_reference',tab:'forecast',slot:41,model:'old',record:'old-prediction',mode:'replay',until:'12:00',basis:'snapshot',window:'promotion'};
 const hourly=selectSimulationTask(s,'da_price_reference');
 assert.equal(hourly.slot,43,'10:15应定位到10点小时记录');
@@ -12,4 +12,8 @@ assert.equal(selectSimulationTask(hourly,'pv_day_ahead_reference').slot,40,'小�
 assert.equal(selectSimulationTask({...s,slot:0},'da_price_reference').slot,3,'零点不丢失');
 assert.equal(selectSimulationTask({...s,slot:null},'da_price_reference').slot,null);
 assert.equal(s.slot,41,'不改写旧选择');
+assert.equal(simulationTaskPage('forecast','pv_intraday_reference'),'intraday');
+assert.equal(simulationTaskPage('intraday','da_price_reference'),'forecast');
+assert.equal(simulationTaskPage('plan','intraday_spread_reference'),'plan');
+assert.equal(simulationTaskPage('review','pv_day_ahead_reference'),'review');
 console.log('通过：任务切换保留来源、日期与截止；季度与小时按同一区间定位，旧模型/预测不串用。');
