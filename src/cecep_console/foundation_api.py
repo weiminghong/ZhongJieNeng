@@ -177,14 +177,14 @@ def background(c,bid,day,end,knowledge_cutoff=None,task_ids=None):
     supply=[]
     pairs=[('直调负荷','load'),('联络线','import'),('风电','wind'),('核电','nuclear'),('自备机组','self'),('地方电厂','local')]
     for label,key in pairs:
-        r=c.execute(f'SELECT count(b.{key}_actual) AS n,avg(b.{key}_actual) AS actual_mean,avg(abs(b.{key}_actual-b.{key}_source_forecast)) AS source_mae FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,context_day,observed)).fetchone()
+        r=c.execute(f'SELECT count(b.{key}_actual) AS n,count(CASE WHEN b.{key}_actual IS NOT NULL AND b.{key}_source_forecast IS NOT NULL THEN 1 END) AS paired_n,avg(b.{key}_actual) AS actual_mean,avg(abs(b.{key}_actual-b.{key}_source_forecast)) AS source_mae FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,context_day,observed)).fetchone()
         supply.append(dict(name=label,**dict(r)))
     pump=c.execute('SELECT count(b.pump_actual) AS n,avg(b.pump_actual) AS actual_mean FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,context_day,observed)).fetchone()
     supply.append(dict(name='抽蓄',source_mae=None,**dict(pump)))
     cal=c.execute('SELECT holiday,weekend FROM standard_interval WHERE batch_id=? AND trading_date=? LIMIT 1',(bid,day)).fetchone()
     history=c.execute('SELECT count(DISTINCT s.trading_date) AS days,avg(p.rt_price) AS mean_price,avg(p.pv_actual) AS mean_pv FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date<? AND s.trading_date>=? AND s.holiday IS ? AND s.weekend IS ? AND s.end_at<=?', (bid,day,(date.fromisoformat(day)-engine.timedelta(days=28)).isoformat(),cal['holiday'],cal['weekend'],observed)).fetchone()
-    experiences=[dict(r) for r in c.execute("SELECT e.id,e.case_kind,e.text,e.known_at,e.conditions_json,p.day FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id WHERE p.site_id='public-data-plant' AND p.day<? AND e.known_at<=? ORDER BY e.known_at DESC LIMIT 5",(day,knowledge_cutoff or engine.now()))]
-    if task_ids:experiences=[item for item in experiences if not json.loads(item['conditions_json']).get('review',{}).get('tasks') or set(json.loads(item['conditions_json'])['review']['tasks'])&set(task_ids)]
+    from .foundation_cases import candidates
+    experiences=candidates(c,bid,'public-data-plant',day,knowledge_cutoff or engine.now(),task_ids)
     return dict(observed_until=observed,observed_date=context_day,window_start=context_day+'T00:00:00+08:00',supply=supply,calendar=dict(history),historical_experiences=experiences,notice='均值及源预测误差仅描述已知背景；单位和物理边界待核的组不合计，不当作模型新增输入、重要性或已确认根因。历史意见用于复核参考，不作为训练标签或已证实的因果。')
 
 

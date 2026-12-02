@@ -26,7 +26,12 @@ def evidence_rows(c,vid,clause_reader):
     if isinstance(value.get(key),(int,float)) and math.isfinite(value[key]):dto['metrics'].append(dict(name=label,value=value[key],unit='个' if key=='n' else value.get('unit','').replace('CNY','元')))
    dto['references']=[dict(point_id=pid,kind='prediction_point') for pid in value.get('point_ids',[])]
    if value.get('point_id'):dto['references'].append(dict(point_id=value['point_id'],kind='prediction_point'))
-   dto['groups']=[dict(name=g['name'],sample_count=g.get('n'),metrics=[dict(name='可见实际均值',value=g.get('actual_mean'),unit='MW' if g['name'] in {'直调负荷','风电'} else '源值（口径待核）'),dict(name='源预测平均绝对偏差',value=g.get('source_mae'),unit='MW' if g['name'] in {'直调负荷','风电'} else '源值（口径待核）')]) for g in value.get('supply',[])]
+   dto['groups']=[]
+   for group in value.get('supply',[]):
+    unit='MW' if group['name'] in {'直调负荷','风电'} else '源值（口径待核）'
+    dto['groups'].append(dict(name=group['name']+' · 实际',sample_count=group.get('n'),metrics=[dict(name='可见实际均值',value=group.get('actual_mean'),unit=unit)]))
+    if group['name']!='抽蓄':
+     dto['groups'].append(dict(name=group['name']+' · 源参考对照',sample_count=group.get('paired_n'),metrics=[dict(name='源预测平均绝对偏差',value=group.get('source_mae'),unit=unit)]))
    if value.get('calendar'):dto['groups'].append(dict(name='同日历历史',sample_count=value['calendar'].get('days'),metrics=[dict(name='历史平均价格',value=value['calendar'].get('mean_price'),unit='元/MWh'),dict(name='历史平均出力',value=value['calendar'].get('mean_pv'),unit='MW')]))
    if fact['kind']=='verified_assistant_claim':
     dto.update(text=value['text'],category='大模型选择 · 数据事实已核对',formula='依据固定来源、时间窗口与保存结果生成；大模型未改写事实数值。',claim_key=value['claim_key'])
@@ -59,8 +64,9 @@ def bind_advice(c,vid):
    if ev['fact_value'] and json.loads(ev['fact_value']).get('point_id') not in (None,advice['point_id']):continue
    if ev['experience_id']:
     case=c.execute('SELECT conditions_json FROM experience_case WHERE id=?',(ev['experience_id'],)).fetchone()
-    task_ids=json.loads(case[0]).get('review',{}).get('tasks',{})
-    if task_ids and advice['task_id'] not in task_ids:continue
+    from .foundation_cases import paired_tasks
+    task_ids=paired_tasks(json.loads(case[0]))
+    if advice['task_id'] not in task_ids:continue
    if controlled:
     value=json.loads(ev['fact_value']) if ev['fact_value'] else {}
     if ev['fact_kind']=='verified_assistant_claim' and value['claim_key'] not in chosen.get(advice['point_id'],set()):continue

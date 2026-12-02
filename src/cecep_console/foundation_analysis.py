@@ -71,7 +71,8 @@ def catalog(points,clauses,facts,context=None):
     for cl in clauses:
         add('clause:'+cl['id'],'已检索到《'+cl['title']+'》，可核对原文；这里只作背景引用，不代表业务规则已执行。',dict(kind='clause',clause_id=cl['id']))
     for case in facts.get('historical_experiences',[]):
-        tasks=json.loads(case.get('conditions_json','{}')).get('review',{}).get('tasks',{})
+        from .foundation_cases import paired_tasks
+        tasks=paired_tasks(json.loads(case.get('conditions_json','{}')))
         # Retrieval already enforces time/source. Preserve the supplied case's status as an opinion.
         label={'supported':'本次对照支持','counterexample':'本次对照不支持','uncertain':'尚不确定'}.get(case['case_kind'],'待核')
         for task in sorted(set(tasks)&{p['task_id'] for p in points}):

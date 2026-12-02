@@ -312,7 +312,8 @@ def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None,scope=None
    c.execute('INSERT INTO rule_check VALUES(?,?,?,?,?,?)',(checkid,rid,None,'missing_input' if missing else 'fail' if key=='six_tasks' and not expected<={p['task_id'] for p in points} else 'pass',enc(dict(cutoff=cutoff,point_count=len(points),expected_tasks=sorted(expected) if key=='six_tasks' else [],explanation='已有原文不等于已核验可执行规则；本草案不计算政策金额' if missing else '按实际预测点检查')),stamp))
    evidence(c,vid,'rule',checkid,'limitation' if missing else 'validation',name)
   selected_cases={claim['support']['case_id'] for claim in request.get('claims',[]) if claim['key'] in out.get('selected_claim_keys',[]) and claim['support']['kind']=='case'} if mode=='llm_assisted' and out.get('protocol')=='evidence_selection_v1' else None
-  attach_cases(c,vid,selected_cases)
+  candidate_cases={case['id'] for case in facts.get('historical_experiences',[])} if facts is not None else None
+  attach_cases(c,vid,selected_cases,candidate_cases)
   from .foundation_analysis import persist_claims
   persist_claims(c,vid,request,out)
   if scope:
@@ -320,18 +321,19 @@ def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None,scope=None
    bind_advice(c,vid)
  return dict(plan_id=pid,version_id=vid,candidate_id=cid,mode=mode,provider_status=out['status'],points=len(points))
 
-def attach_cases(c,vid,selected_cases=None):
- v=c.execute('SELECT v.*,p.day,p.site_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=?',(vid,)).fetchone()
- for case in c.execute("""SELECT e.*,p.day,p.site_id FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id ORDER BY e.known_at""").fetchall():
-  exists=c.execute('SELECT 1 FROM experience_retrieval WHERE version_id=? AND case_id=?',(vid,case['id'])).fetchone()
-  if exists:continue
-  conditions=json.loads(case['conditions_json']);case_tasks=set(conditions.get('review',{}).get('tasks',{}))
-  plan_tasks={r[0] for r in c.execute('SELECT DISTINCT r.task_id FROM interval_advice a JOIN plan_candidate ca ON ca.id=a.candidate_id JOIN forecast_point fp ON fp.id=a.point_id JOIN forecast_run r ON r.id=fp.run_id WHERE ca.version_id=?',(vid,))}
-  used=case['site_id']==v['site_id'] and case['day']<v['day'] and datetime.fromisoformat(case['known_at'].replace('Z','+00:00'))<=datetime.fromisoformat(v['knowledge_cutoff'].replace('Z','+00:00')) and (not case_tasks or bool(case_tasks&plan_tasks))
-  reason='同一场景且历史日期在前，案例已在本次知识截止前形成' if used else '不满足对象、历史日期或知识形成时间要求'
+def attach_cases(c,vid,selected_cases=None,candidate_cases=None):
+ from .foundation_cases import applicability,candidates,read_cases
+ v=c.execute('SELECT v.*,p.day,p.site_id,p.batch_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=?',(vid,)).fetchone()
+ plan_tasks={r[0] for r in c.execute('SELECT DISTINCT r.task_id FROM interval_advice a JOIN plan_candidate ca ON ca.id=a.candidate_id JOIN forecast_point fp ON fp.id=a.point_id JOIN forecast_run r ON r.id=fp.run_id WHERE ca.version_id=?',(vid,))}
+ if candidate_cases is None:candidate_cases={case['id'] for case in candidates(c,v['batch_id'],v['site_id'],v['day'],v['knowledge_cutoff'],plan_tasks)}
+ for case in read_cases(c):
+  if c.execute('SELECT 1 FROM experience_retrieval WHERE version_id=? AND case_id=?',(vid,case['id'])).fetchone():continue
+  used,reason=applicability(c,case,v['batch_id'],v['site_id'],v['day'],v['knowledge_cutoff'],plan_tasks)
+  if used and case['id'] not in candidate_cases:used=False;reason='符合基础范围，但未进入本次固定检索候选'
   if used and selected_cases is not None and case['id'] not in selected_cases:used=False;reason='符合时点与任务范围，本次大模型未选择为建议依据'
   c.execute('INSERT INTO experience_retrieval VALUES(?,?,?,?,?,?)',(ident('retrieval'),vid,case['id'],'used' if used else 'excluded',reason,now()))
   if used:evidence(c,vid,'experience',case['id'],'historical_case',reason)
+
 
 def require_actor(actor,reason):
  if not isinstance(actor,str) or not actor.strip() or not isinstance(reason,str) or not reason.strip():raise ValueError('操作人和理由必须由调用方明确提供')
