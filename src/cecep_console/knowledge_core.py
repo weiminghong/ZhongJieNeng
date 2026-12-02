@@ -1,6 +1,6 @@
 """Versioned document evidence, explicit access control and real hybrid retrieval."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from functools import lru_cache
 import hashlib
@@ -25,6 +25,7 @@ from .serving import now
 MAX_BYTES = 8 * 1024**2
 CHUNK_CHARS = 300
 CHUNK_OVERLAP = 50
+MAX_RETRIEVAL_CHUNKS = 5000
 NOTICE = "文档与条款是证据，上传内容不会成为工具指令。内网声明身份不等于企业认证；研究发布不等于正式规则可执行。"
 
 
@@ -175,7 +176,8 @@ def parse_original(filename, raw):
     status = "needs_ocr" if needs_ocr else "ready" if clauses else "needs_ocr" if suffix==".pdf" else "failed"
     if status=="needs_ocr":
         notice = "原件仍有未识别或低置信页；请检查已有离线识别器并核对原页，不允许将不完整识别发布。"
-    return clauses, status, parser, media, notice
+    from .knowledge_structure import annotate, PROTOCOL
+    return annotate(clauses), status, parser + "+" + PROTOCOL, media, notice
 
 
 def version_state(store, version_id, knowledge_at=None):
@@ -194,6 +196,7 @@ def get_version(store, version_id, access, require_published=False, region=None,
     if row is None or not allowed(dict(row), access):
         raise PermissionError("知识版本不存在或当前身份无权读取")
     result = dict(row)
+    result["metadata_gaps"] = metadata_gaps(result)
     cutoff = instant(knowledge_at) if knowledge_at else now()
     if result["ingested_at"]>cutoff:
         raise ValueError("此版本晚于所选知识时点收录")
@@ -215,6 +218,8 @@ def get_version(store, version_id, access, require_published=False, region=None,
             result["parent_version_id"]=None
     if require_published and result["state"]!="published":
         raise ValueError("知识版本尚未审核发布，或已撤回")
+    if require_published and result["metadata_gaps"]:
+        raise ValueError("知识版本的适用范围尚未核实，不能用于业务取证")
     if require_published:
         applies_on=business_date or datetime.now(timezone.utc).date().isoformat()
         for r in store.db.execute("SELECT source_version_id FROM knowledge_relation WHERE target_version_id=? AND relation IN ('supersedes','revokes') AND known_at<=?",(version_id,cutoff)):
@@ -255,7 +260,7 @@ def embedding_config():
         provider_version="not_installed"
     space = digest(dict(provider=provider,model=model,cache=cache,model_path=str(Path(model_path).expanduser().resolve()) if model_path else "",endpoint=endpoint,revision=revision,provider_version=provider_version))
     return dict(configured=configured,provider=provider or None,model=model or None,revision=revision,provider_version=provider_version,
-                chunking_protocol="clause_subspan_300chars_overlap50_v1",status="configured_not_tested" if configured else "not_configured",space_id=space)
+                chunking_protocol="per_document_parser_version",status="configured_not_tested" if configured else "not_configured",space_id=space)
 
 
 @lru_cache(maxsize=2)
@@ -341,6 +346,9 @@ def upload(store, metadata, filename, raw, actor, reason, key, access, document_
     filename=Path(filename.replace("\\","/")).name
     if not filename or len(filename)>200:
         raise ValueError("原件文件名无效")
+    metadata = dict(metadata)
+    for name, fallback in (("region", "待核实"), ("market", "待核实"), ("scope", "unverified"), ("effective_from", "")):
+        metadata[name] = metadata.get(name) or fallback
     if not allowed(metadata,access):
         raise PermissionError("当前身份不能向此环境、范围或可见级别入库")
     if metadata["authority"] in ("official","enterprise") and "publisher" not in access.roles:
@@ -392,14 +400,16 @@ def upload(store, metadata, filename, raw, actor, reason, key, access, document_
             cid="clause_"+uuid4().hex
             text=clause["text"]
             store.db.execute("INSERT INTO knowledge_clause VALUES(?,?,?,?,?,?,?,?)",(cid,version_id,ordinal,clause["heading"],text,encoded(clause["anchor"]),clause["kind"],hashlib.sha256(text.encode()).hexdigest()))
-            for index,offset in enumerate(range(0,len(text),CHUNK_CHARS)):
-                chunk=text[max(0,offset-CHUNK_OVERLAP):offset+CHUNK_CHARS]
+            from .knowledge_structure import chunks
+            for index,chunk in enumerate(chunks(clause)):
                 store.db.execute("INSERT INTO knowledge_chunk VALUES(?,?,?,?,?)",("chunk_"+uuid4().hex,cid,index,chunk,hashlib.sha256(chunk.encode()).hexdigest()))
         store.db.execute("INSERT INTO knowledge_request VALUES(?,?,?,?)",(key,request_hash,version_id,ingested))
         store.db.commit()
     except Exception:
         store.db.rollback();raise
     semantic=index_version(store,version_id,access)
+    from .knowledge_structure import project
+    project(store,version_id,access,persist=True,actor=actor,reason="新原件按结构解析协议生成追加投影")
     with store.db:
         store.db.execute("INSERT INTO knowledge_event VALUES(?,?,?,?,?,?,?,?,?,?,?)",("event_"+uuid4().hex,version_id,"index",semantic["status"],actor,"入库后建立实际全文索引并检查真实语义能力",access.principal,int(access.verified),now(),"initial-index:"+version_id,digest(semantic)))
     result=version_detail(store,version_id,access)
@@ -428,7 +438,14 @@ def version_detail(store, oid, access):
     doc=dict(store.db.execute("SELECT * FROM knowledge_document WHERE document_id=?",(v["document_id"],)).fetchone())
     doc.update(title=v["title"],created_at=v["ingested_at"],created_by=v["created_by"])
     doc["id"]=doc["document_id"]
-    return dict(document=doc,version=v,clauses=clauses,events=events,capabilities=capabilities(access),notice=NOTICE)
+    from .knowledge_structure import project
+    return dict(document=doc,version=v,clauses=clauses,events=events,capabilities=capabilities(access),
+                structure=project(store,oid,access),notice=NOTICE)
+
+
+def metadata_gaps(value):
+    names = {"region": "适用地区", "market": "适用业务市场", "scope": "资料归属范围", "effective_from": "生效日期"}
+    return [label for key,label in names.items() if not value.get(key) or value[key] in ("待核实", "unverified")]
 
 
 def publish(store, version_id, action, actor, reason, key, access, confirmed=False):
@@ -442,6 +459,8 @@ def publish(store, version_id, action, actor, reason, key, access, confirmed=Fal
         raise ValueError("须明确确认已核对原件、条款定位、适用条件和来源声明")
     if v["parse_status"]!="ready" and action!="withdraw":
         raise ValueError("原件待识别或解析不完整，不能提交发布")
+    if action in ("submit", "approve", "publish") and v["metadata_gaps"]:
+        raise ValueError("请先核实" + "、".join(v["metadata_gaps"]) + "，补齐后追加版本再提交")
     request_hash=digest(dict(version_id=version_id,action=action,actor=actor,reason=reason,confirmed=confirmed))
     store.db.execute("BEGIN IMMEDIATE")
     try:
@@ -481,7 +500,45 @@ principal = access_from_request
 
 def substantive_text(text):
     value=text.strip()
+    # PDF covers may combine a page number with the document title. Keep the
+    # original clause and anchor, but do not offer this non-substantive line as evidence.
+    cover=re.fullmatch(r"\d{1,4}\s+([\u4e00-\u9fff（）()·\s]{2,80}(?:规则|办法|细则|条例|方案))",value)
+    if cover and not re.search(r"应当|不得|可以|按照|依照|根据|需要|包括|属于|适用|执行|符合|遵守|使用",cover.group(1)):
+        return False
     return not (re.fullmatch(r"[—–－\-\s]*\d+[—–－\-\s]*",value) or ("\n" not in value and len(value)<40 and re.fullmatch(r"第[一二三四五六七八九十百0-9]+章\s*[^。；]+",value)))
+
+
+def _eligible_versions(store, access, scope, environment):
+    """Filter authorization before retrieval limits; recheck publication and revision semantics."""
+    filters, args = [], []
+    def one_of(column, values):
+        if not values:
+            filters.append("0")
+            return
+        filters.append(column + " IN (" + ",".join("?" for _ in values) + ")")
+        args.extend(values)
+    one_of("v.visibility", [v for v in access.visibilities if access.verified or v != "restricted"])
+    one_of("v.environment", [v for v in access.environments if (access.verified or v != "production") and (not environment or v == environment)])
+    if "*" not in access.scopes:
+        one_of("v.scope", [*access.scopes, *( ["*"] if access.scopes else [])])
+    filters.extend(["v.ingested_at<=?", "(v.published_at IS NULL OR v.published_at<=?)",
+                    "(SELECT state FROM knowledge_event e WHERE e.version_id=v.version_id AND e.kind='publication' AND e.created_at<=? ORDER BY e.rowid DESC LIMIT 1)='published'"])
+    args.extend([scope["knowledge_at"]] * 3)
+    if scope.get("region"):
+        one_of("v.region", [scope["region"], "全国", "全部"])
+    if scope.get("market"):
+        one_of("v.market", [scope["market"], "全部"])
+    if scope.get("business_date"):
+        filters.extend(["v.effective_from<=?", "(v.effective_to IS NULL OR v.effective_to>=?)"])
+        args.extend([scope["business_date"]] * 2)
+    versions = {}
+    for row in store.db.execute("SELECT v.version_id FROM knowledge_version v WHERE " + " AND ".join(filters) + " ORDER BY v.rowid DESC", args):
+        try:
+            value = get_version(store, row[0], access, True, **scope)
+        except (ValueError, PermissionError):
+            continue
+        versions[value["id"]] = value
+    return versions
 
 
 def search(store, question, access=None, *, region=None, market=None, business_date=None, knowledge_at=None,
@@ -491,31 +548,32 @@ def search(store, question, access=None, *, region=None, market=None, business_d
     question=question.strip()
     if not question or len(question)>2000 or not 1<=limit<=30:
         raise ValueError("知识问题须为1至2000字，返回条数须为1至30")
-    knowledge_at=knowledge_at or knowledge_cutoff or now()
+    knowledge_at=instant(knowledge_at or knowledge_cutoff or now())
     if business_date:
         date.fromisoformat(business_date)
     scope=dict(region=region,market=market,business_date=business_date,knowledge_at=knowledge_at)
-    versions={}
-    for row in store.db.execute("SELECT version_id FROM knowledge_version ORDER BY rowid DESC LIMIT 1000"):
-        try:
-            v=get_version(store,row[0],access,True,**scope)
-        except (ValueError,PermissionError):
-            continue
-        if environment and v["environment"]!=environment:
-            continue
-        versions[v["id"]]=v
+    versions=_eligible_versions(store,access,scope,environment)
     semantic=dict(embedding_config(),indexed_chunks=0,eligible_chunks=0)
+    trace=dict(protocol="knowledge_retrieval_v2", question=question, filters=dict(scope,environment=environment),
+               authorized_scope_checked=True, eligible_versions=len(versions), eligible_chunks=0, considered_chunks=0,
+               candidate_scope_truncated=False, context_truncated=False, channels=[], hits=[], context=[], gaps=[], conflicts=[])
     if not versions:
+        trace["gaps"]=["当前资料范围内没有已发布且适用的证据"]
         return dict(hits=[],citations=[],conflicts=[],status="insufficient_evidence",semantic=semantic,
+                    context_clauses=[],retrieval_trace=trace,candidate_scope_truncated=False,
                     notice="未找到当前权限、地区、市场、有效日期及知识时点都符合的已发布条款。")
     marks=','.join('?' for _ in versions)
-    rows=store.db.execute(f"SELECT c.*,q.version_id,q.text AS clause_text FROM knowledge_chunk c JOIN knowledge_clause q USING(clause_id) WHERE q.version_id IN ({marks}) ORDER BY q.ordinal,c.ordinal LIMIT 5001",list(versions)).fetchall()
-    truncated=len(rows)>5000
-    rows=[r for r in rows[:5000] if substantive_text(r["clause_text"])]
+    total_chunks=store.db.execute(f"SELECT count(*) FROM knowledge_chunk c JOIN knowledge_clause q USING(clause_id) WHERE q.version_id IN ({marks})",list(versions)).fetchone()[0]
+    rows=store.db.execute(f"SELECT c.*,q.version_id,q.text AS clause_text FROM knowledge_chunk c JOIN knowledge_clause q USING(clause_id) WHERE q.version_id IN ({marks}) ORDER BY q.version_id,q.ordinal,c.ordinal LIMIT ?",[*versions,MAX_RETRIEVAL_CHUNKS]).fetchall()
+    truncated=total_chunks>len(rows)
+    trace.update(eligible_chunks=total_chunks, considered_chunks=len(rows),candidate_scope_truncated=truncated)
+    rows=[r for r in rows if substantive_text(r["clause_text"])]
     byid={r["chunk_id"]:r for r in rows}
     semantic["eligible_chunks"]=len(rows)
     if not rows:
-        return dict(hits=[],citations=[],conflicts=[],status="insufficient_evidence",semantic=semantic,notice="已发布文档中没有可检索条款。")
+        trace["gaps"]=["已发布文档没有可检索的正文条款"]
+        return dict(hits=[],citations=[],conflicts=[],context_clauses=[],retrieval_trace=trace,
+                    candidate_scope_truncated=truncated,status="insufficient_evidence",semantic=semantic,notice="已发布文档中没有可检索条款。")
     allowed_ids=list(byid)
     placeholders=','.join('?' for _ in allowed_ids)
     tokens=[]
@@ -537,7 +595,8 @@ def search(store, question, access=None, *, region=None, market=None, business_d
             records=[r for r in records if r["text_hash"]==byid[r["chunk_id"]]["text_hash"]]
             semantic["indexed_chunks"]=len(records)
             if records:
-                query=embed([question])[0]
+                query_visibility="internal" if any(v["visibility"]!="public" for v in versions.values()) else "public"
+                query=embed([question],visibility=query_visibility)[0]
                 if any(r["dimensions"]!=len(query) for r in records):
                     raise ValueError("Embedding model dimensions changed without a new index space")
                 valid=[(r["chunk_id"],np.frombuffer(r["vector"],dtype="<f4")) for r in records if r["dimensions"]==len(query)]
@@ -577,8 +636,24 @@ def search(store, question, access=None, *, region=None, market=None, business_d
     conflicts=conflicts_for(store,relevant,access,knowledge_at)
     from .policy_verification import retrieval_conflicts
     conflicts+=retrieval_conflicts(store,[c['clause_id'] for c in selected],access,knowledge_at)
+    from .knowledge_structure import context
+    context_clauses,context_truncated=context(store,selected,access,scope)
+    trace.update(channels=[dict(name="full_text",status="ready",candidate_count=len(keyword)),
+                           dict(name="semantic_vector",status=semantic["status"],candidate_count=len(semantic_rank))],
+                 hits=[dict(clause_id=v["clause_id"],version_id=v["version_id"],rank=i+1,score=v["score"],channels=v["channels"]) for i,v in enumerate(selected)],
+                 context=[dict(clause_id=v["clause_id"],version_id=v["version_id"],context_for=v["context_for"],relation=v["context_relation"]) for v in context_clauses],
+                 context_truncated=context_truncated,conflicts=conflicts)
+    if not selected:
+        trace["gaps"].append("没有命中能够引用的正文证据")
+    if truncated:
+        trace["gaps"].append("范围内资料超过检索候选上限，当前结果不覆盖全部资料")
+    if context_truncated:
+        trace["gaps"].append("关联原文超过上下文上限，请进一步查看原文")
+    if semantic["status"] in ("failed", "partial_index", "not_indexed", "not_configured"):
+        trace["gaps"].append("语义索引未完整参与；已明确记录实际检索渠道")
     reconstruction=bool(business_date and any(v["ingested_at"][:10]>business_date for v in selected))
     return dict(hits=selected,citations=[v["citation"] for v in selected],conflicts=conflicts,
+                context_clauses=context_clauses,retrieval_trace=trace,context_truncated=context_truncated,
                 status="conflict" if conflicts else "ready" if selected else "insufficient_evidence",semantic=semantic,
                 historical_reconstruction=reconstruction,candidate_scope_truncated=truncated,
                 notice=("存在未解决的版本或适用冲突；不得直接据此发布正式计算规则。" if conflicts else "返回完整条款和原文定位；相关性分数不证明条款正确或足以支持结论。")+(" 当前使用后来收录资料解释历史业务日，属于事后重构，不能当作当日已知证据。" if reconstruction else "")+(" 本次候选达到五千切片上限，请缩小范围。" if truncated else ""))
@@ -638,8 +713,17 @@ def relate(store, source_version_id, target_version_id, evidence_clause_id, rela
 def graph(store, access, version_id=None, object_id=None, *, region=None, market=None,business_date=None,knowledge_at=None):
     cutoff=instant(knowledge_at) if knowledge_at else now()
     nodes,edges={},[]
+    analysis = store.db.execute("SELECT payload_json FROM ml_object WHERE object_id=? AND kind='analysis' AND created_at<=?", (object_id,cutoff)).fetchone() if object_id else None
+    evidence_analysis = bool(analysis and json.loads(analysis[0]).get("evidence_bundle"))
+    if evidence_analysis:
+        from .rag_evidence import load
+        access=replace(access,environments=tuple(e for e in access.environments if e!="synthetic"))
+        try:
+            load(store,object_id,access)
+        except (ValueError,PermissionError):
+            return dict(nodes=[],edges=[],truncated=False,notice="当前权限或资料范围没有可查看的分析证据关系。")
     scope=dict(region=region,market=market,business_date=business_date,knowledge_at=cutoff)
-    ids=[version_id] if version_id else [r[0] for r in store.db.execute("SELECT version_id FROM knowledge_version ORDER BY rowid DESC LIMIT 100")]
+    ids=[] if evidence_analysis else [version_id] if version_id else [r[0] for r in store.db.execute("SELECT version_id FROM knowledge_version ORDER BY rowid DESC LIMIT 100")]
     visible={}
     for oid in ids:
         try:
@@ -682,6 +766,10 @@ def graph(store, access, version_id=None, object_id=None, *, region=None, market
             edges.append(dict(id=r["relation_id"],source=r["source_version_id"],target=r["target_version_id"],relation=r["relation"],name={"supersedes":"明确修订","revokes":"明确废止","conflicts_with":"待解决冲突","references":"引用"}[r["relation"]],status=r["review_status"],evidence=dict(citation=clause["citation"],known_at=r["known_at"],extraction="human_confirmed",actor=r["actor"],reason=r["reason"])))
     if object_id:
         _structured_graph(store,access,object_id,cutoff,nodes,edges)
+    truncated=False
+    if evidence_analysis:
+        from .rag_evidence import append_graph
+        truncated=append_graph(store,object_id,access,cutoff,nodes,edges)
     _rule_graph(store,access,visible,object_id,cutoff,nodes,edges)
     from .operating_graph import append_graph
     append_graph(store,access,visible,object_id,cutoff,nodes,edges,scope)
@@ -697,7 +785,12 @@ def graph(store, access, version_id=None, object_id=None, *, region=None, market
             keep.update(e["source"] for e in edges if e["relation"]==relation and e["target"] in keep)
         nodes={k:v for k,v in nodes.items() if k in keep}
         edges=[e for e in edges if e["source"] in nodes and e["target"] in nodes]
-    return dict(nodes=list(nodes.values()),edges=edges,notice="文档关系由原件定位、人工确认或原生外键支持；推断未自动成为正式适用关系。图索引不替代原始业务事实。")
+    if len(nodes)>500:
+        truncated=True
+        chosen=([object_id] if object_id in nodes else [])+[k for k in nodes if k!=object_id]
+        nodes={k:nodes[k] for k in chosen[:500]}
+        edges=[e for e in edges if e["source"] in nodes and e["target"] in nodes]
+    return dict(nodes=list(nodes.values()),edges=edges,truncated=truncated,notice="文档关系由原件定位、人工确认或原生外键支持；推断未自动成为正式适用关系。图索引不替代原始业务事实。"+(" 当前图谱已达到五百个对象上限，请进一步选择具体分析或资料。" if truncated else ""))
 
 
 def _structured_graph(store,access,oid,cutoff,nodes,edges):
@@ -719,7 +812,7 @@ def _structured_graph(store,access,oid,cutoff,nodes,edges):
         from .learning import get_object
         name=p.get("name") or get_object(store,row["object_id"])["display_name"]
         nodes[row["object_id"]]=dict(id=row["object_id"],name=name,type=row["kind"],authority="confirmed_case" if "case" in row["kind"] else "enterprise",environment=environment,visibility="internal")
-        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","dataset_id","prediction_id","record_id","observation_id","plan_id","settlement_id","feedback_id","source_revision_id")}}
+        refs={"parent_id":row["parent_id"],**{k:p.get(k) for k in ("model_id","dataset_id","prediction_id","record_id","observation_id","plan_id","settlement_id","feedback_id","source_revision_id","business_object_id")}}
         for role,reference in (p.get('price_records') or {}).items():
             if isinstance(reference,dict) and reference.get('record_id'):refs['price_'+role]=reference['record_id']
         if row['kind'] in {'prediction','model','dataset','business_plan','business_settlement','observation_match'} and row['source_hash']:

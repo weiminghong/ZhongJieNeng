@@ -22,6 +22,7 @@ import {
   sourceLabel,
   stateLabel,
   analysisLabel,
+  taskLabel,
 } from "./presentation";
 import {
   readSelection,
@@ -40,6 +41,10 @@ import ReviewHistory from "./WorkbenchReviewHistory";
 import OptimizationEvidence from "./OptimizationEvidence";
 import DataOverview, { type SourceMetadata } from "./WorkbenchDataOverview";
 import AgentEvidence, { type Citation, type AnalysisTool } from "./WorkbenchAgentEvidence";
+import EvidenceSnapshotDialog from './EvidenceSnapshotDialog';
+import {prepareEvidenceNavigation} from './evidenceNavigation';
+import {analysisCommandContext,type SavedAnalysisObject} from './analysisCommandContext';
+import type { EvidenceBundle, EvidenceDataLink, EvidenceItem } from './evidenceTypes';
 import OptimizationTraining from "./WorkbenchOptimizationTraining";
 import BusinessWorkflow from "./BusinessWorkflow";
 import FullDataWorkspace,{FullModelContract,FullForecastReference,type DataEvidenceScope} from "./FullDataWorkspace";
@@ -254,13 +259,20 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [answer, setAnswer] = useState("");
   const [answerSections,setAnswerSections]=useState<{title:string;paragraphs:string[]}[]>([]);
   const [answerVersion, setAnswerVersion] = useState("");
-  const [businessObject, setBusinessObject] = useState<{ scope: string; id: string; name: string; task:string;model:string;record:string } | null>(null);
+  const [businessObject, setBusinessObject] = useState<SavedAnalysisObject | null>(null);
+  const [policyRegion,setPolicyRegion]=useState(''),[policyMarket,setPolicyMarket]=useState('');
+  const policySelection=useRef('');policySelection.current=JSON.stringify([policyRegion,policyMarket]);
   const [dataEvidenceScope,setDataEvidenceScope]=useState<{scope:string;parameters:DataEvidenceScope;label:string}|null>(null);
   const businessObjectRef=useRef(businessObject);businessObjectRef.current=businessObject;
-  useEffect(()=>{setBusinessObject(obj=>obj&&(obj.scope!==`${s.source}:${s.date}`||obj.task!==s.task||obj.model!==s.model||obj.record!==s.record)?null:obj);},[s.source,s.date,s.task,s.model,s.record]);
+  useEffect(()=>{setBusinessObject(obj=>obj&&(obj.scope!==`${s.source}:${s.date}`||obj.kind!=='intraday'&&(obj.task!==s.task||obj.model!==s.model||obj.record!==s.record))?null:obj);},[s.source,s.date,s.task,s.model,s.record]);
   const dataEvidenceRef=useRef(dataEvidenceScope);dataEvidenceRef.current=dataEvidenceScope;
   const dataEvidenceKey=`${s.source}:${s.date}:${s.mode}:${s.until}:${s.basis}:${c?.metadata?.source_hash||""}`;
-  const [analysisEvidence, setAnalysisEvidence] = useState<{ citations: Citation[]; tools: AnalysisTool[]; notice: string }>({ citations: [], tools: [], notice: "" });
+  const [analysisEvidence, setAnalysisEvidence] = useState<{ citations: Citation[]; tools: AnalysisTool[]; notice: string; bundle?: EvidenceBundle }>({ citations: [], tools: [], notice: "" });
+  const [snapshotEvidence,setSnapshotEvidence]=useState<{item:EvidenceItem;versionMismatch:boolean}|null>(null),[checkingEvidence,setCheckingEvidence]=useState(false);
+  const [evidencePage,setEvidencePage]=useState(0);
+  const evidenceReturnScroll=useRef<number|null>(null);
+  const returningEvidence=useRef(false);
+  const evidenceNavigation=useRef<{selection:Selection;sourceHash:string;scrollTop:number;answer:string;answerVersion:string;sections:typeof answerSections;evidence:typeof analysisEvidence;object:typeof businessObject}|null>(null);
   const selectedCase =
     c?.cases.find((x) => x.slot === s.slot) ||
     (s.slot === null ? c?.cases[0] : undefined);
@@ -302,7 +314,13 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     setError("");
     if (savedPredictionNotice.current === s.record) savedPredictionNotice.current = null;
     else setMessage("");
-    setAnswer("");
+    if(returningEvidence.current&&evidenceNavigation.current){
+      const saved=evidenceNavigation.current;returningEvidence.current=false;
+      setAnswer(saved.answer);setAnswerVersion(saved.answerVersion);setAnswerSections(saved.sections);setAnalysisEvidence(saved.evidence);setBusinessObject(saved.object);
+      evidenceReturnScroll.current=saved.scrollTop;
+      evidenceNavigation.current=null;setCheckingEvidence(false);
+    } else if(evidenceNavigation.current&&s.tab!=='raw') {evidenceNavigation.current=null;setCheckingEvidence(false);setAnswer("");}
+    else if(!evidenceNavigation.current) setAnswer("");
   }, [
     s.source,
     s.date,
@@ -314,6 +332,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     s.slot,
     s.basis,
   ]);
+  useEffect(()=>{if(s.tab!=='agent'||!c||evidenceReturnScroll.current===null)return;const top=evidenceReturnScroll.current;const frame=requestAnimationFrame(()=>{document.querySelector('.unified-workbench .energy-scroll')?.scrollTo({top});evidenceReturnScroll.current=null;});return()=>cancelAnimationFrame(frame);},[s.tab,!!c,answer]);
   useEffect(() => {
     const index = c?.cases.findIndex((item) => item.slot === s.slot) ?? -1;
     setCasePage(index < 0 ? 0 : Math.floor(index / 6));
@@ -349,6 +368,17 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         : 1
       : retrainAlpha;
   const title=workspaceTitle(s.tab);
+  const activeBusinessObject=s.tab==='agent'&&businessObject?.source===s.source&&businessObject.date===s.date?businessObject:null;
+  const objectSourceName=activeBusinessObject?catalog.data?.sources.find(item=>item.key===activeBusinessObject.source)?.name||'保存对象的数据来源':'';
+  function openEvidenceData(link:EvidenceDataLink,item:EvidenceItem){
+    const destination=prepareEvidenceNavigation(s,c?.metadata?.source_hash,link);
+    if(destination.kind==='snapshot'){setSnapshotEvidence({item,versionMismatch:true});return;}
+    evidenceNavigation.current={selection:{...s},sourceHash:destination.sourceHash,scrollTop:document.querySelector('.unified-workbench .energy-scroll')?.scrollTop||0,answer,answerVersion,sections:answerSections,evidence:analysisEvidence,object:businessObject};
+    setCheckingEvidence(true);setSourceFieldGroup(destination.group);
+    change({type:'restore',selection:destination.selection});
+  }
+  function returnToEvidence(){const saved=evidenceNavigation.current;if(!saved)return;returningEvidence.current=true;change({type:'restore',selection:saved.selection});}
+  function askPrediction(questionText:string){setBusinessObject(null);setDataEvidenceScope(null);setAnswer('');setAnalysisEvidence({citations:[],tools:[],notice:''});setQuestion(questionText);change({type:'tab',tab:'agent'});}
   async function act(
     action: string,
     extra: Record<string, unknown> = {},
@@ -379,6 +409,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     const capturedSlot = s.slot;
     const capturedObject=JSON.stringify(businessObject);
     const capturedEvidence=JSON.stringify(dataEvidenceScope);
+    const capturedPolicy=policySelection.current;
     setBusy(action);
     setError("");
     setMessage("");
@@ -388,24 +419,19 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         "/api/v1/workspace/commands",
         {
           action,
-          source_key: s.source,
-          task_id: s.task,
-          date: s.date,
-          model_id: s.model || null,
-          record_id: s.record || null,
           actor: actor.trim(),
           reason: note,
           mode: s.mode,
           until: s.until,
           basis: s.basis,
-          context_version: c?.context_version || "",
-          ...(action === "analyze" && businessObject?.scope === `${s.source}:${s.date}` ? { business_object_id: businessObject.id } : {}),
+          ...(action === 'analyze' ? {policy_scope:{region:policyRegion||null,market:policyMarket||null}} : {}),
           ...(action==="analyze"&&!businessObject&&dataEvidenceScope?.scope===dataEvidenceKey?{analysis_scope:dataEvidenceScope.parameters}:{}),
           ...extra,
+          ...(action==='analyze'?analysisCommandContext(s,c?.context_version||'',activeBusinessObject):{source_key:s.source,date:s.date,task_id:s.task,model_id:s.model||null,record_id:s.record||null,context_version:c?.context_version||''}),
         },
       );
       if (current.current !== captured) return;
-      if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence||JSON.stringify(businessObjectRef.current)!==capturedObject)) return;
+      if (action === "analyze" && (currentSlot.current !== capturedSlot||JSON.stringify(dataEvidenceRef.current)!==capturedEvidence||JSON.stringify(businessObjectRef.current)!==capturedObject||policySelection.current!==capturedPolicy)) return;
       if (action === "predict") {
         setForecastView("curves");
         const id = String(r.id || "");
@@ -419,10 +445,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
         change({ type: "tab", tab: "forecast" });
       }
       if (action === "analyze") {
+        setEvidencePage(0);
         setAnalysisEvidence({
           citations: Array.isArray(r.citations) ? r.citations as Citation[] : [],
           tools: Array.isArray(r.tools) ? r.tools as AnalysisTool[] : [],
           notice: String(r.knowledge_notice || ""),
+          bundle: r.evidence_bundle as EvidenceBundle | undefined,
         });
         setAnswerSections(Array.isArray(r.answer_sections)?r.answer_sections as {title:string;paragraphs:string[]}[]:[]);
         setAnswerVersion(String(r.context_version || c?.context_version || ""));
@@ -578,7 +606,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           <div className="energy-page-title">
             <h1>{title}</h1>
             {["operating", "operating-tasks"].includes(s.tab) && <span className="badge info">浙江经营资料 · 按画像与账期核对</span>}
-            {c && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
+            {c && !activeBusinessObject && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
               <span
                 className={`badge ${c.source.source_mode === "synthetic" ? "warning" : "info"}`}
               >
@@ -591,7 +619,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
           </div>
         {account&&accountOpen&&<aside ref={accountPanel} id="workbench-account-info" className="workbench-account-panel" aria-label="账户信息"><AccountInfo account={account} close={()=>{setAccountOpen(false);accountButton.current?.focus();}} logout={logout} theme={theme} setTheme={setTheme}/></aside>}
         </header>
-        {!["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
+        {!activeBusinessObject && !["settings", "operating", "operating-tasks", "knowledge", "knowledge-graph"].includes(s.tab) && (
           <div
             className="energy-filters unified-filters"
             aria-label="统一业务范围"
@@ -697,8 +725,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             )}
           </div>
         )}
+        {activeBusinessObject&&<div className="energy-filters unified-filters rag-object-scope" aria-label="保存对象分析范围"><div><span>分析对象</span><strong>{businessText(activeBusinessObject.name)}</strong></div><div><span>数据来源与日期</span><strong>{businessText(objectSourceName)} · {activeBusinessObject.date}</strong></div><div><span>对象所属任务</span><strong>{taskLabel(activeBusinessObject.task)}</strong></div>{activeBusinessObject.kind==='intraday'&&<><div><span>日前保存基线</span><strong>{businessText(activeBusinessObject.baselineName||'本次修订绑定的日前基线')}</strong></div><div><span>输入已知截止</span><strong>{activeBusinessObject.cutoff||'按保存修订核对'}</strong></div></>}</div>}
         <div className="energy-scroll">
           <WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>
+          {checkingEvidence&&s.tab==='raw'&&<div className="rag-return-bar" role="status"><span>正在核对本次分析引用的数据，选中时段和字段分组已保留。</span><button type="button" onClick={returnToEvidence}>返回分析结论</button></div>}
+          {snapshotEvidence&&<EvidenceSnapshotDialog evidence={snapshotEvidence.item} versionMismatch={snapshotEvidence.versionMismatch} close={()=>setSnapshotEvidence(null)}/>}
           {["learning","rsi"].includes(s.tab)&&<p className="research-qualification">这里保留已有模型与审核记录及原有维护入口。本轮研究直接使用现有模型，不执行训练、重训或模型反馈迭代。</p>}
 
           {demoBlocked?<section className="research-qualification"><h2>隔离的合成演示</h2><p>这里的出力、天气、电价、合同和金额是合成示例，不会作为已有公开数据或真实场站业务。生产资料缺失时不会自动改用这些示例。</p><button onClick={()=>setDemoAccepted(s.source)}>明确查看合成演示</button><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>返回已有公开数据</button></section>:null}
@@ -729,7 +760,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
               {noSourceData&&<Panel title="这个资料范围尚未接入数据"><p className="research-empty">没有可用的场站记录、观测或模型输入；页面保持为空，不借用公开研究或合成演示资料。</p><div className="research-filters"><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>查看已有公开数据</button><button onClick={()=>change({type:'tab',tab:'operating'})}>查看后续接入与缺口</button></div></Panel>}
               {c && (
                 <>
-                  {!["intraday","overview","plan", "settlement", "review"].includes(s.tab) && <>
+                  {!activeBusinessObject && !["intraday","overview","plan", "settlement", "review"].includes(s.tab) && <>
                   <p className="unified-scope-notice">
                     <strong>{["raw","supply","analytics","overview","flow"].includes(s.tab)?"已有21列公开历史数据":c.source.task_name+" · "+c.source.unit}</strong><span>{c.source.notice}</span>
                   </p>
@@ -790,9 +821,9 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       )}
                       {s.tab==='raw'&&c.source.domain==='market'&&<ExistingDataGuide navigate={tab=>change({type:'tab',tab})}/>}
 
-                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} selectedSlot={s.slot} initialSlice={s.slot!==null?sourceFieldGroup:undefined} navigate={tab=>change({type:"tab",tab})} selectSlot={(slot,fieldGroup)=>{if(fieldGroup)setSourceFieldGroup(fieldGroup);change({type:"slot",slot});}} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
+                      {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={checkingEvidence?evidenceNavigation.current?.sourceHash:c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} selectedSlot={s.slot} initialSlice={sourceFieldGroup} focusRecords={checkingEvidence} navigate={tab=>change({type:"tab",tab})} selectSlot={(slot,fieldGroup)=>{if(fieldGroup)setSourceFieldGroup(fieldGroup);change({type:"slot",slot});}} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
-                      {s.tab==='review'&&<><nav className="workspace-section-tabs" aria-label="复盘对象"><button aria-current={reviewView==='prediction'?'page':undefined} onClick={()=>setReviewView('prediction')}>预测与观测复盘</button><button aria-current={reviewView==='study'?'page':undefined} onClick={()=>setReviewView('study')}>明确选择研究方案复盘</button></nav>{reviewView==='prediction'&&<PredictionReviewSummary points={c.points} unit={c.source.unit} recordName={businessText(c.records.find(r=>r.id===s.record)?.name||'尚未选择保存预测')} modelName={businessText(selectedModel?.name||'尚未选择模型')} mae={c.metrics.mae} open={()=>{setForecastView('contract');change({type:'tab',tab:'forecast'});}}/>}</>}
+                      {s.tab==='review'&&<><div className="research-filters"><button type="button" onClick={()=>askPrediction('请复盘当前预测与实际观测的偏差，区分已验证数值、相关线索和待核原因，并列出对应数据与原文依据。')}>分析当前预测复盘依据</button></div><nav className="workspace-section-tabs" aria-label="复盘对象"><button aria-current={reviewView==='prediction'?'page':undefined} onClick={()=>setReviewView('prediction')}>预测与观测复盘</button><button aria-current={reviewView==='study'?'page':undefined} onClick={()=>setReviewView('study')}>明确选择研究方案复盘</button></nav>{reviewView==='prediction'&&<PredictionReviewSummary points={c.points} unit={c.source.unit} recordName={businessText(c.records.find(r=>r.id===s.record)?.name||'尚未选择保存预测')} modelName={businessText(selectedModel?.name||'尚未选择模型')} mae={c.metrics.mae} open={()=>{setForecastView('contract');change({type:'tab',tab:'forecast'});}}/>}</>}
                       {(["plan", "settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
                         selection={s}
@@ -807,17 +838,18 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                         analyze={(id, name, plan) => {
                           if (s.task !== plan.task) change({ type: "task", task: plan.task });
                           change({ type: "record", record: plan.record_id, model: plan.model_id, date: plan.date });
-                          setBusinessObject({ scope: `${s.source}:${plan.date}`, id, name,task:plan.task,model:plan.model_id,record:plan.record_id });
+                          setBusinessObject({ source:s.source,date:plan.date,scope: `${s.source}:${plan.date}`, id, name,task:plan.task,model:plan.model_id,record:plan.record_id });
                           setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});
                           setQuestion(`请分析${name}，按该业务对象保存的预测、参数、实际观测与处理证据说明结果和下一步核对事项。`);
                           change({ type: "tab", tab: "agent" });
                         }}
                       />}
-                      {s.tab==='intraday'&&<IntradayTracking key={s.date} date={s.date} theme={theme}/>}
+                      {s.tab==='intraday'&&<IntradayTracking key={s.date} date={s.date} theme={theme} analyze={result=>{setBusinessObject({source:result.source_key,date:result.date,scope:`${result.source_key}:${result.date}`,id:result.id,name:result.name,task:result.task,model:result.model_id,record:result.baseline_id,kind:'intraday',baselineName:result.baseline_name,modelName:result.model_name,cutoff:result.cutoff});setDataEvidenceScope(null);setAnswer('');setAnalysisEvidence({citations:[],tools:[],notice:''});setQuestion('请核对本次日内修订相对日前基线的变化，说明输入已知截止、新增观测、未来时段处理，以及可核对的依据和信息缺口。');change({type:'restore',selection:{...s,slot:null,tab:'agent'}});}}/>}
                       {s.tab === "forecast" && (
                         <div className="forecast-presentation">
                           <AutomaticPrediction compact/>
                           <PredictionReadiness mode={s.mode} until={s.until} record={s.record} date={s.date} prepare={()=>change({type:"tab",tab:"plan"})}/>
+                          <div className="research-filters"><button type="button" onClick={()=>askPrediction('请分析当前保存预测的覆盖、输入范围与重点时段，结合已知数据和资料逐条列出依据；未来实际值未到时明确标缺。')}>分析当前预测与依据</button></div>
                           <ResearchOutcome date={c.date} task={c.source.task_name} unit={c.source.unit} model={selectedModel?.name||""} record={c.records.find(r=>r.id===s.record)?.name||""} points={c.points} selectedSlot={s.slot} select={slot=>{setForecastView("curves");change({type:"slot",slot});}} review={()=>{setReviewView("prediction");change({type:"tab",tab:"review"});}}/>
                           <div className="forecast-display-actions"><span>查看保存结果，或明确运行所选模型</span><button aria-expanded={runControlsOpen} onClick={()=>setRunControlsOpen(v=>!v)}>{runControlsOpen?'收起运行与记录':'运行与记录设置'}</button></div><section hidden={!runControlsOpen} className="forecast-runbar" aria-label="运行与查看预测">
 
@@ -1699,7 +1731,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           )}
                         >
                           <p>
-                            {c.source.name} · {c.date} · {c.source.task_name}
+                            {activeBusinessObject?`${objectSourceName} · ${activeBusinessObject.date} · ${taskLabel(activeBusinessObject.task)}`:`${c.source.name} · ${c.date} · ${c.source.task_name}`}
                           </p>
                           {!businessObject&&dataEvidenceScope?.scope===dataEvidenceKey&&<p className="business-object-notice">本次供需分析范围：{dataEvidenceScope.label}。将随请求和证据一起保存。</p>}
                           {businessObject?.scope === `${s.source}:${s.date}` && <p className="business-object-notice">本次围绕：{businessText(businessObject.name)}。分析沿用该对象保存的参数和快照。<button onClick={() => {setBusinessObject(null);setAnswer("");setQuestion("请核对当前保存预测与源观测的差异，列出可追溯证据和待核问题。");}}>改为当前预测分析</button></p>}
@@ -1713,6 +1745,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               rows={3}
                             />
                           </label>
+                          <div className="rag-policy-scope"><label>政策地区（可选）<input aria-label="政策地区" value={policyRegion} maxLength={100} placeholder="未填写时查询通用参考资料" onChange={e=>{setPolicyRegion(e.target.value);setAnswer('');}}/></label><label>业务品种（可选）<input aria-label="政策业务品种" value={policyMarket} maxLength={100} placeholder="例如：现货；填写不代表已核验资格" onChange={e=>{setPolicyMarket(e.target.value);setAnswer('');}}/></label></div>
+                          <p className="research-help">数据来源和政策适用范围分别核对。选择政策范围用于查找依据，不会把公开研究数据变成正式场站资料。</p>
                           <label>
                             操作人
                             <input
@@ -1726,12 +1760,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                               !!busy || !question.trim() || !actor.trim()
                             }
                             onClick={() =>
-                              void act("analyze", s.slot === null ? {} : { slot: s.slot }, "分析结果已保存")
+                              void act("analyze", activeBusinessObject || s.slot === null ? {} : { slot: s.slot }, "分析结果已保存")
                             }
                           >
                             {businessObject?.scope===`${s.source}:${s.date}`?"分析这个保存对象":"分析当前预测与证据"}
                           </button>
-                          {answer && (
+                          {answer && !analysisEvidence.bundle && (
                             <div className="learning-answer" aria-label="分析结论与依据">{answerVersion===c.context_version?(answerSections.length?answerSections.map((section,i)=><section key={i}><h3>{businessText(section.title)}</h3>{section.paragraphs.map((text,j)=><p key={j}>{businessText(text)}</p>)}</section>):answer.split(/\n\n+/).map((part,i)=><p key={i}>{businessText(part)}</p>)):<p>当前数据已更新，请重新分析；原分析记录已保留。</p>}</div>
                           )}
                         </Panel>
@@ -1742,14 +1776,21 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                           citations={analysisEvidence.citations}
                           tools={analysisEvidence.tools}
                           notice={analysisEvidence.notice}
-                          showAnalysis={!!answer && answerVersion === c.context_version}
+                          bundle={analysisEvidence.bundle}
+                          openData={openEvidenceData}
+                          openSnapshot={item=>setSnapshotEvidence({item,versionMismatch:false})}
+                          claimPage={evidencePage}
+                          setClaimPage={setEvidencePage}
+                          theme={theme}
+                          showAnalysis={!!answer && (!!analysisEvidence.bundle || answerVersion === c.context_version)}
+                          showCases={!activeBusinessObject}
                         />
                         </>
                       )}
                     </>
                   )}
                   <footer className="energy-footer">
-                    当前范围：{c.source.name} · {c.date} · {s.tab==="intraday"?"日前基线与日内修订":s.tab==="overview"?"当日六任务与研究进展":["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
+                    当前范围：{c.source.name} · {c.date} · {activeBusinessObject?businessText(activeBusinessObject.name):s.tab==="intraday"?"日前基线与日内修订":s.tab==="overview"?"当日六任务与研究进展":["plan", "settlement", "review"].includes(s.tab) ? "方案与结算保存范围" : c.source.task_name}{" "}
                     · 检查时间 {stamp(c.checked_at)}
                   </footer>
                 </>

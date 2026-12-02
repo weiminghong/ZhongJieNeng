@@ -18,6 +18,7 @@ import {
   VisualMapComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import { LabelLayout } from "echarts/features";
 import type { EChartsOption } from "echarts";
 import type { Theme } from "./types";
 echarts.use([
@@ -35,6 +36,7 @@ echarts.use([
   MarkAreaComponent,
   VisualMapComponent,
   CanvasRenderer,
+  LabelLayout,
 ]);
 export function color(name: string) {
   return getComputedStyle(document.documentElement)

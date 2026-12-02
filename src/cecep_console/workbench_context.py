@@ -1640,6 +1640,7 @@ class Command(BaseModel):
     optimization_result_id: str | None = None
     business_object_id: str | None = None
     analysis_scope: AnalysisScope | None = None
+    policy_scope: dict[str, str | None] | None = None
     actor: str = Field(min_length=1, max_length=100)
     reason: str = Field(min_length=1, max_length=4000)
     slot: int | None = Field(default=None, ge=0, le=95)
@@ -1654,6 +1655,11 @@ class Command(BaseModel):
     fee: float | None = Field(default=None, ge=0, le=1000000, allow_inf_nan=False)
     research_confirmed: bool = False
     assumption_basis: str = Field(default="",max_length=4000)
+
+    @field_validator("task_id", "model_id", "record_id", mode="before")
+    @classmethod
+    def empty_selection(cls, value):
+        return None if value == "" else value
 
     @field_validator("until")
     @classmethod
@@ -2025,6 +2031,8 @@ def analyze_context(store, b, principal=None):
     from .model_settings import load_settings, select_evidence, ProviderError
     from .storage import digest
     from .knowledge_core import Access, require_role, search as search_policy, get_clause
+    from .rag_context import resolve_analysis_context, search_context_knowledge
+    from . import rag_evidence
     principal = principal or Access()
     require_role(principal, "reader")
     if "*" not in principal.scopes and b.source_key not in principal.scopes:
@@ -2034,9 +2042,10 @@ def analyze_context(store, b, principal=None):
     if b.business_object_id:
         from .business_assistant import load as load_business
         business = load_business(store, b.business_object_id, b.source_key, b.date.isoformat(),
-                                 b.task_id, b.model_id, b.record_id, b.mode, b.until)
+                                 b.task_id, b.model_id, b.record_id, b.mode, b.until, access=principal)
         from .business_workflow import authorize_policy
-        authorize_policy(store, business["plan"], principal)
+        if business.get("plan"):
+            authorize_policy(store, business["plan"], principal)
     c = context(
         store,
         b.source_key,
@@ -2050,6 +2059,12 @@ def analyze_context(store, b, principal=None):
     )
     if b.context_version and b.context_version != c["context_version"]:
         raise ValueError("数据已更新，请重新核对后分析")
+    if business:
+        saved_source = business.get("source_hash") or (business.get("plan") or {}).get("input_source_hash")
+        if saved_source:
+            c = dict(c, metadata=dict(c["metadata"], source_hash=saved_source,
+                     prediction_source_version=saved_source,
+                     observation_source_version=(business.get("settlement") or {}).get("observation_source_hash")))
     m = next((m for m in c["models"] if m["id"] == c["model_id"]), None)
     n = c["metrics"]["n"]
     facts = [
@@ -2071,29 +2086,35 @@ def analyze_context(store, b, principal=None):
     else:
         tools, citations = knowledge.evidence_tools(store, c, b.reason, b.mode, b.until, b.slot, b.analysis_scope)
         point = knowledge.selected_point(c, b.slot)
-    region = "山东" if c["source"]["domain"] == "market" else "浙江"
-    policy_cutoff = knowledge.knowledge_cutoff(c, b.mode, b.until)
+    analysis_context = resolve_analysis_context(store, c, b, principal)
+    if business and business.get("kind") == "intraday_revision":
+        analysis_context["intraday_revision"] = dict(baseline_id=business["baseline_id"], cutoff=business["cutoff"], revision_task=business["revision_task"])
+    scope = analysis_context["policy_scope"]
+    region, market = scope.get("region"), scope.get("market")
+    policy_cutoff = scope["knowledge_at"]
     query = b.reason[:2000]
-    policy = search_policy(store, query, principal, region=region, market="现货", business_date=c["date"], knowledge_at=policy_cutoff)
-    policy_summary = (f"按{region}现货市场、当前业务日期及可见知识时点检索到{len(policy['hits'])}条已发布条款。" + policy["notice"])
+    policy = search_context_knowledge(store, query, analysis_context, principal)
+    policy_summary = (f"按当前资料权限、业务日期和知识时点检索到{len(policy['hits'])}条已发布条款。" + policy["notice"])
     tools.append(dict(name="检索已发布政策条款", display_name="检索已发布政策条款", summary=policy_summary,
-                      input=dict(source_key=b.source_key, region=region, market="现货", date=c["date"], knowledge_at=policy_cutoff,
+                      input=dict(source_key=b.source_key, region=region, market=market, date=c["date"], knowledge_at=policy_cutoff,
                                  query=query, query_truncated=len(b.reason)>2000),
                       output=policy))
     for hit in policy["hits"]:
         synthetic = hit["environment"] == "synthetic"
         citations.append(dict(id=hit["id"], title=("合成示例 · " if synthetic else "")+hit["document_title"],
+                              clause_heading=hit.get("heading"),
                               text=("合成示例条款，不是正式市场规则。" if synthetic else "")+hit["text"],
                               kind="policy_clause", created_at=hit["ingested_at"], source_name=hit["issuer"],
                               date=c["date"], citation=hit["citation"], environment=hit["environment"],
                               notice=policy["notice"]))
-    if business:
+    if business and business.get("plan"):
         seen = {citation["id"] for citation in citations}
         for evidence in business["plan"].get("knowledge_evidence", []):
-            clause = get_clause(store, evidence["id"], principal, require_published=False, region=region, market="现货",
+            clause = get_clause(store, evidence["id"], principal, require_published=False, region=region, market=market,
                                 business_date=c["date"], knowledge_at=policy_cutoff)
             if clause["id"] not in seen:
                 citations.append(dict(id=clause["id"], title="方案保存的条款引用 · "+clause["document_title"],
+                                      clause_heading=clause.get("heading"),
                                       text=("合成示例，不是正式市场规则。" if clause["environment"] == "synthetic" else "")
                                       +clause["text"]+" 该引用来自保存快照，不表示条款当前仍可启用。",
                                       kind="saved_policy_clause", created_at=clause["ingested_at"],
@@ -2139,12 +2160,17 @@ def analyze_context(store, b, principal=None):
     )
     from .business_assistant import report_sections
     answer_sections=report_sections([facts[i] for i in indices]) if business and not failure else []
+    evidence_bundle = rag_evidence.build(c, b, analysis_context, tools, citations, policy, business)
     sha = c.get("metadata", {}).get("source_hash") or digest(
         dict(source=b.source_key, date=c["date"], points=c["points"])
     )
-    if business:
+    if business and business.get("plan"):
         sha = ((business["settlement"] or {}).get("observation_source_hash")
                or business["plan"].get("input_source_hash") or sha)
+    elif business:
+        sha = business.get("source_hash") or sha
+    analysis_id = "analysis_" + uuid4().hex
+    evidence_bundle["analysis_id"] = analysis_id
     oid = ml.add_object(
         store,
         "analysis",
@@ -2161,7 +2187,7 @@ def analyze_context(store, b, principal=None):
             citations=citations,
             business_object_id=business["id"] if business else None,
             business_snapshot=business,
-            answer=answer,answer_sections=answer_sections,
+            answer=answer,answer_sections=answer_sections, evidence_bundle=evidence_bundle,
             llm_mode=mode,
             provider_error=failure,
             context_version=c["context_version"],
@@ -2176,7 +2202,9 @@ def analyze_context(store, b, principal=None):
         ),
         sha,
         c["record_id"] if c["source"]["domain"] == "market" else None,
+        analysis_id,
     )
+    rag_evidence.persist(store, oid, evidence_bundle)
     ml.event(
         store,
         oid,
@@ -2188,7 +2216,7 @@ def analyze_context(store, b, principal=None):
         raise HTTPException(502, answer)
     return dict(
         id=oid,
-        answer_markdown=answer,answer_sections=answer_sections,
+        answer_markdown=answer,answer_sections=answer_sections, evidence_bundle=evidence_bundle,
         llm_mode=mode,
         context_version=c["context_version"],
         tools=tools,
@@ -2198,3 +2226,10 @@ def analyze_context(store, b, principal=None):
                               parameters=business["parameters"], snapshot_notice=business["snapshot_notice"])
                          if business else None),
     )
+
+
+@router.get("/analysis/{analysis_id}/evidence")
+def analysis_evidence(analysis_id: str, request: Request, store: Store = Depends(store_dep)):
+    from .knowledge_core import access_from_request
+    from .rag_evidence import load
+    return load(store, analysis_id, access_from_request(request))

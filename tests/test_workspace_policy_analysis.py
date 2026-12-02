@@ -22,10 +22,10 @@ class WorkspacePolicyAnalysisTests(unittest.TestCase):
     def tearDown(self):
         self.env.stop(); self.fixture.tearDown()
 
-    def publish(self, visibility="public"):
+    def publish(self, visibility="public", environment="synthetic"):
         metadata = dict(title="明确合成研究条款", issuer="测试资料提供人", document_number="SYNTHETIC-ANALYSIS",
                         source_url="", published_at="2024-01-01T00:00:00.000000Z", effective_from="2024-01-01", effective_to="2025-12-31",
-                        region="山东", market="现货", scope="market:shandong", authority="unverified", environment="synthetic", visibility=visibility)
+                        region="山东", market="现货", scope="market:shandong", authority="unverified", environment=environment, visibility=visibility)
         access = knowledge.Access()
         doc = knowledge.upload(self.s, metadata, "synthetic-policy.txt", "申报偏差费用原文：这是明确合成的研究示例，不构成正式市场规则。".encode(),
                                "测试登记人", "验证助手实际政策检索", "workspace-policy", access)
@@ -39,17 +39,17 @@ class WorkspacePolicyAnalysisTests(unittest.TestCase):
                     actor="测试分析者", reason=self.query)
 
     def test_actual_policy_search_adds_citations_and_discloses_retrospective_knowledge(self):
-        clause = self.publish()
+        clause = self.publish(environment="research")
         with TestClient(create_app()) as client:
             response = client.post("/api/v1/workspace/commands", json=self.body())
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertTrue(any(c["id"] == clause["id"] for c in result["citations"]))
         self.assertIn("事后重构", result["answer_markdown"])
-        self.assertIn("合成示例", result["answer_markdown"])
+        self.assertIn("未作业务适用判定", result["answer_markdown"])
         tool = next(t for t in result["tools"] if t["name"] == "检索已发布政策条款")
-        self.assertEqual(tool["input"]["region"], "山东")
-        self.assertEqual(tool["input"]["market"], "现货")
+        self.assertIsNone(tool["input"]["region"])
+        self.assertIsNone(tool["input"]["market"])
         saved = ml.get_object(self.s, result["id"], "analysis")
         self.assertEqual(saved["payload"]["citations"], result["citations"])
 

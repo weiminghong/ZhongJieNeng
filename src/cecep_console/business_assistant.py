@@ -7,9 +7,28 @@ from .serving import now
 
 
 def load(store, object_id, source_key, day, task=None, model_id=None, record_id=None,
-         mode="post", until="23:59"):
+         mode="post", until="23:59", access=None):
     obj = ml.get_object(store, object_id)
     kind = obj["kind"]
+    if kind == "analysis" and obj["payload"].get("protocol") == "cutoff_projection_v1":
+        from .knowledge_core import Access
+        from .rag_context import resolve_intraday_evidence
+        cutoff = instant(f"{day}T{until}:00+08:00") if mode == "replay" else now()
+        revision = resolve_intraday_evidence(store, object_id, dict(source_key=source_key,
+            date=day, task=task, record_id=record_id, mode=mode, until=until,
+            knowledge_at=cutoff), access or Access())
+        if model_id and model_id not in {revision["model_id"], revision["baseline_model_id"]}:
+            raise ValueError("日内修订不属于所选模型")
+        return dict(id=obj["id"], kind="intraday_revision", title="日内修订对照", created_at=obj["created_at"],
+                    task=revision["baseline_task"], model_id=revision["baseline_model_id"],
+                    record_id=revision["baseline_id"], revision_task=revision["task"],
+                    revision_model_id=revision["model_id"], revision=revision,
+                    points=revision["points"], source_hash=revision["source_hash"],
+                    baseline_id=revision["baseline_id"], cutoff=revision["cutoff"],
+                    updated_points=revision["updated_points"], parameters={},
+                    plan=None, settlement=None, issue=None,
+                    summary=f"截止{revision['cutoff']}，按保存的日前基线核对{revision['updated_points']}个后续修订时段。",
+                    snapshot_notice=revision["notice"])
     if kind == "business_plan":
         from .business_workflow import owned_plan
         obj = owned_plan(store, object_id, source_key, day)
@@ -58,6 +77,23 @@ def load(store, object_id, source_key, day, task=None, model_id=None, record_id=
 
 
 def evidence(business):
+    if business.get("kind") == "intraday_revision":
+        revision = business["revision"]
+        changed = sorted((p for p in revision["points"] if p["updated"]),
+                         key=lambda p: abs(p["delta"]), reverse=True)
+        facts = [f"当前分析对象：日内修订对照，业务日{revision['date']}，输入截止{revision['cutoff']}。",
+                 business["summary"] + "已执行时段沿用日前基线，截止后的实际观测不参与本次分析。",
+                 revision["notice"]]
+        if changed:
+            point = changed[0]
+            facts.append(f"后续修订中差量最大的时段为{point['time']}：日前基线{point['baseline']:.3f}、"
+                         f"日内修订{point['revised']:.3f}、修订减基线{point['delta']:.3f}{revision['unit']}。"
+                         "这说明预测发生变化，不证明未来误差已经改善。")
+        tools = [dict(name="核对保存的日内修订", display_name="核对保存的日内修订",
+                      summary=business["summary"], input=dict(business_object_id=business["id"],
+                      source_key=revision["source_key"], date=revision["date"],
+                      baseline_id=revision["baseline_id"], cutoff=revision["cutoff"]), output=revision)]
+        return facts, tools
     plan, settlement, issue = business["plan"], business["settlement"], business["issue"]
     facts = [f"当前分析对象：{business['title']}，交易日{plan['date']}。{business['snapshot_notice']}"]
     from .business_safety import assessment

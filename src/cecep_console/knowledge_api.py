@@ -41,11 +41,11 @@ class Upload(BaseModel):
     document_number: str=Field(default="",max_length=200)
     source_url: str=Field(default="",max_length=2000)
     published_at: str|None=None
-    effective_from: str
+    effective_from: str=""
     effective_to: str|None=None
-    region: str=Field(default="山东",min_length=1,max_length=100)
-    market: str=Field(default="现货",min_length=1,max_length=100)
-    scope: str=Field(default="market:shandong",min_length=1,max_length=150)
+    region: str=Field(default="待核实",max_length=100)
+    market: str=Field(default="待核实",max_length=100)
+    scope: str=Field(default="unverified",max_length=150)
     authority: Literal["official","enterprise","confirmed_case","unverified"]="unverified"
     environment: Literal["production","research","synthetic"]="research"
     visibility: Literal["public","internal","restricted"]="internal"
@@ -55,8 +55,8 @@ class Upload(BaseModel):
 
     @field_validator("effective_from","effective_to")
     @classmethod
-    def valid_day(cls,value):
-        return date.fromisoformat(value).isoformat() if value else None
+    def valid_day(cls,value,info):
+        return date.fromisoformat(value).isoformat() if value else "" if info.field_name=="effective_from" else None
 
     @field_validator("published_at")
     @classmethod
@@ -72,7 +72,7 @@ class Upload(BaseModel):
                 raise ValueError("来源链接须为无嵌入凭据的网页地址；仅存引用，不自动抓取")
         return value
 
-    @field_validator("title","actor","reason","key","region","market","scope")
+    @field_validator("title","actor","reason","key")
     @classmethod
     def not_blank(cls,value):
         if not value.strip():
@@ -81,8 +81,11 @@ class Upload(BaseModel):
 
     @model_validator(mode="after")
     def period(self):
-        if self.effective_to and self.effective_to<self.effective_from:
+        if self.effective_from and self.effective_to and self.effective_to<self.effective_from:
             raise ValueError("失效日期不得早于生效日期")
+        self.region=self.region.strip() or "待核实"
+        self.market=self.market.strip() or "待核实"
+        self.scope=self.scope.strip() or "unverified"
         return self
 
 
@@ -109,6 +112,13 @@ class IndexCommand(BaseModel):
     actor: str=Field(min_length=1,max_length=100)
     reason: str=Field(min_length=1,max_length=4000)
     key: str=Field(min_length=1,max_length=100)
+
+
+class StructureCommand(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    version_id: str=Field(min_length=1,max_length=100)
+    actor: str=Field(min_length=1,max_length=100)
+    reason: str=Field(min_length=1,max_length=4000)
 
 
 class Relation(BaseModel):
@@ -169,6 +179,19 @@ def original(version_id: str,access: core.Access=Depends(access_dep),store: Stor
     version=core.get_version(store,version_id,access)
     row=store.db.execute("SELECT * FROM knowledge_version WHERE version_id=?",(version_id,)).fetchone()
     return FileResponse(core.original_path(store,dict(row)),media_type=version["media_type"],filename=version["filename"])
+
+
+@router.get("/versions/{version_id}/structure")
+def structure(version_id: str,access: core.Access=Depends(access_dep),store: Store=Depends(store_dep)):
+    from .knowledge_structure import project
+    return project(store,version_id,access)
+
+
+@router.post("/structure-commands")
+def structure_command(b: StructureCommand,request: Request,access: core.Access=Depends(access_dep),store: Store=Depends(store_dep)):
+    origin_guard(request)
+    from .knowledge_structure import project
+    return project(store,b.version_id,access,persist=True,actor=b.actor,reason=b.reason)
 
 
 @router.get("/clauses/{clause_id}")

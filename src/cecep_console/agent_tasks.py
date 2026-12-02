@@ -16,6 +16,8 @@ from . import learning as ml, business_workflow as business, data_flow, task_cat
 from .learning_api import store_dep
 from .storage import Store
 from .serving import now
+from .storage import instant
+from .rag_context import require_source, resolve_analysis_context, search_context_knowledge
 
 router=APIRouter(prefix="/api/v1/agent",tags=["agent-business-tasks"])
 STATES=dict(queued="排队中",running="执行中",completed="已完成",waiting_data="等待业务输入",
@@ -35,6 +37,7 @@ class TaskCommand(BaseModel):
     model_id: str|None=None
     record_id: str|None=None
     rule_bundle_id: str|None=None
+    policy_scope: dict[str, str|None]|None=None
     question: str=Field(default="",max_length=4000)
     parameters: business.Parameters|None=None
     energy_assumption_confirmed: bool=False
@@ -55,6 +58,7 @@ def principal(request):
 def owned(store,oid,source_key,day,access):
     from .knowledge_core import require_role
     require_role(access,"reader")
+    require_source(access,source_key)
     obj=ml.get_object(store,oid,"agent_business_task")
     if obj["payload"]["source_key"]!=source_key or obj["payload"]["date"]!=day:
         raise ValueError("任务不属于当前来源和日期")
@@ -85,6 +89,7 @@ def catalog(source_key: str="market:shandong",trading_date: date|None=None,reque
     from .knowledge_core import require_role
     access=principal(request);day=trading_date.isoformat() if trading_date else date.today().isoformat()
     require_role(access,"reader")
+    require_source(access,source_key)
     records=[]
     for row in store.db.execute("SELECT object_id FROM ml_object WHERE kind='agent_business_task' AND json_extract(payload_json,'$.source_key')=? AND json_extract(payload_json,'$.date')=? ORDER BY rowid DESC LIMIT 100",(source_key,day)):
         obj=ml.get_object(store,row[0])
@@ -102,6 +107,7 @@ def detail(oid: str,source_key: str,trading_date: date,request: Request,store: S
 def command(b: TaskCommand,request: Request,store: Store=Depends(store_dep)):
     from .knowledge_core import require_role
     access=principal(request);require_role(access,"editor")
+    require_source(access,b.source_key)
     if request.headers.get("origin") and urlsplit(request.headers["origin"]).netloc!=request.headers.get("host"):
         raise HTTPException(403,"请从本站任务助手操作")
     if not b.actor.strip() or not b.reason.strip():raise ValueError("请填写操作人和依据")
@@ -155,8 +161,8 @@ class State(TypedDict):
 
 def execute(store,oid):
     from langgraph.graph import StateGraph,START,END
-    from .knowledge_core import Access,search
-    from .rule_tools import validate_for_scope
+    from .knowledge_core import Access
+    from .rule_tools import validate_for_scope, rule_detail, business_market
     from . import workbench_context as workspace
     task=ml.get_object(store,oid,"agent_business_task");p=task["payload"];req=p["request"]
     if task["state"] != "queued":
@@ -165,16 +171,26 @@ def execute(store,oid):
     started=time.monotonic();outputs={};keyroot=p["root_id"]
     def step(name,operation):
         def run(state):
+            nonlocal access
             if access.principal.startswith('local:'):
                 from .auth import access as local_access
                 from .knowledge_core import require_role
-                require_role(local_access(access.principal),'editor')
+                access=local_access(access.principal)
+                require_role(access,'editor')
+            require_source(access,req['source_key'])
             if ml.state(store,oid)["state"]=="cancel_requested":raise Waiting("cancelled","任务已按请求取消；已保存业务对象保留")
             if time.monotonic()-started>p["budget_seconds"]:raise Waiting("failed","任务达到执行时间预算，已完成步骤保留")
             checkpoint="agent-task-step:"+keyroot+":"+name
             previous=ml.state(store,checkpoint)
             if previous["state"]=="completed":
-                outputs.update(previous["detail"]["outputs"])
+                restored=previous["detail"]["outputs"]
+                if restored.get('knowledge'):
+                    from dataclasses import replace
+                    from .knowledge_core import get_clause
+                    permitted=replace(access,environments=tuple(e for e in access.environments if e in {'research','production'}))
+                    for hit in [*restored['knowledge'].get('hits',[]),*restored['knowledge'].get('context_clauses',[])]:
+                        get_clause(store,hit.get('clause_id',hit.get('id')),permitted,require_published=False)
+                outputs.update(restored)
             else:
                 ml.event(store,oid,"running",step=name,step_status_name="执行中",summary="正在读取已授权业务证据");store.db.commit()
                 outputs.update(state.get("outputs",{}));new=operation(outputs)
@@ -188,21 +204,39 @@ def execute(store,oid):
             from .business_safety import require_research
             try:require_research(req.get('usage'),req.get('research_confirmed'),req.get('assumption_basis'))
             except ValueError as e:raise Waiting('waiting_evidence',str(e))
-        if req["source_key"] != "market:shandong":
-            raise Waiting("waiting_data","当前任务编排仅支持山东公开历史研究；其他地区请在知识页面明确筛选查询，不能借用山东预测或规则")
-        if req["task_type"]=="research_workflow" and (req["source_key"]!="market:shandong" or req["task_id"]!="pv_day_ahead_reference"):
-            raise Waiting("waiting_data","当前研究业务链只使用既有山东区域光伏日前数据")
-        return dict(summary="研究任务范围与权限已核对")
+        if req["task_type"]=="research_workflow" and (req["source_key"]!=business.SOURCE or req["task_id"]!=business.PV_TASK):
+            raise Waiting("waiting_data","当前研究计算工具只支持已登记的区域光伏日前数据；不会借用其他来源")
+        source=workspace.source(store,req["source_key"],req["task_id"])
+        scope=dict(req.get('policy_scope') or {})
+        if scope.get('knowledge_at') and instant(scope['knowledge_at'])>p['knowledge_cutoff']:
+            raise Waiting('waiting_evidence','政策知识截止晚于任务保存时点')
+        scope['knowledge_at']=scope.get('knowledge_at') or p['knowledge_cutoff']
+        # A user-selected research rule supplies its own declared scope; source geography does not.
+        if req['task_type']=='research_workflow' and req.get('rule_bundle_id'):
+            selected=rule_detail(store,req['rule_bundle_id'],access)
+            scope.setdefault('region',selected['region']);scope.setdefault('market',selected['market'])
+        record=ml.get_object(store,req['record_id'],'prediction') if req.get('record_id') else None
+        snapshot=dict(source=source,date=req['date'],model_id=req.get('model_id') or (record['payload']['model_id'] if record else None),
+                      record_id=req.get('record_id'),metadata=dict(source_hash=record['source_hash'] if record else None))
+        context=resolve_analysis_context(store,snapshot,dict(req,policy_scope=scope),access)
+        return dict(analysis_context=context,summary="已分别核对数据范围、知识可见时间与明确选择的政策范围")
     def retrieve(out):
-        result=search(store,req["question"] or "电力市场 交易 结算",access,region="山东",market="现货",business_date=req["date"],knowledge_at=p["knowledge_cutoff"],environment="research")
+        context=out['analysis_context']
+        result=search_context_knowledge(store,req["question"] or "电力市场 交易 结算",context,access)
+        if req["task_type"]=="research_workflow":
+            if not req.get("rule_bundle_id"):raise Waiting("waiting_rule","请选择已测试且审核启用的研究规则")
+            try:
+                policy=context['policy_scope']
+                calculation_scope=business_market(req['source_key'])
+                if policy['region']!=calculation_scope['region'] or policy['market']!=calculation_scope['market']:
+                    raise ValueError('所选规则范围与研究计算工具的数据适用范围不一致')
+                rule=validate_for_scope(store,req["rule_bundle_id"],policy['market'],req["date"],"research",access,region=policy['region'])
+            except (ValueError,PermissionError) as e:raise Waiting("waiting_rule",str(e))
+            # Rule validation checks its exact evidence; unrelated reference search gaps do not stop calculation.
+            return dict(knowledge=result,rule=rule,summary="已核对所选研究规则；通用知识检索结果与规则执行依据分别保存")
         if result.get("status")=="conflict":
             out["knowledge"]=result
             raise Waiting("waiting_evidence","存在尚未解决的知识冲突，请先复核条款关系再继续")
-        if req["task_type"]=="research_workflow":
-            if not req.get("rule_bundle_id"):raise Waiting("waiting_rule","请选择已测试且审核启用的研究规则")
-            try:rule=validate_for_scope(store,req["rule_bundle_id"],"现货",req["date"],"research",access,region="山东")
-            except (ValueError,PermissionError) as e:raise Waiting("waiting_rule",str(e))
-            return dict(knowledge=result,rule=rule,summary="已核对知识证据及研究规则适用性")
         if not result.get("hits",result.get("citations",[])):
             raise Waiting("waiting_evidence",result.get("notice","当前没有足够的已发布知识证据"))
         return dict(knowledge=result,summary="已保存全文、语义及适用关系的检索证据")
@@ -261,6 +295,10 @@ def execute(store,oid):
         if out.get("settlement_actual"):
             value=out["settlement_actual"].get("value");lines.append("实际研究净额："+(f"{value:,.2f}元" if value is not None else "缺少完整时段，未形成金额"))
         knowledge=out.get("knowledge",{});citations=knowledge.get("hits",knowledge.get("citations",[]))
+        if out.get('analysis_context'):
+            lines.append(out['analysis_context']['policy_scope']['notice'])
+        if not citations:
+            lines.append('未检索到可补充的已发布文本；数值计算只使用保存的数据和已核验研究规则，不补造政策依据。')
         for item in citations[:5]:
             citation=item.get("citation",{})
             location=f"第{citation.get('version',1)}版"

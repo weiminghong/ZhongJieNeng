@@ -9,3 +9,8 @@
 
 body .energy-shell .full-data-workspace > .panel { padding: 20px; margin-bottom: 20px; }
 body .energy-shell .full-data-workspace .research-metrics { margin-block: 12px; }
+
+.unified-workbench #source-records { scroll-margin-block-start: 96px; }
+.unified-workbench #source-records [data-evidence-slot] { scroll-margin-block: 96px; }
+.unified-workbench #source-records [aria-selected="true"]:focus { outline: 2px solid var(--ce-color-primary); outline-offset: -2px; }
+@media(min-width:901px){ .unified-workbench #source-records table td { padding-block: 10px; line-height: 1.5; } }

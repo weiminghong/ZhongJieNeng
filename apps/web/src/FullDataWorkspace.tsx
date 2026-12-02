@@ -20,17 +20,33 @@ const time=(s:string)=>new Date(s).toLocaleTimeString('zh-CN',{timeZone:'Asia/Sh
 const slices:Record<string,string[]>={calendar:['date','time','holiday_flag','weekend_rest_flag'],load:['date','time','load_forecast_mw','load_actual_mw','import_forecast','import_actual'],renewable:['date','time','pv_forecast_mw','pv_actual_mw','wind_forecast_mw','wind_actual_mw'],other:['date','time','nuclear_forecast','nuclear_actual','self_forecast','self_actual','local_forecast','local_actual'],pump:['date','time','pump_actual'],price:['date','time','da_price','rt_price']};
 const sliceNames:Record<string,string>={calendar:'时间与日历',load:'负荷与联络线',renewable:'光伏与风电',other:'核电、自备及地方电厂',pump:'抽蓄源值',price:'日前与实时价格'};
 
-export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stage,navigate,selectSlot,selectedSlot,initialSlice,ask}:{date:string;sourceHash?:string;mode:string;until:string;theme:Theme;stage:'data'|'analysis';selectedSlot?:number|null;initialSlice?:string;navigate:(tab:string)=>void;selectSlot:(slot:number,fieldGroup?:string)=>void;ask:(scope:DataEvidenceScope,label:string)=>void}){
+export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stage,navigate,selectSlot,selectedSlot,initialSlice,focusRecords=false,ask}:{date:string;sourceHash?:string;mode:string;until:string;theme:Theme;stage:'data'|'analysis';selectedSlot?:number|null;initialSlice?:string;focusRecords?:boolean;navigate:(tab:string)=>void;selectSlot:(slot:number,fieldGroup?:string)=>void;ask:(scope:DataEvidenceScope,label:string)=>void}){
  const [group,setGroup]=useState('pv'),[slice,setSlice]=useState(initialSlice||'renewable'),[page,setPage]=useState(0),[qualityPage,setQualityPage]=useState(0),[selected,setSelected]=useState<number|null>(null),[lookback,setLookback]=useState('28'),[calendarFilter,setCalendarFilter]=useState('all'),[linked,setLinked]=useState(false);
  const cursor=mode==='replay'?Math.min(96,Math.floor((Number(until.slice(0,2))*60+Number(until.slice(3,5)))/15)):96;
  const params=new URLSearchParams({trading_date:date,cursor:String(cursor),lookback,...(sourceHash?{source_hash:sourceHash}:{})});
  const view=useResource<View>(date?'/api/v1/workspace/data21?'+params:null,0,10000);
  const quality=useResource<{fields:Field[];days:number;records:number;day_ahead_hour_methods:{name:string;count:number}[];notice:string}>(stage==='data'?'/api/v1/workspace/data21-quality?'+new URLSearchParams(sourceHash?{source_hash:sourceHash}:{}):null);
  useEffect(()=>{const slot=selectedSlot!==null&&selectedSlot!==undefined&&selectedSlot<cursor?selectedSlot:null;setSelected(slot);setPage(slot===null?0:Math.floor(slot/12));},[date,sourceHash,cursor,selectedSlot]);
- const focusedSource=useRef('');
+ const focusedSource=useRef(''),selectedSourceRow=useRef<HTMLTableRowElement>(null),sourceTable=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(initialSlice&&slices[initialSlice])setSlice(initialSlice);},[initialSlice]);
  const v=view.data,a=v?.analysis,g=a?.groups.find(x=>x.key===group);const visible=v?.rows.filter(r=>r.visible)||[];
- useEffect(()=>{if(stage!=='data'||selectedSlot===null||selectedSlot===undefined||selectedSlot>=cursor||!v)return;const key=date+':'+sourceHash+':'+selectedSlot;if(focusedSource.current===key)return;focusedSource.current=key;const frame=requestAnimationFrame(()=>document.getElementById('source-records')?.scrollIntoView({block:'start'}));return()=>cancelAnimationFrame(frame);},[stage,selectedSlot,date,sourceHash,cursor,!!v]);
+ useEffect(()=>{
+  if(stage!=='data'||!v)return;
+  const targetSlot=selectedSlot!==null&&selectedSlot!==undefined&&selectedSlot<cursor?selectedSlot:null;
+  if(targetSlot===null&&!focusRecords)return;
+  // Wait for the selected page and row to commit before measuring its position.
+  if(targetSlot!==null&&(selected!==targetSlot||page!==Math.floor(targetSlot/12)))return;
+  const key=date+':'+sourceHash+':'+targetSlot+':'+initialSlice;
+  if(focusedSource.current===key)return;
+  const frame=requestAnimationFrame(()=>{
+   const target=targetSlot===null?sourceTable.current:selectedSourceRow.current;
+   if(!target)return;
+   target.scrollIntoView({block:targetSlot===null?'start':'center',inline:'nearest'});
+   if(targetSlot!==null)target.focus({preventScroll:true});
+   focusedSource.current=key;
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[stage,selectedSlot,selected,page,date,sourceHash,cursor,!!v,focusRecords,initialSlice]);
  const calendarData=a?.calendar.filter(c=>calendarFilter==='all'||c.key===calendarFilter)||[];
  const historyData=a?.history.filter(h=>calendarFilter==='all'||h.calendar_name===calendarData[0]?.name)||[];
  const selectedRow=visible.find(r=>r.slot===selected);const selectedFields=v?.schema.filter(f=>slices[slice].includes(f.key))||[];
@@ -66,7 +82,7 @@ export default function FullDataWorkspace({date,sourceHash,mode,until,theme,stag
  {stage==='data'&&selectedRow&&<p className="source-selection-note" role="status">已定位 {time(selectedRow.start)} 至 {time(selectedRow.end)} 的原始记录；切换字段分组保留本时段。</p>}
  <p className="research-help">原始时间列记录区间结束时刻，预测曲线按区间开始时刻显示。例如预测12:00—12:15对应源行12:15，两者指向同一时段。</p><Panel title="21列原始记录" subtitle="选择字段分组后查看，筛选放在表外；未揭示、原生小时未填和真实缺失分别提示。">
  <div className="research-filters"><label>原始字段分组<BusinessSelect aria-label="原始字段分组" value={slice} onChange={e=>setSlice(e.target.value)}>{Object.entries(sliceNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</BusinessSelect></label><button disabled={!page} onClick={()=>setPage(p=>p-1)}>上一页原始行</button><span>第{page+1}页 / 共{Math.max(1,Math.ceil(visible.length/12))}页</span><button disabled={(page+1)*12>=visible.length} onClick={()=>setPage(p=>p+1)}>下一页原始行</button></div>
- <div className="table-wrap" id="source-records"><BusinessTable><thead><tr>{selectedFields.map(f=><th key={f.key}>{f.name}</th>)}</tr></thead><tbody>{visible.slice(page*12,page*12+12).map(r=><tr key={r.slot} className={selected===r.slot?"is-current-source-row":""} aria-selected={selected===r.slot}>{selectedFields.map(f=><td key={f.key}>{show(r.values[f.key])}{r.values[f.key]===null&&<small> {r.quality[f.key]}</small>}</td>)}</tr>)}</tbody></BusinessTable></div>{!visible.length&&<p className="research-empty">当前回放尚未揭示原始行。</p>}
+ <div className="table-wrap" id="source-records" ref={sourceTable}><BusinessTable><thead><tr>{selectedFields.map(f=><th key={f.key}>{f.name}</th>)}</tr></thead><tbody>{visible.slice(page*12,page*12+12).map(r=><tr key={r.slot} data-evidence-slot={r.slot} ref={selected===r.slot?selectedSourceRow:undefined} tabIndex={selected===r.slot?-1:undefined} className={selected===r.slot?"is-current-source-row":""} aria-selected={selected===r.slot}>{selectedFields.map(f=><td key={f.key}>{show(r.values[f.key])}{r.values[f.key]===null&&<small> {r.quality[f.key]}</small>}</td>)}</tr>)}</tbody></BusinessTable></div>{!visible.length&&<p className="research-empty">当前回放尚未揭示原始行。</p>}
  </Panel>
  {stage==='data'&&<Panel title="全文件字段质量与用途" subtitle="全文件统计与回放可见范围分别显示。新增9个数值列和2个日历标记纳入分析，不改变已有模型合同。"><Status loading={quality.loading} error={quality.error}/>{quality.data&&<><div className="research-filters"><button disabled={!qualityPage} onClick={()=>setQualityPage(p=>p-1)}>上一页字段</button><span>第{qualityPage+1}页 / 共{Math.ceil(quality.data.fields.length/7)}页</span><button disabled={(qualityPage+1)*7>=quality.data.fields.length} onClick={()=>setQualityPage(p=>p+1)}>下一页字段</button></div><div className="table-wrap"><BusinessTable><thead><tr><th>已有字段</th><th>角色与原生粒度</th><th>单位</th><th>缺少 / 异常 / 原始零 / 负值</th><th>本期用途</th></tr></thead><tbody>{quality.data.fields.slice(qualityPage*7,qualityPage*7+7).map(f=><tr key={f.key}><td>{f.name}{!f.present&&'（原文件无此列）'}</td><td>{f.role} · {f.cadence}</td><td>{f.unit}</td><td>{fmt(f.missing,0)} / {fmt(f.invalid,0)} / {fmt(f.zero,0)} / {fmt(f.negative,0)}</td><td>{f.use}</td></tr>)}</tbody></BusinessTable></div><p className="research-help">{quality.data.notice}</p><p className="research-help">日前原生小时：{quality.data.day_ahead_hour_methods.map(m=>m.name+' '+m.count+'小时').join('；')}。季度原始空格与整小时缺测分开核验。</p></>}</Panel>}
  </>}

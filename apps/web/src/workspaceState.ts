@@ -112,6 +112,7 @@ export function readSelection(
   return s;
 }
 export type Change =
+  | { type: "restore"; selection: Selection }
   | { type: "source"; source: string }
   | { type: "task"; task: string }
   | { type: "date"; date: string }
@@ -131,6 +132,8 @@ export type Change =
     };
 export function selectionChange(s: Selection, c: Change): Selection {
   switch (c.type) {
+    case "restore":
+      return { ...c.selection };
     case "source":
       return { ...defaultSelection, source: c.source, tab: s.tab };
     case "task":
