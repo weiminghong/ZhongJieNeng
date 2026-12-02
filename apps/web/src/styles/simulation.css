@@ -1,0 +1,7 @@
+.simulation-flow{display:grid;gap:1rem;min-width:0}
+.simulation-flow label{display:grid;gap:.5rem;margin:.75rem 0;max-width:42rem;font-weight:500}
+.simulation-flow input,.simulation-flow select,.simulation-flow textarea{box-sizing:border-box;width:100%;min-height:2.75rem;padding:.625rem .75rem;background:var(--ce-color-surface);color:var(--ce-color-on-surface);border:1px solid var(--ce-color-outline);border-radius:.375rem;font:inherit}
+.simulation-flow textarea{min-height:6rem;resize:vertical}
+.simulation-flow .research-filters{align-items:end;gap:.75rem}
+.simulation-flow .research-filters label:has(textarea){flex:1;min-width:16rem}
+.simulation-flow section+section{margin-top:1rem}

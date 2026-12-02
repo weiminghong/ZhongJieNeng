@@ -1,3 +1,4 @@
+import SimulationWorkflow from './SimulationWorkflow';
 import IntradayTracking from './IntradayTracking';
 import PredictionReadiness from './PredictionReadiness';
 import InputFactorView from './InputFactorView';
@@ -210,6 +211,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [forecastView,setForecastView]=useState('curves');
   const [runControlsOpen,setRunControlsOpen]=useState(false);
   const [reviewView,setReviewView]=useState('prediction');
+  const [planMode,setPlanMode]=useState('simulation');
   const [sourceFieldGroup,setSourceFieldGroup]=useState('renewable');
   const [demoAccepted,setDemoAccepted]=useState('');
   const demoBlocked=s.source.endsWith(':synthetic')&&demoAccepted!==s.source;
@@ -824,7 +826,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                       {["raw","supply"].includes(s.tab) && c.source.domain === "market" && <FullDataWorkspace key={s.source+":"+s.date} date={c.date} sourceHash={checkingEvidence?evidenceNavigation.current?.sourceHash:c.metadata?.source_hash} mode={s.mode} until={s.until} theme={theme} stage={s.tab==="raw"?"data":"analysis"} selectedSlot={s.slot} initialSlice={sourceFieldGroup} focusRecords={checkingEvidence} navigate={tab=>change({type:"tab",tab})} selectSlot={(slot,fieldGroup)=>{if(fieldGroup)setSourceFieldGroup(fieldGroup);change({type:"slot",slot});}} ask={(parameters,label)=>{setDataEvidenceScope({scope:dataEvidenceKey,parameters,label});setBusinessObject(null);setAnswer("");setAnswerVersion("");setAnalysisEvidence({citations:[],tools:[],notice:""});setQuestion("请结合当前21列已有数据、原始日历、完整小时价格和源预测偏差核对证据，区分相关线索与因果，不修改模型或下载资料。");change({type:"tab",tab:"agent"});}}/>}
                       {s.tab === "supply" && c.source.domain !== "market" && <Panel title="当前来源没有21列区域数据"><p className="research-empty">请选择已有区域公开历史数据；不使用其他来源补齐场站数据。</p></Panel>}
                       {s.tab==='review'&&<><div className="research-filters"><button type="button" onClick={()=>askPrediction('请复盘当前预测与实际观测的偏差，区分已验证数值、相关线索和待核原因，并列出对应数据与原文依据。')}>分析当前预测复盘依据</button></div><nav className="workspace-section-tabs" aria-label="复盘对象"><button aria-current={reviewView==='prediction'?'page':undefined} onClick={()=>setReviewView('prediction')}>预测与观测复盘</button><button aria-current={reviewView==='study'?'page':undefined} onClick={()=>setReviewView('study')}>明确选择研究方案复盘</button></nav>{reviewView==='prediction'&&<PredictionReviewSummary points={c.points} unit={c.source.unit} recordName={businessText(c.records.find(r=>r.id===s.record)?.name||'尚未选择保存预测')} modelName={businessText(selectedModel?.name||'尚未选择模型')} mae={c.metrics.mae} open={()=>{setForecastView('contract');change({type:'tab',tab:'forecast'});}}/>}</>}
-                      {(["plan", "settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
+                      {s.tab==='plan'&&c.source.domain==='market'&&<><nav className="workspace-section-tabs" aria-label="方案用途"><button aria-current={planMode==='simulation'?'page':undefined} onClick={()=>setPlanMode('simulation')}>模拟电厂业务闭环</button><button aria-current={planMode==='legacy'?'page':undefined} onClick={()=>setPlanMode('legacy')}>历史量价测算</button></nav>{planMode==='simulation'&&<SimulationWorkflow key={s.date} day={s.date} theme={theme}/>}</>}
+                      {((s.tab==='plan'&&planMode==='legacy')||["settlement"].includes(s.tab)||(s.tab==='review'&&reviewView==='study')) && <BusinessWorkflow
                         key={`${s.source}:${s.date}`}
                         selection={s}
                         stage={s.tab as "plan" | "settlement" | "review"}

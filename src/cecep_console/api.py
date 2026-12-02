@@ -334,6 +334,8 @@ def create_app():
     app.include_router(automatic_router)
     from .research_workflow import router as workflow_router
     app.include_router(workflow_router)
+    from .foundation_api import router as simulation_router
+    app.include_router(simulation_router)
     app.include_router(learning_router)
     app.include_router(research_router)
     app.include_router(unified_router)
