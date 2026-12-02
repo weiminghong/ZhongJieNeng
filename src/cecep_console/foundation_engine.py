@@ -426,4 +426,3 @@ def confirm_review(c,rid,actor,reason,case_kind,text):
 def report(c):
  tables=[r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
  return dict(database=str(DB),counts={t:c.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in tables},foreign_keys=[tuple(r) for r in c.execute('PRAGMA foreign_key_check')],integrity=c.execute('PRAGMA integrity_check').fetchone()[0],service_connected=False,training_executed=False)
-
