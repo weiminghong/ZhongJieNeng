@@ -1,3 +1,4 @@
+import {cutoffLocal,shiftBusinessCutoff} from './simulationTime';
 import {selectSimulationTask,simulationTaskPage} from './simulationNavigation';
 import SimulationBusiness from './SimulationBusiness';
 import HistoricalRecords from './HistoricalRecords';
@@ -216,12 +217,17 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [reviewView,setReviewView]=useState('prediction');
   const [legacyBusiness,setLegacyBusiness]=useState(()=>new URLSearchParams(location.search).get('history')==='1'||['model','ml_model','record','ml_prediction'].some(key=>new URLSearchParams(location.search).has(key)));
   const [checkingEvidence,setCheckingEvidence]=useState(false);
-  const [simulationUntil,setSimulationUntil]=useState(()=>sessionStorage.getItem('simulation-until')||'12:00');
+  const [simulationUntil,setSimulationUntil]=useState(()=>cutoffLocal(new URLSearchParams(location.search).get('cutoff_at')||sessionStorage.getItem('simulation-cutoff')||''));
+  const cutoffTarget=useRef(new URLSearchParams(location.search).has('cutoff_at')?s.date:sessionStorage.getItem('simulation-cutoff-target')||'');
+  useEffect(()=>{if(!s.date)return;if(cutoffTarget.current!==s.date||!simulationUntil){setSimulationUntil(value=>shiftBusinessCutoff(value||'12:00',cutoffTarget.current,s.date));cutoffTarget.current=s.date;sessionStorage.setItem('simulation-cutoff-target',s.date);}},[s.date]);
   const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review'].includes(s.tab);
   const historyActive=s.source==='market:shandong'&&(s.tab==='history'||simulationRoute&&legacyBusiness&&!checkingEvidence);
   const showSimulation=simulationRoute&&!legacyBusiness&&!checkingEvidence;
+  const [simulationBatch,setSimulationBatch]=useState(''),[simulationVersionToken,setSimulationVersionToken]=useState(0);
+  const foundationCatalog=useResource<{dates:string[];versions:{id:string;name:string;dates:string[];created_at:string}[]}>(s.source==='market:shandong'?'/api/v1/simulation/catalog':null,revision,30000);
+  const simulationDates=simulationBatch?foundationCatalog.data?.versions.find(v=>v.id===simulationBatch)?.dates:foundationCatalog.data?.dates;
   useEffect(()=>{if(historyActive&&s.tab!=='history')change({type:'tab',tab:'history'});},[historyActive,s.tab]);
-  useEffect(()=>{sessionStorage.setItem('simulation-until',simulationUntil);},[simulationUntil]);
+  useEffect(()=>{sessionStorage.setItem('simulation-cutoff',simulationUntil);},[simulationUntil]);
   const [sourceFieldGroup,setSourceFieldGroup]=useState('renewable');
   const [demoAccepted,setDemoAccepted]=useState('');
   const demoBlocked=s.source.endsWith(':synthetic')&&demoAccepted!==s.source;
@@ -638,7 +644,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             className="energy-filters unified-filters"
             aria-label="统一业务范围"
           >
-            <label>
+            {showSimulation&&foundationCatalog.data?<label><span>数据版本</span><BusinessSelect aria-label="业务数据版本" value={simulationBatch} onChange={e=>{setSimulationBatch(e.target.value);setSimulationVersionToken(n=>n+1);}}><option value="">业务日最新可用版本</option>{foundationCatalog.data.versions.map(v=><option key={v.id} value={v.id}>{v.name} · 整理于 {stamp(v.created_at)}</option>)}</BusinessSelect></label>:<label>
               <span>数据范围</span>
               <BusinessSelect
                 aria-label="数据范围"
@@ -654,7 +660,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                   </option>
                 ))}
               </BusinessSelect>
-            </label>
+            </label>}
             {!showSimulation&&!historyActive&&!["intraday","raw","supply","overview","analytics","flow","plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
             <label>
               <span>预测任务</span>
@@ -675,7 +681,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             </>}
             <label>
               <span>业务日期</span>
-              <DateNavigator dates={(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
+              <DateNavigator dates={showSimulation?(simulationDates||catalog.data?.sources.find(x=>x.key===s.source)?.dates||[]):(c?.source||catalog.data?.sources.find(x=>x.key===s.source))?.dates||[]} value={s.date} onChange={date=>change({type:"date",date})}/>
 
             </label>
             {!showSimulation&&!historyActive&&!["intraday","raw","supply","overview","flow","analytics", "plan", "settlement", "review", "knowledge", "knowledge-graph", "rules", "agent-tasks"].includes(s.tab) && <>
@@ -737,7 +743,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 />
               </label>
             )}
-            {showSimulation&&<label><span>查看时刻</span><input aria-label="业务查看截止" type="time" value={simulationUntil} onChange={e=>{if(e.target.value)setSimulationUntil(e.target.value);}}/></label>}
+            {showSimulation&&<label><span>信息截止</span><input aria-label="业务信息截止" type="datetime-local" step="900" value={cutoffLocal(simulationUntil)} onChange={e=>{if(e.target.value)setSimulationUntil(e.target.value);}}/></label>}
           </div>
         )}
         {activeBusinessObject&&<div className="energy-filters unified-filters rag-object-scope" aria-label="保存对象分析范围"><div><span>分析对象</span><strong>{businessText(activeBusinessObject.name)}</strong></div><div><span>数据来源与日期</span><strong>{businessText(objectSourceName)} · {activeBusinessObject.date}</strong></div><div><span>对象所属任务</span><strong>{taskLabel(activeBusinessObject.task)}</strong></div>{activeBusinessObject.kind==='intraday'&&<><div><span>日前保存基线</span><strong>{businessText(activeBusinessObject.baselineName||'本次修订绑定的日前基线')}</strong></div><div><span>输入已知截止</span><strong>{activeBusinessObject.cutoff||'按保存修订核对'}</strong></div></>}</div>}
@@ -750,7 +756,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
 
           {demoBlocked?<section className="research-qualification"><h2>隔离的合成演示</h2><p>这里的出力、天气、电价、合同和金额是合成示例，不会作为已有公开数据或真实场站业务。生产资料缺失时不会自动改用这些示例。</p><button onClick={()=>setDemoAccepted(s.source)}>明确查看合成演示</button><button onClick={()=>{change({type:'source',source:'market:shandong'});change({type:'tab',tab:'raw'});}}>返回已有公开数据</button></section>:null}
 
-          {!demoBlocked&&(historyActive ? <HistoricalRecords key={s.source+":"+s.date} source={s.source} day={s.date} task={s.task} model={s.model} record={s.record} theme={theme}/> : showSimulation ? (<SimulationBusiness key={s.source+':'+s.date} day={s.date} until={simulationUntil} setUntil={setSimulationUntil} stage={s.tab} task={s.task} slot={s.slot} theme={theme} selectTask={task=>change({type:'restore',selection:{...selectSimulationTask(s,task),tab:simulationTaskPage(s.tab,task)}})} selectSlot={slot=>change({type:'slot',slot})} navigate={(tab,task,slot)=>change({type:'restore',selection:{...s,tab,task:task||s.task,slot:slot??s.slot}})} selectDay={(date,task)=>change({type:'restore',selection:{...selectSimulationTask(s,task),date,tab:task.includes('intraday')?'intraday':'forecast',slot:null}})} nextDay={catalog.data?.sources.find(x=>x.key===s.source)?.dates.filter(d=>d>s.date).sort()[0]}/>) : ["operating", "operating-tasks"].includes(s.tab) ? (
+          {!demoBlocked&&(historyActive ? <HistoricalRecords key={s.source+":"+s.date} source={s.source} day={s.date} task={s.task} model={s.model} record={s.record} theme={theme}/> : showSimulation ? (<SimulationBusiness key={s.source+':'+s.date} versionChangeToken={simulationVersionToken} batchId={simulationBatch} setBatch={setSimulationBatch} day={s.date} until={simulationUntil} setUntil={setSimulationUntil} stage={s.tab} task={s.task} slot={s.slot} theme={theme} selectTask={task=>change({type:'restore',selection:{...selectSimulationTask(s,task),tab:simulationTaskPage(s.tab,task)}})} selectSlot={slot=>change({type:'slot',slot})} navigate={(tab,task,slot)=>change({type:'restore',selection:{...s,tab,task:task||s.task,slot:slot??s.slot}})} selectDay={(date,task)=>change({type:'restore',selection:{...selectSimulationTask(s,task),date,tab:task.includes('intraday')?'intraday':'forecast',slot:null}})} nextDay={catalog.data?.sources.find(x=>x.key===s.source)?.dates.filter(d=>d>s.date).sort()[0]}/>) : ["operating", "operating-tasks"].includes(s.tab) ? (
             <><section className="research-qualification"><h2>扩展场站接入与缺口核对</h2><p>项目目标为岚能112MW、凌光82MW等浙江光伏场站，岚能先行。当前主流程使用已有山东区域公开数据；本页的合同、回执、计量及账单接口属于后续接入，未提供的资料明确标缺，不用研究数据代替。</p></section>            <OperatingWorkspace initialSection={s.tab === "operating-tasks" ? "tasks" : "readiness"} theme={theme} navigate={(tab) => change({type:"tab",tab})} /></>
           ) : s.tab === "settings" ? (
             <ModelSettings />

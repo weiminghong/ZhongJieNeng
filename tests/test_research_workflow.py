@@ -17,10 +17,10 @@ class ResearchWorkflowTests(unittest.TestCase):
  def test_cutoff_projection_preserves_past_and_masks_future(self):
   b=wf.RevisionCommand(baseline_id=self.baseline['id'],model_id=self.model,date='2024-02-26',cutoff='12:00',actor='隔离测试',reason='核验截止后输入遮蔽和日前基线保留，不作为生产效果')
   jobs=self.s.db.execute('SELECT count(*) FROM ml_job').fetchone()[0];r=wf.project(self.s,b)
-  self.assertEqual(r['updated_points'],48);self.assertTrue(all(p['revised']==p['baseline'] for p in r['points'][:48]));self.assertTrue(all(p['actual'] is None for p in r['points'][48:]))
+  self.assertEqual(r['updated_points'],1);self.assertEqual(r['unsupported_points'],47);self.assertTrue(all(p['revised']==p['baseline'] for p in r['points'][:48]));self.assertTrue(all(p['actual'] is None for p in r['points'][48:]))
   original=data_flow.source_version(self.s,self.baseline['source_hash']);changed=copy.deepcopy(original)
   for slot,row in changed[2][b.date].items():
-   if slot>=48:
+   if slot>=44:
     for key in row:
      if isinstance(row[key],(int,float)) and key not in {'source_line','slot'}:row[key]=999999
   with patch('cecep_console.data_flow.source_version',return_value=changed):again=wf.project(self.s,b)

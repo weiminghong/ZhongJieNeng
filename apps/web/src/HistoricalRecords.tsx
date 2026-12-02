@@ -17,9 +17,9 @@ export default function HistoricalRecords({source,day,task:initialTask,model:ini
  const [section,setSection]=useState('predictions'),[task,setTask]=useState(initialTask||'pv_day_ahead_reference'),[model,setModel]=useState(initialModel),[record,setRecord]=useState(initialRecord),[planId,setPlanId]=useState(''),[settlementId,setSettlementId]=useState(''),[original,setOriginal]=useState<EvidenceItem|null>(null);
 
  const scope=new URLSearchParams({source_key:source,trading_date:day,usage:'research'});
- const query=new URLSearchParams({source_key:source,trading_date:day,task_id:task,basis:'snapshot',mode:'post',until:'23:59',window:'promotion'});
+ const query=new URLSearchParams({day,task_id:task});
  if(model)query.set('model_id',model);if(record)query.set('record_id',record);
- const history=useResource<SavedContext>(day&&section==='predictions'?'/api/v1/workspace/context?'+query:null,0);
+ const history=useResource<SavedContext>(day&&section==='predictions'?'/api/v1/simulation/legacy-records?'+query:null,0);
  const catalog=useResource<BusinessCatalog>(day&&section==='plans'?'/api/v1/business/catalog?'+scope:null,0);
  const selected=catalog.data?.plans.find(p=>p.id===planId);
  const detail=useResource<{plan:BusinessPlan;settlements:BusinessSettlement[]}>(selected?'/api/v1/business/plans/'+encodeURIComponent(selected.id)+'?'+scope:null,0);

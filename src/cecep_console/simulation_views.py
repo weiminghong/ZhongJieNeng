@@ -7,17 +7,25 @@ def visible_end(day,end,view):
     return (datetime.fromisoformat(day)+timedelta(days=1)).replace(tzinfo=datetime.fromisoformat(end).tzinfo).isoformat() if view=='historical' else (datetime.fromisoformat(end)-timedelta(hours=1)).isoformat()
 
 
-def history_calendar(c,bid,task_id,end,view,month):
+def history_calendar(c,bid,task_id,end,view,month,target_day=None,scoped=False,baseline_id=None):
     first=date.fromisoformat(month+'-01')
     t=c.execute('SELECT * FROM forecast_task WHERE id=?',(task_id,)).fetchone()
     if not t:raise ValueError('所选预测任务不存在')
     source_days=[r[0] for r in c.execute('SELECT DISTINCT trading_date FROM standard_interval WHERE batch_id=? ORDER BY trading_date',(bid,))]
+    def day_cutoff(day):
+        return (datetime.fromisoformat(day)+timedelta(days=(datetime.fromisoformat(end).date()-date.fromisoformat(target_day or end[:10])).days)).replace(hour=datetime.fromisoformat(end).hour,minute=datetime.fromisoformat(end).minute,tzinfo=datetime.fromisoformat(end).tzinfo).isoformat()
     latest={}
     for r in c.execute("SELECT * FROM forecast_run WHERE batch_id=? AND task_id=? AND site_id='public-data-plant' AND (SELECT state FROM run_event WHERE run_id=forecast_run.id ORDER BY rowid DESC LIMIT 1)='succeeded' ORDER BY rowid DESC",(bid,task_id)):
+        cutoff=day_cutoff(r['day'])
+        if scoped and t['intraday']:
+            snapshot=json.loads(r['input_json'])
+            if r['execution_kind']!='baseline_bound_revision_v2' or snapshot.get('information_cutoff')!=cutoff:continue
+            if baseline_id and r['day']==target_day and snapshot.get('baseline_run_id')!=baseline_id:continue
+        if not c.execute('SELECT 1 FROM forecast_point WHERE run_id=? AND logical_cutoff<=? LIMIT 1',(r['id'],cutoff)).fetchone():continue
         latest.setdefault(r['day'],r)
     days={};scale=[]
     for day,run in latest.items():
-        target=datetime.fromisoformat(day).replace(hour=datetime.fromisoformat(end).hour,minute=datetime.fromisoformat(end).minute,tzinfo=datetime.fromisoformat(end).tzinfo).isoformat()
+        target=day_cutoff(day)
         known=visible_end(day,target,view)
         values=[]
         points=c.execute('SELECT id,slot,prediction,target_end FROM forecast_point WHERE run_id=? AND logical_cutoff<=?',(run['id'],target)).fetchall()
@@ -26,7 +34,9 @@ def history_calendar(c,bid,task_id,end,view,month):
             if value is not None:values.append(abs(p['prediction']-value))
         mae=sum(values)/len(values) if values else None
         if mae is not None:scale.append(mae)
-        days[day]=dict(day=day,state='paired' if values else 'saved',mae=mae,paired=len(values),predicted=len(points),expected=len(task_catalog.slots(task_id)))
+        past=sum(p['target_end']<=known for p in points)
+        state='paired' if values else 'pending_actual' if not past else 'missing_actual'
+        days[day]=dict(day=day,state=state,mae=mae,paired=len(values),predicted=len(points),expected=len(task_catalog.slots(task_id)))
     result=[]
     next_month=(first.replace(day=28)+timedelta(days=4)).replace(day=1)
     cursor=first
@@ -34,7 +44,7 @@ def history_calendar(c,bid,task_id,end,view,month):
         day=cursor.isoformat()
         result.append(days.get(day,dict(day=day,state='raw' if day in source_days else 'unavailable',mae=None,paired=0,predicted=0,expected=len(task_catalog.slots(task_id)))))
         cursor+=timedelta(days=1)
-    return dict(month=month,task_id=task_id,unit=t['unit'].replace('CNY','元'),days=result,scale_max=max(scale,default=0),first=source_days[0] if source_days else None,last=source_days[-1] if source_days else None)
+    return dict(month=month,task_id=task_id,metric_kind='adopted_reference_mae' if scoped and t['intraday'] else 'prediction_mae',unit=t['unit'].replace('CNY','元'),days=result,scale_max=max(scale,default=0),first=source_days[0] if source_days else None,last=source_days[-1] if source_days else None)
 
 def actual(c,bid,day,slot,target,known_end):
     if target in {'da_price','spread'}:
@@ -67,7 +77,7 @@ def task_view(c,bid,day,end,known,t,run_id=None):
                 model_name=run['model_name'] if run else None,run_id=run['id'] if run else None,model_id=run['model_id'] if run else None,created_at=run['created_at'] if run else None,
                 inputs=dict(feature_count=len(features),description=name,rows=len(inputs.get('x',[])),notice='当前时段供需只作背景；核电、联络线、自备、地方电厂和抽蓄未自动加入现有权重。特征构成不等于因果贡献。'))
 
-def context(c,bid,day,end,view,plan_version_id=None,candidate_id=None):
+def context(c,bid,day,end,view,plan_version_id=None,candidate_id=None,run_map=None):
     known=visible_end(day,end,view)
     runs={};binding=None
     if plan_version_id:
@@ -80,8 +90,11 @@ def context(c,bid,day,end,view,plan_version_id=None,candidate_id=None):
             if t['task_id'] in runs and runs[t['task_id']]!=t['id']:raise ValueError('此候选在同一任务引用多次执行，请分别核对保存明细，不能合成一条曲线')
             runs[t['task_id']]=t['id']
         binding=dict(version_id=plan_version_id,version=plan['version'],until=plan['logical_cutoff'][11:16])
-    tasks=[task_view(c,bid,day,end,known,t,runs.get(t['id'],'') if binding else None) for t in c.execute('SELECT * FROM forecast_task ORDER BY id')]
-    plans=[dict(r) for r in c.execute("SELECT v.id,v.plan_id,v.version,v.summary,v.created_at,p.day,v.logical_cutoff,(v.version=(SELECT max(version) FROM plan_version WHERE plan_id=p.id)) AS is_latest,(SELECT count(*) FROM plan_archive a WHERE a.version_id=v.id) AS archived,(SELECT count(*) FROM review_record r JOIN plan_archive a ON a.id=r.archive_id WHERE a.version_id=v.id) AS reviews,(SELECT count(*) FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id WHERE a.version_id=v.id) AS experiences FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE p.day=? AND (v.version=(SELECT max(version) FROM plan_version WHERE plan_id=p.id) OR EXISTS(SELECT 1 FROM plan_archive WHERE version_id=v.id)) ORDER BY v.created_at DESC",(day,))]
+    tasks=[task_view(c,bid,day,end,known,t,run_map.get(t['id'],'') if run_map is not None else runs.get(t['id'],'') if binding else None) for t in c.execute('SELECT * FROM forecast_task ORDER BY id')]
+    plans=[dict(r) for r in c.execute("SELECT v.id,v.plan_id,v.version,v.summary,v.created_at,p.day,p.batch_id,v.logical_cutoff,(v.version=(SELECT max(version) FROM plan_version WHERE plan_id=p.id)) AS is_latest,(SELECT count(*) FROM plan_archive a WHERE a.version_id=v.id) AS archived,(SELECT count(*) FROM review_record r JOIN plan_archive a ON a.id=r.archive_id WHERE a.version_id=v.id) AS reviews,(SELECT count(*) FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id WHERE a.version_id=v.id) AS experiences FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE p.day=? AND (v.version=(SELECT max(version) FROM plan_version WHERE plan_id=p.id) OR EXISTS(SELECT 1 FROM plan_archive WHERE version_id=v.id)) ORDER BY v.created_at DESC",(day,))]
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='simulation_source'").fetchone():
+        from .foundation_scope import source_name
+        for plan in plans:plan['source_name']=source_name(c,plan['batch_id'])
     observations=[dict(r) for r in c.execute('SELECT s.slot,s.start_at,s.end_at,p.* FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=? ORDER BY s.slot',(bid,day,known))]
     pv=next((t for t in tasks if t['id']=='pv_day_ahead_reference'),None);da=next((t for t in tasks if t['id']=='da_price_reference'),None);sp=next((t for t in tasks if t['id']=='prebid_spread_reference'),None)
     def average(t):return sum(p['prediction'] for p in t['points'])/len(t['points']) if t and len(t['points'])==t['expected'] else None
@@ -110,7 +123,8 @@ def point(c,bid,day,end,task_id,slot,view,run_id=None):
     snapshot=json.loads(run['input_json'])
     rows=snapshot.get('slots',[])
     feature_values=snapshot.get('x',[])[rows.index(slot)] if slot in rows else []
-    input_features=[dict(name=FEATURE_LABELS.get(key,'保存的历史输入项'),position=i+1,value=feature_values[i] if i<len(feature_values) else None) for i,key in enumerate(snapshot.get('features',[]))]
+    from .foundation_lineage import feature_group
+    input_features=[dict(name=FEATURE_LABELS.get(key,'保存的历史输入项'),group=feature_group(key),position=i+1,value=feature_values[i] if i<len(feature_values) else None) for i,key in enumerate(snapshot.get('features',[]))]
     hourly=bool(t['hourly']);start_slot=slot//4*4 if hourly else slot
     fields=[];original_rows=[]
     for q in c.execute('SELECT s.slot,s.start_at,s.end_at,r.source_line_no,p.*,b.* FROM standard_interval s JOIN raw_interval r ON r.interval_id=s.raw_interval_id JOIN plant_market p ON p.interval_id=s.id JOIN supply_standard b ON b.interval_id=s.id WHERE s.batch_id=? AND s.trading_date=? AND s.slot BETWEEN ? AND ? ORDER BY s.slot',(bid,day,start_slot,slot)):
@@ -141,7 +155,8 @@ def source_view(c,bid,day,end,view):
     known=visible_end(day,end,view)
     groups=[dict(id='calendar',name='时间与日历',fields=[('holiday_flag','节假日源标记'),('weekend_rest_flag','周末休息源标记')]),dict(id='renewable',name='光伏与风电',fields=[('pv_source_forecast','光伏源预测'),('pv_actual','光伏源实际'),('wind_source_forecast','风电源预测'),('wind_actual','风电源实际')]),dict(id='load',name='负荷与联络线',fields=[('load_source_forecast','直调负荷源预测'),('load_actual','直调负荷源实际'),('import_source_forecast','联络线源预测'),('import_actual','联络线源实际')]),dict(id='other',name='核电、自备及地方电厂',fields=[('nuclear_source_forecast','核电源预测'),('nuclear_actual','核电源实际'),('self_source_forecast','自备机组源预测'),('self_actual','自备机组源实际'),('local_source_forecast','地方电厂源预测'),('local_actual','地方电厂源实际')]),dict(id='pump',name='抽蓄',fields=[('pump_actual','抽蓄源实际')]),dict(id='price',name='日前与实时价格',fields=[('da_price','日前价格原值'),('rt_price','实时价格原值')])]
     fields=[key for group in groups for key,_ in group['fields']];rows=[]
-    for r in c.execute('SELECT s.slot,s.start_at,s.end_at,r.source_date,r.source_time,r.source_line_no,r.holiday_flag,r.weekend_rest_flag,p.pv_source_forecast,p.pv_actual,m.da_price,m.rt_price,b.* FROM standard_interval s JOIN raw_interval r ON r.interval_id=s.raw_interval_id JOIN plant_output p ON p.interval_id=r.interval_id JOIN market_price m ON m.interval_id=r.interval_id JOIN market_supply_background b ON b.interval_id=r.interval_id WHERE s.batch_id=? AND s.trading_date=? ORDER BY s.slot',(bid,day)):
+    output='source_plant_output' if c.execute("SELECT 1 FROM sqlite_master WHERE name='source_plant_output'").fetchone() else 'plant_output'
+    for r in c.execute('SELECT s.slot,s.start_at,s.end_at,r.source_date,r.source_time,r.source_line_no,r.holiday_flag,r.weekend_rest_flag,p.pv_source_forecast,p.pv_actual,m.da_price,m.rt_price,b.* FROM standard_interval s JOIN raw_interval r ON r.interval_id=s.raw_interval_id JOIN '+output+' p ON p.interval_id=r.interval_id JOIN market_price m ON m.interval_id=r.interval_id JOIN market_supply_background b ON b.interval_id=r.interval_id WHERE s.batch_id=? AND s.trading_date=? ORDER BY s.slot',(bid,day)):
         visible=r['end_at']<=known
         rows.append(dict(slot=r['slot'],start=r['start_at'],end=r['end_at'],date=r['source_date'],time=r['source_time'],source_line=r['source_line_no'] if visible else None,visible=visible,values={key:r[key] if visible else None for key in fields}))
     hours=[]

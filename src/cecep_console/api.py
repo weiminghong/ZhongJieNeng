@@ -238,6 +238,8 @@ def create_app():
     async def lifespan(app):
         with Store() as store:
             store.initialize()
+        from .foundation_scope import initialize as initialize_foundation
+        initialize_foundation()
         worker = None
         log = None
         supervisor = None

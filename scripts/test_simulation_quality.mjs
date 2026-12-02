@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+const require=createRequire(import.meta.url),esbuild=require('../apps/web/node_modules/esbuild');
+esbuild.buildSync({entryPoints:['apps/web/src/SimulationQuality.tsx'],outfile:'runtime/quality-fixture.cjs',bundle:true,platform:'node',format:'cjs',jsx:'automatic',logLevel:'silent'});
+const {validSourceValue,qualityHour}=require(fileURLToPath(new URL('../runtime/quality-fixture.cjs',import.meta.url)));
+for(const value of [null,'','nan','n/a','--','null',' Infinity ','bad'])assert.equal(validSourceValue('pv_actual',value),false);
+for(const value of ['0','-1.25',' 2.5 '])assert.equal(validSourceValue('pv_actual',value),true);
+assert.equal(validSourceValue('holiday_flag','yes'),false);assert.equal(validSourceValue('holiday_flag','是'),true);
+const fields=[{key:'pv_actual',name:'光伏实际'}],rows=Array.from({length:4},(_,slot)=>({slot,visible:true,values:{pv_actual:slot===2?'--':'0'}}));
+assert.equal(qualityHour(fields,rows,0,{visible:true,method:'四季度均值'}).slot,2);
+assert.equal(qualityHour(fields,rows,0,{visible:true,method:'四季度均值'}).state,'missing');
+const sparse=rows.map((r,i)=>({...r,values:{da_price:i===3?'250':''}}));
+assert.equal(qualityHour([{key:'da_price'}],sparse,0,{visible:true,method:'原生小时末单值'}).state,'valid');
+assert.equal(qualityHour(fields,rows.map(r=>({...r,visible:false})),0).state,'pending');
+console.log('通过：空值口径、无效日历、合法零负值、小时原生稀疏及缺口精确季度定位。');

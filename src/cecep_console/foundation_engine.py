@@ -87,18 +87,19 @@ def num(v):
 def flag(v):
  s=str(v).strip().lower()
  return 1 if s in ('1','true','是') else 0 if s in ('0','false','否') else None
-def import_l1(c):
- source=c.execute('SELECT * FROM source_version').fetchone();v=source['source_version_id'];bid='batch_'+digest([v,'native21_v1'])[:24]
+def import_l1(c,version_id=None):
+ source=c.execute('SELECT * FROM source_version WHERE (? IS NULL OR source_version_id=?) ORDER BY rowid LIMIT 1',(version_id,version_id)).fetchone();v=source['source_version_id'];bid='batch_'+digest([v,'native21_v1'])[:24]
  if c.execute('SELECT 1 FROM processing_batch WHERE id=?',(bid,)).fetchone():return bid
  from cecep_console.public_columns import schema as column_schema
  contract=column_schema({'source_columns':json.loads(source['raw_column_names_json'])})
- raw=c.execute('SELECT t.*,p.pv_source_forecast,p.pv_actual,m.da_price,m.rt_price,'+','.join('b.'+f for f in SUPPLY)+' FROM raw_interval t JOIN plant_output p USING(interval_id,source_version_id) JOIN market_price m USING(interval_id,source_version_id) JOIN market_supply_background b USING(interval_id,source_version_id) ORDER BY t.source_line_no').fetchall()
+ output='source_plant_output' if c.execute("SELECT 1 FROM sqlite_master WHERE name='source_plant_output'").fetchone() else 'plant_output'
+ raw=c.execute('SELECT t.*,p.pv_source_forecast,p.pv_actual,m.da_price,m.rt_price,'+','.join('b.'+f for f in SUPPLY)+' FROM raw_interval t JOIN '+output+' p USING(interval_id,source_version_id) JOIN market_price m USING(interval_id,source_version_id) JOIN market_supply_background b USING(interval_id,source_version_id) WHERE t.source_version_id=? ORDER BY t.source_line_no',(v,)).fetchall()
  with c:
   c.execute('INSERT INTO processing_batch VALUES(?,?,?,?,?)',(bid,v,'native21_v1',enc(contract),now()))
   std=[];pm=[];ss=[];issues=[];hours={}
   for r in raw:
-   iid=bid+':'+str(r['interval_id']);slot=r['slot_number']-1;d=datetime.fromisoformat(r['source_date']).replace(tzinfo=TZ);start=d+timedelta(minutes=15*slot);end=start+timedelta(minutes=15)
-   std.append((iid,bid,r['interval_id'],r['source_date'],slot,start.isoformat(),end.isoformat(),flag(r['holiday_flag']),flag(r['weekend_rest_flag'])))
+   iid=bid+':'+str(r['interval_id']);slot=r['slot_number']-1;d=datetime.fromisoformat(r['source_date'].strip()).replace(tzinfo=TZ);day=d.date().isoformat();start=d+timedelta(minutes=15*slot);end=start+timedelta(minutes=15)
+   std.append((iid,bid,r['interval_id'],day,slot,start.isoformat(),end.isoformat(),flag(r['holiday_flag']),flag(r['weekend_rest_flag'])))
    values={}
    for field in NUMERIC:
     try:val=num(r[field])
@@ -110,15 +111,16 @@ def import_l1(c):
    for field in ('holiday_flag','weekend_rest_flag'):
     if flag(r[field]) is None:issues.append((ident('quality'),bid,iid,field,'unknown_calendar',r[field],'notice','日历标记不能识别，保持未知'))
    pm.append((iid,'public-data-plant',*[values[f] for f in NUMERIC[:4]]));ss.append((iid,*[values[f] for f in SUPPLY]))
-   hours.setdefault((r['source_date'],slot//4),[]).append((iid,values['da_price'],values['rt_price']))
+   hours.setdefault((day,slot//4),[]).append((iid,values['da_price'],values['rt_price'],slot))
   c.executemany('INSERT INTO standard_interval VALUES(?,?,?,?,?,?,?,?,?)',std)
   c.executemany('INSERT INTO plant_market VALUES(?,?,?,?,?,?)',pm)
   c.executemany('INSERT INTO supply_standard VALUES('+','.join('?' for _ in range(14))+')',ss)
   c.executemany('INSERT INTO quality_issue VALUES(?,?,?,?,?,?,?,?)',issues)
   hh=[]
   for (day,h),items in hours.items():
+   items.sort(key=lambda item:item[3])
    da=[r[1] for r in items];rt=[r[2] for r in items];dc=sum(v is not None for v in da);rc=sum(v is not None for v in rt)
-   method='four_quarter_mean' if dc==4 else 'hour_end_single' if dc==1 and da[-1] is not None else 'missing' if dc==0 else 'incomplete'
+   method='four_quarter_mean' if dc==4 else 'hour_end_single' if dc==1 and items[-1][3]%4==3 and da[-1] is not None else 'missing' if dc==0 else 'incomplete'
    dv=sum(da)/4 if dc==4 else da[-1] if method=='hour_end_single' else None;rv=sum(rt)/4 if rc==4 else None
    hh.append((bid+':'+day+':'+str(h),bid,day,h,items[0][0],items[-1][0],dv,rv,rv-dv if dv is not None and rv is not None else None,dc,rc,method))
   c.executemany('INSERT INTO hourly_market VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',hh)
@@ -132,11 +134,11 @@ def import_documents(c):
    for cl in old.execute('SELECT * FROM knowledge_clause WHERE version_id=?',(r['version_id'],)):
     c.execute('INSERT INTO document_clause VALUES(?,?,?,?,?,?,?)',(cl['clause_id'],r['version_id'],cl['clause_id'],cl['ordinal'],cl['text'],cl['anchor_json'],'source_extract_not_applicability_approval'))
  old.close()
-def days_from_l1(c,bid):
+def days_from_l1(c,bid,start_day=None,end_day=None):
  days={}
  maps={'pv_source_forecast':'pv_forecast_mw','pv_actual':'pv_actual_mw','load_source_forecast':'load_forecast_mw','load_actual':'load_actual_mw','wind_source_forecast':'wind_forecast_mw','wind_actual':'wind_actual_mw','import_source_forecast':'import_forecast','nuclear_source_forecast':'nuclear_forecast','self_source_forecast':'self_forecast','local_source_forecast':'local_forecast'}
- query='SELECT s.*,t.source_line_no,p.pv_source_forecast,p.pv_actual,p.da_price,p.rt_price,'+','.join('b.'+f for f in SUPPLY)+' FROM standard_interval s JOIN raw_interval t ON t.interval_id=s.raw_interval_id JOIN plant_market p ON p.interval_id=s.id JOIN supply_standard b ON b.interval_id=s.id WHERE s.batch_id=? ORDER BY s.trading_date,s.slot'
- for r in c.execute(query,(bid,)):
+ query='SELECT s.*,t.source_line_no,p.pv_source_forecast,p.pv_actual,p.da_price,p.rt_price,'+','.join('b.'+f for f in SUPPLY)+' FROM standard_interval s JOIN raw_interval t ON t.interval_id=s.raw_interval_id JOIN plant_market p ON p.interval_id=s.id JOIN supply_standard b ON b.interval_id=s.id WHERE s.batch_id=? AND (? IS NULL OR s.trading_date>=?) AND (? IS NULL OR s.trading_date<=?) ORDER BY s.trading_date,s.slot'
+ for r in c.execute(query,(bid,start_day,start_day,end_day,end_day)):
   row={maps.get(f,f):r[f] for f in NUMERIC};row.update(slot=r['slot'],source_line=r['source_line_no'],interval_start=r['start_at'],interval_end=r['end_at'],holiday_flag=r['holiday'],weekend_rest_flag=r['weekend'])
   days.setdefault(r['trading_date'],{})[r['slot']]=row
  return days
@@ -283,28 +285,33 @@ def llm_analysis(points,clauses,facts=None):
  except Exception as e:
   return 'deterministic_tools_only',request,dict(status='provider_failed',error_type=type(e).__name__,validation_code=str(e) if isinstance(e,AssertionError) else None,summary='预测数据已备齐，智能体文字分析未成功，需人工复核。',advice=[])
 
-def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None):
- dt=datetime.fromisoformat(cutoff);assert dt.tzinfo is not None and dt.date().isoformat()==day
- cutoff=dt.astimezone(TZ).isoformat();points=eligible_points(c,bid,day,cutoff)
+def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None,scope=None,points_override=None,prepared=None):
+ dt=datetime.fromisoformat(cutoff);assert dt.tzinfo is not None and (scope is not None or dt.date().isoformat()==day)
+ cutoff=dt.astimezone(TZ).isoformat();points=points_override if points_override is not None else eligible_points(c,bid,day,cutoff)
  assert points,'no prediction available at this cutoff'
  # Missing task windows remain explicit; partial research may proceed.
  clauses=retrieve_clauses(c,day) if clauses is None else clauses
- if use_llm:mode,request,out=llm_analysis(points,clauses,facts)
+ if prepared is not None:mode,request,out=prepared
+ elif use_llm:mode,request,out=llm_analysis(points,clauses,facts)
  else:mode,request,out='deterministic_tools_only',dict(reason='explicit_technical_validation_no_provider'),dict(status='explicit_tools_only',summary='已按本次截止整理剩余时段预测与复核事项。',advice=[])
  pid=ident('plan');vid=ident('version');aid=ident('agent');stamp=now()
  with c:
   c.execute('INSERT INTO agent_execution VALUES(?,?,?,?,?)',(aid,mode,enc(request),enc(out),stamp))
   c.execute('INSERT INTO analysis_plan VALUES(?,?,?,?,?,?)',(pid,'public-data-plant',bid,day,'intraday_analysis',stamp))
-  limitation='公开数据模拟电厂；日内按独立逐点回放，不声称使用日前基线修订；原始发布时间未知。未执行正式交易或收益计算。'
+  limitation='公开数据模拟电厂；原始发布时间未知。未执行正式交易或收益计算。'+('日内采用绑定日前基线的有限窗口修订，未满足输入的未来时段延续基线。' if scope else '旧版日内为独立逐点回放，不是日前基线修订。')
   if out['status']=='provider_failed':limitation+='智能体服务失败，仅保存工具事实和待复核草案。'
-  c.execute('INSERT INTO plan_version VALUES(?,?,?,?,?,?,?,?,?,?)',(vid,pid,None,1,cutoff,stamp,aid,out['summary'],limitation,stamp))
+  c.execute('INSERT INTO plan_version VALUES(?,?,?,?,?,?,?,?,?,?)',(vid,pid,None,1,cutoff,scope['knowledge_cutoff'] if scope else stamp,aid,out['summary'],limitation,stamp))
+  if scope:c.execute('INSERT INTO plan_scope VALUES(?,?)',(vid,scope['id']))
   cid=ident('candidate')
   c.execute('INSERT INTO plan_candidate VALUES(?,?,?,?)',(cid,vid,'现有模型参考方案',enc(dict(numeric_assumptions={},capacity_scaling=False,financial_estimates=False))))
   generated={a['point_id']:a for a in out['advice']}
+  extrema={}
+  for task in {p['task_id'] for p in points}:
+   pp=[p for p in points if p['task_id']==task];extrema[min(pp,key=lambda p:p['prediction'])['id']]='本窗口最低预测值之一';extrema[max(pp,key=lambda p:p['prediction'])['id']]='本窗口预测峰值之一'
   for p in points:
    a=generated.get(p['id']);negative_pv=p['unit']=='MW' and p['prediction']<0
-   reason=a['reason'] if a else '预测出力为负，保留模型值并提示人工核对；不推断设备原因' if negative_pv else '本时段已有模型预测；建议结合可用观测继续跟踪'
-   action=a['action'] if a else 'review' if negative_pv else 'monitor'
+   reason=a['reason'] if a else extrema[p['id']]+'，优先核对保存输入及量价组合' if p['id'] in extrema else '预测出力为负，保留模型值并提示人工核对；不推断设备原因' if negative_pv else '本时段已有模型预测；建议结合可用观测继续跟踪'
+   action=a['action'] if a else 'review' if negative_pv or p['id'] in extrema else 'monitor'
    c.execute('INSERT INTO interval_advice VALUES(?,?,?,?,?,?,?,?)',(ident('advice'),cid,p['id'],action,reason,None,None,None))
    evidence(c,vid,'point',p['id'],'forecast','具体预测点及输入时点')
   for task in sorted({p['task_id'] for p in points}):
@@ -320,12 +327,20 @@ def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None):
    ('six_tasks','六项任务输入覆盖',dict(check='six_task_ids_in_visible_points')),
    ('point_cutoff','预测点时间边界',dict(check='logical_cutoff<=plan_cutoff')),
    ('policy_execution','官方业务规则执行依据',dict(check='reviewed_executable_rule_available'))]:
-   rid='technical:'+key
+   expected={p['task_id'] for p in points}
+   if key=='six_tasks':
+    from .task_catalog import TASKS
+    expected={task for task,spec in TASKS.items() if not scope or scope['information_cutoff'][:10]==day or not spec['intraday']}
+   rid='technical:stage_coverage_v2' if scope and key=='six_tasks' else 'technical:'+key
+   if scope and key=='six_tasks':name='本阶段任务输入覆盖'
    c.execute('INSERT OR IGNORE INTO rule_version VALUES(?,?,?,?,?,?)',(rid,name,None,'technical',enc(definition),stamp))
    checkid=ident('check');missing=key=='policy_execution'
-   c.execute('INSERT INTO rule_check VALUES(?,?,?,?,?,?)',(checkid,rid,None,'missing_input' if missing else 'fail' if key=='six_tasks' and len({p['task_id'] for p in points})<6 else 'pass',enc(dict(cutoff=cutoff,point_count=len(points),explanation='已有原文不等于已核验可执行规则；本草案不计算政策金额' if missing else '按实际预测点检查')),stamp))
+   c.execute('INSERT INTO rule_check VALUES(?,?,?,?,?,?)',(checkid,rid,None,'missing_input' if missing else 'fail' if key=='six_tasks' and not expected<={p['task_id'] for p in points} else 'pass',enc(dict(cutoff=cutoff,point_count=len(points),expected_tasks=sorted(expected) if key=='six_tasks' else [],explanation='已有原文不等于已核验可执行规则；本草案不计算政策金额' if missing else '按实际预测点检查')),stamp))
    evidence(c,vid,'rule',checkid,'limitation' if missing else 'validation',name)
   attach_cases(c,vid)
+  if scope:
+   from .foundation_evidence import bind_advice
+   bind_advice(c,vid)
  return dict(plan_id=pid,version_id=vid,candidate_id=cid,mode=mode,provider_status=out['status'],points=len(points))
 
 def attach_cases(c,vid):
@@ -333,7 +348,9 @@ def attach_cases(c,vid):
  for case in c.execute("""SELECT e.*,p.day,p.site_id FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id ORDER BY e.known_at""").fetchall():
   exists=c.execute('SELECT 1 FROM experience_retrieval WHERE version_id=? AND case_id=?',(vid,case['id'])).fetchone()
   if exists:continue
-  used=case['site_id']==v['site_id'] and case['day']<v['day'] and case['known_at']<=v['knowledge_cutoff']
+  conditions=json.loads(case['conditions_json']);case_tasks=set(conditions.get('review',{}).get('tasks',{}))
+  plan_tasks={r[0] for r in c.execute('SELECT DISTINCT r.task_id FROM interval_advice a JOIN plan_candidate ca ON ca.id=a.candidate_id JOIN forecast_point fp ON fp.id=a.point_id JOIN forecast_run r ON r.id=fp.run_id WHERE ca.version_id=?',(vid,))}
+  used=case['site_id']==v['site_id'] and case['day']<v['day'] and datetime.fromisoformat(case['known_at'].replace('Z','+00:00'))<=datetime.fromisoformat(v['knowledge_cutoff'].replace('Z','+00:00')) and (not case_tasks or bool(case_tasks&plan_tasks))
   reason='同一场景且历史日期在前，案例已在本次知识截止前形成' if used else '不满足对象、历史日期或知识形成时间要求'
   c.execute('INSERT INTO experience_retrieval VALUES(?,?,?,?,?,?)',(ident('retrieval'),vid,case['id'],'used' if used else 'excluded',reason,now()))
   if used:evidence(c,vid,'experience',case['id'],'historical_case',reason)
@@ -364,11 +381,17 @@ def revise(c,vid,actor,reason,changes,summary=None):
    c.execute('INSERT INTO interval_advice VALUES(?,?,?,?,?,?,?,?)',(ident('advice'),newcid,row['point_id'],row['action'],row['reason'],value,'human' if ch else row['reference_origin'],ch['reason'] if ch else row['reference_reason']))
    if ch:
     p=c.execute('SELECT * FROM forecast_point WHERE id=?',(row['point_id'],)).fetchone();fid=ident('fact')
-    c.execute('INSERT INTO analysis_fact VALUES(?,?,?,?,?,?,?)',(fid,p['run_id'],None,'human_adjustment_delta','prediction',enc(dict(point_id=p['id'],model_value=p['prediction'],human_value=value,delta=value-p['prediction'],reason=ch['reason'])),stamp))
+    c.execute('INSERT INTO analysis_fact VALUES(?,?,?,?,?,?,?)',(fid,p['run_id'],None,'human_adjustment_delta','prediction',enc(dict(point_id=p['id'],model_value=p['prediction'],human_value=value,delta=value-p['prediction'],reason=ch['reason'],unit=c.execute('SELECT t.unit FROM forecast_run r JOIN forecast_task t ON t.id=r.task_id WHERE r.id=?',(p['run_id'],)).fetchone()[0])),stamp))
     evidence(c,newvid,'fact',fid,'human_adjustment','人工参考值与原预测分开保存，差值由工具计算')
   for e in c.execute('SELECT * FROM plan_evidence WHERE version_id=?',(vid,)).fetchall():
    vals=dict(e);vals['id']=ident('evidence');vals['version_id']=newvid
    c.execute('INSERT INTO plan_evidence VALUES('+','.join('?' for _ in vals)+')',tuple(vals.values()))
+  if c.execute("SELECT 1 FROM sqlite_master WHERE name='plan_scope'").fetchone():
+   scope_row=c.execute('SELECT scope_id FROM plan_scope WHERE version_id=?',(vid,)).fetchone()
+   if scope_row:
+    c.execute('INSERT INTO plan_scope VALUES(?,?)',(newvid,scope_row[0]))
+    from .foundation_evidence import bind_advice
+    bind_advice(c,newvid)
   c.execute('INSERT INTO human_action VALUES(?,?,?,?,?,?,?,?)',(ident('action'),newvid,vid,actor,reason,'revise',enc(changes),stamp))
  return dict(version_id=newvid,candidate_id=newcid)
 
@@ -397,14 +420,17 @@ def review(c,aid):
  for row in advice:
   obs=c.execute('SELECT * FROM observation_point WHERE match_id=? AND point_id=?',(matches[row['run_id']],row['point_id'])).fetchone()
   run=c.execute('SELECT * FROM forecast_run WHERE id=?',(row['run_id'],)).fetchone()
-  g=groups.setdefault(run['task_id'],dict(expected=0,n=0,model_abs=[],chosen_abs=[],point_ids=[],human_changes=0))
+  g=groups.setdefault(run['task_id'],dict(expected=0,n=0,model_abs=[],chosen_abs=[],point_ids=[],human_changes=0,modified_model_abs=[],modified_chosen_abs=[],improved_points=0,worsened_points=0))
   g['expected']+=1
   if obs['actual'] is None:continue
   val=row['reference_value'] if row['reference_value'] is not None else row['prediction']
-  g['n']+=1;g['model_abs'].append(abs(row['prediction']-obs['actual']));g['chosen_abs'].append(abs(val-obs['actual']));g['point_ids'].append(row['point_id']);g['human_changes']+=int(row['reference_value'] is not None)
+  g['n']+=1;g['model_abs'].append(abs(row['prediction']-obs['actual']));g['chosen_abs'].append(abs(val-obs['actual']));g['point_ids'].append(row['point_id']);g['human_changes']+=int(row['reference_value'] is not None and row['reference_value']!=row['prediction'])
+  if row['reference_value'] is not None and row['reference_value']!=row['prediction']:
+   original=abs(row['prediction']-obs['actual']);chosen=abs(val-obs['actual']);g['modified_model_abs'].append(original);g['modified_chosen_abs'].append(chosen);g['improved_points']+=int(chosen<original);g['worsened_points']+=int(chosen>original)
  for task,g in groups.items():
   g['model_mae']=sum(g.pop('model_abs'))/g['n'] if g['n'] else None
   g['chosen_mae']=sum(g.pop('chosen_abs'))/g['n'] if g['n'] else None
+  changed=g.pop('modified_model_abs');adopted=g.pop('modified_chosen_abs');g['modified_paired']=len(changed);g['model_modified_mae']=sum(changed)/len(changed) if changed else None;g['chosen_modified_mae']=sum(adopted)/len(adopted) if adopted else None;g['missing_points']=g['expected']-g['n']
   g['coverage']=g['n']/g['expected'];g['unit']=c.execute('SELECT unit FROM forecast_task WHERE id=?',(task,)).fetchone()[0]
  rid=ident('review')
  with c:
@@ -415,12 +441,18 @@ def review(c,aid):
 def confirm_review(c,rid,actor,reason,case_kind,text):
  require_actor(actor,reason);assert case_kind in ('supported','counterexample','uncertain') and isinstance(text,str) and text.strip()
  r=c.execute('SELECT r.*,a.version_id FROM review_record r JOIN plan_archive a ON a.id=r.archive_id WHERE r.id=?',(rid,)).fetchone();assert r
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():
+  prior=c.execute('SELECT e.*,h.actor FROM review_confirmation m JOIN experience_case e ON e.id=m.case_id JOIN human_action h ON h.id=e.confirmation_id WHERE m.review_id=?',(rid,)).fetchone()
+  if prior:
+   if prior['actor']==actor and prior['case_kind']==case_kind and prior['text']==text:return prior['id']
+   raise ValueError('该复盘已有确认意见，请通过新的复盘版本补充，不覆盖旧确认')
  result=json.loads(r['result_json']);n=sum(g['n'] for g in result['tasks'].values())
  assert n>0,'no observations: cannot create reviewed experience'
  action=ident('action');eid=ident('case');stamp=now()
  with c:
   c.execute('INSERT INTO human_action VALUES(?,?,?,?,?,?,?,?)',(action,r['version_id'],None,actor,reason,'review_confirm',enc(dict(review_id=rid,case_kind=case_kind)),stamp))
   c.execute('INSERT INTO experience_case VALUES(?,?,?,?,?,?,?)',(eid,rid,action,case_kind,text,enc(dict(scope='public_dataset_simulation',review=result)),stamp))
+  if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():c.execute('INSERT INTO review_confirmation VALUES(?,?)',(rid,eid))
  return eid
 
 def report(c):

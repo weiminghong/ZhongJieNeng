@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from '../apps/web/node_modules/typescript/lib/typescript.js';
+const code=ts.transpileModule(readFileSync(new URL('../apps/web/src/simulationTime.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {cutoffLocal,cutoffQuery,shiftBusinessCutoff,cutoffMatches}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+assert.equal(cutoffLocal('2025-11-28T01:00:00Z'),'2025-11-28T09:00');
+assert.deepEqual(cutoffQuery('2025-11-28T09:00'),{cutoff_at:'2025-11-28T09:00:00+08:00'});
+assert.equal(shiftBusinessCutoff('2025-11-28T09:00','2025-11-29','2025-12-01'),'2025-11-30T09:00');
+assert.equal(shiftBusinessCutoff('2025-11-29T23:45','2025-11-29','2025-12-01'),'2025-12-01T23:45');
+assert.equal(cutoffMatches('2025-11-28T01:00Z','2025-11-28T09:00'),true);
+assert.equal(cutoffMatches('2025-11-28T09:00+08:00','2025-11-29T09:00'),false);
+assert.deepEqual(cutoffQuery('12:00'),{until:'12:00'});
+console.log('通过：完整截止日期、北京时间、跨月目标日偏移与历史快照匹配。');

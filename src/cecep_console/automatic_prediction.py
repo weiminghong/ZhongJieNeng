@@ -56,6 +56,16 @@ def tick(store):
 
 @router.get('/automatic-prediction')
 def status(store:Store=Depends(store_dep)):
+ from . import foundation_engine as foundation,foundation_scheduler
+ if foundation.DB.is_file():
+  from contextlib import closing
+  with closing(foundation.connect(foundation.DB)) as c:
+   saved=foundation_scheduler.status(c);detail=saved['automatic'] or {};checked=saved['checked_at'];fresh=bool(checked and (datetime.now(timezone.utc)-datetime.fromisoformat(checked.replace('Z','+00:00'))).total_seconds()<120)
+   task_rows=[]
+   for item in detail.get('tasks',[]):
+    result=item.get('result',{});run=c.execute('SELECT r.*,m.name FROM forecast_run r JOIN forecast_model m ON m.id=r.model_id WHERE r.id=?',(result.get('run_id'),)).fetchone()
+    task_rows.append(dict(task=item['task_id'],name=item['name'],date=detail.get('day'),state='ready' if item['state']=='succeeded' else 'blocked',reason=item['message'],model_name=run['name'] if run else None,points=c.execute('SELECT count(*) FROM forecast_point WHERE run_id=?',(run['id'],)).fetchone()[0] if run else 0,expected_points=len(tasks.slots(item['task_id'])),cutoff_at=detail.get('cutoff_at'),predicted_at=run['created_at'] if run else None))
+   return dict(backend='scoped_foundation',enabled=enabled(),healthy=enabled() and fresh and not detail.get('error'),checked_at=checked,date_end=detail.get('day'),tasks=task_rows,error=detail.get('error'),notice='持久任务队列检查当前明确范围；相同输入复用，不训练，不自动归档或确认。')
  state=ml.state(store,SUBJECT);detail=state['detail'];checked=detail.get('checked_at');fresh=False
  if checked:
   try:fresh=(datetime.now(timezone.utc)-datetime.fromisoformat(checked.replace('Z','+00:00'))).total_seconds()<max(120,INTERVAL*4)
@@ -73,10 +83,28 @@ def controller():
  with (root/'controller.lock').open('a+') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:return
+  from . import foundation_engine as foundation,foundation_scope,foundation_scheduler
+  scoped_lock=None
+  if foundation.DB.is_file():
+   scoped_lock=(foundation.DB.resolve().parent/'scoped-prediction.lock').open('a+')
+   try:fcntl.flock(scoped_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   except BlockingIOError:scoped_lock.close();return
+   foundation_scope.initialize()
+   with foundation.connect(foundation.DB) as c:foundation_scheduler.recover(c)
   while not stopped:
-   with Store() as store:tick(store)
+   if foundation.DB.is_file():
+    try:
+     detail=foundation_scheduler.tick()
+     with Store() as store:
+      ml.event(store,SUBJECT,'checked',checked_at=ml.now(),backend='scoped_foundation',date_end=detail['day'],interval_seconds=INTERVAL,notice='同一持久队列自动执行已有模型，输入不变复用；不自动生成或确认方案');store.db.commit()
+    except Exception as exc:
+     with foundation.connect(foundation.DB) as c:
+      c.execute('INSERT INTO automation_check VALUES(?,?,?,?,?)',(foundation.ident('auto_check'),'input_check_failed',None,foundation.enc(dict(state='failed',error='已有数据或模型检查未完成，请在任务状态核对',error_type=type(exc).__name__)),foundation.now()));c.commit()
+   else:
+    with Store() as store:tick(store)
    for _ in range(INTERVAL):
     if stopped:break
     time.sleep(1)
+  if scoped_lock:scoped_lock.close()
 
 if __name__=='__main__':controller()

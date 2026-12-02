@@ -25,14 +25,14 @@ export default function SimulationOverview({data,theme,navigate,choosePlan}:{dat
    </section>
    <aside className="simulation-inbox" aria-label="当天待办">
     <h2>待处理</h2>
-    <button onClick={()=>navigate('raw')}><span>数据核对</span><strong>21列<ArrowUpRight size={15}/></strong></button>
+    <button onClick={()=>navigate('forecast')}><span>预测缺项</span><strong>{data.tasks.filter(t=>t.points.length<t.expected).length}项<ArrowUpRight size={15}/></strong></button>
     <button onClick={()=>pending[0]?choosePlan(pending[0]):navigate('plan')}><span>方案待确认</span><strong>{pending.length}份<ArrowUpRight size={15}/></strong></button>
     <button onClick={()=>waiting[0]?choosePlan(waiting[0]):navigate('review')}><span>归档待复盘</span><strong>{waiting.length}份<ArrowUpRight size={15}/></strong></button>
     <div className="simulation-recent-plans"><h3>最近方案</h3>{recent.length?recent.map(p=><button key={p.id} onClick={()=>choosePlan(p)}><span><b>第{p.version}版 · {p.archived?'已归档':'待确认'}</b><small>{stamp(p.created_at)}</small></span><ArrowUpRight size={14}/></button>):<p>尚未形成方案</p>}</div>
    </aside>
   </div>
   <section className="simulation-flat-section" aria-label="六项预测与关注时段"><header className="simulation-section-heading"><h2>预测与关注时段</h2><span>{data.tasks.filter(t=>t.points.length).length}/6项有结果</span></header>
-   <div className="table-wrap"><table><thead><tr><th>预测任务</th><th>覆盖</th><th>配对时段</th><th>平均绝对误差</th><th>最大偏差时段</th><th>操作</th></tr></thead><tbody>{data.tasks.map(t=>{const a=data.attention.find(a=>a.task===t.id);return <tr key={t.id}><td>{simTaskName(t.id)}</td><td>{t.points.length}/{t.expected}</td><td>{t.paired}</td><td>{fmt(t.mae,2)} {t.unit}</td><td>{a?`${a.time} · ${fmt(a.value,2)} ${a.unit}`:'—'}</td><td><button className="simulation-text-button" onClick={()=>navigate(t.id.includes('intraday')?'intraday':'forecast',t.id,a?.slot)}>核对<ArrowUpRight size={14}/></button></td></tr>;})}</tbody></table></div>
+   <div className="table-wrap"><table><thead><tr><th>预测任务</th><th>覆盖</th><th>配对时段</th><th>平均绝对误差</th><th>最大偏差时段</th><th>操作</th></tr></thead><tbody>{data.tasks.map(t=>{const a=data.attention.find(a=>a.task===t.id);return <tr key={t.id}><td>{simTaskName(t.id)}</td><td>{t.points.length}/{t.expected}{t.revision?' · 修订'+t.revision.revised_points:undefined}</td><td>{t.paired}</td><td>{fmt(t.mae,2)} {t.unit}</td><td>{a?`${a.time} · ${fmt(a.value,2)} ${a.unit}`:'—'}</td><td><button className="simulation-text-button" onClick={()=>navigate(t.id.includes('intraday')?'intraday':'forecast',t.id,a?.slot)}>核对<ArrowUpRight size={14}/></button></td></tr>;})}</tbody></table></div>
   </section>
  </div>;
 }

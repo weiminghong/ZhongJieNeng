@@ -61,7 +61,24 @@ def batch(c):
     return r[0]
 
 
-def cutoff(day, clock):
+def owned_batch(c,bid=None,day=None):
+    if bid is None and day:
+        eligible=c.execute("SELECT b.id FROM processing_batch b WHERE EXISTS(SELECT 1 FROM standard_interval s WHERE s.batch_id=b.id AND s.trading_date=?) ORDER BY b.rowid DESC LIMIT 1",(day,)).fetchone()
+        if eligible:bid=eligible[0]
+    if bid is None:bid=batch(c)
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='simulation_source'").fetchone():
+        row=c.execute('SELECT b.id FROM processing_batch b JOIN simulation_site s ON s.source_version_id=b.source_version_id WHERE b.id=? AND s.site_id=?',(bid,'public-data-plant')).fetchone()
+        if not row:raise ValueError('所选来源版本不属于当前公开数据工作区')
+        return row[0]
+    row=c.execute("SELECT b.id FROM processing_batch b JOIN simulation_source s ON s.source_version_id=b.source_version_id WHERE b.id=? AND s.site_id='public-data-plant' AND s.protocol='existing_public21'",(bid,)).fetchone()
+    if not row:raise ValueError('所选来源版本不属于当前公开数据工作区')
+    return row[0]
+
+
+def cutoff(day, clock, complete=None):
+    if complete:
+        from .foundation_scope import BusinessScope
+        return BusinessScope(day,complete).cutoff_at
     date.fromisoformat(day); t = datetime.strptime(clock, '%H:%M')
     return datetime.fromisoformat(day).replace(hour=t.hour,minute=t.minute,tzinfo=engine.TZ).isoformat()
 
@@ -102,58 +119,141 @@ def detail(c, vid, access, main):
                 JOIN forecast_point p ON p.id=o.point_id JOIN forecast_run r ON r.id=p.run_id
                 JOIN forecast_task t ON t.id=r.task_id JOIN interval_advice i ON i.point_id=p.id
                 WHERE m.review_id=? AND i.candidate_id=? ORDER BY r.task_id,p.slot''',(r['id'],a['candidate_id']))]
+            for point in v['points']:
+                point['modified']=point['reference_value']!=point['prediction']
+                point['absolute_error_change']=abs(point['reference_error'])-abs(point['model_error']) if point['actual'] is not None else None
             v['cases']=[dict(x) for x in c.execute('SELECT id,case_kind,text,known_at FROM experience_case WHERE review_id=?',(r['id'],))];reviews.append(v)
     agent=c.execute('SELECT mode,result_json FROM agent_execution WHERE id=?',(version['agent_id'],)).fetchone()
+    generated_ids={a['point_id'] for a in json.loads(agent['result_json']).get('advice',[])} if agent else set()
+    for candidate in candidates:
+        for item in candidate['advice']:item['reason_origin']='assistant_draft' if item['point_id'] in generated_ids else 'deterministic_tool'
     versions=[dict(r) for r in c.execute('SELECT id,version,logical_cutoff,summary,created_at FROM plan_version WHERE plan_id=? ORDER BY version DESC',(version['plan_id'],))]
     retrievals=[dict(r) for r in c.execute('SELECT r.disposition,r.reason,e.text,e.case_kind FROM experience_retrieval r JOIN experience_case e ON e.id=r.case_id WHERE r.version_id=?',(vid,))]
-    return dict(version=version,candidates=candidates,evidence=evidence,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
+    business_evidence=[];saved_scope=None
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='workflow_scope'").fetchone():
+        from .foundation_evidence import evidence_rows
+        def clause_reader(cid):
+            local=c.execute('SELECT legacy_id FROM document_clause WHERE id=?',(cid,)).fetchone()
+            if not local:raise ValueError('原文条款不存在')
+            return get_clause(main,local[0],access,require_published=False)
+        business_evidence=evidence_rows(c,vid,clause_reader)
+        scope_row=c.execute('SELECT s.* FROM plan_scope p JOIN workflow_scope s ON s.id=p.scope_id WHERE p.version_id=?',(vid,)).fetchone()
+        saved_scope=dict(scope_row) if scope_row else None
+        if saved_scope:
+            from .foundation_scope import source_name
+            saved_scope['source_name']=source_name(c,saved_scope['batch_id'])
+        for candidate in candidates:
+            for item in candidate['advice']:
+                item['evidence_ids']=[r[0] for r in c.execute('SELECT evidence_id FROM advice_evidence WHERE advice_id=?',(item['id'],))]
+    return dict(version=version,candidates=candidates,evidence=evidence,business_evidence=business_evidence,scope=saved_scope,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
                 agent=dict(mode=agent['mode'],status=json.loads(agent['result_json'])['status']) if agent else None)
 
 
-def background(c,bid,day,end):
+def background(c,bid,day,end,knowledge_cutoff=None,task_ids=None):
     observed=(datetime.fromisoformat(end)-engine.timedelta(hours=1)).isoformat()
+    context_day=day
+    if knowledge_cutoff:
+        latest=c.execute('SELECT max(trading_date) FROM standard_interval WHERE batch_id=? AND trading_date<=? AND end_at<=?',(bid,day,observed)).fetchone()[0]
+        context_day=latest or day
     supply=[]
     pairs=[('直调负荷','load'),('联络线','import'),('风电','wind'),('核电','nuclear'),('自备机组','self'),('地方电厂','local')]
     for label,key in pairs:
-        r=c.execute(f'SELECT count(b.{key}_actual) AS n,avg(b.{key}_actual) AS actual_mean,avg(abs(b.{key}_actual-b.{key}_source_forecast)) AS source_mae FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,day,observed)).fetchone()
+        r=c.execute(f'SELECT count(b.{key}_actual) AS n,avg(b.{key}_actual) AS actual_mean,avg(abs(b.{key}_actual-b.{key}_source_forecast)) AS source_mae FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,context_day,observed)).fetchone()
         supply.append(dict(name=label,**dict(r)))
-    pump=c.execute('SELECT count(b.pump_actual) AS n,avg(b.pump_actual) AS actual_mean FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,day,observed)).fetchone()
+    pump=c.execute('SELECT count(b.pump_actual) AS n,avg(b.pump_actual) AS actual_mean FROM supply_standard b JOIN standard_interval s ON s.id=b.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=?',(bid,context_day,observed)).fetchone()
     supply.append(dict(name='抽蓄',source_mae=None,**dict(pump)))
     cal=c.execute('SELECT holiday,weekend FROM standard_interval WHERE batch_id=? AND trading_date=? LIMIT 1',(bid,day)).fetchone()
-    history=c.execute('SELECT count(DISTINCT s.trading_date) AS days,avg(p.rt_price) AS mean_price,avg(p.pv_actual) AS mean_pv FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date<? AND s.trading_date>=? AND s.holiday IS ? AND s.weekend IS ?', (bid,day,(date.fromisoformat(day)-engine.timedelta(days=28)).isoformat(),cal['holiday'],cal['weekend'])).fetchone()
-    experiences=[dict(r) for r in c.execute("SELECT e.id,e.case_kind,e.text,e.known_at,p.day FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id WHERE p.site_id='public-data-plant' AND p.day<? AND e.known_at<=? ORDER BY e.known_at DESC LIMIT 5",(day,engine.now()))]
-    return dict(observed_until=observed,supply=supply,calendar=dict(history),historical_experiences=experiences,notice='均值及源预测误差仅描述已知背景；单位和物理边界待核的组不合计，不当作模型新增输入、重要性或已确认根因。历史意见用于复核参考，不作为训练标签或已证实的因果。')
+    history=c.execute('SELECT count(DISTINCT s.trading_date) AS days,avg(p.rt_price) AS mean_price,avg(p.pv_actual) AS mean_pv FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date<? AND s.trading_date>=? AND s.holiday IS ? AND s.weekend IS ? AND s.end_at<=?', (bid,day,(date.fromisoformat(day)-engine.timedelta(days=28)).isoformat(),cal['holiday'],cal['weekend'],observed)).fetchone()
+    experiences=[dict(r) for r in c.execute("SELECT e.id,e.case_kind,e.text,e.known_at,e.conditions_json,p.day FROM experience_case e JOIN review_record r ON r.id=e.review_id JOIN plan_archive a ON a.id=r.archive_id JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id WHERE p.site_id='public-data-plant' AND p.day<? AND e.known_at<=? ORDER BY e.known_at DESC LIMIT 5",(day,knowledge_cutoff or engine.now()))]
+    if task_ids:experiences=[item for item in experiences if not json.loads(item['conditions_json']).get('review',{}).get('tasks') or set(json.loads(item['conditions_json'])['review']['tasks'])&set(task_ids)]
+    return dict(observed_until=observed,observed_date=context_day,window_start=context_day+'T00:00:00+08:00',supply=supply,calendar=dict(history),historical_experiences=experiences,notice='均值及源预测误差仅描述已知背景；单位和物理边界待核的组不合计，不当作模型新增输入、重要性或已确认根因。历史意见用于复核参考，不作为训练标签或已证实的因果。')
+
+
+@router.get('/catalog')
+def source_catalog(request:Request):
+    identity(request)
+    with closing(connect()) as c:
+        versions=[]
+        for row in c.execute("SELECT b.* FROM processing_batch b JOIN simulation_source s ON s.source_version_id=b.source_version_id WHERE s.site_id='public-data-plant' AND s.protocol='existing_public21' ORDER BY b.rowid"):
+            dates=[r[0] for r in c.execute('SELECT DISTINCT trading_date FROM standard_interval WHERE batch_id=? ORDER BY trading_date',(row['id'],))]
+            versions.append(dict(id=row['id'],name='数据第'+str(len(versions)+1)+'版',dates=dates,created_at=row['created_at']))
+        dates=sorted({day for version in versions for day in version['dates']})
+        return dict(versions=versions,dates=dates,default_date=dates[-1] if dates else None,default_batch_id=versions[-1]['id'] if versions else None)
+
+
+@router.get('/legacy-records')
+def legacy_records(request:Request,day:str,task_id:str,model_id:str|None=None,record_id:str|None=None,main:Store=Depends(store_dep)):
+    identity(request);date.fromisoformat(day)
+    from . import learning as ml,task_catalog
+    spec=task_catalog.spec(task_id)
+    with closing(connect()) as c:
+        hashes={r[0] for r in c.execute("SELECT v.content_sha256 FROM source_version v JOIN simulation_source s ON s.source_version_id=v.source_version_id WHERE s.site_id='public-data-plant'")}
+        candidates=[obj for obj in ml.objects(main,'prediction',10000) if obj['source_hash'] in hashes and obj['payload']['task']==task_id and obj['payload']['date']==day]
+        if record_id and not any(obj['id']==record_id for obj in candidates):raise ValueError('保存预测不属于所选来源、任务或日期')
+        if model_id:candidates=[obj for obj in candidates if obj['payload']['model_id']==model_id]
+        selected=next((obj for obj in candidates if obj['id']==record_id),None) if record_id else next(iter(candidates),None)
+        models={obj['payload']['model_id']:ml.get_object(main,obj['payload']['model_id'],'model') for obj in ml.objects(main,'prediction',10000) if obj['source_hash'] in hashes and obj['payload']['task']==task_id and obj['payload']['date']==day}
+        points=[]
+        if selected:
+            d=datetime.fromisoformat(day).replace(tzinfo=engine.TZ)
+            for p in selected['payload']['points']:
+                start=d+engine.timedelta(minutes=(p['slot']//4*4 if spec['hourly'] else p['slot'])*15)
+                points.append(dict(slot=p['slot'],start=start.isoformat(),predicted=p['predicted'],actual=p.get('actual')))
+        return dict(source=dict(unit=spec['display_unit']),models=[dict(id=mid,name=m['display_name'],created_at=m['created_at']) for mid,m in models.items()],records=[dict(id=obj['id'],name=obj['display_name']+(' · 验证记录' if obj['payload'].get('validation_only') else ''),created_at=obj['created_at']) for obj in candidates],record_id=selected['id'] if selected else None,points=points,readonly=True,notice='原保存预测及其原观测值；不随当前文件修订，不新运行模型或计算金额。')
 
 
 @router.get('/context')
-def context(request: Request, day: str, until: str='12:00', view_mode: Literal['as_of','historical']='as_of',plan_version_id:str|None=None,candidate_id:str|None=None):
-    identity(request); end=cutoff(day,until)
+def context(request: Request, day: str, until: str='12:00', view_mode: Literal['as_of','historical']='as_of',plan_version_id:str|None=None,candidate_id:str|None=None,cutoff_at:str|None=None,knowledge_mode:Literal['as_known','retrospective_learning']='as_known',task_id:str|None=None,baseline_id:str|None=None,batch_id:str|None=None):
+    identity(request); end=cutoff(day,until,cutoff_at)
     with closing(connect()) as c:
-        bid=batch(c)
+        bid=owned_batch(c,batch_id,day)
+        if cutoff_at:
+            from .foundation_scope import BusinessScope
+            from .foundation_scoped_views import context as scoped_context
+            return dict(notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**scoped_context(c,bid,BusinessScope(day,cutoff_at,knowledge_mode),view_mode,plan_version_id,candidate_id,task_id,baseline_id))
         if not c.execute('SELECT 1 FROM standard_interval WHERE batch_id=? AND trading_date=?',(bid,day)).fetchone():raise ValueError('所选日期不在已有数据范围内')
         from .simulation_views import context as business_context
         return dict(day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**business_context(c,bid,day,end,view_mode,plan_version_id,candidate_id))
 
 
 @router.get('/point')
-def point(request: Request, day: str, task_id: str, slot: int, until: str='12:00',view_mode: Literal['as_of','historical']='as_of',run_id:str|None=None):
+def point(request: Request, day: str, task_id: str, slot: int, until: str='12:00',view_mode: Literal['as_of','historical']='as_of',run_id:str|None=None,cutoff_at:str|None=None,batch_id:str|None=None):
     identity(request)
     from .simulation_views import point as point_view
-    with closing(connect()) as c:return point_view(c,batch(c),day,cutoff(day,until),task_id,slot,view_mode,run_id)
+    with closing(connect()) as c:
+        bid=owned_batch(c,batch_id,day)
+        if cutoff_at and not run_id:
+            from .foundation_scope import BusinessScope
+            from .foundation_scoped_views import context as scoped_context
+            current=scoped_context(c,bid,BusinessScope(day,cutoff_at),view_mode,task_id=task_id)
+            run_id=next((t['run_id'] for t in current['tasks'] if t['id']==task_id),None)
+            if not run_id:raise ValueError('此范围尚无可用预测或已执行修订')
+        result=point_view(c,bid,day,cutoff(day,until,cutoff_at),task_id,slot,view_mode,run_id)
+        if cutoff_at:
+            rev=c.execute('SELECT r.*,p.prediction AS baseline_prediction FROM revision_point r JOIN forecast_point p ON p.id=r.baseline_point_id WHERE r.point_id=?',(result['point']['id'],)).fetchone()
+            result['revision']=dict(rev) if rev else None
+            if rev and rev['status']!='revised':
+                baseline=c.execute('SELECT p.*,r.task_id FROM forecast_point p JOIN forecast_run r ON r.id=p.run_id WHERE p.id=?',(rev['baseline_point_id'],)).fetchone()
+                original=point_view(c,bid,day,cutoff(day,until,cutoff_at),baseline['task_id'],baseline['slot'],view_mode,baseline['run_id'])
+                result['inputs']=dict(original['inputs'],origin='day_ahead_baseline',input_run_id=baseline['run_id'],input_point_id=baseline['id'],logical_cutoff=baseline['logical_cutoff'])
+                result['input_model_name']=original['model_name']
+            else:result['inputs'].update(origin='selected_model',input_run_id=result['point']['run_id'],input_point_id=result['point']['id'],logical_cutoff=result['point']['logical_cutoff'])
+            result.setdefault('input_model_name',result['model_name'])
+        return result
 
 
 @router.get('/source')
-def source(request: Request,day:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of'):
+def source(request: Request,day:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of',cutoff_at:str|None=None,batch_id:str|None=None):
     identity(request)
     from .simulation_views import source_view
-    with closing(connect()) as c:return source_view(c,batch(c),day,cutoff(day,until),view_mode)
+    with closing(connect()) as c:return source_view(c,owned_batch(c,batch_id,day),day,cutoff(day,until,cutoff_at),view_mode)
 
 
 @router.get('/calendar')
-def calendar(request:Request,day:str,task_id:str,month:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of'):
+def calendar(request:Request,day:str,task_id:str,month:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of',cutoff_at:str|None=None,batch_id:str|None=None,baseline_id:str|None=None):
     identity(request)
     from .simulation_views import history_calendar
-    with closing(connect()) as c:return history_calendar(c,batch(c),task_id,cutoff(day,until),view_mode,month)
+    with closing(connect()) as c:return history_calendar(c,owned_batch(c,batch_id,day),task_id,cutoff(day,until,cutoff_at),view_mode,month,day,bool(cutoff_at),baseline_id)
 
 
 @router.get('/plans/{vid}')
@@ -162,9 +262,44 @@ def plan(vid: str, request: Request, main: Store=Depends(store_dep)):
     with closing(connect()) as c:return detail(c,vid,access,main)
 
 
+@router.get('/plans/{vid}/evidence/{eid}/components')
+def evidence_components(vid:str,eid:str,request:Request,main:Store=Depends(store_dep)):
+    _,access=identity(request)
+    from .foundation_evidence import components
+    with closing(connect()) as c:
+        detail(c,vid,access,main)
+        return components(c,vid,eid)
+
+
+@router.get('/input-lineage')
+def input_lineage(request:Request,day:str,task_id:str,slot:int,run_id:str,position:int,cutoff_at:str):
+    identity(request)
+    from .foundation_lineage import rows
+    from .simulation_views import point as point_view
+    with closing(connect()) as c:
+        value=point_view(c,batch(c),day,cutoff(day,'12:00',cutoff_at),task_id,slot,'as_of',run_id)
+        rev=c.execute('SELECT r.*,p.run_id AS baseline_run_id FROM revision_point r JOIN forecast_point p ON p.id=r.baseline_point_id WHERE r.point_id=?',(value['point']['id'],)).fetchone()
+        point_id=value['point']['id']
+        if rev and rev['status']!='revised':run_id=rev['baseline_run_id'];point_id=rev['baseline_point_id']
+        return rows(c,run_id,point_id,position,value['observed_until'])
+
+
+@router.get('/tasks')
+def task_status(request:Request,day:str,cutoff_at:str,batch_id:str|None=None,knowledge_mode:Literal['as_known','retrospective_learning']='as_known'):
+    identity(request)
+    from . import foundation_scope,foundation_scheduler
+    from .automatic_prediction import enabled
+    with closing(connect()) as c:
+        bid=owned_batch(c,batch_id,day);scope=foundation_scope.BusinessScope(day,cutoff_at,knowledge_mode)
+        saved=foundation_scope.existing(c,bid,scope)
+        result=foundation_scheduler.status(c,saved['id'] if saved else '__uncreated__')
+        result['enabled']=enabled()
+        return result
+
+
 class Command(BaseModel):
     model_config=ConfigDict(extra='forbid')
-    action: Literal['predict','plan','revise','archive','review','confirm_review']
+    action: Literal['predict','plan','revise','archive','review','confirm_review','configure_automatic','retry_task']
     day: str
     until: str='12:00'
     version_id: str|None=None
@@ -176,6 +311,14 @@ class Command(BaseModel):
     text: str=Field(default='',max_length=4000)
     case_kind: Literal['supported','counterexample','uncertain']='uncertain'
     key: str=Field(min_length=8,max_length=100)
+    cutoff_at: str|None=None
+    knowledge_mode: Literal['as_known','retrospective_learning']='as_known'
+    baseline_ids: dict[str,str]=Field(default_factory=dict,max_length=2)
+    batch_id: str|None=None
+    task_id: str|None=None
+    task_ids: list[str]=Field(default_factory=list,max_length=6)
+    automatic_enabled: bool=True
+    follow_latest: bool=False
 
 
 @router.post('/commands')
@@ -184,7 +327,11 @@ def command(b: Command, request: Request, main: Store=Depends(store_dep)):
     if request.headers.get('origin') and urlsplit(request.headers['origin']).netloc!=request.headers.get('host'):raise HTTPException(403,'请从本站操作')
     user,access=identity(request,True); actor='local:'+user['user_id']
     if not b.reason.strip():raise ValueError('请填写本次操作依据')
-    end=cutoff(b.day,b.until); signature=engine.digest(b.model_dump(exclude={'key'}))
+    if b.cutoff_at:
+        from .foundation_commands import run_command
+        return run_command(b,user,access,main)
+    if b.action in {'configure_automatic','retry_task'}:raise ValueError('此操作需要完整信息截止日期时间')
+    end=cutoff(b.day,b.until); signature=engine.digest(b.model_dump(exclude={'key','cutoff_at','knowledge_mode','baseline_ids','batch_id','task_id','task_ids','automatic_enabled','follow_latest'}))
     c=connect(True)
     try:
         c.execute('BEGIN IMMEDIATE')
@@ -207,6 +354,7 @@ def command(b: Command, request: Request, main: Store=Depends(store_dep)):
         if not c.execute('SELECT 1 FROM standard_interval WHERE batch_id=? AND trading_date=?',(bid,b.day)).fetchone():raise ValueError('当前来源不存在所选日期')
         if b.action in {'revise','archive'}:
             saved=detail(c,b.version_id,access,main)
+            if c.execute("SELECT 1 FROM sqlite_master WHERE name='plan_scope'").fetchone() and c.execute('SELECT 1 FROM plan_scope WHERE version_id=?',(b.version_id,)).fetchone():raise ValueError('该方案记录了完整信息截止，请提供截止日期与时间后操作')
             if saved['version']['day']!=b.day:raise ValueError('方案日期与当前日期不一致')
             if saved['version']['logical_cutoff'][11:16]!=b.until:raise ValueError('当前截止与保存方案不一致，请恢复方案截止后操作')
         if b.action=='predict':result=dict(runs=engine.run_predictions(c,bid,b.day))
@@ -229,6 +377,7 @@ def command(b: Command, request: Request, main: Store=Depends(store_dep)):
                 aid=r[0]
             a=c.execute('SELECT a.version_id,p.day FROM plan_archive a JOIN plan_version v ON v.id=a.version_id JOIN analysis_plan p ON p.id=v.plan_id WHERE a.id=?',(aid,)).fetchone()
             if not a or a['day']!=b.day:raise ValueError('归档记录与当前日期不一致')
+            if c.execute("SELECT 1 FROM sqlite_master WHERE name='plan_scope'").fetchone() and c.execute('SELECT 1 FROM plan_scope WHERE version_id=?',(a['version_id'],)).fetchone():raise ValueError('该归档记录了完整信息截止，请提供截止日期与时间后操作')
             detail(c,a['version_id'],access,main)
             if b.action=='review':result=dict(review_id=engine.review(c,aid),version_id=a['version_id'])
             else:result=dict(case_id=engine.confirm_review(c,b.review_id,actor,b.reason,b.case_kind,b.text),version_id=a['version_id'])
