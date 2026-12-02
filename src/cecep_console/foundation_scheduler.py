@@ -114,6 +114,11 @@ def tick(model_lookup=None,predict=None,source_sync=True):
     performed.append(completed)
   outcome['tasks']=status(c,sid)['tasks'];outcome['input_state']='results_saved' if any(p.get('state')=='succeeded' and not p.get('reused') for p in performed) else 'input_unchanged' if not changed else 'input_version_changed'
   issues=[b for b in outcome.get('blocked',[]) if b.get('category')!='outside_stage']
-  if issues:outcome['input_state']='partially_ready' if any(t['state']=='succeeded' for t in outcome['tasks']) else 'blocked'
+  states={t['state'] for t in outcome['tasks']}
+  if states & {'failed','blocked'}:outcome['input_state']='partially_ready' if 'succeeded' in states else 'blocked'
+  elif states & {'queued','running'}:outcome['input_state']='processing' if 'running' in states else 'queued'
+  elif issues:outcome['input_state']='partially_ready' if 'succeeded' in states else 'blocked'
+  elif not outcome['enabled']:outcome['input_state']='automatic_disabled'
+  elif not states:outcome['input_state']='no_results'
   c.execute('INSERT INTO automation_check VALUES(?,?,?,?,?)',(e.ident('auto_check'),e.digest([bid,day,clock]),sid,e.enc(outcome),e.now()));c.commit()
   return outcome

@@ -339,6 +339,9 @@ def require_actor(actor,reason):
 def revise(c,vid,actor,reason,changes,summary=None):
  require_actor(actor,reason)
  old=c.execute('SELECT * FROM plan_version WHERE id=?',(vid,)).fetchone();assert old
+ if c.execute('SELECT 1 FROM plan_archive WHERE version_id=?',(vid,)).fetchone():
+  raise ValueError('该方案版本已归档，不能继续修改；请基于明确范围新建方案')
+ if not changes:raise ValueError('请填写至少一个时段的修改与依据')
  assert old['version']==c.execute('SELECT max(version) FROM plan_version WHERE plan_id=?',(old['plan_id'],)).fetchone()[0],'stale revision'
  candidate=c.execute('SELECT * FROM plan_candidate WHERE version_id=?',(vid,)).fetchone();assert candidate
  previous=c.execute('SELECT * FROM interval_advice WHERE candidate_id=?',(candidate['id'],)).fetchall()
@@ -361,7 +364,17 @@ def revise(c,vid,actor,reason,changes,summary=None):
     p=c.execute('SELECT * FROM forecast_point WHERE id=?',(row['point_id'],)).fetchone();fid=ident('fact')
     c.execute('INSERT INTO analysis_fact VALUES(?,?,?,?,?,?,?)',(fid,p['run_id'],None,'human_adjustment_delta','prediction',enc(dict(point_id=p['id'],model_value=p['prediction'],human_value=value,delta=value-p['prediction'],reason=ch['reason'],unit=c.execute('SELECT t.unit FROM forecast_run r JOIN forecast_task t ON t.id=r.task_id WHERE r.id=?',(p['run_id'],)).fetchone()[0])),stamp))
     evidence(c,newvid,'fact',fid,'human_adjustment','人工参考值与原预测分开保存，差值由工具计算')
-  for e in c.execute('SELECT * FROM plan_evidence WHERE version_id=?',(vid,)).fetchall():
+  inherited_adjustments=set(changes_by)
+  for e in c.execute('SELECT e.* FROM plan_evidence e LEFT JOIN analysis_fact f ON f.id=e.fact_id WHERE e.version_id=? ORDER BY f.rowid DESC,e.rowid DESC',(vid,)).fetchall():
+   if e['fact_id']:
+    prior_fact=c.execute('SELECT kind,value_json FROM analysis_fact WHERE id=?',(e['fact_id'],)).fetchone()
+    if prior_fact and prior_fact['kind']=='human_adjustment_delta':
+     prior_value=json.loads(prior_fact['value_json']);point_id=prior_value.get('point_id')
+     # Parent evidence remains immutable; a new version carries only its current adoption.
+     if point_id in inherited_adjustments:continue
+     previous_point=next((row for row in previous if row['point_id']==point_id),None)
+     if not previous_point or previous_point['reference_value']!=prior_value.get('human_value'):continue
+     inherited_adjustments.add(point_id)
    vals=dict(e);vals['id']=ident('evidence');vals['version_id']=newvid
    c.execute('INSERT INTO plan_evidence VALUES('+','.join('?' for _ in vals)+')',tuple(vals.values()))
   if c.execute("SELECT 1 FROM sqlite_master WHERE name='plan_scope'").fetchone():

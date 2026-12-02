@@ -85,8 +85,9 @@ def cutoff(day, clock, complete=None):
 
 
 def detail(c, vid, access, main):
-    row = c.execute('SELECT v.*,p.day,p.batch_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=?',(vid,)).fetchone()
+    row = c.execute("SELECT v.*,p.day,p.batch_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=? AND p.site_id='public-data-plant'",(vid,)).fetchone()
     if not row: raise ValueError('所选方案不存在')
+    owned_batch(c,row['batch_id'])
     version=dict(row); candidates=[]
     def actor_name(actor):
         if actor.startswith('local:'):
@@ -226,6 +227,12 @@ def context(request: Request, day: str, until: str='12:00', view_mode: Literal['
     capabilities=dict(edit='editor' in access.roles,confirm='editor' in access.roles and 'reviewer' in access.roles)
     with closing(connect()) as c:
         bid=owned_batch(c,batch_id,day)
+        if plan_version_id:
+            saved=c.execute("SELECT p.batch_id FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE v.id=? AND p.site_id='public-data-plant'",(plan_version_id,)).fetchone()
+            if not saved:raise ValueError('所选方案不存在')
+            saved_bid=owned_batch(c,saved['batch_id'])
+            if batch_id is not None and bid!=saved_bid:raise ValueError('当前数据版本与保存方案不一致，请恢复原方案的数据版本')
+            bid=saved_bid
         if cutoff_at:
             from .foundation_scope import BusinessScope
             from .foundation_scoped_views import context as scoped_context
@@ -241,6 +248,12 @@ def point(request: Request, day: str, task_id: str, slot: int, until: str='12:00
     from .simulation_views import point as point_view
     with closing(connect()) as c:
         bid=owned_batch(c,batch_id,day)
+        if run_id:
+            saved=c.execute("SELECT batch_id FROM forecast_run WHERE id=? AND site_id='public-data-plant'",(run_id,)).fetchone()
+            if not saved:raise ValueError('所选预测执行不存在')
+            saved_bid=owned_batch(c,saved['batch_id'])
+            if batch_id is not None and bid!=saved_bid:raise ValueError('当前数据版本与保存预测不一致，请恢复原预测的数据版本')
+            bid=saved_bid
         if cutoff_at and not run_id:
             from .foundation_scope import BusinessScope
             from .foundation_scoped_views import context as scoped_context
