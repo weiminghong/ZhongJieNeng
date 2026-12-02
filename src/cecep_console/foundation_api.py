@@ -72,7 +72,7 @@ def detail(c, vid, access, main):
     version=dict(row); candidates=[]
     for candidate in c.execute('SELECT * FROM plan_candidate WHERE version_id=?',(vid,)):
         v=dict(candidate)
-        v['advice']=[dict(r) for r in c.execute('SELECT a.*,p.slot,p.target_start,p.prediction,t.name,t.unit FROM interval_advice a JOIN forecast_point p ON p.id=a.point_id JOIN forecast_run r ON r.id=p.run_id JOIN forecast_task t ON t.id=r.task_id WHERE a.candidate_id=? ORDER BY t.id,p.slot',(v['id'],))]
+        v['advice']=[dict(r) for r in c.execute('SELECT a.*,r.task_id,r.id AS run_id,p.slot,p.target_start,p.prediction,t.name,t.unit FROM interval_advice a JOIN forecast_point p ON p.id=a.point_id JOIN forecast_run r ON r.id=p.run_id JOIN forecast_task t ON t.id=r.task_id WHERE a.candidate_id=? ORDER BY t.id,p.slot',(v['id'],))]
         for p in v['advice']:p['delta']=p['reference_value']-p['prediction'] if p['reference_value'] is not None else None
         candidates.append(v)
     evidence=[]
@@ -96,7 +96,9 @@ def detail(c, vid, access, main):
             v=dict(r);v['result']=json.loads(v.pop('result_json'))
             v['cases']=[dict(x) for x in c.execute('SELECT id,case_kind,text,known_at FROM experience_case WHERE review_id=?',(r['id'],))];reviews.append(v)
     agent=c.execute('SELECT mode,result_json FROM agent_execution WHERE id=?',(version['agent_id'],)).fetchone()
-    return dict(version=version,candidates=candidates,evidence=evidence,archives=archives,reviews=reviews,notice=NOTICE,
+    versions=[dict(r) for r in c.execute('SELECT id,version,logical_cutoff,summary,created_at FROM plan_version WHERE plan_id=? ORDER BY version DESC',(version['plan_id'],))]
+    retrievals=[dict(r) for r in c.execute('SELECT r.disposition,r.reason,e.text,e.case_kind FROM experience_retrieval r JOIN experience_case e ON e.id=r.case_id WHERE r.version_id=?',(vid,))]
+    return dict(version=version,candidates=candidates,evidence=evidence,archives=archives,reviews=reviews,versions=versions,experience_retrievals=retrievals,notice=NOTICE,
                 agent=dict(mode=agent['mode'],status=json.loads(agent['result_json'])['status']) if agent else None)
 
 
@@ -116,19 +118,27 @@ def background(c,bid,day,end):
 
 
 @router.get('/context')
-def context(request: Request, day: str, until: str='12:00'):
+def context(request: Request, day: str, until: str='12:00', view_mode: Literal['as_of','historical']='as_of',plan_version_id:str|None=None,candidate_id:str|None=None):
     identity(request); end=cutoff(day,until)
     with closing(connect()) as c:
         bid=batch(c)
         if not c.execute('SELECT 1 FROM standard_interval WHERE batch_id=? AND trading_date=?',(bid,day)).fetchone():raise ValueError('所选日期不在已有数据范围内')
-        tasks=[]
-        for t in c.execute('SELECT * FROM forecast_task ORDER BY id'):
-            points=[dict(p) for p in c.execute("SELECT p.* FROM forecast_point p JOIN forecast_run r ON r.id=p.run_id WHERE r.batch_id=? AND r.day=? AND r.task_id=? AND p.logical_cutoff<=? AND (SELECT state FROM run_event WHERE run_id=r.id ORDER BY rowid DESC LIMIT 1)='succeeded' ORDER BY p.slot",(bid,day,t['id'],end))]
-            tasks.append(dict(t,points=points))
-        observed=(datetime.fromisoformat(end)-engine.timedelta(hours=1)).isoformat()
-        obs=[dict(r) for r in c.execute('SELECT s.slot,s.start_at,s.end_at,p.* FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date=? AND s.end_at<=? ORDER BY s.slot',(bid,day,observed))]
-        plans=[dict(r) for r in c.execute('SELECT v.id,v.version,v.summary,p.day,v.logical_cutoff,(SELECT count(*) FROM plan_archive a WHERE a.version_id=v.id) AS archived FROM plan_version v JOIN analysis_plan p ON p.id=v.plan_id WHERE p.day=? AND v.version=(SELECT max(version) FROM plan_version WHERE plan_id=p.id) ORDER BY v.created_at DESC',(day,))]
-        return dict(day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',tasks=tasks,observations=obs,plans=plans)
+        from .simulation_views import context as business_context
+        return dict(day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**business_context(c,bid,day,end,view_mode,plan_version_id,candidate_id))
+
+
+@router.get('/point')
+def point(request: Request, day: str, task_id: str, slot: int, until: str='12:00',view_mode: Literal['as_of','historical']='as_of',run_id:str|None=None):
+    identity(request)
+    from .simulation_views import point as point_view
+    with closing(connect()) as c:return point_view(c,batch(c),day,cutoff(day,until),task_id,slot,view_mode,run_id)
+
+
+@router.get('/source')
+def source(request: Request,day:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of'):
+    identity(request)
+    from .simulation_views import source_view
+    with closing(connect()) as c:return source_view(c,batch(c),day,cutoff(day,until),view_mode)
 
 
 @router.get('/plans/{vid}')
@@ -183,6 +193,7 @@ def command(b: Command, request: Request, main: Store=Depends(store_dep)):
         if b.action in {'revise','archive'}:
             saved=detail(c,b.version_id,access,main)
             if saved['version']['day']!=b.day:raise ValueError('方案日期与当前日期不一致')
+            if saved['version']['logical_cutoff'][11:16]!=b.until:raise ValueError('当前截止与保存方案不一致，请恢复方案截止后操作')
         if b.action=='predict':result=dict(runs=engine.run_predictions(c,bid,b.day))
         elif b.action=='plan':
             policy=search(main,'光伏预测 电价 信息披露',access,region='全国',business_date=b.day,knowledge_at=engine.now(),environment='research',limit=4)
