@@ -6,8 +6,8 @@ import path from 'node:path';
 const require=createRequire(import.meta.url),root=fileURLToPath(new URL('../',import.meta.url));
 const esbuild=require('../apps/web/node_modules/esbuild');
 const output=path.join(root,'runtime','overview-design-fixture.cjs');mkdirSync(path.dirname(output),{recursive:true});
-esbuild.buildSync({stdin:{contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import Overview,{overviewExtrema,overviewHours} from './SimulationOverview';export {overviewExtrema,overviewHours};export const render=(data)=>renderToStaticMarkup(<Overview data={data} theme="standard-light" navigate={()=>{}} choosePlan={()=>{}}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:output,bundle:true,platform:'node',format:'cjs',jsx:'automatic',logLevel:'silent'});
-const {render,overviewExtrema,overviewHours}=require(output);
+esbuild.buildSync({stdin:{contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import Overview,{overviewExtrema,overviewHours,overviewScale} from './SimulationOverview';export {overviewExtrema,overviewHours,overviewScale};export const render=(data)=>renderToStaticMarkup(<Overview data={data} theme="standard-light" navigate={()=>{}} choosePlan={()=>{}}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:output,bundle:true,platform:'node',format:'cjs',jsx:'automatic',logLevel:'silent'});
+const {render,overviewExtrema,overviewHours,overviewScale}=require(output);
 const point=(slot,prediction,hourly=false)=>({id:'point_private_'+slot,slot,prediction,target_start:'2025-11-29T'+String(Math.floor(slot/4)).padStart(2,'0')+':'+(hourly?'00':String(slot%4*15).padStart(2,'0'))+':00+08:00',target_end:'2025-11-29T01:00:00+08:00',actual:null,error:null});
 const task=(id,points,hourly=false,extra={})=>({id,points,hourly,expected:hourly?24:96,unit:hourly?'元/MWh':'MW',name:id==='da_price_reference'?'日前小时电价预测':'测试任务',paired:0,mae:null,inputs:{},...extra});
 const pv=task('pv_day_ahead_reference',Array.from({length:96},(_,s)=>point(s,s===44?120:s<4?-5:s)));
@@ -17,12 +17,15 @@ const extremes=overviewExtrema([pv,da,spread]);assert.equal(extremes[0].point.sl
 assert.equal(overviewHours(pv)[0].value,-5,'负值必须保留');assert.equal(overviewHours({...pv,points:pv.points.filter(p=>p.slot!==2)})[0].value,null,'少一个季度不得按零或部分均值补齐');
 assert.equal(overviewHours(da)[0].value,10);assert.equal(overviewHours(da)[1].slot,7);assert.equal(overviewHours(da)[2].value,null,'原生小时缺点不能填零');
 const zero=task('da_price_reference',[point(3,0,true)],true);assert.equal(overviewHours(zero)[0].value,0,'合法零值不能当缺失');
+for(const values of [[-22,10500],[-50,-10],[0],[0,.05],[0,200000]]){const s=overviewScale(values);assert.ok(s.low<=Math.min(0,...values));assert.ok(s.high>=Math.max(0,...values));assert.ok(s.ticks.includes(0));assert.ok(s.high>s.low);assert.ok(s.ticks.length<=8);}
+assert.deepEqual(overviewScale([null,NaN]).ticks,[],'没有结果时不能编造数值刻度');
 const intra=task('pv_intraday_reference',pv.points,false,{revision:{revised_points:1},execution_method:'baseline_revision'});
 const tasks=[pv,da,spread,intra,task('rt_price_day_ahead_reference',pv.points),task('intraday_spread_reference',[],true)];
 const context={tasks,day:'2025-11-29',until:'12:00',scope:{information_cutoff:'2025-11-29T12:00:00+08:00'},summary:{estimated_energy:7},attention:[{task:pv.id,time:'10:00',value:-30,unit:'MW',slot:40}],plans:[{id:'plan_private',version:2,is_latest:1,archived:0,reviews:0,created_at:'2026-12-02T00:00:00Z'}]};
 const html=render(context);for(const text of ['光伏预测峰值','日前预测最低价','预测价差绝对值最大','重点核对时段','最近方案','预计电量','平均绝对误差','本次新修订 1 点'])assert.ok(html.includes(text),text);
 assert.doesNotMatch(html,/point_private|plan_private|pv_day_ahead_reference/);assert.equal((html.match(/data-state="negative"/g)||[]).length,1);
 assert.equal((html.match(/data-state=/g)||[]).length,24,'小时分布只画24格');
+assert.match(html,/纵轴刻度/);assert.match(html,/小时平均功率 \/ MW/);assert.match(html,/overview-hour-grid/);
 const empty=render({...context,tasks:[],plans:[],attention:[]});assert.match(empty,/暂无保存结果/);assert.match(empty,/先核对已有数据/);assert.match(empty,/尚未形成方案/);
 const ahead=render({...context,tasks:[pv,task('pv_intraday_reference',[],false)],plans:[],scope:{information_cutoff:'2025-11-28T09:00:00+08:00'}});assert.match(ahead,/预测缺项 0 项/);assert.match(ahead,/等待目标日内信息/);
 const mixed=render({...context,tasks:[pv],plans:[context.plans[0],{...context.plans[0],id:'other',archived:1,reviews:1}]});

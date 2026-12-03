@@ -20,3 +20,16 @@
 @media(min-width:821px) and (max-width:1100px){.energy-shell .overview-dashboard .overview-highlight{grid-template-columns:minmax(0,1fr) 70px;padding-inline:12px}.overview-highlight>strong{font-size:23px}.overview-highlight strong small{font-size:10px}.overview-workspace{grid-template-columns:minmax(0,1.8fr) 245px}.overview-focus-list>div{grid-template-columns:44px minmax(0,1fr);gap:8px}.energy-shell .overview-dashboard .overview-focus-list button{grid-column:2;justify-self:start}}
 @media(max-width:820px){.overview-workspace-tabs{gap:20px;flex-wrap:wrap}.overview-workspace{gap:16px}.overview-records-panel{grid-template-columns:1fr 1fr}.overview-secondary{display:block}.overview-next-action{padding:18px}.overview-footnote{gap:8px}}
 @media(max-width:520px){.overview-records-panel{grid-template-columns:1fr}.overview-workspace-tabs{gap:16px}.energy-shell .overview-dashboard .overview-workspace-tabs>button{font-size:12px}.overview-focus-list>div{padding:12px 0}.simulation-overview.overview-dashboard{gap:14px}}
+.overview-hour-chart{display:grid;grid-template-columns:62px minmax(0,1fr);margin:12px 18px 8px;column-gap:8px;row-gap:8px;min-width:0}
+.overview-hour-unit{grid-column:1/-1;font-size:12px;color:var(--ce-color-on-surface-variant);padding-bottom:4px}
+.overview-hour-yaxis{position:relative;height:120px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--ce-color-on-surface-variant)}
+.overview-hour-yaxis>span{position:absolute;right:0;transform:translateY(-50%);white-space:nowrap;line-height:1}
+.overview-hour-plot{position:relative;height:120px;min-width:0}
+.overview-hour-grid{position:absolute;inset:0;pointer-events:none}
+.overview-hour-grid>i{position:absolute;left:0;right:0;border-top:1px dashed var(--ce-color-outline)}
+.overview-hour-grid>i.is-zero{border-top:1px solid var(--ce-color-on-surface-variant)}
+.energy-shell .overview-dashboard .overview-hour-chart .overview-hour-distribution{position:relative;height:120px;margin:0;gap:2px}
+.energy-shell .overview-dashboard .overview-hour-chart .overview-hour-distribution>button{height:120px;min-height:0;background:transparent;border-radius:0}
+.energy-shell .overview-dashboard .overview-hour-chart .overview-hour-distribution>button:hover:not(:disabled){background:var(--ce-color-primary-container)}
+.overview-hour-chart .overview-hour-axis{grid-column:2;padding:0;font-size:11px}
+@media(max-width:520px){.overview-hour-chart{grid-template-columns:48px minmax(0,1fr);margin-inline:12px;column-gap:5px}.overview-hour-chart .overview-hour-axis{font-size:10px}}
