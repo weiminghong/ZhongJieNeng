@@ -95,6 +95,9 @@ def controller():
    if foundation.DB.is_file():
     try:
      detail=foundation_scheduler.tick()
+     from . import historical_backcasts
+     with foundation.connect(foundation.DB) as c:
+      historical_backcasts.step(c,detail['scope_id'] and c.execute('SELECT batch_id FROM workflow_scope WHERE id=?',(detail['scope_id'],)).fetchone()[0],24)
      with Store() as store:
       ml.event(store,SUBJECT,'checked',checked_at=ml.now(),backend='scoped_foundation',date_end=detail['day'],interval_seconds=INTERVAL,notice='同一持久队列自动执行已有模型，输入不变复用；不自动生成或确认方案');store.db.commit()
     except Exception as exc:
@@ -117,6 +120,10 @@ def controller():
         from . import daily_predictions
         bid=c.execute('SELECT id FROM processing_batch ORDER BY rowid DESC LIMIT 1').fetchone()[0]
         with c:daily_predictions.schedule(c,bid)
+       else:
+        from . import historical_backcasts
+        bid=c.execute('SELECT id FROM processing_batch ORDER BY rowid DESC LIMIT 1').fetchone()[0]
+        historical_backcasts.step(c,bid,12)
      except Exception as exc:
       # Keep the controller alive and record a visible failure without raw exception text.
       with foundation.connect(foundation.DB) as c:

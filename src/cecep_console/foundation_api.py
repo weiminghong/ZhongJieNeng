@@ -281,6 +281,13 @@ def source(request: Request,day:str,until:str='12:00',view_mode:Literal['as_of',
     with closing(connect()) as c:return source_view(c,owned_batch(c,batch_id,day),day,cutoff(day,until,cutoff_at),view_mode)
 
 
+@router.get('/historical-backcasts')
+def historical_backcasts(request:Request,day:str,batch_id:str|None=None):
+    identity(request);date.fromisoformat(day)
+    from .historical_backcasts import view
+    with closing(connect()) as c:return view(c,owned_batch(c,batch_id,day),day)
+
+
 @router.get('/calendar')
 def calendar(request:Request,day:str,task_id:str,month:str,until:str='12:00',view_mode:Literal['as_of','historical']='as_of',cutoff_at:str|None=None,batch_id:str|None=None,baseline_id:str|None=None):
     identity(request)

@@ -39,7 +39,7 @@ def migrate(c):
     original=c.execute('SELECT checksum FROM foundation_migration WHERE version=1').fetchone()
     if not original or original[0]!=hashlib.sha256(engine.schema().encode()).hexdigest():raise ValueError('原始业务迁移校验不一致')
     engine.migrate_guards(c)
-    for version,name in [(3,'003_product_api.sql'),(4,'004_scoped_workflow.sql')]:
+    for version,name in [(3,'003_product_api.sql'),(4,'004_scoped_workflow.sql'),(5,'005_historical_backcasts.sql')]:
         source=(engine.BASE/name).read_text(encoding='utf-8');checksum=hashlib.sha256(source.encode()).hexdigest()
         c.execute('BEGIN IMMEDIATE')
         previous=c.execute('SELECT checksum FROM foundation_migration WHERE version=?',(version,)).fetchone()
@@ -48,7 +48,7 @@ def migrate(c):
             if previous[0]!=checksum:raise ValueError('业务迁移校验不一致')
             continue
         sql=source
-        if version==4:
+        if version>=4:
             tables=[line.split()[2].split('(')[0] for line in source.splitlines() if line.startswith('CREATE TABLE ')]
             for name in tables:
                 for op in ('UPDATE','DELETE'):
