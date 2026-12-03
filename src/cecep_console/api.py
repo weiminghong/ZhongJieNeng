@@ -351,6 +351,8 @@ def create_app():
     app.include_router(simulation_router)
     from .replay_api import router as replay_router
     app.include_router(replay_router)
+    from .replay_workbench_api import router as replay_workbench_router
+    app.include_router(replay_workbench_router)
     app.include_router(learning_router)
     app.include_router(research_router)
     app.include_router(unified_router)

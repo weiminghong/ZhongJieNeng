@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Scope } from "./types";
 import { businessError } from "./presentation";
+import {replayApiPath} from './replayContext';
 export function query(scope: Scope) {
   const p = new URLSearchParams();
   Object.entries(scope).forEach(([k, v]) => {
@@ -13,6 +14,7 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  path=replayApiPath(path);
   let r: Response;
   try { r = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
@@ -35,6 +37,7 @@ export function useResource<T>(
   revision: number | string = 0,
   refreshMs = 0,
 ) {
+  path=path?replayApiPath(path):null;
   const [state, setState] = useState<{
     path: string | null;
     data: T | null;

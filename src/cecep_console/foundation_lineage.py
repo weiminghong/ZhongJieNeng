@@ -38,7 +38,7 @@ def definition(task,name,day,slot):
  elif any(token in name for token in ('sin','cos','fraction')):formula='由目标日期、星期或原生时段位置计算的周期特征，无观测值贡献含义'
  return dict(protocol='frozen_feature_dependencies_v1',formula=formula,dependencies=deps)
 
-def rows(c,run_id,point_id,position,known_end):
+def rows(c,run_id,point_id,position,known_end,input_days=None,raw_reader=None):
  run=c.execute('SELECT * FROM forecast_run WHERE id=?',(run_id,)).fetchone();point=c.execute('SELECT * FROM forecast_point WHERE id=? AND run_id=?',(point_id,run_id)).fetchone()
  if not run or not point:raise ValueError('所选模型输入不属于当前预测')
  snapshot=json.loads(run['input_json']);names=snapshot.get('features',[])
@@ -52,7 +52,8 @@ def rows(c,run_id,point_id,position,known_end):
  from .research_workflow import cutoff_inputs
  cutoff=snapshot.get('information_cutoff') or point['logical_cutoff']
  first=(date.fromisoformat(run['day'])-timedelta(days=28)).isoformat()
- data,_,availability=cutoff_inputs(e.days_from_l1(c,run['batch_id'],first,run['day']),run['day'],run['task_id'],policy,cutoff)
+ days=input_days if input_days is not None else e.days_from_l1(c,run['batch_id'],first,run['day'])
+ data,_,availability=cutoff_inputs(days,run['day'],run['task_id'],policy,cutoff)
  i=snapshot['slots'].index(point['slot']);actual=snapshot['x'][i][position-1];rebuilt=data['x'][i,position-1]
  if not (actual is None and not np.isfinite(rebuilt) or actual is not None and np.isfinite(rebuilt) and math.isclose(actual,float(rebuilt),rel_tol=1e-10,abs_tol=1e-10)):return dict(formula='保存输入与可重建值不一致，未补造源引用',rows=[],verified=False)
  end=min(known_end,availability['observed_until']);result=[];seen=set()
@@ -69,10 +70,11 @@ def rows(c,run_id,point_id,position,known_end):
      key=(dep['day'],q,field)
      if key in seen:continue
      seen.add(key)
-     row=c.execute('SELECT s.start_at,s.end_at,r.source_line_no,v.'+raw_field+' AS original FROM standard_interval s JOIN raw_interval r ON r.interval_id=s.raw_interval_id JOIN '+table+' v ON v.interval_id=r.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.slot=?',(run['batch_id'],dep['day'],q)).fetchone()
+     row=raw_reader(dep['day'],q,field) if raw_reader else c.execute('SELECT s.start_at,s.end_at,r.source_line_no,v.'+raw_field+' AS original FROM standard_interval s JOIN raw_interval r ON r.interval_id=s.raw_interval_id JOIN '+table+' v ON v.interval_id=r.interval_id WHERE s.batch_id=? AND s.trading_date=? AND s.slot=?',(run['batch_id'],dep['day'],q)).fetchone()
      visible=bool(row and row['end_at']<=end)
-     result.append(dict(day=dep['day'],start=row['start_at'] if row else None,end=row['end_at'] if row else None,name=label,unit=unit,value=row['original'] if visible else None,source_line=row['source_line_no'] if visible else None,visible=visible))
- components=[];days=e.days_from_l1(c,run['batch_id'],first,run['day'])
+     synthetic=bool(raw_reader and row and row.get('source_mode')=='synthetic')
+     result.append(dict(day=dep['day'],start=row['start_at'] if row else None,end=row['end_at'] if row else None,name='人工模拟 · '+label if synthetic else label,unit=unit,value=row['original'] if visible else None,source_line=row['source_line_no'] if visible else None,visible=visible))
+ components=[]
  for dep in source['dependencies']:
   historical=days.get(dep['day'],{})
   for slot in dep['slots']:

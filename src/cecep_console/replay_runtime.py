@@ -132,7 +132,7 @@ def create(base,owner,bid,day=None,seed=0,model_ids=None):
   finally:dest.close()
  return sid
 
-def visible_days(c,at=None):
+def visible_days(c,at=None,max_seq=None):
  s=session(c);at=at or clock(c)['clock_at'];first=(date.fromisoformat(s['target_day'])-timedelta(days=28)).isoformat()
  days=e.days_from_l1(c,s['batch_id'],first,s['target_day'])
  start_day=dt(s['start_at']).date().isoformat()
@@ -141,7 +141,7 @@ def visible_days(c,at=None):
    for row in rows.values():
     for f in e.NUMERIC:row[MAP.get(f,f)]=None
     row['holiday_flag']=None;row['weekend_rest_flag']=None
- for event in c.execute('SELECT * FROM replay_input WHERE available_at<=? ORDER BY available_at,seq',(at,)):
+ for event in c.execute('SELECT * FROM replay_input WHERE available_at<=? AND (? IS NULL OR seq<=?) ORDER BY available_at,seq',(at,max_seq,max_seq)):
   row=days.setdefault(event['day'],{}).setdefault(event['slot'],dict(slot=event['slot'],interval_end=(datetime.fromisoformat(event['day']).replace(tzinfo=e.TZ)+timedelta(minutes=(event['slot']+1)*15)).isoformat()))
   for f,value in json.loads(event['values_json']).items():row[MAP.get(f,f)]=value
  return days
@@ -166,6 +166,7 @@ def run(c,model_lookup=None,predict=None):
    if base_task and not base:raise ValueError('本会话尚无对应日前基线，请先生成日前预测')
    prepared=prediction.prepare(c,sid,task,model,base[0] if base else None,input_days=days)
    prepared['snapshot']['replay_session']=s['id']
+   prepared['snapshot']['replay_event_seq']=c.execute('SELECT coalesce(max(seq),0) FROM replay_input').fetchone()[0]
    prepared['snapshot']['released_input_hash']=e.digest(days)
    prepared['snapshot']['source_mode']='synthetic' if c.execute("SELECT 1 FROM replay_input WHERE kind='manual' AND available_at<=?",(cl['clock_at'],)).fetchone() else 'public_reference'
    c.commit()
@@ -302,7 +303,7 @@ def business(c,action,actor,reason,extra,main=None,access=None):
    observed=[row[af] for row in target_rows if row.get(af) is not None]
    pairs=[abs(row[af]-row[rf]) for row in target_rows if row.get(af) is not None and row.get(rf) is not None]
    market.append(dict(name=label,n=len(observed),paired_n=len(pairs),actual_mean=sum(observed)/len(observed) if observed else None,source_mae=sum(pairs)/len(pairs) if pairs else None))
-  facts=dict(replay=True,source_mode='synthetic' if c.execute("SELECT 1 FROM replay_input WHERE kind='manual' AND available_at<=?",(info['information_cutoff'],)).fetchone() else 'public_reference',information_cutoff=info['information_cutoff'],visible_actual_points=len(released),supply=market,historical_experiences=[],replay_input_hash=e.digest(days))
+  facts=dict(replay=True,source_mode='synthetic' if c.execute("SELECT 1 FROM replay_input WHERE kind='manual' AND available_at<=?",(info['information_cutoff'],)).fetchone() else 'public_reference',information_cutoff=info['information_cutoff'],observed_until=(dt(info['information_cutoff'])-timedelta(hours=1)).isoformat(),observed_date=s['target_day'],replay_event_seq=c.execute('SELECT coalesce(max(seq),0) FROM replay_input').fetchone()[0],visible_actual_points=len(released),supply=market,historical_experiences=[],replay_input_hash=e.digest(days))
   from .foundation_cases import candidates
   allowed_cases={r[0] for r in c.execute("SELECT object_id FROM replay_object WHERE kind='experience'")}
   facts['historical_experiences']=[case for case in candidates(c,s['batch_id'],'public-data-plant',s['target_day'],info['knowledge_cutoff'],{p['task_id'] for p in points}) if case['id'] in allowed_cases]
