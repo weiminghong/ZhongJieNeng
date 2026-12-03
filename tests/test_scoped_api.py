@@ -55,6 +55,24 @@ class ScopedApiTests(unittest.TestCase):
   intraday=[t for t in response['tasks'] if t['intraday']]
   self.assertTrue(all(not t['points'] and t['execution_method']=='needs_revision' for t in intraday))
   self.assertTrue(all(t['baseline']['selected'] for t in intraday))
+ def test_revision_diagnostics_keep_unobserved_new_points_out_of_baseline_error(self):
+  self.ahead();self.command('predict',cutoff_at='2025-11-29T12:00:00+08:00')
+  while jobs.work_one(self.f.c,self.f.model,self.f.predict):pass
+  d=self.client.get('/api/v1/simulation/context',params=dict(day='2025-11-29',cutoff_at='2025-11-29T12:00:00+08:00')).json()
+  t=next(t for t in d['tasks'] if t['id']=='pv_intraday_reference')
+  self.assertEqual(t['evaluation']['fresh']['points'],1);self.assertEqual(t['evaluation']['fresh']['paired'],0);self.assertIsNone(t['evaluation']['fresh']['mae']);self.assertEqual(t['evaluation']['baseline']['paired'],44)
+ def test_saved_price_comparison_and_fixed_review_evaluations(self):
+  self.ahead();clock='2025-11-29T12:00:00+08:00';self.command('predict',cutoff_at=clock)
+  while jobs.work_one(self.f.c,self.f.model,self.f.predict):pass
+  p=self.command('plan',cutoff_at=clock).json();d=self.client.get('/api/v1/simulation/plans/'+p['version_id']).json()
+  self.assertEqual(d['candidates'][0]['price_comparison']['complete_hours'],12)
+  self.assertTrue(any(e['title']=='价格与价差模型对照' for e in d['business_evidence']))
+  self.assertTrue(any('区域光伏日前预测' in e['title'] for e in d['business_evidence'] if e['kind']=='statistic'))
+  a=self.command('archive',cutoff_at=clock,version_id=p['version_id'],candidate_id=p['candidate_id']).json();self.command('review',cutoff_at=clock,archive_id=a['archive_id'])
+  reviewed=self.client.get('/api/v1/simulation/plans/'+p['version_id']).json();evaluation=reviewed['reviews'][0]['evaluations']['pv_intraday_reference']
+  self.assertEqual(evaluation['fresh']['paired'],1);self.assertEqual(evaluation['baseline']['paired'],47)
+  self.f.c.execute('UPDATE plant_market SET pv_actual=-999999');self.f.c.commit()
+  reread=self.client.get('/api/v1/simulation/plans/'+p['version_id']).json();self.assertEqual(evaluation,reread['reviews'][0]['evaluations']['pv_intraday_reference'])
  def test_clock_only_legacy_route_cannot_modify_full_scope_objects(self):
   self.ahead();p=self.command('plan').json()
   d=self.client.get('/api/v1/simulation/plans/'+p['version_id']).json();point=d['candidates'][0]['advice'][0]

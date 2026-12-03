@@ -22,6 +22,11 @@ def evidence_rows(c,vid,clause_reader):
     run=c.execute('SELECT * FROM forecast_run WHERE id=?',(fact['run_id'],)).fetchone()
     if run['batch_id']!=plan['batch_id'] or run['day']!=plan['day']:raise ValueError('统计证据来源与方案不一致')
    dto.update(kind='statistic',title=FACT_NAMES.get(fact['kind'],'保存统计事实'),fact_id=fact['id'],sample_count=value.get('n'),window_end=value.get('observed_until') or value.get('cutoff'),formula={'plan_visible_prediction_window':'样本数为引用预测点数；最小值和最大值取这些保存预测的极值。','human_adjustment_delta':'差量＝人工参考值－原模型预测值。','available_supply_calendar_context':'均值＝截止内可用值之和／样本数；源预测平均绝对偏差＝同点绝对偏差均值。同日历比较只取目标日前28日、两项源标记相同且截止内可见的记录。','prediction_summary':'按该次保存执行的原生预测时段汇总。'}.get(fact['kind'],'按保存记录进行统计，不重新生成数值结论'))
+   if fact['run_id']:
+    task=c.execute('SELECT t.name FROM forecast_run r JOIN forecast_task t ON t.id=r.task_id WHERE r.id=?',(fact['run_id'],)).fetchone()
+    dto['title']=(task['name']+' · ' if task else '')+dto['title']
+   if fact['kind']=='price_model_comparison':
+    dto.update(title='价格与价差模型对照',formula=value['definition'],comparison=value,metrics=[dict(name='完整对照小时',value=value['complete_hours'],unit='小时'),dict(name='显示分歧小时',value=value['disagreement_hours'],unit='小时'),dict(name='最大绝对分歧',value=value['max_abs_gap'],unit='元/MWh')])
    for key,label in [('n','样本数'),('minimum','最小值'),('maximum','最大值'),('mean','均值'),('model_value','模型原值'),('human_value','人工参考'),('delta','相对模型差量')]:
     if isinstance(value.get(key),(int,float)) and math.isfinite(value[key]):dto['metrics'].append(dict(name=label,value=value[key],unit='个' if key=='n' else value.get('unit','').replace('CNY','元')))
    dto['references']=[dict(point_id=pid,kind='prediction_point') for pid in value.get('point_ids',[])]
@@ -62,6 +67,7 @@ def bind_advice(c,vid):
    if ev['point_id'] and ev['point_id']!=advice['point_id']:continue
    if ev['fact_run'] and ev['fact_run']!=advice['run_id']:continue
    if ev['fact_value'] and json.loads(ev['fact_value']).get('point_id') not in (None,advice['point_id']):continue
+   if ev['fact_kind']=='price_model_comparison' and advice['point_id'] not in json.loads(ev['fact_value']).get('point_ids',[]):continue
    if ev['experience_id']:
     case=c.execute('SELECT conditions_json FROM experience_case WHERE id=?',(ev['experience_id'],)).fetchone()
     from .foundation_cases import paired_tasks
@@ -94,7 +100,7 @@ def components(c,vid,evidence_id):
   start=(date.fromisoformat(ev['day'])-timedelta(days=28)).isoformat()
   if target:
    calendar_rows=[dict(r) for r in c.execute('SELECT s.trading_date,s.start_at,p.rt_price,p.pv_actual FROM standard_interval s JOIN plant_market p ON p.interval_id=s.id WHERE s.batch_id=? AND s.trading_date>=? AND s.trading_date<? AND s.end_at<=? AND s.holiday IS ? AND s.weekend IS ? ORDER BY s.start_at',(ev['batch_id'],start,ev['day'],value['observed_until'],target['holiday'],target['weekend']))]
- return dict(title=FACT_NAMES.get(fact['kind'],'保存统计组成'),rows=rows,calendar_rows=calendar_rows,source='固定方案来源版本',cutoff_at=ev['logical_cutoff'])
+ return dict(title=FACT_NAMES.get(fact['kind'],'保存统计组成'),rows=rows,calendar_rows=calendar_rows,source='固定方案来源版本',cutoff_at=ev['logical_cutoff'],comparison=value if fact['kind']=='price_model_comparison' else None)
 
 def selected_summary(c,vid,result):
  """Resolve selected assertions to their saved primary evidence, not newly retrieved context."""

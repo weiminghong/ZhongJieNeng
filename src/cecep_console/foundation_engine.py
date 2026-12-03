@@ -296,6 +296,12 @@ def create_plan(c,bid,day,cutoff,use_llm=True,clauses=None,facts=None,scope=None
   for cl in clauses:evidence(c,vid,'clause',cl['id'],'background_not_rule',cl['title'])
   if facts:
    fid=ident('fact');c.execute('INSERT INTO analysis_fact VALUES(?,?,?,?,?,?,?)',(fid,None,None,'available_supply_calendar_context','historical',enc(facts),stamp));evidence(c,vid,'fact',fid,'historical_context','截止内供需、源预测偏差和目标日之前日历背景；不是新增模型输入或因果贡献')
+  from .forecast_diagnostics import price_comparison
+  comparison=price_comparison(points,cutoff)
+  if comparison['rows']:
+   fid=ident('fact');value=dict(comparison,point_ids=list(dict.fromkeys(pid for row in comparison['rows'] for pid in row['references'])),cutoff=cutoff)
+   c.execute('INSERT INTO analysis_fact VALUES(?,?,?,?,?,?,?)',(fid,None,None,'price_model_comparison','prediction',enc(value),stamp))
+   evidence(c,vid,'fact',fid,'independent_model_comparison','价格与价差独立模型数值对照；不合成报价或经营金额')
   # Executable checks are explicitly technical, never invented official rules.
   for key,name,definition in [
    ('six_tasks','六项任务输入覆盖',dict(check='six_task_ids_in_visible_points')),

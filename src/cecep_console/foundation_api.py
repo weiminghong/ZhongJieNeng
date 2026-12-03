@@ -101,6 +101,9 @@ def detail(c, vid, access, main):
         v=dict(candidate)
         v['advice']=[dict(r) for r in c.execute('SELECT a.*,r.task_id,r.id AS run_id,p.slot,p.target_start,p.prediction,t.name,t.unit FROM interval_advice a JOIN forecast_point p ON p.id=a.point_id JOIN forecast_run r ON r.id=p.run_id JOIN forecast_task t ON t.id=r.task_id WHERE a.candidate_id=? ORDER BY t.id,p.slot',(v['id'],))]
         for p in v['advice']:p['delta']=p['reference_value']-p['prediction'] if p['reference_value'] is not None else None
+        from .forecast_diagnostics import price_comparison
+        v['price_comparison']=price_comparison(v['advice'],version['logical_cutoff'])
+        v['adopted_price_comparison']=price_comparison(v['advice'],version['logical_cutoff'],True)
         candidates.append(v)
     evidence=[]
     for r in c.execute('SELECT * FROM plan_evidence WHERE version_id=?',(vid,)):
@@ -132,6 +135,10 @@ def detail(c, vid, access, main):
             for point in v['points']:
                 point['modified']=point['reference_value']!=point['prediction']
                 point['absolute_error_change']=abs(point['reference_error'])-abs(point['model_error']) if point['actual'] is not None else None
+                revision=c.execute('SELECT r.status,p.prediction FROM revision_point r JOIN forecast_point p ON p.id=r.baseline_point_id WHERE r.point_id=?',(point['point_id'],)).fetchone()
+                if revision:point.update(revision_status=revision['status'],baseline_prediction=revision['prediction'])
+            from .forecast_diagnostics import revision_evaluation
+            v['evaluations']={task:revision_evaluation([p for p in v['points'] if p['task_id']==task]) for task in v['result']['tasks'] if 'intraday' in task}
             v['cases']=[dict(x) for x in c.execute('SELECT e.id,e.case_kind,e.text,e.known_at,e.conditions_json,h.actor FROM experience_case e JOIN human_action h ON h.id=e.confirmation_id WHERE e.review_id=?',(r['id'],))]
             for case in v['cases']:
                 case['actor_name']=actor_name(case.pop('actor'));case['conditions']=json.loads(case.pop('conditions_json')).get('user_conditions','本来源、任务与固定归档窗口，按共同样本核对')
@@ -236,7 +243,8 @@ def context(request: Request, day: str, until: str='12:00', view_mode: Literal['
         if cutoff_at:
             from .foundation_scope import BusinessScope
             from .foundation_scoped_views import context as scoped_context
-            return dict(capabilities=capabilities,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**scoped_context(c,bid,BusinessScope(day,cutoff_at,knowledge_mode),view_mode,plan_version_id,candidate_id,task_id,baseline_id))
+            from .forecast_diagnostics import context_diagnostics
+            return dict(capabilities=capabilities,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**context_diagnostics(scoped_context(c,bid,BusinessScope(day,cutoff_at,knowledge_mode),view_mode,plan_version_id,candidate_id,task_id,baseline_id)))
         if not c.execute('SELECT 1 FROM standard_interval WHERE batch_id=? AND trading_date=?',(bid,day)).fetchone():raise ValueError('所选日期不在已有数据范围内')
         from .simulation_views import context as business_context
         return dict(capabilities=capabilities,day=day,until=until,notice=NOTICE,source_mode='public_reference',scenario_mode='public_dataset_plant_simulation',**business_context(c,bid,day,end,view_mode,plan_version_id,candidate_id))
