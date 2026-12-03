@@ -22,7 +22,7 @@ assert.deepEqual(overviewScale([null,NaN]).ticks,[],'没有结果时不能编造
 const intra=task('pv_intraday_reference',pv.points,false,{revision:{revised_points:1},execution_method:'baseline_revision'});
 const tasks=[pv,da,spread,intra,task('rt_price_day_ahead_reference',pv.points),task('intraday_spread_reference',[],true)];
 const context={tasks,day:'2025-11-29',until:'12:00',scope:{information_cutoff:'2025-11-29T12:00:00+08:00'},summary:{estimated_energy:7},attention:[{task:pv.id,time:'10:00',value:-30,unit:'MW',slot:40}],plans:[{id:'plan_private',version:2,is_latest:1,archived:0,reviews:0,created_at:'2026-12-02T00:00:00Z'}]};
-const html=render(context);for(const text of ['光伏预测峰值','日前预测最低价','预测价差绝对值最大','重点核对时段','最近方案','预计电量','平均绝对误差','本次新修订 1 点'])assert.ok(html.includes(text),text);
+const html=render(context);for(const text of ['光伏预测峰值','日前预测最低价','预测价差绝对值最大','重点核对时段','最近方案','预计电量','新修订 1点','待实绩'])assert.ok(html.includes(text),text);
 assert.doesNotMatch(html,/point_private|plan_private|pv_day_ahead_reference/);assert.equal((html.match(/data-state="negative"/g)||[]).length,1);
 assert.equal((html.match(/data-state=/g)||[]).length,24,'小时分布只画24格');
 assert.match(html,/纵轴刻度/);assert.match(html,/小时平均功率 \/ MW/);assert.match(html,/overview-hour-grid/);

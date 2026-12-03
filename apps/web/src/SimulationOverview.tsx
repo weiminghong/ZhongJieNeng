@@ -1,4 +1,5 @@
-import {type CSSProperties} from 'react';
+import {useState,type CSSProperties} from 'react';
+import SimulationDialog from './SimulationDialog';
 import useBusinessViewState from './useBusinessViewState';
 import {ArrowUpRight} from 'lucide-react';
 import {fmt,stamp} from './api';
@@ -43,8 +44,8 @@ function Sparkline({task,tone='primary'}:{task:SimTask|undefined;tone?:string}){
  return <svg className="overview-sparkline" viewBox="0 0 280 62" role="img" aria-label={task?task.name+'小趋势':'暂无保存预测'} style={{'--overview-series':`var(--ce-color-${tone})`} as CSSProperties}><line x1="4" x2="276" y1={54-(0-low)/range*44} y2={54-(0-low)/range*44}/>{valid.length?sections.filter(s=>s.length).map((points,i)=><polyline key={i} points={points.join(' ')}/>):<text x="4" y="38">暂无保存预测</text>}</svg>;
 }
 export default function SimulationOverview({data,navigate,choosePlan}:Props){
+ const [scopeOpen,setScopeOpen]=useState(false);
  const [chartTask,setChartTask]=useBusinessViewState('overview-distribution:'+data.day,['pv_day_ahead_reference','da_price_reference','prebid_spread_reference'],'pv_day_ahead_reference');
- const [workspaceTab,setWorkspaceTab]=useBusinessViewState('overview-panel:'+data.day,['focus','tasks','records'],'focus');
  const task=data.tasks.find(t=>t.id===chartTask),extrema=overviewExtrema(data.tasks),hours=overviewHours(task);
  const pending=data.plans.filter(p=>p.is_latest&&!p.archived),waiting=data.plans.filter(p=>p.archived&&!p.reviews),recent=data.plans.filter(p=>p.is_latest).slice(0,4);
  const cutoff=data.scope?.information_cutoff||data.cutoff_at||data.day+'T'+data.until;
@@ -59,9 +60,9 @@ export default function SimulationOverview({data,navigate,choosePlan}:Props){
  const currentPlan=!incomplete.length?(pending[0]||waiting[0]):undefined;
  return <div className="simulation-overview overview-dashboard">
   <section className="overview-highlights" aria-label="所选日量价摘要">{extrema.map((item,i)=><button key={item.title} className="overview-highlight" disabled={!item.task||!item.point} onClick={()=>item.task&&item.point&&navigate('forecast',item.task.id,item.point.slot)}><span>{item.title}</span><strong>{fmt(item.point?.prediction,1)}<small>{item.task?.unit|| (i===0?'MW':'元/MWh')}</small></strong><p>{item.point?simTime(item.point)+' · '+(item.task?.hourly?'原生小时':'15分钟'):'暂无保存结果'}{item.task?' · '+item.task.points.length+'/'+item.task.expected+'点':''}</p><Sparkline task={item.task} tone={i===2?'warning':'primary'}/></button>)}</section>
-  <nav className="overview-workspace-tabs" role="tablist" aria-label="首页工作分区">{[['focus','重点时段'],['tasks','六任务'],['records','最近方案与范围']].map(([id,name],index)=><button id={'overview-tab-'+id} key={id} role="tab" tabIndex={workspaceTab===id?0:-1} aria-selected={workspaceTab===id} aria-controls={'overview-panel-'+id} onClick={()=>setWorkspaceTab(id)} onKeyDown={event=>{const next=event.key==='ArrowRight'?(index+1)%3:event.key==='ArrowLeft'?(index+2)%3:event.key==='Home'?0:event.key==='End'?2:null;if(next!==null){event.preventDefault();setWorkspaceTab(['focus','tasks','records'][next]);(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next])?.focus();}}}>{name}</button>)}</nav>
-  <div className="overview-workspace"><div className="overview-primary">
-   <section className="overview-focus" role="tabpanel" id="overview-panel-focus" aria-labelledby="overview-tab-focus" hidden={workspaceTab!=='focus'} aria-label="重点核对时段"><header><div><h2>重点核对时段</h2><p>从量价极值与可见偏差定位。</p></div><span>按保存结果核对</span></header>
+
+  <div className="overview-workspace surface-overview-workspace"><div className="overview-primary">
+   <section className="overview-focus" aria-label="重点核对时段"><header><div><h2>重点核对时段</h2><p>从量价极值与可见偏差定位。</p></div><span>按保存结果核对</span></header>
     <nav className="overview-task-switch" aria-label="首页时段分布任务">{choices.map(([id,name])=><button key={id} aria-pressed={chartTask===id} onClick={()=>setChartTask(id)}>{name}</button>)}</nav>
     <div className="overview-hour-chart" role="group" aria-label={axisTitle+'，24小时分布'}>
      <div className="overview-hour-unit">{axisTitle}</div>
@@ -73,17 +74,18 @@ export default function SimulationOverview({data,navigate,choosePlan}:Props){
     </div>
     <div className="overview-focus-list">{activeDeviation&&<div><time>{activeDeviation.time}</time><div><strong>可见范围内偏差最大</strong><p>{simTaskName(chartTask)} · 预测减实际 {fmt(activeDeviation.value,2)} {activeDeviation.unit} · 配对 {task?.paired||0} 点</p></div><button onClick={()=>navigate('forecast',chartTask,activeDeviation.slot)}>核对原值<ArrowUpRight size={14}/></button></div>}{!finitePoints(task).length&&!activeDeviation&&<p>当前范围没有可定位的保存预测。</p>}</div>
    </section>
-   <section className="overview-task-coverage" role="tabpanel" id="overview-panel-tasks" aria-labelledby="overview-tab-tasks" hidden={workspaceTab!=='tasks'} aria-label="六项预测与可用范围"><header><h2>预测任务与可用范围</h2><span>覆盖与新修订分别核对</span></header><div>{data.tasks.map(t=>{
-    const adopted=!!t.revision||t.execution_method==='baseline_revision',count=t.points.length,outside=t.id.includes('intraday')&&!intradayStage&&!count;
-    return <button key={t.id} onClick={()=>navigate(route(t.id),t.id)}><div><strong>{simTaskName(t.id)}</strong><b>{count}<small>/{t.expected}</small></b></div><span className="overview-coverage-track"><i style={{width:Math.min(100,count/Math.max(1,t.expected)*100)+'%'}}/></span><p>{adopted?`采用覆盖 · 本次新修订 ${t.revision?.revised_points??t.points.filter(p=>p.revision_status==='revised').length} 点`:outside?'等待目标日内信息':t.id.includes('intraday')?'历史保存结果，未登记基线修订':'日前保存结果'} · {t.hourly?'小时':'15分钟'}<span>{adopted?`新预测配对 ${t.evaluation?.fresh.paired??0} 点 · ${t.evaluation?.fresh.paired?'新预测误差 '+fmt(t.evaluation.fresh.mae,2)+' '+t.unit:'待实绩'}`:`配对 ${t.paired} 点 · 平均绝对误差 ${fmt(t.mae,2)} ${t.unit}`}</span>{data.attention.find(a=>a.task===t.id)&&<span>最大偏差 {data.attention.find(a=>a.task===t.id)!.time} · {fmt(data.attention.find(a=>a.task===t.id)!.value,2)} {t.unit}</span>}</p></button>;
-   })}</div></section>
-   <div className="overview-records-panel" role="tabpanel" id="overview-panel-records" aria-labelledby="overview-tab-records" hidden={workspaceTab!=='records'}>   <section className="overview-recent" aria-label="最近方案"><header><h2>最近方案</h2><button onClick={()=>navigate('plan')}>全部<ArrowUpRight size={14}/></button></header>{recent.length?recent.map(p=><button key={p.id} onClick={()=>choosePlan(p)}><span><strong>第{p.version}版 · {p.archived?p.reviews?'已复盘':'已归档':'待确认'}</strong><small>{stamp(p.created_at)}</small></span><ArrowUpRight size={14}/></button>):<p>尚未形成方案。</p>}</section>
-   <section className="overview-boundaries" aria-label="当前研究范围"><h2>当前使用范围</h2><div><span><strong>已有公开数据</strong><small>区域量价 · 21列来源</small></span><b>研究</b></div><div><span><strong>天气与设备</strong><small>当前来源没有这些输入</small></span><b>未接入</b></div><div><span><strong>正式申报与收益</strong><small>合同、计量及结算依据未齐</small></span><b>条件不足</b></div><button onClick={()=>navigate('raw')}>核对运行数据<ArrowUpRight size={14}/></button></section>
+   <div className="overview-records-panel" >   <section className="overview-recent" aria-label="最近方案"><header><h2>最近方案</h2><button onClick={()=>navigate('plan')}>全部<ArrowUpRight size={14}/></button></header>{recent.length?recent.map(p=><button key={p.id} onClick={()=>choosePlan(p)}><span><strong>第{p.version}版 · {p.archived?p.reviews?'已复盘':'已归档':'待确认'}</strong><small>{stamp(p.created_at)}</small></span><ArrowUpRight size={14}/></button>):<p>尚未形成方案。</p>}</section>
+
    </div>
   </div><aside className="overview-secondary" aria-label="当天待办">
    <section className="overview-next-action"><span>当前工作</span><h2>{action.title}</h2><p>{action.text}</p><div className="overview-stage-progress" aria-label="当前工作进度"><i className={data.tasks.some(t=>t.points.length)?'complete':''}/><i className={!incomplete.length&&applicable.length?'complete':''}/><i className={currentPlan?.archived?'complete':''}/><i className={currentPlan?.reviews?'complete':''}/></div><p>预测缺项 {incomplete.length} 项 · 待确认 {pending.length} 份 · 待复盘 {waiting.length} 份</p><button className="primary-button" onClick={action.run}>{action.label}</button></section>
 
+   <section className="overview-task-coverage" aria-label="六项预测与可用范围"><header><h2>预测任务与可用范围</h2><span>覆盖与新修订分别核对</span></header><div>{data.tasks.map(t=>{
+    const adopted=!!t.revision||t.execution_method==='baseline_revision',count=t.points.length,outside=t.id.includes('intraday')&&!intradayStage&&!count;
+    return <button key={t.id} onClick={()=>navigate(route(t.id),t.id)}><div><strong>{simTaskName(t.id)}</strong><b>{count}<small>/{t.expected}</small></b></div><span className="overview-coverage-track"><i style={{width:Math.min(100,count/Math.max(1,t.expected)*100)+'%'}}/></span><p>{adopted?`新修订 ${t.revision?.revised_points??t.points.filter(p=>p.revision_status==='revised').length}点 · ${t.evaluation?.fresh.paired?'已配对 '+t.evaluation.fresh.paired+'点':'待实绩'}`:outside?'等待目标日内信息':`已配对 ${t.paired}点 · ${t.hourly?'小时':'15分钟'}`}</p></button>;
+   })}</div></section>
   </aside></div>
-  <footer className="overview-footnote"><span>预计电量 {fmt(data.summary.estimated_energy,1)} MWh · 功率乘时长的研究估算</span><button onClick={()=>navigate('raw')}>查看来源与原值<ArrowUpRight size={14}/></button></footer>
+  {scopeOpen&&<SimulationDialog title="当前研究使用范围" close={()=>setScopeOpen(false)}>   <section className="overview-boundaries" aria-label="当前研究范围"><h2>当前使用范围</h2><div><span><strong>已有公开数据</strong><small>区域量价 · 21列来源</small></span><b>研究</b></div><div><span><strong>天气与设备</strong><small>当前来源没有这些输入</small></span><b>未接入</b></div><div><span><strong>正式申报与收益</strong><small>合同、计量及结算依据未齐</small></span><b>条件不足</b></div><button onClick={()=>navigate('raw')}>核对运行数据<ArrowUpRight size={14}/></button></section></SimulationDialog>}
+  <footer className="overview-footnote"><span>预计电量 {fmt(data.summary.estimated_energy,1)} MWh · 功率乘时长的研究估算</span><button onClick={()=>setScopeOpen(true)}>研究使用范围</button><button onClick={()=>navigate('raw')}>查看来源与原值<ArrowUpRight size={14}/></button></footer>
  </div>;
 }
