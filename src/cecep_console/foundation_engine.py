@@ -412,10 +412,10 @@ def archive(c,vid,cid,actor,reason):
   c.execute('INSERT INTO plan_archive VALUES(?,?,?,?,?,?)',(aid,vid,cid,action,digest(snap),now()))
  return aid
 
-def review(c,aid):
+def review(c,aid,matches=None):
  a=c.execute('SELECT * FROM plan_archive WHERE id=?',(aid,)).fetchone();assert a
  advice=c.execute('SELECT a.*,p.run_id,p.prediction FROM interval_advice a JOIN forecast_point p ON p.id=a.point_id WHERE a.candidate_id=?',(a['candidate_id'],)).fetchall()
- matches={r['run_id']:match_observations(c,r['run_id']) for r in advice};groups={}
+ matches=matches if matches is not None else {r['run_id']:match_observations(c,r['run_id']) for r in advice};groups={}
  for row in advice:
   obs=c.execute('SELECT * FROM observation_point WHERE match_id=? AND point_id=?',(matches[row['run_id']],row['point_id'])).fetchone()
   run=c.execute('SELECT * FROM forecast_run WHERE id=?',(row['run_id'],)).fetchone()
@@ -437,7 +437,7 @@ def review(c,aid):
   for mid in set(matches.values()):c.execute('INSERT INTO review_match VALUES(?,?)',(rid,mid))
  return rid
 
-def confirm_review(c,rid,actor,reason,case_kind,text,conditions=''):
+def confirm_review(c,rid,actor,reason,case_kind,text,conditions='',simulation_known_at=None):
  require_actor(actor,reason);assert case_kind in ('supported','counterexample','uncertain') and isinstance(text,str) and text.strip()
  r=c.execute('SELECT r.*,a.version_id FROM review_record r JOIN plan_archive a ON a.id=r.archive_id WHERE r.id=?',(rid,)).fetchone();assert r
  if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():
@@ -450,7 +450,7 @@ def confirm_review(c,rid,actor,reason,case_kind,text,conditions=''):
  action=ident('action');eid=ident('case');stamp=now()
  with c:
   c.execute('INSERT INTO human_action VALUES(?,?,?,?,?,?,?,?)',(action,r['version_id'],None,actor,reason,'review_confirm',enc(dict(review_id=rid,case_kind=case_kind)),stamp))
-  c.execute('INSERT INTO experience_case VALUES(?,?,?,?,?,?,?)',(eid,rid,action,case_kind,text,enc(dict(scope='public_dataset_simulation',review=result,user_conditions=conditions)),stamp))
+  c.execute('INSERT INTO experience_case VALUES(?,?,?,?,?,?,?)',(eid,rid,action,case_kind,text,enc(dict(scope='public_dataset_simulation',review=result,user_conditions=conditions,**({'knowledge_clock':'simulation'} if simulation_known_at else {}))),simulation_known_at or stamp))
   if c.execute("SELECT 1 FROM sqlite_master WHERE name='review_confirmation'").fetchone():c.execute('INSERT INTO review_confirmation VALUES(?,?)',(rid,eid))
  return eid
 

@@ -19,7 +19,7 @@ export default function useViewedPredictions(data:SimContext|null,active:boolean
  const day=data?.day||'',cutoff=data?.cutoff_at||'',batch=data?.scope?.batch_id||'';
  const missing=data?viewedPredictionTasks(data):[];
  const signature=[batch,day,cutoff,missing.join(',')].join('|');
- const replay=new URLSearchParams(location.search).has('replay_session');
+ const replay=new URLSearchParams(location.search).has('replay_session')||new URLSearchParams(location.search).get('data_mode')==='live';
  const enabled=active&&!replay&&!!data?.capabilities?.edit&&!data.prediction_binding&&!!missing.length;
  const tooEarly=!!day&&!!cutoff&&cutoffLocal(cutoff)<earliestPredictionTime(day);
  const jobs=data?.runtime?.tasks.filter(t=>missing.includes(t.task_id))||[];

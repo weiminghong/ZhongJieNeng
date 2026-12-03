@@ -5,6 +5,8 @@ from typing import Literal
 from . import live_prediction as live
 
 router=APIRouter(prefix='/live',tags=['january-continuous-prediction'])
+from .live_business_api import router as business_router
+router.include_router(business_router)
 
 def access(request,write=False):
     from .replay_api import identity

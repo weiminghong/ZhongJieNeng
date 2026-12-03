@@ -14,7 +14,9 @@ def revision_evaluation(points):
   return dict(points=len(rows),paired=len(paired),mae=sum(abs(p['prediction']-p['actual']) for p in paired)/len(paired) if paired else None,
               comparison_points=len(common),baseline_mae=sum(abs(p['baseline_prediction']-p['actual']) for p in common)/len(common) if common else None,
               reference_mae=sum(abs(p.get('reference_value',p['prediction'])-p['actual']) for p in paired)/len(paired) if paired and all(finite(p.get('reference_value',p['prediction'])) for p in paired) else None)
- return dict(fresh=group([p for p in points if p.get('revision_status')=='revised']),baseline=group([p for p in points if p.get('revision_status') in ('executed_baseline','unsupported_baseline')]),adopted=group(points),unclassified=sum(p.get('revision_status') not in ('revised','executed_baseline','unsupported_baseline') for p in points))
+ result=dict(fresh=group([p for p in points if p.get('revision_status')=='revised']),baseline=group([p for p in points if p.get('revision_status') in ('executed_baseline','unsupported_baseline')]),adopted=group(points),unclassified=sum(p.get('revision_status') not in ('revised','executed_baseline','unsupported_baseline','issued_prediction') for p in points))
+ if any(p.get('revision_status')=='issued_prediction' for p in points):result['earlier']=group([p for p in points if p.get('revision_status')=='issued_prediction'])
+ return result
 
 def price_comparison(points,cutoff=None,adopted=False):
  by_task={task:{} for task in PRICE_TASKS}

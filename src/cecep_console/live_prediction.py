@@ -190,7 +190,10 @@ def tick():
     try:
         with lock('january-live',wait=0):
             initialize()
-            with closing(open_db()) as c:drive(c)
+            with closing(open_db()) as c:
+                drive(c)
+                from .live_business import sync
+                sync(c)
     except (ValueError,OSError,sqlite3.Error):return
 
 def context(task_id=None,selected_tick=None):
