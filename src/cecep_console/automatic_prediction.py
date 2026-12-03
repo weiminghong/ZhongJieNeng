@@ -104,6 +104,23 @@ def controller():
     with Store() as store:tick(store)
    for _ in range(INTERVAL):
     if stopped:break
+    # Serve already-authorized viewing tasks without waiting for the next source check.
+    if foundation.DB.is_file():
+     try:
+      with foundation.connect(foundation.DB) as c:
+       performed=False
+       for _ in range(3):
+        finished=foundation_scheduler.work_one(c)
+        if finished is None:break
+        performed=True
+       if performed:
+        from . import daily_predictions
+        bid=c.execute('SELECT id FROM processing_batch ORDER BY rowid DESC LIMIT 1').fetchone()[0]
+        with c:daily_predictions.schedule(c,bid)
+     except Exception as exc:
+      # Keep the controller alive and record a visible failure without raw exception text.
+      with foundation.connect(foundation.DB) as c:
+       c.execute('INSERT INTO automation_check VALUES(?,?,?,?,?)',(foundation.ident('auto_check'),'view_queue_failed',None,foundation.enc(dict(state='failed',error='所选日期预测队列未完成，请在任务状态核对',error_type=type(exc).__name__)),foundation.now()));c.commit()
     time.sleep(1)
   if scoped_lock:scoped_lock.close()
 

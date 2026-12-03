@@ -104,6 +104,10 @@ def tick(model_lookup=None,predict=None,source_sync=True):
    clock=(datetime.fromisoformat(day)+timedelta(days=offset)).date().isoformat()+clock[10:]
   scope=scopes.BusinessScope(day,clock);sid=scopes.ensure(scope,c,bid);c.commit()
   outcome=dict(day=day,cutoff_at=scope.cutoff_at,source_changed=changed,enabled=not config or bool(config['enabled']),scope_id=sid)
+  daily_history=outcome['enabled'] and model_lookup is None and predict is None
+  if daily_history:
+   from . import daily_predictions
+   with c:outcome['daily_history']=daily_predictions.schedule(c,bid)
   performed=[]
   for _ in range(2):
    if outcome['enabled']:
@@ -112,6 +116,8 @@ def tick(model_lookup=None,predict=None,source_sync=True):
     completed=work_one(c,model_lookup,predict)
     if completed is None:break
     performed.append(completed)
+   if daily_history:
+    with c:outcome['daily_history']=daily_predictions.schedule(c,bid)
   outcome['tasks']=status(c,sid)['tasks'];outcome['input_state']='results_saved' if any(p.get('state')=='succeeded' and not p.get('reused') for p in performed) else 'input_unchanged' if not changed else 'input_version_changed'
   issues=[b for b in outcome.get('blocked',[]) if b.get('category')!='outside_stage']
   states={t['state'] for t in outcome['tasks']}

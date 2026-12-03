@@ -71,6 +71,61 @@ class ScopedWorkflowTests(unittest.TestCase):
   self.assertEqual(scheduler.work_one(self.c,self.model,self.predict)['state'],'succeeded');calls=self.calls
   with self.c:scheduler.enqueue(self.c,sid,task_ids=['pv_day_ahead_reference'],model_lookup=self.model)
   self.assertIsNone(scheduler.work_one(self.c,self.model,self.predict));self.assertEqual(self.calls,calls)
+ def test_viewed_date_fills_baselines_then_revisions_and_reuses_them(self):
+  sid=self.scope()
+  with self.c:first=scheduler.enqueue(self.c,sid,model_lookup=self.model)
+  self.assertEqual(len(first['tasks']),4);self.assertEqual(len(first['blocked']),2)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  with self.c:second=scheduler.enqueue(self.c,sid,task_ids=list(prediction.PAIRS),model_lookup=self.model)
+  self.assertFalse(second['blocked'])
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  self.assertEqual(self.calls,6)
+  self.assertEqual(self.c.execute('SELECT count(*) FROM scoped_forecast WHERE scope_id=?',(sid,)).fetchone()[0],6)
+  with self.c:scheduler.enqueue(self.c,sid,model_lookup=self.model)
+  self.assertIsNone(scheduler.work_one(self.c,self.model,self.predict));self.assertEqual(self.calls,6)
+ def test_viewed_day_ahead_date_does_not_queue_intraday(self):
+  sid=self.scope('2025-11-28T09:00+08:00')
+  with self.c:result=scheduler.enqueue(self.c,sid,model_lookup=self.model)
+  self.assertEqual(len(result['tasks']),4)
+  self.assertTrue(all(item['category']=='outside_stage' for item in result['blocked']))
+ def test_daily_history_persists_canonical_before_day_baselines_and_revisions(self):
+  from cecep_console import daily_predictions as daily
+  plan=dict(batch_id='batch',days=[dict(day='2025-11-29',models={task:m['id'] for task,m in self.models.items()},missing=[])])
+  with self.c:first=daily.schedule(self.c,'batch',plan,self.model)
+  self.assertEqual(first['admitted_targets'],1)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  with self.c:second=daily.schedule(self.c,'batch',plan,self.model)
+  self.assertEqual(second['admitted_targets'],1)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  with self.c:done=daily.schedule(self.c,'batch',plan,self.model)
+  self.assertEqual(done['completed_days'],1);self.assertEqual(done['admitted_targets'],0);self.assertEqual(self.calls,6)
+  self.assertEqual({r[0] for r in self.c.execute('SELECT information_cutoff FROM workflow_scope')},{'2025-11-28T09:00:00+08:00','2025-11-29T12:00:00+08:00'})
+ def test_daily_history_does_not_invent_models_for_unsupported_days(self):
+  from cecep_console import daily_predictions as daily
+  plan=dict(batch_id='batch',days=[dict(day='2025-11-29',models={},missing=list(tc.TASKS))])
+  with self.c:result=daily.schedule(self.c,'batch',plan,self.model)
+  self.assertEqual(result['unavailable_days'],1);self.assertEqual(result['admitted_targets'],0)
+  self.assertEqual(self.c.execute('SELECT count(*) FROM runtime_task').fetchone()[0],0)
+ def test_daily_history_does_not_reuse_revision_bound_to_another_baseline(self):
+  from cecep_console import daily_predictions as daily
+  sid=self.scope()
+  with self.c:scheduler.enqueue(self.c,sid,task_ids=daily.DAY_AHEAD,model_lookup=self.model)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  with self.c:scheduler.enqueue(self.c,sid,task_ids=daily.INTRADAY,model_lookup=self.model)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  plan=dict(batch_id='batch',days=[dict(day='2025-11-29',models={task:m['id'] for task,m in self.models.items()},missing=[])])
+  with self.c:daily.schedule(self.c,'batch',plan,self.model)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  with self.c:result=daily.schedule(self.c,'batch',plan,self.model)
+  self.assertEqual(result['completed_days'],0);self.assertEqual(result['admitted_targets'],1)
+  while scheduler.work_one(self.c,self.model,self.predict) is not None:pass
+  latest=self.c.execute("SELECT b.logical_cutoff FROM intraday_revision r JOIN forecast_point b ON b.run_id=r.baseline_run_id ORDER BY r.rowid DESC LIMIT 1").fetchone()[0]
+  self.assertEqual(latest,'2025-11-28T09:00:00+08:00')
+ def test_daily_history_admission_is_bounded(self):
+  from cecep_console import daily_predictions as daily
+  plan=dict(batch_id='batch',days=[dict(day='2025-11-'+str(n),models={task:m['id'] for task,m in self.models.items()},missing=[]) for n in [27,28,29]])
+  with self.c:result=daily.schedule(self.c,'batch',plan,self.model,max_targets=2)
+  self.assertEqual(result['admitted_targets'],2);self.assertEqual(self.c.execute('SELECT count(*) FROM runtime_task').fetchone()[0],8)
  def test_failure_is_recorded_and_does_not_erase_results(self):
   sid=self.scope()
   with self.c:scheduler.enqueue(self.c,sid,task_ids=['pv_day_ahead_reference'],model_lookup=self.model)

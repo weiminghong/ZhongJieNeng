@@ -1,4 +1,5 @@
-import {cutoffLocal,shiftBusinessCutoff} from './simulationTime';
+import {cutoffLocal} from './simulationTime';
+import useBusinessCutoff from './useBusinessCutoff';
 import {replaySession,replayPageUrl,replayStorageKey} from './replayContext';
 import {selectSimulationTask,simulationTaskPage} from './simulationNavigation';
 import SimulationBusiness from './SimulationBusiness';
@@ -219,9 +220,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [reviewView,setReviewView]=useState('prediction');
   const [legacyBusiness,setLegacyBusiness]=useState(()=>!replaySession&&(new URLSearchParams(location.search).get('history')==='1'||!['raw','runtime'].includes(s.tab)&&['model','ml_model','record','ml_prediction'].some(key=>new URLSearchParams(location.search).has(key))));
   const [checkingEvidence,setCheckingEvidence]=useState(false);
-  const [simulationUntil,setSimulationUntil]=useState(()=>cutoffLocal(new URLSearchParams(location.search).get('cutoff_at')||sessionStorage.getItem(replayStorageKey('simulation-cutoff'))||''));
-  const cutoffTarget=useRef(new URLSearchParams(location.search).has('cutoff_at')?s.date:sessionStorage.getItem(replayStorageKey('simulation-cutoff-target'))||'');
-  useEffect(()=>{if(!s.date)return;if(cutoffTarget.current!==s.date||!simulationUntil){setSimulationUntil(value=>shiftBusinessCutoff(value||'12:00',cutoffTarget.current,s.date));cutoffTarget.current=s.date;sessionStorage.setItem(replayStorageKey('simulation-cutoff-target'),s.date);}},[s.date]);
+  const [simulationUntil,setSimulationUntil]=useBusinessCutoff(s.date,replayStorageKey('simulation-cutoff'),replayStorageKey('simulation-cutoff-target'));
   const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review','runtime'].includes(s.tab);
   const historyActive=s.source==='market:shandong'&&(s.tab==='history'||simulationRoute&&legacyBusiness&&!checkingEvidence);
   const showSimulation=simulationRoute&&!legacyBusiness&&!checkingEvidence;
@@ -331,7 +330,8 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   }, [s.tab, s.source, s.date]);
   useEffect(() => {
     const url=new URL('/'+selectionUrl(s),location.origin);
-    if(replaySession){url.searchParams.set('replay_session',replaySession);url.searchParams.set('cutoff_at',simulationUntil.includes('T')?cutoffLocal(simulationUntil)+':00+08:00':simulationUntil);}
+    if(replaySession)url.searchParams.set('replay_session',replaySession);
+    if((showSimulation||replaySession)&&simulationUntil)url.searchParams.set('cutoff_at',simulationUntil.includes('T')?cutoffLocal(simulationUntil)+':00+08:00':simulationUntil);
     history.replaceState(null, "", url.pathname+url.search);
     sessionStorage.setItem(replayStorageKey("cecep-workbench-selection"), JSON.stringify(s));
     setError("");

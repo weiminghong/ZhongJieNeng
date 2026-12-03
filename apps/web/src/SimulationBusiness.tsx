@@ -1,6 +1,7 @@
 import {cutoffQuery,cutoffLocal,cutoffMatches} from './simulationTime';
 import {replaySession,replayStorageKey} from './replayContext';
 import SimulationRuntime from './SimulationRuntime';
+import useViewedPredictions from './useViewedPredictions';
 import SimulationData from './SimulationData';
 import SimulationOverview from './SimulationOverview';
 import SimulationPlanView from './SimulationPlanView';
@@ -63,10 +64,12 @@ export default function SimulationBusiness({day,until,setUntil,stage,task,slot,t
  const [showNotes,setShowNotes]=useState(false);
  const plans=data?.plans||[];
  const ready=tasks.filter(t=>t.points.length).length;
+ const preparation=useViewedPredictions(data,['overview','forecast','intraday'].includes(stage)&&view==='as_of'&&!boundVersion,()=>setRevision(n=>n+1));
 
  return <div className="simulation-business">
 
   <Status loading={state.loading} error={state.error}/>{message&&<p className="simulation-operation-message" role="status">{message}</p>}
+  {preparation.notice&&<p className="simulation-prediction-preparation" role="status" aria-live="polite">{preparation.notice}{preparation.tooEarly&&<button onClick={()=>setUntil(day+'T12:00')}>按业务日12:00查看</button>}</p>}
   {data&&<>
    {['overview','forecast','intraday'].includes(stage)&&<div className="simulation-page-toolbar"><div className="simulation-toolbar-context">{['forecast','intraday'].includes(stage)&&<nav className="desktop-view-tabs" aria-label="实际值查看范围"><button aria-pressed={view==='as_of'} onClick={()=>setView('as_of')}>截至可见</button><button disabled={!!replaySession} title={replaySession?'模拟输入按到达时刻提供，完整实际需先推进时钟':undefined} aria-pressed={view==='historical'} onClick={()=>setView('historical')}>事后复盘</button></nav>}{['raw','overview'].includes(stage)&&view==='historical'&&<button onClick={()=>setView('as_of')}>返回截至可见</button>}<button className="simulation-text-button" onClick={()=>setShowNotes(true)}>数据口径</button></div><div className="business-page-actions">{['forecast','intraday'].includes(stage)&&<button disabled={!data} onClick={()=>open('predict','运行所选日的现有模型')}>执行预测</button>}{['forecast','intraday','plan'].includes(stage)&&<button className={stage==='plan'?'':'primary-button'} disabled={!ready||view==='historical'} title={view==='historical'?'返回按查看时刻核对后再形成方案':undefined} onClick={()=>open('plan','形成分析方案')}>{stage==='plan'?'新建方案':'形成方案'}</button>}{stage==='overview'&&<button className="primary-button" onClick={()=>navigate('forecast','pv_day_ahead_reference')}>核对预测</button>}{stage==='review'&&<button onClick={()=>navigate('plan')}>查看方案</button>}</div></div>}
    {stage==='raw'&&<SimulationData theme={theme} day={day} until={until} view={view} slot={slot} selectSlot={selectSlot} navigate={navigate} notes={()=>setShowNotes(true)} batchId={data.scope?.batch_id}/>}
