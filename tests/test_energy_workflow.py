@@ -66,6 +66,10 @@ class EnergyFlow(unittest.TestCase):
             study=context(c,self.sid,'2025-01-01','2025-01-01T12:00:00Z','reconstruction')
             self.assertEqual(sum(p['actual_visible'] for p in study['points']),12)
             self.assertEqual(study['points'][20]['values']['dam_lmp'],30)
+            from cecep_console.energy_views import history
+            calendar=history(c,self.sid,'price_day','2025-01','2025-01-01T12:00:00Z')
+            future=next(d for d in calendar['days'] if d['day']=='2025-01-02')
+            self.assertEqual(future['prediction_count'],24);self.assertEqual(future['count'],0);self.assertIsNone(future['mae'])
 
     def test_new_baseline_does_not_relabel_old_update(self):
         from cecep_console.energy_store import ident,now

@@ -30,3 +30,5 @@
 .energy-input-window>p,.energy-input-origin>p{margin-top:12px;font-size:11px}.energy-input-origin>h3{margin:12px 0}.energy-review-observed{padding:12px 0 5px}.energy-input-window>h3{overflow-wrap:anywhere}
 
 .energy-quality-scope{padding:13px 18px 0;font-size:11px;color:var(--ce-color-on-surface-variant)}.energy-app meter::-webkit-meter-optimum-value{background:var(--ce-color-primary)}.energy-app meter::-webkit-meter-bar{background:var(--ce-color-outline);border:0}
+
+.energy-day-cells .saved-unpaired{background:var(--ce-color-surface);color:var(--ce-color-on-surface-variant);border:1px solid var(--ce-color-outline)}

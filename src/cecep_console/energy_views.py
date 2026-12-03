@@ -258,5 +258,6 @@ def history(c, sid, module, month, cutoff=None):
             if a is not None:
                 a = max(0, a) if module.startswith("pv_") else a
                 samples.append(abs(a-row["predicted"]))
-        result.append({"day": r["day"], "count": len(samples), "mae": sum(samples)/len(samples) if samples else None})
+        saved=c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?',(r['id'],)).fetchone()[0]
+        result.append({"day": r["day"], "count": len(samples),"prediction_count":saved, "mae": sum(samples)/len(samples) if samples else None})
     return {"days": result, "unit": MODULES[module]["unit"], "metric": "保存结果的同点平均绝对误差", "mode": "reconstruction"}
