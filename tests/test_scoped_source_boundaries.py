@@ -27,3 +27,12 @@ class ScopedSourceBoundaryTests(unittest.TestCase):
   restored=self.client.get('/api/v1/simulation/context',params=dict(self.args,plan_version_id=self.plan['version_id']))
   self.assertEqual(restored.status_code,200,restored.text)
   self.assertEqual(restored.json()['scope']['batch_id'],'batch')
+ def test_plan_lists_and_home_counts_stay_in_selected_batch(self):
+  current=self.client.get('/api/v1/simulation/context',params=dict(self.args,batch_id='batch'))
+  self.assertEqual(current.status_code,200,current.text)
+  self.assertEqual([p['id'] for p in current.json()['plans']],[self.plan['version_id']])
+  other=self.client.get('/api/v1/simulation/context',params=dict(self.args,batch_id='other-batch'))
+  self.assertEqual(other.status_code,200,other.text)
+  self.assertEqual(other.json()['plans'],[])
+  self.assertEqual(other.json()['summary']['pending_plans'],0)
+  self.assertEqual(other.json()['summary']['pending_reviews'],0)

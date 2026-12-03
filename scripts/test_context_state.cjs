@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),path=require('node:path'),Module=require('node:module');
+const esbuild=require('../apps/web/node_modules/esbuild');
+const file=path.resolve('apps/web/src/usePredictionBinding.ts');
+const result=esbuild.buildSync({entryPoints:[file],bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent'});
+const m=new Module(file,module);m.filename=file;m.paths=Module._nodeModulePaths(path.dirname(file));m._compile(result.outputFiles[0].text,file);
+const {bindingMatches}=m.exports;
+const saved={version:'saved-version',candidate:'candidate',batch:'approved-snapshot',cutoff:'2025-11-29T04:00:00+00:00'};
+assert(bindingMatches(saved,'2025-11-29T12:00','approved-snapshot'));
+assert(!bindingMatches(saved,'2025-11-29T13:00','approved-snapshot'));
+assert(!bindingMatches(saved,'2025-11-30T12:00','approved-snapshot'));
+assert(!bindingMatches(saved,'2025-11-29T12:00','other-snapshot'));
+assert(!bindingMatches(null,'2025-11-29T12:00'));
+assert.equal(saved.cutoff,'2025-11-29T04:00:00+00:00');
+console.log('通过：保存预测绑定按来源版本与完整截止匹配；时区等价，改时点或来源不沿用旧绑定。');

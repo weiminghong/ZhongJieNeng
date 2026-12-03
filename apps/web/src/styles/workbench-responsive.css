@@ -1,7 +1,10 @@
 /* Keep shared navigation and context compact in embedded browser windows. */
 .energy-shell.unified-workbench .workspace-menu-trigger { display:none; }
+.energy-shell.unified-workbench .energy-sidebar .workspace-support-nav>button{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .energy-shell.unified-workbench .date-navigator-controls { display:flex; flex-wrap:nowrap; flex-shrink:0; gap:4px; }
 .energy-shell.unified-workbench .date-navigator { min-width:0; }
+.business-cutoff-input{display:grid;gap:4px;min-width:0}.business-cutoff-input input{width:100%;min-width:0}.business-cutoff-error{display:block;white-space:normal!important;max-width:32ch;line-height:1.5;font-size:11px!important;color:var(--ce-color-error)!important}.business-cutoff-error button{display:block;min-height:30px;padding:4px 6px;margin-top:4px;font-size:11px}
+.simulation-scope-notice{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0!important;padding:8px 18px;background:var(--ce-color-surface-container);border-bottom:1px solid var(--ce-color-outline);font-size:12px!important;color:var(--ce-color-on-surface-variant)}.simulation-scope-notice button{font-size:12px!important;min-height:30px!important;padding:4px 8px!important}
 .workspace-menu-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .workspace-menu-navigation > button { min-height:48px; justify-content:flex-start; gap:10px; min-width:0; text-align:left; padding:10px 12px; }
 .workspace-menu-navigation .is-active { color:var(--ce-color-primary); background:var(--ce-color-primary-container); border-color:var(--ce-color-primary); }

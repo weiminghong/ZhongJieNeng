@@ -3,6 +3,7 @@ import RevisionEvaluation from './RevisionEvaluation';
 import type {PriceComparison} from './simulationTypes';
 import {cutoffQuery,cutoffClock,cutoffLocal} from './simulationTime';
 import {useState} from 'react';
+import useBusinessViewState from './useBusinessViewState';
 import {ArrowLeft,ArrowRight,ArrowUpRight} from 'lucide-react';
 import Chart,{baseOption,color} from './Chart';
 import {fmt,useResource,stamp} from './api';
@@ -19,9 +20,11 @@ import {simTime,simTaskName,type SimTask,type SimPoint} from './simulationTypes'
 import type {Theme} from './types';
 type PointDetail={point:{slot:number};task:{name:string;unit:string};inputs:{logical_cutoff?:string;origin?:string;feature_count:number;description:string;notice:string;features:{position:number;name:string;group:string;value:number|null}[]};original_rows:{start:string;end:string;source_line:number|null}[];alignment:{visible:boolean;da_price:number|null;rt_price:number|null;spread:number|null;da_count:number|null;rt_count:number|null;method:string;notice:string};background:{name:string;actual:number|null;unit:string;observed_quarters:number;expected_quarters:number}[];input_model_name?:string;model_name:string;observed_until:string;notice:string;fields:{name:string;time:string;actual:number|null;source_reference:number|null;unit:string;visible:boolean;model_input_notice:string}[]};
 export default function SimulationPrediction({day,until,view,task,all,slot,selectTask,selectSlot,theme,modify,editableSlots,navigate,selectDay,batchId,selectBaseline,bound,comparison}:{day:string;until:string;view:string;task:SimTask|undefined;all:SimTask[];slot:number|null;selectTask:(task:string)=>void;selectSlot:(slot:number)=>void;theme:Theme;modify?:(task:string,slot:number)=>void;editableSlots?:number[];navigate:(tab:string)=>void;selectDay:(date:string,task:string)=>void;batchId?:string;selectBaseline?:(id:string)=>void;bound?:boolean;comparison?:PriceComparison}){
- const [workspaceTab,setWorkspaceTab]=useState('chart');
- const [section,setSection]=useState('point'),[showSource,setShowSource]=useState(false),[raw,setRaw]=useState(false),[inputs,setInputs]=useState(false),[rawField,setRawField]=useState('');
  const points=task?.points||[],baselineOnly=!points.length&&!!task?.baseline?.selected?.points?.length,isRevision=task?.execution_method==='baseline_revision';
+ const viewKey='prediction-view:'+day+':'+task?.id;
+ const [workspaceTab,setWorkspaceTab]=useBusinessViewState(viewKey+':workspace',['chart','deviation','execution','prices',...(isRevision?['changes']:[])],'chart');
+ const [section,setSection]=useBusinessViewState(viewKey+':detail',['point','background','evidence'],'point');
+ const [showSource,setShowSource]=useState(false),[raw,setRaw]=useState(false),[inputs,setInputs]=useState(false),[rawField,setRawField]=useState('');
  const displayPoints=baselineOnly?task?.baseline?.selected?.points||[]:points;
  const p=displayPoints.find(p=>p.slot===slot)||displayPoints.find(p=>until.includes('T')?p.target_start>=cutoffQuery(until).cutoff_at:p.target_start.slice(11,16)>=until)||displayPoints[0];
  const detailTask=baselineOnly?({pv_intraday_reference:'pv_day_ahead_reference',intraday_spread_reference:'prebid_spread_reference'}[task?.id||'']||task?.id||''):task?.id||'';
@@ -45,6 +48,7 @@ export default function SimulationPrediction({day,until,view,task,all,slot,selec
   {!raw&&!inputs&&<>
   <nav className="desktop-view-tabs" aria-label="预测工作内容">{[['chart','走势与时段'],['deviation','偏差与历史'],['execution','执行与范围'],['prices','量价对照'],...(isRevision?[['changes','本次修订']]:[])].map(([id,name])=><button key={id} aria-pressed={workspaceTab===id} onClick={()=>setWorkspaceTab(id)}>{name}</button>)}</nav>
   <div className="simulation-task-tabs" role="group" aria-label="六项预测任务">{all.map(t=><button key={t.id} type="button" aria-pressed={task?.id===t.id} onClick={()=>selectTask(t.id)}><span>{simTaskName(t.id)}</span>{!t.points.length&&<small>暂无结果</small>}</button>)}</div>
+  {slot!==null&&!displayPoints.some(point=>point.slot===slot)&&<p className="simulation-scope-notice" role="status">当前保存范围没有所选时段的预测。{p&&<><span>当前显示 {simTime(p)}。</span><button onClick={()=>selectSlot(p.slot)}>定位可用时段</button></>}</p>}
   {workspaceTab==='chart'&&<div className="simulation-chart-layout"><div className="simulation-chart-main">
    <div className="simulation-chart-title"><h2>{task?.name||'当前任务暂无结果'}</h2><button className="simulation-text-button simulation-model-button" disabled={!detailRun} onClick={openInputs}>{baselineOnly?task?.baseline?.selected?.name:task?.model_name||'模型与输入'}<ArrowUpRight size={14}/></button></div>
    {isRevision&&<p className="simulation-revision-summary">采用覆盖 {points.length}/{task?.expected} 点 · 本次新预测 {task?.revision?.revised_points??0} 点</p>}{task?.baseline&&<div className="simulation-baseline-picker"><label>日前基线<BusinessSelect aria-label="日内日前基线" value={task.baseline.selected?.id||''} disabled={bound} onChange={e=>selectBaseline?.(e.target.value)}><option value="">暂无可用日前基线</option>{task.baseline.options.map(b=><option value={b.id} key={b.id}>{b.name} · {stamp(b.created_at)}</option>)}</BusinessSelect></label></div>}{isRevision?<RevisionEvaluation value={task?.evaluation} unit={task?.unit||''}/>:<div className="simulation-chart-metrics"><span>{isRevision?'采用覆盖':'预测覆盖'}<strong>{points.length}<small>/{task?.expected??'—'}</small></strong></span><span>{isRevision?'采用参考误差':'平均绝对误差'}（{task?.paired??0}时段）<strong>{fmt(task?.mae,2)} <small>{task?.unit}</small></strong></span>{peak&&<span>预测峰值<strong>{fmt(peak.prediction,1)} <small>{task?.unit}</small></strong><small>{simTime(peak)}</small></span>}</div>}

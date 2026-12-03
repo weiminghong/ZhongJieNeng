@@ -1,7 +1,7 @@
 import {cutoffLocal} from './simulationTime';
 import useBusinessCutoff from './useBusinessCutoff';
 import {replaySession,replayPageUrl,replayStorageKey} from './replayContext';
-import {selectSimulationTask,simulationTaskPage} from './simulationNavigation';
+import {selectSimulationTask,simulationTaskPage,simulationStageSelection} from './simulationNavigation';
 import SimulationBusiness from './SimulationBusiness';
 import HistoricalRecords from './HistoricalRecords';
 import IntradayTracking from './IntradayTracking';
@@ -66,6 +66,7 @@ import OperatingWorkspace from "./OperatingWorkspace";
 import AccountInfo from './AccountInfo';
 import type {Account} from './AuthGate';
 import DateNavigator from "./DateNavigator";
+import BusinessCutoffInput from './BusinessCutoffInput';
 import DailyForecasts from "./DailyForecasts";
 
 import BoundedSelect from "./BoundedSelect";
@@ -223,9 +224,11 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
   const [checkingEvidence,setCheckingEvidence]=useState(false);
   const [simulationUntil,setSimulationUntil]=useBusinessCutoff(s.date,replayStorageKey('simulation-cutoff'),replayStorageKey('simulation-cutoff-target'));
   const simulationRoute=s.source==='market:shandong'&&['overview','raw','forecast','intraday','plan','review','runtime'].includes(s.tab);
+  useEffect(()=>{if(s.source!=='market:shandong'||!s.date||!s.task)return;const family=s.task.includes('intraday')?'intraday':'forecast';sessionStorage.setItem(replayStorageKey('simulation-stage:'+s.source+':'+s.date+':'+family),JSON.stringify({task:s.task,slot:s.slot}));},[s.source,s.date,s.task,s.slot]);
   const historyActive=s.source==='market:shandong'&&(s.tab==='history'||simulationRoute&&legacyBusiness&&!checkingEvidence);
   const showSimulation=simulationRoute&&!legacyBusiness&&!checkingEvidence;
-  const [simulationBatch,setSimulationBatch]=useState(''),[simulationVersionToken,setSimulationVersionToken]=useState(0);
+  const [simulationBatch,setSimulationBatch]=useState(()=>new URLSearchParams(location.search).get('batch_id')||sessionStorage.getItem(replayStorageKey('simulation-data-version'))||''),[simulationVersionToken,setSimulationVersionToken]=useState(0);
+  useEffect(()=>{sessionStorage.setItem(replayStorageKey('simulation-data-version'),simulationBatch);},[simulationBatch]);
   const foundationCatalog=useResource<{dates:string[];versions:{id:string;name:string;dates:string[];created_at:string}[];replay?:{clock_at:string;state:string;start_at:string;target_day:string}}>(s.source==='market:shandong'?'/api/v1/simulation/catalog':null,revision,30000);
   const simulationDates=simulationBatch?foundationCatalog.data?.versions.find(v=>v.id===simulationBatch)?.dates:foundationCatalog.data?.dates;
   useEffect(()=>{if(historyActive&&s.tab!=='history')change({type:'tab',tab:'history'});},[historyActive,s.tab]);
@@ -333,6 +336,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     const url=new URL('/'+selectionUrl(s),location.origin);
     if(replaySession)url.searchParams.set('replay_session',replaySession);
     if((showSimulation||replaySession)&&simulationUntil)url.searchParams.set('cutoff_at',simulationUntil.includes('T')?cutoffLocal(simulationUntil)+':00+08:00':simulationUntil);
+    if((showSimulation||replaySession)&&simulationBatch)url.searchParams.set('batch_id',simulationBatch);
     history.replaceState(null, "", url.pathname+url.search);
     sessionStorage.setItem(replayStorageKey("cecep-workbench-selection"), JSON.stringify(s));
     setError("");
@@ -357,6 +361,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
     s.slot,
     s.basis,
     simulationUntil,
+    simulationBatch,
   ]);
   useEffect(()=>{if(s.tab!=='agent'||!c||evidenceReturnScroll.current===null)return;const top=evidenceReturnScroll.current;const frame=requestAnimationFrame(()=>{document.querySelector('.unified-workbench .energy-scroll')?.scrollTo({top});evidenceReturnScroll.current=null;});return()=>cancelAnimationFrame(frame);},[s.tab,!!c,answer]);
   useEffect(() => {
@@ -622,7 +627,7 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
             中节能<span>光伏研究工作台</span>
           </strong>
         </a>
-        <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab!=='history')setLegacyBusiness(false);if(tab==='review')setReviewView('prediction');if(s.source==='market:shandong'&&['forecast','intraday'].includes(tab)){change({type:'restore',selection:{...s,tab,task:tab==='intraday'?'pv_intraday_reference':'pv_day_ahead_reference',slot:null}});}else change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
+        <WorkbenchNavigation tab={s.tab} navigate={tab=>{if(tab!=='history')setLegacyBusiness(false);if(tab==='review')setReviewView('prediction');if(s.source==='market:shandong'&&['forecast','intraday'].includes(tab)){let remembered;try{remembered=JSON.parse(sessionStorage.getItem(replayStorageKey('simulation-stage:'+s.source+':'+s.date+':'+tab))||'null');}catch{}change({type:'restore',selection:simulationStageSelection(s,tab,remembered)});}else change({type:'tab',tab});}} source={s.source} changeSource={source=>{setDemoAccepted('');change({type:'source',source});change({type:'tab',tab:'raw'});}}/>
         {!showSimulation&&!historyActive&&<div className="energy-sidebar-bottom">
           <p>数据、预测与复核在同一范围接续</p>
         </div>}
@@ -750,11 +755,12 @@ export default function Workbench({account,logout}:{account?:Account;logout?:()=
                 />
               </label>
             )}
-            {showSimulation&&<label><span>信息截止</span><input aria-label="业务信息截止" type="datetime-local" step="900" min={foundationCatalog.data?.replay?.start_at.slice(0,16)} max={foundationCatalog.data?.replay?.clock_at.slice(0,16)} value={cutoffLocal(simulationUntil)} onChange={e=>{if(e.target.value)setSimulationUntil(e.target.value);}}/></label>}
+            {showSimulation&&<label><span>信息截止</span><BusinessCutoffInput day={s.date} value={simulationUntil} onChange={setSimulationUntil} min={foundationCatalog.data?.replay?.start_at.slice(0,16)} max={foundationCatalog.data?.replay?.clock_at.slice(0,16)}/></label>}
           </div>
         )}
         {activeBusinessObject&&<div className="energy-filters unified-filters rag-object-scope" aria-label="保存对象分析范围"><div><span>分析对象</span><strong>{businessText(activeBusinessObject.name)}</strong></div><div><span>数据来源与日期</span><strong>{businessText(objectSourceName)} · {activeBusinessObject.date}</strong></div><div><span>对象所属任务</span><strong>{taskLabel(activeBusinessObject.task)}</strong></div>{activeBusinessObject.kind==='intraday'&&<><div><span>日前保存基线</span><strong>{businessText(activeBusinessObject.baselineName||'本次修订绑定的日前基线')}</strong></div><div><span>输入已知截止</span><strong>{activeBusinessObject.cutoff||'按保存修订核对'}</strong></div></>}</div>}
         <div className="energy-scroll">
+          {showSimulation&&simulationBatch&&foundationCatalog.data&&!foundationCatalog.data.versions.some(v=>v.id===simulationBatch)&&<section className="simulation-mismatch" role="status"><strong>所选数据版本当前不可用</strong><p>请重新选择当前业务日可访问的数据版本；保存的历史对象仍保留原值。</p><button onClick={()=>{setSimulationBatch('');setSimulationVersionToken(n=>n+1);}}>使用业务日可用版本</button></section>}
           {replaySession&&<section className="replay-context-bar" aria-label="模拟输入范围"><div><strong>当前使用模拟输入</strong><span>沿用现有业务流程；人工录入另有标记，结果单独保存。</span>{foundationCatalog.data?.replay&&<small>输入已推进到 {cutoffLocal(foundationCatalog.data.replay.clock_at).replace('T',' ')} · {foundationCatalog.data.replay.state==='playing'?'播放中，请暂停后处理方案':'已暂停或结束'}</small>}</div><a href={replayPageUrl()}>返回模拟录入与推进</a><a href="/?source=market%3Ashandong&tab=overview">退出模拟范围</a></section>}
 
           {!showSimulation&&!historyActive&&<WorkspaceSectionTabs tab={s.tab} navigate={tab=>change({type:'tab',tab})}/>}

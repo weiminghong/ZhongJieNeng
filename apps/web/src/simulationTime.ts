@@ -1,7 +1,7 @@
-export const cutoffClock=(value:string)=>value.includes('T')?value.slice(11,16):value;
+export const cutoffClock=(value:string)=>cutoffLocal(value).includes('T')?cutoffLocal(value).slice(11,16):value;
 export function cutoffLocal(value:string){
  if(!value.includes('T'))return value;
- if(value.endsWith('Z'))return new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,16);
+ if(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)){const instant=new Date(value).getTime();return Number.isFinite(instant)?new Date(instant+8*3600000).toISOString().slice(0,16):'';}
  return value.slice(0,16);
 }
 export function cutoffQuery(value:string):Record<string,string>{
@@ -14,3 +14,8 @@ export function shiftBusinessCutoff(value:string,previousDay:string,nextDay:stri
  return new Date(new Date(cutoffLocal(value)+'Z').getTime()+shift).toISOString().slice(0,16);
 }
 export const cutoffMatches=(saved:string,current:string)=>cutoffLocal(saved)===cutoffLocal(current);
+export function validBusinessCutoff(value:string){
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return false;
+ const instant=new Date(value+'Z');
+ return Number.isFinite(instant.getTime())&&instant.toISOString().slice(0,16)===value&&Number(value.slice(14,16))%15===0;
+}

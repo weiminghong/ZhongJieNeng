@@ -1,4 +1,5 @@
-import {useState,type CSSProperties} from 'react';
+import {type CSSProperties} from 'react';
+import useBusinessViewState from './useBusinessViewState';
 import {ArrowUpRight} from 'lucide-react';
 import {fmt,stamp} from './api';
 import type {Theme} from './types';
@@ -42,7 +43,8 @@ function Sparkline({task,tone='primary'}:{task:SimTask|undefined;tone?:string}){
  return <svg className="overview-sparkline" viewBox="0 0 280 62" role="img" aria-label={task?task.name+'小趋势':'暂无保存预测'} style={{'--overview-series':`var(--ce-color-${tone})`} as CSSProperties}><line x1="4" x2="276" y1={54-(0-low)/range*44} y2={54-(0-low)/range*44}/>{valid.length?sections.filter(s=>s.length).map((points,i)=><polyline key={i} points={points.join(' ')}/>):<text x="4" y="38">暂无保存预测</text>}</svg>;
 }
 export default function SimulationOverview({data,navigate,choosePlan}:Props){
- const [chartTask,setChartTask]=useState('pv_day_ahead_reference'),[workspaceTab,setWorkspaceTab]=useState('focus');
+ const [chartTask,setChartTask]=useBusinessViewState('overview-distribution:'+data.day,['pv_day_ahead_reference','da_price_reference','prebid_spread_reference'],'pv_day_ahead_reference');
+ const [workspaceTab,setWorkspaceTab]=useBusinessViewState('overview-panel:'+data.day,['focus','tasks','records'],'focus');
  const task=data.tasks.find(t=>t.id===chartTask),extrema=overviewExtrema(data.tasks),hours=overviewHours(task);
  const pending=data.plans.filter(p=>p.is_latest&&!p.archived),waiting=data.plans.filter(p=>p.archived&&!p.reviews),recent=data.plans.filter(p=>p.is_latest).slice(0,4);
  const cutoff=data.scope?.information_cutoff||data.cutoff_at||data.day+'T'+data.until;
