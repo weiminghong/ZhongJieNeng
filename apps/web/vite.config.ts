@@ -8,8 +8,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: "index.html",
-        settings: "settings.html",
-        replay: "replay.html",
       },
       output: {
         manualChunks: { charts: ["echarts"], react: ["react", "react-dom"] },

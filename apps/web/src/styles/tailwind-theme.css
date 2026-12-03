@@ -1,5 +1,5 @@
 /* Generated from DESIGN.md. Do not edit. */
-@import "tailwindcss";
+@import "tailwindcss" source("../");
 @theme {
   --color-*: initial;
   --color-background: var(--ce-color-background);

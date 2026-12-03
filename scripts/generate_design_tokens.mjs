@@ -26,7 +26,7 @@ writeFileSync(resolve(dir, "tokens.css"), css);
 writeFileSync(
   resolve(dir, "tailwind-theme.css"),
   header +
-    '@import "tailwindcss";\n@theme {\n  --color-*: initial;\n' +
+    '@import "tailwindcss" source("../");\n@theme {\n  --color-*: initial;\n' +
     names.map((k) => `  --color-${k}: var(--ce-color-${k});`).join("\n") +
     "\n}\n",
 );

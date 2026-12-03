@@ -7,8 +7,10 @@ export CECEP_DB_PATH="${CECEP_DB_PATH:-$ROOT/runtime/data/cecep.sqlite3}"
 export TMPDIR="$ROOT/runtime/tmp"
 export XDG_CACHE_HOME="$ROOT/runtime/cache"
 export PIP_CACHE_DIR="$ROOT/runtime/cache/pip"
-export CECEP_ML_WORKER=1
-export CECEP_AGENT_WORKER=1
+export CECEP_ML_WORKER=0
+export CECEP_AGENT_WORKER=0
+export CECEP_ENERGY_DB_PATH="${CECEP_ENERGY_DB_PATH:-$ROOT/runtime/data/energy.sqlite3}"
+export CECEP_ENERGY_KNOWLEDGE_DB_PATH="${CECEP_ENERGY_KNOWLEDGE_DB_PATH:-$ROOT/runtime/data/energy_knowledge.sqlite3}"
 export CECEP_AUTH_REQUIRED="${CECEP_AUTH_REQUIRED:-1}"
 export CECEP_AGENT_ROOT="$ROOT/runtime/agent"
 # Embedding assets are prepared and verified on this server, never auto-downloaded by API requests.

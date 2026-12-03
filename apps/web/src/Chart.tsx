@@ -95,6 +95,7 @@ export default function Chart({
   linked = false,
   onPoint,
   onNode,
+  onDatum,
   compact = false,
   label,
 }: {
@@ -104,6 +105,7 @@ export default function Chart({
   linked?: boolean;
   onPoint?: (index: number) => void;
   onNode?: (index: number) => void;
+  onDatum?: (index:number,series:number)=>void;
   compact?: boolean;
   label: string;
 }) {
@@ -113,6 +115,7 @@ export default function Chart({
   selectPoint.current = onPoint;
   const selectNode = useRef(onNode);
   selectNode.current = onNode;
+  const selectDatum=useRef(onDatum);selectDatum.current=onDatum;
   const latestOption = useRef(option);
   latestOption.current = option;
   useEffect(() => {
@@ -120,6 +123,7 @@ export default function Chart({
     instance.current = chart;
     chart.setOption(latestOption.current());
     chart.on("click", (event) => {
+      if(typeof event.dataIndex==='number'&&typeof event.seriesIndex==='number')selectDatum.current?.(event.dataIndex,event.seriesIndex);
       if (event.seriesType === "graph" && event.dataType === "node" && typeof event.dataIndex === "number") selectNode.current?.(event.dataIndex);
     });
     if (group && linked) {

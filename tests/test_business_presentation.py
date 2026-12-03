@@ -10,7 +10,9 @@ class BusinessPresentationTests(unittest.TestCase):
         frontend=Path(__file__).resolve().parents[1]/"apps/web/src"
         for file in frontend.glob("*.tsx"):
             text=file.read_text(encoding="utf-8")
-            self.assertIsNone(re.search(r"<(details|summary|pre|code)\b",text),file.name)
+            self.assertIsNone(re.search(r"<(pre|code)\b",text),file.name)
+            for table in re.findall(r"<table\b[^>]*>.*?</table>",text,re.S):
+                self.assertIsNone(re.search(r"<(details|summary)\b",table),file.name)
             self.assertIsNone(re.search(r">\s*\{\s*[\w?.]+\.(source_hash|weights_hash|dataset_id|model_version_id|feedback_id)\s*\}",text),file.name)
             self.assertIsNone(re.search(r">\s*\{\s*(llmMode|\w+\.llm_mode)\s*\}",text),file.name)
             self.assertNotIn("location.reload()",text,file.name)

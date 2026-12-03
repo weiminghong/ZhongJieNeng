@@ -1,0 +1,243 @@
+"""CAISO application entry. Retired markets and workers are deliberately not mounted."""
+from contextlib import asynccontextmanager
+from pathlib import Path
+import json
+import sqlite3
+import threading
+
+from fastapi import FastAPI, Request, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from . import auth
+from .energy_store import initialize, location, opened, source
+from . import energy_views as views
+from . import energy_workflow as workflow
+from .knowledge_core import access_from_request, require_role
+
+
+class Command(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(min_length=8, max_length=160)
+    payload: dict
+
+
+def actor(request, write=True):
+    if write and request.method == "POST":
+        auth.origin(request)
+    access = access_from_request(request)
+    require_role(access, "editor" if write else "reader")
+    local = getattr(request.state, "local_user", None)
+    if local:
+        return "local:"+local["user_id"]
+    if auth.required() or access.principal in ("anonymous", "intranet"):
+        raise PermissionError("此操作需要登录身份；不接收页面填写的操作人")
+    return access.principal
+
+
+def report_access(request):
+    access = access_from_request(request)
+    require_role(access,"reader")
+    if "internal" not in access.visibilities:
+        raise PermissionError("方案包含内部项目资料，当前身份只能查看公开运行数据")
+    return access
+
+
+def create_app(db_path=None, *, start_worker=True):
+    path = Path(db_path or location())
+
+    @asynccontextmanager
+    async def lifespan(app):
+        from .storage import Store
+        with Store() as shared:
+            shared.initialize()
+        initialize(path)
+        from .energy_runtime import worker
+        stop = threading.Event()
+        runner = threading.Thread(target=worker, args=(path, stop), daemon=True, name="energy-frozen-inference")
+        if start_worker:
+            runner.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            if start_worker:
+                runner.join(timeout=2)
+
+    app = FastAPI(title="中节能 · CAISO光伏量价研究", lifespan=lifespan)
+    app.middleware("http")(auth.gate)
+    app.include_router(auth.router)
+
+    @app.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        return response
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, exc):
+        return JSONResponse({"error": str(exc)}, status_code=409)
+
+    @app.exception_handler(PermissionError)
+    async def forbidden(request, exc):
+        return JSONResponse({"error": str(exc)}, status_code=403)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(request, exc):
+        return JSONResponse({"error": "输入内容不完整或类型不正确，请核对日期、选中对象和填写项"}, status_code=422)
+
+    @app.exception_handler(KeyError)
+    async def missing_input(request, exc):
+        return JSONResponse({"error": "操作缺少必要字段，请核对当前对象和填写项"}, status_code=422)
+
+    @app.exception_handler(sqlite3.Error)
+    async def storage_error(request, exc):
+        return JSONResponse({"error": "资料保存或读取未完成，请稍后重试；原有记录保留"}, status_code=503)
+
+    @app.get("/api/health")
+    def health():
+        with opened(path) as c:
+            return {"status": "ok", "profile": "caiso_np15", "schema": c.execute("SELECT max(version) FROM energy_migration").fetchone()[0], "source_count": c.execute("SELECT count(*) FROM energy_source").fetchone()[0]}
+
+    @app.get("/api/v1/energy/catalog")
+    def catalog():
+        with opened(path) as c:
+            return views.catalog(c)
+
+    @app.get("/api/v1/energy/context")
+    def context(source_id: str, day: str, cutoff: str, mode: str = "reconstruction"):
+        with opened(path) as c:
+            return views.context(c, source_id, day, cutoff, mode)
+
+    @app.get("/api/v1/energy/raw")
+    def raw(source_id: str, start: str):
+        with opened(path) as c:
+            return views.raw_detail(c, source_id, start)
+
+    @app.get("/api/v1/energy/inputs")
+    def inputs(source_id: str, module: str, start: str, index: int | None = None,run_id:str|None=None):
+        with opened(path) as c:
+            return views.inputs(c, source_id, module, start, index,run_id)
+
+    @app.post('/api/v1/energy/inputs/prepare')
+    def prepare_inputs(b:Command,request:Request):
+        who=actor(request)
+        with opened(path) as c:
+            workflow.check_context(c,b.payload)
+        from .energy_snapshots import prepare_inputs
+        p=b.payload
+        return prepare_inputs(path,p['source_id'],p['module'],p['day'],p['cutoff'],who,model_id=p.get('model_id'),baseline_id=p.get('baseline_id'),mode=p['mode'])
+
+    @app.get("/api/v1/energy/history")
+    def history(source_id: str, module: str, month: str,cutoff:str|None=None):
+        with opened(path) as c:
+            return views.history(c, source_id, module, month,cutoff)
+
+    @app.get("/api/v1/energy/plans/{pid}")
+    def plan(pid: str,request:Request):
+        report_access(request)
+        with opened(path) as c:
+            return workflow.plan_detail(c, pid)
+
+    @app.get("/api/v1/energy/plans/{pid}/graph")
+    def graph(pid:str,request:Request):
+        report_access(request)
+        from .energy_graph import adjacency
+        with opened(path) as c:
+            return adjacency(c,pid)
+
+    @app.post("/api/v1/energy/plans")
+    def create_plan(b: Command, request: Request):
+        report_access(request)
+        from .energy_runtime import enqueue_report
+        return enqueue_report(path, b.payload, actor(request), b.key)
+
+    @app.get("/api/v1/energy/tasks/{jid}")
+    def task(jid:str,request:Request):
+        current=actor(request)
+        with opened(path) as c:
+            row=c.execute("SELECT * FROM energy_job WHERE id=?",(jid,)).fetchone()
+            if not row or row["actor"]!=current:
+                raise PermissionError("此任务不属于当前登录身份")
+            result=json.loads(row["result_json"]) if row["result_json"] else {}
+            return {"state":row["state"],"message":row["error"] or {"pending":"等待整理研究事实","running":"正在结合证据生成分析，可离开页面稍后返回","succeeded":"方案与分析状态已保存"}.get(row["state"],"任务未完成"),**result}
+
+    @app.post("/api/v1/energy/plans/{pid}/{kind}")
+    def mutate(pid: str, kind: str, b: Command, request: Request):
+        report_access(request)
+        return workflow.mutate(path, kind, pid, b.payload, actor(request), b.key)
+
+    @app.post("/api/v1/energy/reviews/{rid}/confirm")
+    def confirm(rid: str, b: Command, request: Request):
+        report_access(request)
+        return workflow.mutate(path, "confirm_review", rid, b.payload, actor(request), b.key)
+
+    @app.get("/api/v1/energy/readiness")
+    def readiness(source_id: str):
+        with opened(path) as c:
+            s = source(c, source_id)
+            return {"data": "已核验并导入", "results": "真实历史保存结果", "inference": "缺可加载的原模型权重", "gaps": s["metadata"].get("known_gaps", []),
+                    "extensions": [{"name": n, "status": "仅预留，未接入"} for n in ("浙江场站与设备", "合同和正式申报", "计量与账单")], "training": "本轮不执行", "rsi": "本轮不执行"}
+
+    @app.post("/api/v1/energy/execution")
+    def execution(b: Command, request: Request):
+        from .energy_runtime import enqueue
+        return enqueue(path, b.payload, actor(request), b.key)
+
+    @app.get("/api/v1/energy/execution")
+    def execution_status(source_id: str):
+        with opened(path) as c:
+            rows = [dict(r) for r in c.execute("SELECT id,created_at,updated_at,payload_json,state,error FROM energy_job ORDER BY rowid DESC LIMIT 200")]
+        return {"jobs": [{"id": r["id"], "module": json.loads(r["payload_json"])["module"], "day": json.loads(r["payload_json"])["day"], "state": r["state"], "message": r["error"] or {"pending":"等待执行","running":"正在核对并推理","succeeded":"已保存真实推理"}.get(r["state"],"未完成"), "updated_at":r["updated_at"]} for r in rows if json.loads(r["payload_json"]).get("source_id") == source_id]}
+
+    @app.get("/api/v1/energy/knowledge")
+    def knowledge(source_id: str, request: Request, question: str = "光伏 功率 电价 价差 智能体 方案", mode: str = "reconstruction", cutoff: str | None = None):
+        from .energy_knowledge import retrieve
+        result = retrieve(path, source_id, question, mode=mode, cutoff=cutoff, access=access_from_request(request))
+        return {**result, "message": "项目资料用于当前要求与架构参考；尚无适用的CAISO官方核算规则，正式金额标缺"}
+
+    @app.get("/api/v1/energy/documents/{oid}/original")
+    def original(oid: str, request: Request):
+        from .energy_knowledge import knowledge_path
+        from .energy_imports import checked_file
+        from .storage import Store
+        from .knowledge_core import get_version
+        with opened(path) as c:
+            row = c.execute("SELECT * FROM energy_project_document WHERE id=?", (oid,)).fetchone()
+            if not row:
+                raise ValueError("原文未绑定当前项目")
+            metadata = json.loads(row["metadata_json"])
+        with Store(knowledge_path(), readonly=True) as store:
+            get_version(store, row["knowledge_version_id"], access_from_request(request), require_published=True)
+        original = checked_file(Path(metadata["path"]).parent, Path(metadata["path"]).name, metadata["sha256"])
+        return FileResponse(original, filename=metadata["name"], headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/{retired:path}")
+    @app.post("/api/{retired:path}")
+    def retired(retired: str):
+        raise HTTPException(410, "旧业务入口已封存，请使用当前CAISO业务工作台")
+
+    dist = Path(__file__).resolve().parents[2] / "apps/web/dist"
+
+    @app.get("/{page:path}", include_in_schema=False)
+    def spa(page: str):
+        if page.startswith("api/"):
+            raise HTTPException(404, "接口不存在")
+        target = (dist/page).resolve()
+        if not target.is_relative_to(dist.resolve()):
+            raise HTTPException(404, "页面不存在")
+        if target.is_file() and page not in ("replay.html", "settings.html"):
+            return FileResponse(target)
+        if Path(page).suffix:
+            raise HTTPException(404, "页面资源不存在")
+        if (dist/"index.html").is_file():
+            return FileResponse(dist/"index.html")
+        raise HTTPException(503, "页面正在发布，请稍后访问")
+    return app
+
+
+app = create_app()
