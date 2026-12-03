@@ -7,6 +7,7 @@ import {Status} from './components';
 import {businessText} from './presentation';
 import {replayBusinessUrl} from './replayContext';
 import './styles/replay.css';
+import JanuaryLivePrediction from './JanuaryLivePrediction';
 
 type Catalog={capabilities:{write:boolean};dates:string[];sessions:{id:string;day:string;clock:string;state:string;created_at:string}[];fields:{key:string;name:string;unit:string}[]};
 type Snapshot={session:{id:string;target_day:string;start_at:string;end_at:string};clock:{clock_at:string;state:string};stage:string;released:number;total_events:number;notice:string;tasks:{id:string;name:string;intraday:boolean;points:unknown[];expected:number;new_points:number;message:string}[];events:{seq:number;day:string;slot:number;available_at:string;kind:string;reason:string;values:{name:string;field:string;value:number|null;unit:string}[]}[]};
@@ -15,6 +16,12 @@ const clockText=(s:string)=>s.slice(0,16).replace('T',' ');
 const idempotency=()=>crypto.randomUUID();
 
 export default function ReplayWorkbench(){
+ const query=new URLSearchParams(location.search);
+ const [mode,setMode]=useState(query.has('session')||query.get('mode')==='historical'?'historical':'live');
+ function choose(value:string){setMode(value);history.replaceState(null,'','/replay?mode='+value);}
+ return <><nav className="live-mode-tabs" aria-label="实时预测模拟方式"><button aria-current={mode==='live'?'page':undefined} onClick={()=>choose('live')}>一月连续预测</button><button aria-current={mode==='historical'?'page':undefined} onClick={()=>choose('historical')}>单日历史场景</button></nav>{mode==='live'?<JanuaryLivePrediction/>:<HistoricalReplay/>}</>;
+}
+function HistoricalReplay(){
  const [revision,setRevision]=useState(0),[sid,setSid]=useState(()=>new URLSearchParams(location.search).get('session')||sessionStorage.getItem('cecep-replay-session')||''),[day,setDay]=useState(''),[seed,setSeed]=useState('0'),[speed,setSpeed]=useState<15|60|240>(60),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[injecting,setInjecting]=useState(false),[field,setField]=useState('pv_actual'),[injectDay,setInjectDay]=useState(''),[arrival,setArrival]=useState(''),[slot,setSlot]=useState(0),[value,setValue]=useState(''),[reason,setReason]=useState('');
  const catalog=useResource<Catalog>('/api/v1/replay/catalog',revision);
  const state=useResource<Snapshot>(sid?'/api/v1/replay/sessions/'+sid:null,revision,3000);

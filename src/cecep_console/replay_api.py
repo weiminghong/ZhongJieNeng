@@ -10,6 +10,8 @@ from .storage import Store
 from .knowledge_core import require_role
 
 router=APIRouter(prefix='/api/v1/replay',tags=['arrival-simulation'])
+from .live_prediction_api import router as live_router
+router.include_router(live_router)
 
 class Create(BaseModel):
  model_config=ConfigDict(extra='forbid')

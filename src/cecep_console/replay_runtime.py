@@ -200,6 +200,8 @@ def poll_playing(c):
   advance(c,min(240,int(due//15)*15));run(c)
 
 def tick():
+ from . import live_prediction
+ live_prediction.tick()
  for item in root().glob('*/session.sqlite3'):
   try:
    with lock(item.parent.name,wait=0),closing(connect(item.parent.name)) as c:poll_playing(c)
