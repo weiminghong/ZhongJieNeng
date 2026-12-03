@@ -14,6 +14,12 @@ from . import operating_store as ledger,operating_imports as imports,operating_s
 
 router=APIRouter(prefix='/api/v1/operations',tags=['zhejiang-operating-workflow'])
 
+@router.get('/prediction-data-catalog')
+def prediction_data_catalog(request:Request):
+    from .prediction_data_catalog import catalog
+    ledger.permission(access_from_request(request),'reader')
+    return catalog()
+
 @router.get('/policy-clauses')
 def policy_clauses(request:Request,version_id:str|None=None,page:int=Query(default=0,ge=0,le=10000),store:Store=Depends(store_dep)):
     from .policy_verification import catalog

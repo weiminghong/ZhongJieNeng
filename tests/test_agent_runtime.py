@@ -70,8 +70,11 @@ class RuntimeTests(unittest.TestCase):
             old.initialize()
 
     def test_original_migration_hashes(self):
-        for name, expected in [("001_initial.sql", "6614fb9d0ac78d15d37de97e41d751e5a0ad6a6829b360b26ee785e8bf093007"), ("002_upper_layers.sql", "df4db5063b345733581bbc87262997beaf903346df16aa0b6f69d3cf793ee4ab")]:
-            self.assertEqual(hashlib.sha256((BASE/"storage_sql"/name).read_bytes()).hexdigest(), expected)
+        # Store.initialize hashes UTF-8 text after universal-newline decoding.
+        # Check the same immutable SQL content on Windows and Linux.
+        for name, expected in [("001_initial.sql", "1a9cce14d46264e47af1df1796e1fd203fad7b7700c70d10df404348b1404b3f"), ("002_upper_layers.sql", "df4db5063b345733581bbc87262997beaf903346df16aa0b6f69d3cf793ee4ab")]:
+            script=(BASE/"storage_sql"/name).read_text(encoding="utf-8")
+            self.assertEqual(hashlib.sha256(script.encode("utf-8")).hexdigest(), expected)
 
     def test_deterministic_inference_and_paired_metrics(self):
         a, b = self.infer(), self.infer()

@@ -10,13 +10,23 @@ import OperatingBatch,{type ImportDraft} from './OperatingBatch';
 import OperatingRecordDetail from './OperatingRecordDetail';
 import PolicyReadiness from './PolicyReadiness';
 import OperatingSettlementForm from './OperatingSettlementForm';
+import PredictionDataPreparation from './PredictionDataPreparation';
 import type {OperatingSummary,OperatingRecord,OperatingModel} from './operatingTypes';
 import type {Theme} from './types';
 const kinds:Record<string,string>={receipt_batch:'资料接入批次',profile:'经营画像',rule:'业务规则卡',contract:'合同成交与分解',right:'权益与机制资格',reservation:'权益在途占用',right_use:'权益履约分配',model_input:'现有模型输入',forecast:'保存的模型预测',bid:'报价方案',submission:'实际申报记录',receipt:'平台回执',clearing:'市场出清',meter:'结算计量',reference:'参考价格',assessment:'官方费用依据',bill:'官方账单',calculation:'分项核算',reconciliation:'账单对账',review:'业务复核',workflow_task:'智能体业务任务'};
 const groups=[{id:'readiness',name:'就绪与待办',kinds:[]},{id:'intake',name:'接入批次',kinds:['receipt_batch']},{id:'profile',name:'经营底账',kinds:['profile']},{id:'rules',name:'政策规则',kinds:['rule']},{id:'rights',name:'合同权益',kinds:['contract','right','reservation','right_use','reference']},{id:'forecast',name:'预测与报价',kinds:['model_input','forecast','bid']},{id:'submission',name:'申报与回执',kinds:['submission','receipt']},{id:'actuals',name:'出清与计量',kinds:['clearing','meter','reference','assessment']},{id:'settlement',name:'账单与对账',kinds:['calculation','bill','reconciliation']},{id:'review',name:'复核与证据',kinds:['review']},{id:'tasks',name:'业务任务',kinds:['workflow_task']}];
 const importable=['profile','rule','contract','right','reservation','right_use','model_input','bid','submission','receipt','clearing','meter','reference','assessment','bill','review'];
 type Catalog={records:OperatingSummary[];notice:string;capabilities:{can_write:boolean;can_review:boolean;identity_verified:boolean;can_activate_business_rules:boolean;formal_submission_connected:boolean}};
-export default function OperatingWorkspace({theme,navigate,initialSection='readiness'}:{theme:Theme;navigate:(tab:string)=>void;initialSection?:string}){
+type WorkspaceProps={theme:Theme;navigate:(tab:string)=>void;initialSection?:string};
+export default function OperatingWorkspace(props:WorkspaceProps){
+ const [view,setView]=useState(props.initialSection&&props.initialSection!=='readiness'?'records':'prediction');
+ useEffect(()=>{if(props.initialSection&&props.initialSection!=='readiness')setView('records');},[props.initialSection]);
+ return <><nav className="workspace-section-tabs" aria-label="扩展接入用途">
+  <button type="button" aria-current={view==='prediction'?'page':undefined} onClick={()=>setView('prediction')}>预测数据准备</button>
+  <button type="button" aria-current={view==='records'?'page':undefined} onClick={()=>setView('records')}>经营资料</button>
+ </nav>{view==='prediction'?<PredictionDataPreparation/>:<OperatingRecords {...props}/>}</>;
+}
+function OperatingRecords({theme,navigate,initialSection='readiness'}:WorkspaceProps){
  const [profileId,setProfileId]=useState(()=>sessionStorage.getItem('cecep-operating-profile')||'');const [section,setSection]=useState(initialSection);const [kind,setKind]=useState('profile');
  const [batch,setBatch]=useState<ImportDraft[]>([]);
  const [revision,setRevision]=useState(0);const [chosen,setChosen]=useState('');const [showForm,setShowForm]=useState(false);const [formKind,setFormKind]=useState('profile');
