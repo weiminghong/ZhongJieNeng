@@ -72,6 +72,7 @@ import BoundedSelect from "./BoundedSelect";
 import "./styles/operating.css";
 import "./styles/workbench-layout.css";
 import "./styles/product-polish.css";
+import "./styles/workbench-responsive.css";
 
 type Source = {
   default_date?: string;

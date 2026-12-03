@@ -1,0 +1,66 @@
+/* Keep shared navigation and context compact in embedded browser windows. */
+.energy-shell.unified-workbench .workspace-menu-trigger { display:none; }
+.energy-shell.unified-workbench .date-navigator-controls { display:flex; flex-wrap:nowrap; flex-shrink:0; gap:4px; }
+.energy-shell.unified-workbench .date-navigator { min-width:0; }
+.workspace-menu-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.workspace-menu-navigation > button { min-height:48px; justify-content:flex-start; gap:10px; min-width:0; text-align:left; padding:10px 12px; }
+.workspace-menu-navigation .is-active { color:var(--ce-color-primary); background:var(--ce-color-primary-container); border-color:var(--ce-color-primary); }
+.workspace-menu-navigation .workspace-support-nav { grid-column:1/-1; margin-top:12px; padding-top:12px; border-top:1px solid var(--ce-color-outline); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.workspace-menu-navigation .unified-nav-toggle { grid-column:1/-1; justify-content:flex-start; gap:10px; }
+.workspace-menu-navigation .nav-chevron { margin-left:auto; }
+.workspace-menu-navigation .workspace-support-nav > :not(.unified-nav-toggle) { font-size:13px; justify-content:flex-start; text-align:left; min-width:0; white-space:normal; }
+@media (max-width:900px) {
+ .energy-shell.unified-workbench.research-shell { display:flex; flex-direction:column; height:auto; min-height:100dvh; }
+ .energy-shell.unified-workbench .energy-sidebar { display:flex; flex-direction:row; align-items:center; justify-content:space-between; flex-shrink:0; min-height:52px; padding:6px 16px; gap:12px; }
+ .energy-shell.unified-workbench .energy-sidebar .workspace-desktop-navigation { display:none; }
+ .energy-shell.unified-workbench .workspace-menu-trigger { display:flex; flex-shrink:0; align-items:center; gap:8px; min-height:40px; padding:6px 10px; border-color:var(--ce-color-on-primary); background:transparent; color:var(--ce-color-on-primary); font-size:13px; }
+ .energy-shell.unified-workbench .energy-brand { padding:0; margin:0; gap:8px; }
+ .energy-shell.unified-workbench .energy-brand > svg { width:22px; height:22px; }
+ .energy-shell.unified-workbench .energy-brand strong { display:flex; align-items:baseline; gap:10px; font-size:19px; line-height:1.4; }
+ .energy-shell.unified-workbench .energy-brand span { margin:0; font-size:11px; letter-spacing:0; }
+ .energy-shell.unified-workbench .energy-sidebar-bottom { display:none; }
+ .energy-shell.unified-workbench .energy-heading { min-height:52px; flex-wrap:nowrap; padding:8px 16px; gap:8px; }
+ .energy-shell.unified-workbench .energy-actions { width:auto; margin-left:auto; }
+ .energy-shell.unified-workbench .energy-page-title h1 { font-size:18px; }
+ .energy-shell.unified-workbench .energy-page-title .badge { font-size:10px; }
+ .energy-shell.unified-workbench .unified-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:8px 16px; padding:10px 16px; }
+ .energy-shell.unified-workbench .unified-filters > .business-source-context { grid-column:1/-1; padding:0; font-size:11px; line-height:1.4; }
+ .energy-shell.unified-workbench .unified-filters > label,
+ .energy-shell.unified-workbench .unified-filters > label:has(.date-navigator),
+ .energy-shell.unified-workbench .unified-filters > label:has(.bounded-picker) { display:grid; gap:4px; flex:none; max-width:none; width:100%; min-width:0; }
+ .energy-shell.unified-workbench .unified-filters input[type=datetime-local] { min-width:0; width:100%; min-height:38px; font-size:13px; }
+ .energy-shell.unified-workbench .date-navigator { width:100%; }
+ .energy-shell.unified-workbench .date-navigator-controls { width:100%; min-width:0; }
+ .energy-shell.unified-workbench .date-navigator input { width:0; min-width:0; flex:1; padding:6px; font-size:13px; }
+ .energy-shell.unified-workbench .date-navigator button { width:34px; min-width:34px; min-height:38px; flex-shrink:0; padding:4px; }
+ .energy-shell.unified-workbench .energy-scroll { padding:12px 16px 24px; }
+ .energy-shell.unified-workbench .overview-focus > header { padding:12px 16px; }
+ .energy-shell.unified-workbench .overview-focus header h2 { font-size:16px; }
+ .energy-shell.unified-workbench .overview-focus header p { display:none; }
+}
+@media (min-width:521px) and (max-width:900px) {
+ .energy-shell.unified-workbench .unified-filters > label,
+ .energy-shell.unified-workbench .unified-filters > label:has(.date-navigator) { grid-template-columns:56px minmax(0,1fr); align-items:center; }
+ .energy-shell.unified-workbench .overview-highlights { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .energy-shell.unified-workbench .overview-dashboard .overview-highlight { display:block; padding:12px; border-right:1px solid var(--ce-color-outline); border-bottom:0; }
+ .energy-shell.unified-workbench .overview-dashboard .overview-highlight:last-child { border-right:0; }
+ .energy-shell.unified-workbench .overview-highlight > span { display:block; min-height:32px; font-size:12px; line-height:1.4; }
+ .energy-shell.unified-workbench .overview-highlight > strong { font-size:24px; line-height:1.3; margin:2px 0 6px; white-space:nowrap; }
+ .energy-shell.unified-workbench .overview-highlight strong small { display:block; font-size:10px; margin:2px 0 0; }
+ .energy-shell.unified-workbench .overview-highlight p { font-size:10px; line-height:1.5; }
+ .energy-shell.unified-workbench .overview-highlight > .overview-sparkline { display:none; }
+}
+@media (max-width:520px) {
+ .energy-shell.unified-workbench .energy-brand span { display:none; }
+ .energy-shell.unified-workbench .unified-filters { grid-template-columns:minmax(0,1fr); gap:8px; }
+ .energy-shell.unified-workbench .unified-filters > label { grid-template-columns:64px minmax(0,1fr); align-items:center; }
+ .energy-shell.unified-workbench .unified-filters > label:has(.date-navigator),
+ .energy-shell.unified-workbench .unified-filters > label:has(.bounded-picker) { grid-template-columns:64px minmax(0,1fr); align-items:center; }
+ .energy-shell.unified-workbench .energy-scroll { padding:12px 12px 24px; }
+ .energy-shell.unified-workbench .overview-dashboard .overview-highlight { grid-template-columns:minmax(0,1fr) auto; padding:10px 14px; gap:2px 12px; }
+ .energy-shell.unified-workbench .overview-highlight > span { grid-column:1; align-self:center; font-size:12px; }
+ .energy-shell.unified-workbench .overview-highlight > strong { grid-column:2; grid-row:1; margin:0; font-size:22px; white-space:nowrap; text-align:right; }
+ .energy-shell.unified-workbench .overview-highlight strong small { font-size:10px; }
+ .energy-shell.unified-workbench .overview-highlight > p { grid-column:1/-1; font-size:10px; }
+ .energy-shell.unified-workbench .overview-highlight > .overview-sparkline { display:none; }
+}
