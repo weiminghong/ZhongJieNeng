@@ -71,6 +71,35 @@ const server=http.createServer(async(req,res)=>{try{
  await page.goto(base+'/?'+new URLSearchParams({page:'home',day:current.day,task:'price_update',hour:'22',source:current.source_id}));await page.getByLabel('四项核心功能').waitFor();await page.getByRole('heading',{name:'22:00—23:00 UTC'}).waitFor();
  assert.equal(await page.getByLabel('统一业务上下文').getByRole('button').count(),0);assert.equal(await page.locator('.energy-time-market').count(),0);assert.equal(await page.getByRole('button',{name:/待核对|本轮输入|启用新预测计划/}).count(),0);
  await page.screenshot({path:path.join(out,'01-overview.png')});receipt.checks.push('首页只保留日期、模拟进度和量价结果，不显示草稿待办或工程输入入口');
+    const noHourlyTable=async()=>{
+      assert.equal(await page.getByLabel('逐时量价数值',{exact:true}).count(),0,'总览底部重新出现了逐时量价数值');
+      assert.equal(await page.getByRole('heading',{name:/^(本轮逐时数值|历史逐时记录)$/}).count(),0);
+      assert.equal(await page.locator('.energy-home-flow .energy-linked-table').count(),0);
+      assert.ok(await page.getByLabel('选中小时详情').locator('.energy-slot-comparison').count()>=2,'必须保留右侧所选时段数值');
+    };
+    await noHourlyTable();
+    if(process.env.CECEP_UI_OVERVIEW_ONLY==='1'){
+      const archiveDay=new Date(Date.parse(current.day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+      const historical=await query('context',{source_id:current.source_id,day:archiveDay,cutoff:new Date(Date.parse(archiveDay+'T00:00:00Z')+86400000).toISOString(),mode:'reconstruction'});
+      assert.ok(historical.points.some(p=>p.predictions.price_day?.value!=null),'历史实证用例必须包含真实已存预测');
+      receipt.overview_cases=[];
+      for(const [mode,day] of [['current',current.day],['history',archiveDay]]){
+        await page.goto(base+'/?'+new URLSearchParams({page:'home',day,task:'pv_day',hour:'01',source:current.source_id}));
+        await page.getByLabel('四项核心功能').waitFor();
+        const header=page.getByLabel('统一业务上下文');assert.equal(await header.getByLabel('业务日期').inputValue(),day);
+        if(mode==='current'&&current.simulation.wall_clock){assert.match(await header.innerText(),/资料日（UTC）/);assert.match(await header.innerText(),/运行时间.*北京时间/);}
+        for(const module of ['pv_day','pv_update','price_day','price_update']){
+          await page.locator('[data-function="'+module+'"]').click();
+          await page.waitForFunction(m=>document.querySelector('[data-function="'+m+'"]').getAttribute('aria-pressed')==='true',module);
+          await noHourlyTable();
+          for(const view of ['价格','价差']){const button=page.getByLabel('价格图内容').getByRole('button',{name:view,exact:true});if(await button.count()){await button.click();await noHourlyTable();}}
+          await page.screenshot({path:path.join(out,'overview-'+mode+'-'+module+'.png'),fullPage:true});
+          receipt.overview_cases.push({mode,day,module,whole_page_no_hourly_table:true,point_values_retained:true});
+        }
+      }
+      assert.equal(receipt.business_writes,0);assert.deepEqual(receipt.errors,[]);receipt.status='passed';receipt.checks=['整页覆盖当前和历史日期、四个核心功能及价格/价差切换，底表始终不存在','资料日、北京时间和状态区保持；所选时段数值保持；真实数据只读，未写经营记录'];
+      fs.writeFileSync(path.join(out,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify({status:receipt.status,checks:receipt.checks,cases:receipt.overview_cases.length,business_writes:0}));return;
+    }
  for(const size of [{width:1440,height:810},{width:1280,height:720},{width:375,height:844}]){await page.setViewportSize(size);await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));if(size.width>850){const box=await page.locator('.energy-linked-charts').boundingBox();assert.ok(box&&box.y+box.height<=size.height+2,'量价图被裁切 '+JSON.stringify({size,box}));}await page.screenshot({path:path.join(out,'viewport-'+size.width+'.png')});}
  receipt.checks.push('桌面两种尺寸完整量价图，375窄屏无横向溢出');await page.setViewportSize({width:1440,height:900});
  await nav().getByRole('button',{name:'日内出力修正',exact:true}).click();await tabs().getByRole('button',{name:'预测依据',exact:true}).click();await page.getByLabel('当前时段预测依据').waitFor();await page.getByRole('table').waitFor();assert.equal(await page.getByRole('dialog').count(),0);
