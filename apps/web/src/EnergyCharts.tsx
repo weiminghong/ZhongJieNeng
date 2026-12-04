@@ -6,14 +6,15 @@ import './styles/energy-chart-warnings.css';
 
 export type Line={name:string;values:(number|null)[];style?:'actual'|'reference'|'model'|'human'|'residual';tone?:'power'|'price'|'update'|'spread'};
 const lineRole=(line:Line)=>line.tone?'chart-'+line.tone:({actual:'chart-actual',reference:'chart-baseline',model:'chart-model',human:'chart-human',residual:'chart-residual'}[line.style||'model']);
+const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=270,label,warnings=[]}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;onWarning?:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[]}){
  const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value));
  const chooseWarning=onWarning||onPoint;
- return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onDatum={(index,series)=>{if(series===lines.length&&plotted[index])chooseWarning(plotted[index].index);}} option={()=>({
+ return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onDatum={(index,series)=>{if(series===lines.length&&plotted[index]){chooseWarning(plotted[index].index);return true;}}} option={()=>({
   ...baseOption(),
   legend:{show:false},
   grid:{left:60,right:22,top:28,bottom:32},
-  tooltip:{...baseOption().tooltip,valueFormatter:(v:unknown)=>v==null?'—':typeof v==='number'?fmt(v)+' '+unit:String(v),axisPointer:{type:'line',lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}},
+  tooltip:{...baseOption().tooltip,renderMode:'html',confine:true,enterable:false,transitionDuration:0,extraCssText:'max-width:min(22rem,calc(100% - 16px));box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;',valueFormatter:(v:unknown)=>v==null?'—':typeof v==='number'?fmt(v)+' '+unit:String(v),axisPointer:{type:'line',lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}},
   xAxis:{type:'category',boundaryGap:false,data:labels,axisLine:{lineStyle:{color:color('outline')}},axisTick:{show:false},axisLabel:{hideOverlap:true,showMinLabel:true,showMaxLabel:true,color:color('on-surface-variant')}},
   yAxis:{type:'value',name:unit,nameTextStyle:{align:'left',color:color('on-surface-variant'),fontSize:12},axisLabel:{color:color('on-surface-variant'),fontSize:12},axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:color('chart-grid'),type:'solid',width:1}}},
   series:[...lines.map((l,i)=>({
@@ -22,7 +23,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
    lineStyle:{color:color(lineRole(l)),width:l.style==='model'||l.style==='human'?2:1.5,type:l.style==='reference'?'dotted':l.style==='actual'?'dashed':'solid'},
    emphasis:{focus:'series',lineStyle:{width:2.5}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}]:[])]}:undefined,
-  })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:15,tooltip:{trigger:'item',renderMode:'richText',formatter:(p:{dataIndex:number})=>labels[plotted[p.dataIndex].index]+' UTC\n'+plotted[p.dataIndex].text},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'triangle':w.state==='missing'?'emptyCircle':'diamond',itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
+  })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:15,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>{const w=plotted[p.dataIndex];return tooltipText(labels[w.index])+' UTC<br/>'+tooltipText(w.text.split(/\r?\n/)[0])+'<br/>'+w.count+'个时段 · 点击定位查看依据';}},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'triangle':w.state==='missing'?'emptyCircle':'diamond',itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
  } as EChartsOption)}/></div></div>;
 }
 

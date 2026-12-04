@@ -105,7 +105,7 @@ export default function Chart({
   linked?: boolean;
   onPoint?: (index: number) => void;
   onNode?: (index: number) => void;
-  onDatum?: (index:number,series:number)=>void;
+  onDatum?: (index:number,series:number)=>boolean|void;
   compact?: boolean;
   label: string;
 }) {
@@ -121,9 +121,14 @@ export default function Chart({
   useEffect(() => {
     const chart = echarts.init(ref.current!);
     instance.current = chart;
+    const handledClicks = new WeakSet<object>();
+    let disposed = false;
     chart.setOption(latestOption.current());
     chart.on("click", (event) => {
-      if(typeof event.dataIndex==='number'&&typeof event.seriesIndex==='number')selectDatum.current?.(event.dataIndex,event.seriesIndex);
+      if(typeof event.dataIndex==='number'&&typeof event.seriesIndex==='number'){
+        const handled = selectDatum.current?.(event.dataIndex,event.seriesIndex);
+        if(handled === true && event.event?.event) handledClicks.add(event.event.event);
+      }
       if (event.seriesType === "graph" && event.dataType === "node" && typeof event.dataIndex === "number") selectNode.current?.(event.dataIndex);
     });
     if (group && linked) {
@@ -136,12 +141,25 @@ export default function Chart({
         if (chart.containPixel("grid", point)) {
           const coordinates = chart.convertFromPixel({ gridIndex: 0 }, point);
           const index = Math.round(coordinates[0]);
-          if (Number.isFinite(index) && index >= 0) selectPoint.current(index);
+          if (Number.isFinite(index) && index >= 0) {
+            // A series click and the grid click share one native event. Wait for
+            // the series handler before applying the generic grid selection.
+            const nativeEvent = event.event;
+            queueMicrotask(() => {
+              if (disposed) return;
+              if (handledClicks.has(nativeEvent)) {
+                handledClicks.delete(nativeEvent);
+                return;
+              }
+              selectPoint.current?.(index);
+            });
+          }
         }
       });
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(ref.current!);
     return () => {
+      disposed = true;
       observer.disconnect();
       if (group && linked) echarts.disconnect(group);
       chart.dispose();
