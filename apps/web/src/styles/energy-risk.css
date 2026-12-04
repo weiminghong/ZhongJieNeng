@@ -5,9 +5,6 @@
 .energy-risk-chart-heading>span,.energy-risk-sample-note,.energy-risk-pairing{font-size:11px;color:var(--ce-color-on-surface-variant)}
 .energy-risk-range{height:220px}
 .energy-risk-sample-note{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 0 12px}
-.energy-risk-sample-note details{max-width:100%}
-.energy-risk-sample-note summary{cursor:pointer;color:var(--ce-color-primary);text-underline-offset:3px}
-.energy-risk-sample-note details[open]{flex-basis:100%}
 .energy-risk-sample-note p{max-width:72ch;margin:8px 0}
 .energy-risk-revision{border-top:1px solid var(--ce-color-outline);padding-top:16px}
 .energy-risk-deltas{height:130px}

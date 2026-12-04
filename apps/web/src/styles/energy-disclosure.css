@@ -1,0 +1,16 @@
+.energy-disclosure{display:inline-flex;align-items:center;max-width:100%;vertical-align:baseline}
+.energy-dialog.energy-dialog-wide{width:min(1040px,calc(100vw - 32px))}
+.energy-disclosure>button{font-size:12px;min-height:32px;white-space:normal;text-align:left}
+.energy-disclosure-content{font-size:13px;line-height:1.7;min-width:0;overflow-wrap:anywhere}
+.energy-disclosure-content>p:first-child{margin-top:0}
+.energy-disclosure-content>p:last-child{margin-bottom:0}
+.energy-disclosure-content table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.energy-disclosure-content th,.energy-disclosure-content td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--ce-color-outline);overflow-wrap:anywhere}
+.energy-disclosure-content th{font-size:12px;font-weight:600;color:var(--ce-color-on-surface-variant)}
+.energy-disclosure-content small{display:block;font-size:12px;color:var(--ce-color-on-surface-variant)}
+.energy-disclosure-content dl{margin:0}.energy-disclosure-content dd{margin:4px 0 12px}
+.energy-disclosure-content .energy-pages{padding-inline:0}
+.energy-disclosure-content label{margin-block:12px}
+.energy-disclosure-content .energy-management-item{display:block}
+.energy-detail-actions>.energy-disclosure{grid-column:1/-1}
+@media(max-width:600px){.energy-disclosure-content th,.energy-disclosure-content td{padding:8px 6px;font-size:12px}}
