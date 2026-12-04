@@ -12,7 +12,7 @@ from cecep_console.energy_store import opened
 class SimulationViewTests(unittest.TestCase):
     def setUp(self):
         self.f = fixtures.EnergyFlow(methodName='runTest'); self.f.setUp()
-        self.result = simulation.start(self.f.db, {'source_id': self.f.sid}, self.f.actor, 'simulation-view-fixture')
+        self.result = simulation.start(self.f.db, {'source_id': self.f.sid,'step_seconds':1}, self.f.actor, 'simulation-view-fixture')
     def tearDown(self): self.f.tearDown()
 
     def test_raw_source_strings_and_quality_cannot_disclose_target_actuals(self):
@@ -47,10 +47,18 @@ class SimulationViewTests(unittest.TestCase):
                 self.assertEqual(client.post(route, json={'key':'anonymous-simulation','payload':{'source_id':self.f.sid}}).status_code, 401)
                 registered = client.post('/api/v1/auth/register', json={'username':'isolated_simulation_reader','display_name':'隔离仿真核验','password':'unit-only-simulation-password','confirm_password':'unit-only-simulation-password'})
                 self.assertEqual(registered.status_code, 200)
+                automatic=client.post(route,json={'key':'beijing-auto-start','payload':{'source_id':self.f.sid}})
+                self.assertEqual(automatic.status_code,200,automatic.text)
+                auto_id=automatic.json()['session_id']
+                current_auto=client.get('/api/v1/energy/simulations/'+auto_id+'/context').json()
+                self.assertEqual(current_auto['simulation']['wall_clock']['timezone'],'Asia/Shanghai')
+                speed=client.post(route,json={'key':'reject-public-acceleration','payload':{'source_id':self.f.sid,'step_seconds':1}})
+                self.assertEqual(speed.status_code,409)
                 sid = self.result['session_id']
                 with opened(self.f.db) as c:before=c.execute('SELECT count(*) FROM energy_job').fetchone()[0]
                 browse=client.post(route,json={'key':'browse-does-not-start','payload':{'source_id':self.f.sid}})
-                self.assertEqual(browse.status_code,409)
+                self.assertEqual(browse.status_code,200)
+                self.assertEqual(browse.json()['session_id'],auto_id)
                 with opened(self.f.db) as c:self.assertEqual(c.execute('SELECT count(*) FROM energy_job').fetchone()[0],before)
                 current = client.get('/api/v1/energy/simulations/'+sid+'/context')
                 self.assertEqual(current.status_code, 200)

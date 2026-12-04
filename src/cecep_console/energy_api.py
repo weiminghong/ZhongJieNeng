@@ -67,10 +67,13 @@ def create_app(db_path=None, *, start_worker=True):
             shared.initialize()
         initialize(path)
         from .energy_runtime import worker
+        from .energy_simulation import controller
         stop = threading.Event()
         runner = threading.Thread(target=worker, args=(path, stop), kwargs={'lane':'forecasts'}, daemon=True, name="energy-frozen-inference")
         analyst = threading.Thread(target=worker, args=(path, stop), kwargs={'lane':'analysis'}, daemon=True, name="energy-business-analysis")
+        calendar=threading.Thread(target=controller,args=(path,stop),daemon=True,name='energy-beijing-calendar')
         if start_worker:
+            calendar.start()
             runner.start()
             analyst.start()
         try:
@@ -80,6 +83,7 @@ def create_app(db_path=None, *, start_worker=True):
             if start_worker:
                 runner.join(timeout=2)
                 analyst.join(timeout=2)
+                calendar.join(timeout=2)
 
     app = FastAPI(title="中节能 · CAISO光伏量价研究", lifespan=lifespan)
     app.middleware("http")(auth.gate)

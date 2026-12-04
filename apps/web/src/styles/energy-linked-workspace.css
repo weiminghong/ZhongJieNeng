@@ -185,3 +185,5 @@
 .energy-detail.energy-detail-concise .energy-detail-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:auto!important;padding-top:.75rem!important}
 .energy-detail.energy-detail-concise .energy-detail-actions>button{min-height:2.5rem;padding:.5rem .75rem;border:1px solid var(--ce-color-outline);font-size:.75rem;text-decoration:none;flex:1}
 @media(max-width:600px){.energy-detail.energy-detail-concise .energy-detail-actions>button{min-height:2.75rem}.energy-slot-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.energy-slot-metric .energy-slot-current dd{font-size:1.25rem}.energy-slot-metric dl>div{flex-wrap:wrap;gap:.125rem}}
+
+.energy-reference-loading{font-size:.8125rem;line-height:1.7;padding:.625rem 1rem;color:var(--ce-color-on-surface-variant);margin:0;border-bottom:1px solid var(--ce-color-outline)}

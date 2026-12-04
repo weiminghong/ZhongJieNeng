@@ -1,25 +1,10 @@
-import {useRef,useState} from 'react';
+import {useState} from 'react';
 import {operationKey,request} from './api';
 import type {EContext} from './energyTypes';
 import './styles/energy-simulation-clock.css';
-
 export default function EnergySimulationClock({ctx,canControl,changed}:{ctx:EContext;canControl:boolean;changed:()=>void}){
- const sim=ctx.simulation;
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
- const identity=useRef(sim?.id);identity.current=sim?.id;
- if(!sim)return null;
- const running=sim.current_state||sim.state;
- async function act(kind:'retry'|'start'){
-  if(!sim||busy)return;const expected=sim.id;setBusy(true);setError('');
-  try{
-   await request(kind==='start'?'/api/v1/energy/simulations/start':`/api/v1/energy/simulations/${encodeURIComponent(expected)}/${kind}`,
-    {key:operationKey(),payload:kind==='start'?{source_id:ctx.source_id,restart:true,confirmed:true}:{expected_revision:sim.current_revision??sim.revision}});
-   if(identity.current===expected){setConfirm(false);changed();}
-  }catch(e){if(identity.current===expected)setError((e as Error).message);}finally{if(identity.current===expected)setBusy(false);}
- }
- return <div className="energy-simulation-clock"><span role="status">第{sim.round}轮 · {running==='queued'?'正在处理当前时点':running==='blocked'?'预测条件缺项':running==='failed'?'本次处理未完成':running==='ended_incomplete'?'本轮结束，部分预测未完成':running==='ended'?'本轮已结束':sim.paused?'已暂停':'逐时推进'}</span>
-  {canControl&&<>{['failed','blocked'].includes(running)&&<button disabled={busy} onClick={()=>void act('retry')}>重试本时点</button>}<button disabled={busy} onClick={()=>setConfirm(v=>!v)}>启用新预测计划</button></>}
-  {confirm&&<div className="energy-simulation-confirm"><span>重新从日前截止开始计算，保留本轮所有记录。</span><button disabled={busy} onClick={()=>void act('start')}>确认开始新一轮</button><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button></div>}
-  {error&&<span role="alert">{error}</span>}
- </div>;
+ const sim=ctx.simulation;const [busy,setBusy]=useState(false),[error,setError]=useState('');if(!sim)return null;
+ const state=sim.current_state||sim.state;
+ async function retry(){if(!sim||busy)return;setBusy(true);setError('');try{await request('/api/v1/energy/simulations/'+encodeURIComponent(sim.id)+'/retry',{key:operationKey(),payload:{expected_revision:sim.current_revision??sim.revision}});changed();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ return <div className="energy-simulation-clock"><span role="status">{sim.wall_clock?'每天00:00自动新轮 · 下次小时更新 '+sim.wall_clock.next_update_at.slice(11,16):'本轮记录'} · {state==='queued'?'模型计算中':state==='blocked'?'预测条件缺项':state==='failed'?'本次处理未完成':'按北京时间运行'}</span>{canControl&&['failed','blocked'].includes(state)&&<button disabled={busy} onClick={()=>void retry()}>重试本次预测</button>}{error&&<span role="alert">{error}</span>}</div>;
 }

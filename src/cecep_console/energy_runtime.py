@@ -314,7 +314,7 @@ def worker(path, stop, *, lane='all'):
             scheduled = False
         try:
             from .energy_simulation import tick as simulation_tick
-            if lane!='analysis':simulation_tick(path, bootstrap=True)
+            if lane=='all':simulation_tick(path, bootstrap=True)
         except Exception:
             pass
         try:

@@ -270,6 +270,10 @@ def review(root: Path, worktree: bool = False, sync: bool = False, check: bool =
         if raw is None:
             raise ReviewProblem('首次启用需将 ' + POLICY + '、项目钩子及检查脚本纳入提交。')
         policy = raw.decode('utf-8-sig').replace('\r\n', '\n')
+        if not worktree:
+            current_policy = (root / POLICY).read_text(encoding='utf-8-sig')
+            if without_inventory(current_policy) != without_inventory(policy):
+                raise ReviewProblem('项目Harness人工规则存在未暂存调整；请把相关规则与界面改动纳入同一提交，不用旧规则绕过本次检查。')
         rules = contract(policy)
         table, issues = inventory(root, names, worktree, rules['time_controls'], index)
         report['coverage_issues'] = issues

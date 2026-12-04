@@ -14,3 +14,10 @@ export function forecastReading(point:Point,module:Module){
     actual:point.actual_visible?power?point.pv_comparison:numberValue(point.observation_values?.[spread?'rt_minus_da_lmp':module==='price_day'?'dam_lmp':'rt_lmp']):null,
   };
 }
+
+export function actualAvailability(point:Point,field:string):'not_revealed'|'missing'|'available'{
+ const qualified=point.field_availability?.[field]?.available??point.actual_visible;
+ if(!qualified)return 'not_revealed';
+ const value=field==='solar_actual_mw'?point.pv_comparison:numberValue(point.observation_values?.[field]);
+ return value===null?'missing':'available';
+}

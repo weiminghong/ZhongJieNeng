@@ -5,6 +5,7 @@ import type {EContext, Module} from './energyTypes';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {linkedValues, numberValue} from './energyLinkedPresentation';
 import {inputRecordName, type InputRecordKind} from './energyInputPresentation';
+import {actualAvailability} from './energyForecastPresentation';
 import {marketLocalLabel} from './energyTimePresentation';
 
 type Props = {ctx: EContext; start: string; module: Module; kind: InputRecordKind; warnings: AdoptedWarning[]; loading: boolean; error: string; openInputs: () => void; openRisk?: () => void; children?: ReactNode};
@@ -19,7 +20,7 @@ export default function EnergySelectedMetrics({ctx, start, module, kind, warning
   const actual = (quantity: 'power' | 'price') => point?.actual_visible
     ? quantity === 'power' ? point.pv_comparison : numberValue(point.observation_values?.[intraday ? 'rt_lmp' : 'dam_lmp'])
     : null;
-  const actualText = (quantity: 'power' | 'price') => actual(quantity) === null ? point?.actual_visible ? '缺失' : '未到' : fmt(actual(quantity));
+  const actualText = (quantity:'power'|'price') => {const field=quantity==='power'?'solar_actual_mw':intraday?'rt_lmp':'dam_lmp';const state=point?actualAvailability(point,field):'not_revealed';return state==='not_revealed'?'未到时点':state==='missing'?'资料缺失':fmt(actual(quantity));};
   const current = warnings.filter(item => item.start === start && item.transition !== 'resolved');
   const names = [...new Set(current.map(item => item.name))];
   const end = point ? (point.end.slice(0, 10) !== point.start.slice(0, 10) ? '次日' : '') + point.end.slice(11, 16) : '—';
@@ -30,14 +31,14 @@ export default function EnergySelectedMetrics({ctx, start, module, kind, warning
     <div className="energy-slot-metrics">
       <section className="energy-slot-metric" aria-label="所选时段功率"><header><h3>光伏出力</h3><span>MW</span></header><dl>
         {intraday && <div><dt>日前基线</dt><dd>{fmt(power?.baseline)}</dd></div>}
-        <div className="energy-slot-current"><dt>{intraday ? '日内参考' : '日前预测'}</dt><dd>{fmt(powerPrediction?.value)}</dd></div>
+        <div className="energy-slot-current"><dt>{intraday ? powerPrediction?'日内修正参考':'沿用日前基线' : '日前预测'}</dt><dd>{fmt(powerPrediction?.value??point?.predictions.pv_day?.value)}</dd></div>
         {intraday && <div><dt>较日前变化</dt><dd>{signed(power?.correction)}</dd></div>}
         <div><dt>已到实际</dt><dd>{actualText('power')}</dd></div>
         {intraday && rawCorrection !== null && rawCorrection !== undefined && power?.correction !== null && rawCorrection !== power?.correction && <div><dt>模型原始修正</dt><dd>{signed(rawCorrection)}</dd></div>}
       </dl></section>
       <section className="energy-slot-metric" aria-label="所选时段价格"><header><h3>电价</h3><span>美元/MWh</span></header><dl>
         {intraday && <div><dt>日前基线</dt><dd>{fmt(price?.baseline)}</dd></div>}
-        <div className="energy-slot-current"><dt>{intraday ? '加回价格参考' : '日前预测'}</dt><dd>{fmt(pricePrediction?.value)}</dd></div>
+        <div className="energy-slot-current"><dt>{intraday ? pricePrediction?'模型加回参考':'沿用日前价格' : '日前预测'}</dt><dd>{fmt(pricePrediction?.value??point?.predictions.price_day?.value)}</dd></div>
         {intraday && <><div><dt>较日前变化</dt><dd>{signed(price?.correction)}</dd></div><div><dt>预测价差</dt><dd>{signed(pricePrediction?.correction)}</dd></div></>}
         <div><dt>已到实际</dt><dd>{actualText('price')}</dd></div>
       </dl></section>

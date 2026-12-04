@@ -40,10 +40,10 @@ def attach(app, path, read_access, write_actor):
     @app.post('/api/v1/energy/simulations/start')
     def start(command:Command, request:Request):
         scoped(request, command.payload.get('source_id'), True)
-        if command.payload.get('confirmed') is not True:
-            raise ValueError('请明确启用预测计划；浏览页面不会自动开始业务计算')
+        if 'step_seconds' in command.payload or 'clock_policy' in command.payload:
+            raise ValueError('业务仿真固定按北京时间运行，不能改成加速回放')
         body={k:v for k,v in command.payload.items() if k!='confirmed'}
-        return simulation.start(path, body, write_actor(request), command.key)
+        return simulation.start(path,body,write_actor(request),command.key)
 
     @app.get('/api/v1/energy/simulations/{sid}/context')
     def context(sid:str, request:Request):

@@ -6,6 +6,7 @@ import math
 from .energy_contracts import MODULES, instant, require_actor
 from .energy_store import opened, source, action, encoded, digest, ident, now, command_result, remember
 from .energy_simulation_time import make_policy, validate_policy, disclosure_version, disclose
+from .energy_wallclock import POLICY as WALL_POLICY, clock as wall_clock, metadata as wall_metadata
 
 PROTOCOL = 'last_day_online_v1'
 SESSION = 'last_day_session_created_v1'
@@ -125,15 +126,19 @@ def start(path, body, actor, key):
         if old: return old
         src = source(c, body['source_id'])
         prior = latest_session(c, src['id'])
-        if prior and not body.get('restart'):
+        stamp=now()
+        accelerated='step_seconds' in body
+        day=c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?',(src['id'],)).fetchone()[0]
+        if not day:raise ValueError('来源没有可用的原生区间')
+        cycle=wall_clock(day,stamp)['cycle_day']
+        reusable=prior and ((accelerated and prior.get('clock_policy')=='accelerated_replay_v1') or (not accelerated and prior.get('clock_policy')==WALL_POLICY and prior.get('cycle_day')==cycle))
+        if reusable and not body.get('restart'):
             result = {'session_id': prior['id'], 'reused': True}
             remember(c, key, actor, payload, result); return result
-        day = c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?', (src['id'],)).fetchone()[0]
-        if not day: raise ValueError('来源没有可用的原生区间')
         models = {}
         for row in c.execute('SELECT id,module,status FROM energy_model WHERE source_id=? ORDER BY rowid', (src['id'],)):
             if row['module'] not in models or row['status'] == 'callable_verified': models[row['module']] = row['id']
-        session_id, stamp = ident('simulation'), now()
+        session_id = ident('simulation')
         static = {}
         for field in src['metadata'].get('fields', []):
             if field['key'] not in ('hub','node','weather_latitude','weather_longitude') or field.get('role') not in ('identity','location'): continue
@@ -142,6 +147,8 @@ def start(path, body, actor, key):
         session = {'protocol': PROTOCOL, 'id': session_id, 'actor': actor, 'created_at': stamp,
                    'source_id': src['id'], 'source_hash': src['content_hash'], 'day': day,
                    'model_ids': models, 'policy': make_policy(day, static_fields=static), 'step_seconds': seconds,
+                   'previous_session_id':prior['id'] if prior and prior['source_hash']==src['content_hash'] and prior['day']==day else None,
+                   'clock_policy':'accelerated_replay_v1' if accelerated else WALL_POLICY, 'cycle_day':cycle,
                    'round': c.execute("SELECT count(*) FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=?", (SESSION, src['id'])).fetchone()[0]+1}
         targets = _targets(c, session)
         if len(targets) != 24 or any(_time(r['end_at'])-_time(r['start_at']) != timedelta(hours=1) for r in targets):
@@ -175,23 +182,48 @@ def _bootstrap(path):
 
 
 def tick(path, *, bootstrap=False):
-    """Pace a single native-hour event after the previous job terminates."""
+    """Real Beijing hourly batches and midnight cycles; no elapsed-speed replay."""
     if bootstrap: _bootstrap(path)
-    submitted = 0
-    with opened(path, write=True) as c:
-        latest = {}
-        for row in c.execute('SELECT object_id,detail FROM energy_action WHERE kind=? ORDER BY id', (SESSION,)):
-            session = json.loads(row['detail']); latest[session['source_id']] = session
+    from .energy_runtime import task_access
+    with opened(path) as c:
+        latest={}
+        for row in c.execute('SELECT detail FROM energy_action WHERE kind=? ORDER BY id',(SESSION,)):
+            item=json.loads(row['detail']);latest[item['source_id']]=item
+    # Migration and midnight rollover retain the already-authorized owner; no
+    # new human identity or grant is manufactured by the controller.
+    for session in list(latest.values()):
+        real=wall_clock(session['day'],now())
+        if session.get('clock_policy')=='accelerated_replay_v1':continue
+        if session.get('clock_policy')!=WALL_POLICY or session.get('cycle_day')!=real['cycle_day']:
+            task_access(session['actor'])
+            result=start(path,{'source_id':session['source_id']},session['actor'],
+                         'beijing-cycle:'+digest([session['source_id'],session['source_hash'],real['cycle_day'],WALL_POLICY]))
+            with opened(path) as c:latest[session['source_id']]=get_session(c,result['session_id'])
+    submitted=0
+    with opened(path,write=True) as c:
+        # End the old cycle only after its own outstanding task terminates.
+        # Its final observations do not flow into the new day's input context.
+        for row in list(c.execute("SELECT detail FROM energy_action WHERE kind=? AND json_extract(detail,'$.clock_policy')=?",(SESSION,WALL_POLICY))):
+            old=json.loads(row['detail']);real=wall_clock(old['day'],now())
+            if old['cycle_day']>=real['cycle_day']:continue
+            state=get_state(c,old['id'])
+            if state['phase']=='review':continue
+            task=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
+            if state['state']=='queued' and task and task['state'] in ('pending','running'):continue
+            _enqueue(c,old,state,old['policy']['end'],'review');submitted+=1
         for session in latest.values():
-            if paused(c, session['id']): continue
-            state = get_state(c, session['id'])
-            if state['state'] == 'queued': continue
-            if state['business_time'] >= session['policy']['end']: continue
-            if ( _time(now())-_time(state.get('processed_at') or session['created_at']) ).total_seconds() < session['step_seconds']: continue
-            at = session['policy']['start'] if state['phase'] == 'day_ahead' else min((_time(state['business_time'])+timedelta(hours=1)).isoformat(), session['policy']['end'])
-            _enqueue(c, session, state, at, 'intraday' if at < session['policy']['end'] else 'review')
-            submitted += 1
-    return {'submitted': submitted, 'active': bool(latest)}
+            if paused(c,session['id']):continue
+            state=get_state(c,session['id'])
+            if state['state']=='queued':continue
+            if session.get('clock_policy')==WALL_POLICY:
+                at=wall_clock(session['day'],now())['source_batch']
+                if state['phase']!='day_ahead' and state['business_time']>=at:continue
+            else:
+                if state['business_time']>=session['policy']['end']:continue
+                if (_time(now())-_time(state.get('processed_at') or session['created_at'])).total_seconds()<session['step_seconds']:continue
+                at=session['policy']['start'] if state['phase']=='day_ahead' else min((_time(state['business_time'])+timedelta(hours=1)).isoformat(),session['policy']['end'])
+            _enqueue(c,session,state,at,'intraday' if at<session['policy']['end'] else 'review');submitted+=1
+    return {'submitted':submitted,'active':bool(latest)}
 
 
 def _lease(c, job, lease):
@@ -272,7 +304,7 @@ def run_step(path, job, lease):
                       'simulated_available_at': at, 'actual_started_at':started, 'actual_finished_at': stamp,
                       'policy_hash': session['policy']['policy_hash'], 'snapshots': prepared['snapshots'],
                       'baseline_run_id': baseline_id, 'native_call_points': len(selected),
-                      'native_output': model.get('_native_output'),
+                      'native_output': model.get('_native_output'), 'clock_policy':session.get('clock_policy'), 'wall_cycle_day':session.get('cycle_day'),
                       'retained_run_id': runs.get(module) if module.endswith('update') else None}
             c.execute('INSERT INTO energy_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (rid, stamp, session['source_id'], model['id'], module, session['day'], at, 'reconstruction', 'inference', baseline_id, prepared['input_hash'], encoded(inputs), encoded(['本轮仿真输入政策，不证明真实历史发布时间']), key))
             for row in retained:
@@ -319,7 +351,8 @@ def current_context(c, session_id):
         from .energy_context import bundle_context
         fixed = bundle_context(c, state['bundle_id'])
         fixed['simulation'].update(current_state=state['state'], pending_business_time=state['business_time'] if state['state']=='queued' else None)
-        return fixed
+        fixed['simulation']['wall_clock']=wall_metadata(session,now())
+        return _live_wall_context(c,session,state,fixed)
     if state['state'] == 'queued':
         job = c.execute('SELECT state,error FROM energy_job WHERE id=?', (state['job_id'],)).fetchone()
         if job and job['state'] == 'failed': state.update(state='failed', error=job['error'])
@@ -350,8 +383,40 @@ def current_context(c, session_id):
                            'business_time': state['business_time'], 'phase': state['phase'], 'step_seconds': session['step_seconds'], 'problem': state.get('error'),
                            'actual_processed_at': state.get('processed_at'), 'model_results': state['modules'],
                            'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],
-                           'prediction_complete': state['prediction_complete'], 'historical_outputs_used': False},
+                           'prediction_complete': state['prediction_complete'], 'historical_outputs_used': False,'wall_clock':wall_metadata(session,now())},
                publication_status='模拟揭示合同；原真实发布时间不补造')
+    return _live_wall_context(c,session,state,ctx)
+
+
+def _live_wall_context(c,session,state,ctx):
+    real=wall_metadata(session,now())
+    if not real:return ctx
+    from .energy_observations import observation_values
+    metadata=source(c,session['source_id'])['metadata']
+    for point,row in zip(ctx['points'],_targets(c,session)):
+        visible=disclose(row,real['source_batch'] if real['is_current_cycle'] else session['policy']['end'],session['policy'])
+        values=observation_values(metadata,visible['values'])['values']
+        pv=values.get('solar_actual_mw')
+        point.update(values=visible['values'],observation_values=values,field_availability=visible['evidence'],
+                     pv_comparison=max(0,pv) if pv is not None else None,actual_visible=any(v is not None for v in values.values()))
+    observed=real['source_batch'] if real['is_current_cycle'] else session['policy']['end']
+    if ctx['cutoff']!=observed:
+        ctx.pop('bundle_id',None);ctx.pop('binding',None)
+        ctx['cutoff']=observed
+        ctx['context_key']=digest([PROTOCOL,session['id'],observed,state['runs']])
+    ctx['simulation'].update(wall_clock=real,business_time=observed,current_business_time=real['source_now'] if real['is_current_cycle'] else observed,prediction_input_cutoff=state['business_time'])
+    prior=session.get('previous_session_id')
+    if prior and not any(x['count'] for x in ctx['coverage'] if x['key'].endswith('day')):
+        old=get_session(c,prior);old_state=get_state(c,prior)
+        if old['source_hash']==session['source_hash'] and old['day']==session['day']:
+            for module in ('pv_day','price_day'):
+                rid=old_state['runs'].get(module)
+                row=c.execute('SELECT origin,input_json FROM energy_run WHERE id=?',(rid,)).fetchone() if rid else None
+                if not row or row['origin']!='inference' or json.loads(row['input_json']).get('session_id')!=prior:continue
+                values={r['start_at']:r['predicted'] for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?',(rid,))}
+                for point in ctx['points']:
+                    point.setdefault('reference_predictions',{})[module]=values.get(point['start'])
+            ctx['display_reference']={'name':'上轮已计算基线参考 · 本轮正在重新生成','round':old['round'],'current_inference':False}
     return ctx
 
 
@@ -368,3 +433,12 @@ def unstarted_context(c,source_id,day):
     ctx['plans']=[];ctx['context_key']=digest(['simulation-not-started',source_id,day,policy['policy_hash']])
     ctx['publication_status']='最后一天模拟当前业务日；尚未启动，不引用原D日曲线'
     return ctx
+
+
+def controller(path,stop):
+    """Advance the wall calendar independently of slow numeric/provider calls."""
+    import logging
+    while not stop.is_set():
+        try:tick(path,bootstrap=True)
+        except Exception:logging.getLogger(__name__).warning('北京时间轮次检查未完成；既有任务和结果保留')
+        stop.wait(1)

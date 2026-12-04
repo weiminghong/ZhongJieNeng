@@ -14,9 +14,15 @@ def plan_scope(c,plan):
     bound=json.loads(row['detail'])
     from .energy_simulation import get_session,get_state
     session=get_session(c,bound['session_id']);state=get_state(c,session['id'])
+    from .energy_wallclock import metadata as wall_metadata
+    from .energy_simulation import now as simulation_now
+    real=wall_metadata(session,simulation_now())
+    decision=(real['source_now'] if real['is_current_cycle'] else session['policy']['end']) if real else state['business_time']
     return {'id':session['id'],'round':session['round'],'business_time':bound['cutoff'],
-            'current_business_time':state['business_time'],'current_revision':state['revision'],
-            'phase':state['phase'],'state':state['state'],'historical_outputs_used':False}
+            'current_business_time':decision,'current_revision':state['revision'],
+            'input_batch':state['business_time'],'phase':state['phase'],'state':state['state'],
+            'historical_outputs_used':False,'decision_time':decision,'wall_clock':real}
+
 
 
 def guard_plan(c,plan,body,starts=None):
@@ -27,7 +33,7 @@ def guard_plan(c,plan,body,starts=None):
     from .energy_simulation import latest_session
     if latest_session(c,plan['source_id'])['id']!=scope['id']:
         raise ValueError('这是已保留的旧轮次，只能查看，不能作为当前采用调整')
-    if starts is not None and any(start<scope['current_business_time'] for start in starts):
+    if starts is not None and any(start<scope['decision_time'] for start in starts):
         raise ValueError('已开始或已经过去的时段不能修改；只另存本轮尚未执行区间')
     return scope
 
@@ -80,6 +86,9 @@ def project_bundle(c, bundle_id, ctx):
                          'historical_outputs_used':False, 'policy_hash':session['policy']['policy_hash']}
     valid={r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.session_id')=?",(BINDING,session['id']))}
     ctx['plans']=[p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?',(p['id'],)).fetchone()['bundle_id'] in valid]
+    from .energy_wallclock import metadata as wall_metadata
+    from .energy_simulation import now as simulation_now
+    ctx['simulation']['wall_clock']=wall_metadata(session,simulation_now())
     ctx['binding']['name'] = '本轮自动预测 · 固定时点'
     link=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bundle_id,)).fetchone()
     if link:

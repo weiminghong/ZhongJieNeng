@@ -12,7 +12,10 @@ from .energy_simulation_inputs import build_matrix
 def raw_detail(c, session_id, start, cutoff=None, *, input_run_id=None, target_start=None):
     from .energy_views import raw_detail as archive_detail
     session, state = get_session(c, session_id), get_state(c, session_id)
-    at=instant(cutoff) if cutoff else state['business_time']
+    from .energy_wallclock import metadata as wall_metadata
+    from .energy_simulation import now
+    real=wall_metadata(session,now())
+    at=instant(cutoff) if cutoff else (real['source_batch'] if real['is_current_cycle'] else session['policy']['end']) if real else state['business_time']
     start = instant(start)
     rows = _targets(c, session)
     if input_run_id:
