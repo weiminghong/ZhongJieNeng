@@ -66,7 +66,7 @@ def enqueue(path, body, actor, key):
 def enqueue_report(path, body, actor, key):
     from .energy_workflow import check_context, reason
     require_actor(actor);reason(body.get("reason"))
-    if set(body)-{"source_id","day","cutoff","mode","context_key","purpose","reason","analysis"}:
+    if set(body)-{"source_id","day","cutoff","mode","context_key","purpose","reason","analysis","agent_run_id"}:
         raise ValueError("研究请求包含未登记字段；身份和模型输出由系统提供")
     if body.get("purpose") not in ("day_ahead", "intraday"):
         raise ValueError("请选择量价方案用途")
@@ -86,7 +86,7 @@ def enqueue_report(path, body, actor, key):
         return {"job_id":jid,"state":"pending"}
 
 
-def task_access(actor):
+def task_access(actor,role='editor'):
     from .knowledge_core import Access,require_role
     if actor.startswith("local:"):
         from .auth import access
@@ -97,7 +97,7 @@ def task_access(actor):
         if not policy:
             raise ValueError("任务身份已不在当前授权策略中")
         result=Access(principal=actor,roles=tuple(policy.get("roles",["reader"])),visibilities=tuple(policy.get("visibilities",["public"])),scopes=tuple(policy.get("scopes",[])),environments=tuple(policy.get("environments",["research"])),verified=bool(policy.get("verified",False)))
-    require_role(result,"editor")
+    require_role(result,role)
     return result
 
 
@@ -182,6 +182,15 @@ def run_one(path):
         c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], t, "running", "已取得独占执行租期，核对原权重和输入快照"))
     try:
         b = json.loads(job["payload_json"])
+        if b.get('kind')=='agent':
+            from .energy_agent import execute
+            answer=execute(path,b['run_id'],task_access(job['actor'],'reader'))
+            with opened(path,write=True) as c:
+                owner=c.execute('SELECT state,lease_until FROM energy_job WHERE id=?',(job['id'],)).fetchone()
+                if owner['state']=='running' and owner['lease_until']==lease:
+                    c.execute("UPDATE energy_job SET state=?,updated_at=?,result_json=?,error=?,lease_until=NULL WHERE id=?",('failed' if answer['status']=='failed' else 'succeeded',now(),encoded({'agent_run_id':b['run_id']}),answer['analysis']['summary'] if answer['status']=='failed' else None,job['id']))
+                    c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(job['id'],now(),'failed' if answer['status']=='failed' else 'succeeded','智能体研判及实际调用记录已保存'))
+            return True
         if b.get("kind")=="report":
             from .energy_workflow import create_plan
             result=create_plan(path,b["body"],job["actor"],"report:"+job["id"],llm=b["body"].get("analysis")!="tools_only",access=task_access(job["actor"]))

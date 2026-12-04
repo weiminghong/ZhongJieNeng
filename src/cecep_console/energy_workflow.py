@@ -143,8 +143,26 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
         group = [f for f in quant if f.get("quantity") == quantity]
         important = sorted(group, key=lambda f: abs(f["value"]), reverse=True)[:3] + sorted(group, key=lambda f: f["value"])[:2]
         selected += list({f["id"]:f for f in important}.values())
-    analysis = analyze(selected, {"day": ctx["day"], "mode": ctx["mode"], "purpose": body["purpose"], "cutoff": ctx["cutoff"]}, enabled=llm)
-    analysis["retrieval"] = {"gaps": retrieval.get("gaps", []), "document_facts": len(retrieval.get("facts", [])), "channels": retrieval.get("channels", [])}
+    if llm:
+        from . import energy_agent
+        from .knowledge_core import Access
+        agent_access=access or Access(principal=actor,environments=('research',),scopes=('energy_project',))
+        if body.get('agent_run_id'):
+            saved=energy_agent.get_result(path,body['agent_run_id'],actor,agent_access)
+            scoped=saved['scope']
+            if saved['status']!='succeeded' or not saved['can_save_draft'] or scoped.get('plan_id') or any(scoped.get(k)!=ctx[k] for k in ('source_id','day','cutoff','mode','context_key')) or scoped.get('purpose')!=body['purpose']:
+                raise ValueError('该研判尚未完成或业务范围已变化，不能保存为当前方案')
+            result=saved['result']
+        else:
+            scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')}
+            scope.update(purpose=body['purpose'],skill='plan_research',question=why)
+            rid=energy_agent.start(path,scope,actor,'plan-agent:'+key,agent_access)
+            result=energy_agent.execute(path,rid,agent_access)
+        analysis=result['analysis']
+        facts=list({f['id']:f for f in facts+result['evidence']}.values())
+    else:
+        analysis=analyze(selected,{"day":ctx['day'],"mode":ctx['mode'],"purpose":body['purpose'],"cutoff":ctx['cutoff']},enabled=False)
+    analysis["retrieval"] = {"gaps": retrieval.get("gaps", []), "document_facts": sum(f['kind']=='project_document' for f in facts), "channels": retrieval.get("channels", [])}
     with opened(path, write=True) as c:
         prior = command_result(c, key, actor, body)
         if prior:

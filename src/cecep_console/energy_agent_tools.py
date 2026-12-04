@@ -1,0 +1,208 @@
+"""Typed, scoped, read-only tools. No raw SQL, shell, downloads or approval writes."""
+from __future__ import annotations
+
+from datetime import datetime
+import json
+from pydantic import BaseModel,ConfigDict,Field,ValidationError
+from typing import Literal
+from .energy_store import opened,source,digest
+from . import energy_views as views
+from .energy_workflow import check_context,plan_detail,evidence_for,experience_choices
+from .energy_knowledge import retrieve
+from .energy_contracts import MODULES
+
+
+class Arguments(BaseModel):model_config=ConfigDict(extra='forbid')
+class Empty(Arguments):pass
+class ForecastArgs(Arguments):
+    module:Literal['pv_day','pv_update','price_day','price_update']
+    hours:list[int]=Field(default_factory=list,max_length=8)
+class SeriesArgs(Arguments):
+    field:str=Field(min_length=1,max_length=100)
+    hours:list[int]=Field(min_length=1,max_length=8)
+class InputArgs(Arguments):
+    module:Literal['pv_day','pv_update','price_day','price_update']
+    hour:int=Field(ge=0,le=23)
+    index:int|None=Field(default=None,ge=0,le=500)
+class CompareArgs(Arguments):kind:Literal['power','price']
+class SearchArgs(Arguments):question:str=Field(min_length=2,max_length=240)
+
+
+CATALOG={
+ 'inspect_context':('确认当前范围',Empty,'读取锁定的来源、UTC业务日、观察截止及研究模式，先执行此工具。'),
+ 'source_quality':('检查资料质量',Empty,'核对当前真实原件的缺值、负值及来源范围，不修改原值。'),
+ 'model_readiness':('检查模型可调用性',Empty,'分开历史保存结果与可加载权重；无权重不宣称重新推理。'),
+ 'read_forecasts':('读取原保存预测',ForecastArgs,'读取指定模块的真实保存值；hours为UTC小时，最多八项，空列表取所选及重点小时。'),
+ 'read_series':('核对时段数据',SeriesArgs,'读取限定字段与小时；只能使用观察范围内的实际，严格模式不绕过时点。'),
+ 'model_inputs':('追溯模型输入',InputArgs,'按保存运行绑定原模型输入。index为空时给分组样本，指定index时核对原窗口。'),
+ 'quantity_price_facts':('计算量价重点',Empty,'确定性计算峰谷同点关系、修订幅度及价差方向，不猜天气因果。'),
+ 'compare_updates':('比较基线与修订',CompareArgs,'只在共同小时比较基线、修订及同目标实际；不混日前价与实时价的误差。'),
+ 'search_documents':('检索项目原文',SearchArgs,'在当前来源绑定且有权的原文中做全文与语义检索，不访问外网。项目要求不是官方市场规则。'),
+ 'check_rules':('核对规则依据',Empty,'检查当前市场已绑定的官方执行依据及金额缺项；不默认费用或比例。'),
+ 'read_plan':('读取固定方案',Empty,'只读取用户选中的方案及人工差量，未选择则明确缺项，不自动选另一个对象。'),
+ 'read_review':('读取实绩复盘',Empty,'读取所选固定方案的真实已存复盘，不代替用户归档或确认。'),
+ 'read_experiences':('核对参考案例',Empty,'按来源、用途、模式及确认时间引用或排除案例；仍需观察不等于策略有效。'),
+}
+
+
+def definitions(skill):
+    return [{'type':'function','function':{'name':k,'description':CATALOG[k][2],'parameters':CATALOG[k][1].model_json_schema()}} for k in skill.tools]
+
+
+class Tools:
+    def __init__(self,path,scope,access):
+        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None
+        with opened(path) as c:
+            self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,scope)
+            self.ctx['context_key']=scope['context_key'];self.src=source(c,scope['source_id'])
+            if scope.get('plan_id'):
+                p=plan_detail(c,scope['plan_id'])
+                if any(p[k]!=scope[v] for k,v in [('source_id','source_id'),('day','day'),('mode','mode')]) or p['cutoff_at']!=self.ctx['cutoff']:
+                    raise ValueError('所选方案与当前来源、日期或观察截止不一致')
+                self.plan=p
+                # Explain the saved object with its own runs, never latest forecasts.
+                for point in self.ctx['points']:
+                    point['predictions']={k:None for k in MODULES}
+                    for module,rid in p['runs'].items():
+                        if not rid:continue
+                        row=c.execute('SELECT * FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,point['start'])).fetchone()
+                        if row:point['predictions'][module]={'value':row['predicted'],'raw':row['raw_prediction'],'baseline':row['baseline_value'],'correction':row['correction']}
+            frozen=self.plan['runs'] if self.plan else scope.get('_forecast_runs')
+            if frozen is not None:
+                for module,rid in frozen.items():
+                    if rid:
+                        r=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
+                        if not r or (r['source_id'],r['day'],r['mode'],r['module'])!=(scope['source_id'],scope['day'],scope['mode'],module):raise ValueError('固定预测引用与任务范围不一致')
+                        if module in ('pv_update','price_update') and r['baseline_id']!=frozen.get('pv_day' if module=='pv_update' else 'price_day'):raise ValueError('固定修订与原基线版本不匹配')
+                for point in self.ctx['points']:
+                    point['predictions']={k:None for k in MODULES}
+                    for module,rid in frozen.items():
+                        if not rid:continue
+                        row=c.execute('SELECT * FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,point['start'])).fetchone()
+                        if row:point['predictions'][module]={'value':row['predicted'],'raw':row['raw_prediction'],'baseline':row['baseline_value'],'correction':row['correction']}
+                for coverage in self.ctx['coverage']:coverage['run_id']=frozen.get(coverage['key'])
+            self.ctx['purpose']=p['purpose'] if self.plan else scope['purpose']
+        self.selected=scope.get('selected_start') or self.ctx['points'][12]['start']
+        if self.selected not in {p['start'] for p in self.ctx['points']}:raise ValueError('选中小时不属于当前业务日')
+
+    def fact(self,key,name,value=None,unit='',text='',start=None,kind='tool_fact',**extra):
+        oid='agent-fact-'+digest([self.ctx['context_key'],self.scope.get('plan_id'),key])[:20]
+        f={'id':oid,'kind':kind,'name':name,'value':value,'unit':unit,'text':text,'start':start,**extra};self.facts[oid]=f;return f
+
+    def original_facts(self,items):
+        result=[]
+        for f in items:
+            # Keep the exact origin IDs where a stored document or case is referenced.
+            self.facts[f['id']]=f;result.append(f)
+        return result
+
+    def choose_hours(self,hours):
+        if any(type(h) is not int or not 0<=h<=23 for h in hours):raise ValueError('小时必须为UTC零至二十三时')
+        return [p for p in self.ctx['points'] if int(p['hour'][:2]) in set(hours)]
+
+    def execute(self,name,arguments,skill):
+        if name not in skill.tools or name not in CATALOG:raise PermissionError('此业务任务未授权该工具')
+        try:a=CATALOG[name][1].model_validate(arguments).model_dump()
+        except ValidationError:raise ValueError('工具参数不符合该业务动作要求，未执行') from None
+        fn=getattr(self,name);result=fn(**a)
+        output={'facts':result,'scope':{'day':self.ctx['day'],'mode':self.ctx['mode'],'cutoff':self.ctx['cutoff']},'human_writes_performed':False}
+        if name=='inspect_context':output['available_fields']=[{'field':f['key'],'name':f['name'],'unit':f['unit']} for f in self.src['metadata']['fields'] if f['role'] not in ('timestamp','identity','location')]
+        return output
+
+    def inspect_context(self):
+        return [self.fact('scope','当前研究范围',text=self.src['metadata']['name']+'；UTC小时与美元；'+('后验研究，原发布时点未知' if self.ctx['mode']=='reconstruction' else '严格时点核验，不使用未证实可得的数据'),kind='scope'),self.fact('hours','原始小时数',len(self.ctx['points']),'小时',kind='coverage'),self.fact('money','正式金额依据缺项',text='主体权益、适用核算规则与费用未齐，仅限制金额，不阻断已有量价研究。',kind='gap')]
+
+    def source_quality(self):
+        fields=[f for f in self.src['metadata']['fields'] if isinstance(f.get('quality'),dict)]
+        problematic=sorted(fields,key=lambda f:f['quality'].get('missing',0)+f['quality'].get('invalid',0),reverse=True)[:6]
+        return ([self.fact('quality:'+f['key'],f['name']+' · 全来源缺失',f['quality'].get('missing',0),'个小时',text='统计全来源，不是所选日；有效数字不等于生产测量边界已核验。',kind='quality') for f in problematic] if problematic else [self.fact('quality-missing','原件质量统计缺项',text='尚无可引用的完整质量统计，不推断所有字段有效。',kind='gap')])+[self.fact('weather','气象范围',text='旧金山单点历史再分析代理，不是NP15全区场站实测或提前发布预报。',kind='scope')]
+
+    def model_readiness(self):
+        with opened(self.path) as c:ms=views.models(c,self.ctx['source_id'])
+        return [self.fact('model:'+m['module'],MODULES[m['module']]['name']+' · 可加载冻结权重',int(m['status']=='callable_verified'),'个',text='历史保存结果与新推理分开。未提供权重不得执行新推理；输入时点仍需独立核验。',kind='model') for m in ms]
+
+    def read_forecasts(self,module,hours):
+        rows=self.choose_hours(hours) if hours else []
+        if not rows:
+            valid=[p for p in self.ctx['points'] if p['predictions'][module]]
+            if not valid:return [self.fact('forecast-gap:'+module,MODULES[module]['name']+' · 当前缺项',text='没有符合当前模式的保存结果；严格模式缺时点证明，不用源预报或真实值冒充模型输出。',kind='gap')]
+            selected=next((p for p in valid if p['start']==self.selected),valid[0]);rows=list({p['start']:p for p in [selected,max(valid,key=lambda p:p['predictions'][module]['value']),min(valid,key=lambda p:p['predictions'][module]['value'])]}.values())
+        result=[]
+        for p in rows:
+            pred=p['predictions'][module]
+            if not pred:continue
+            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text='原保存结果用于当前研究，不代表本次重新推理或当时可得。',start=p['start'],kind='prediction',module=module))
+            if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
+        return result or [self.fact('forecast-empty:'+module,'对应小时没有保存预测',text='不补造预测点。',kind='gap')]
+
+    def read_series(self,field,hours):
+        f=next((f for f in self.src['metadata']['fields'] if f['key']==field),None)
+        if not f:raise ValueError('此字段不属于当前来源')
+        if field in ('timestamp_utc','hub','node'):raise ValueError('此工具只读数值字段；时间与范围请用范围核对工具')
+        result=[]
+        for p in self.choose_hours(hours):
+            value=p['values'].get(field)
+            if not p['actual_visible']:value=None
+            result.append(self.fact('series:'+field+':'+p['start'],p['hour']+' UTC · '+f['name'],value if isinstance(value,(int,float)) else None,f['unit'],text='观察范围内原值。' if p['actual_visible'] else '超出当前观察范围，不向智能体提供该值；完整原件可由用户单独核对。',start=p['start'],kind='observation' if p['actual_visible'] else 'gap'))
+        return result
+
+    def model_inputs(self,module,hour,index):
+        p=next(p for p in self.ctx['points'] if int(p['hour'][:2])==hour)
+        if not p['actual_visible']:return [self.fact('input-block:'+module+str(hour),'输入可得性未通过',text='目标小时超出当前观察范围；不通过原矩阵调阅绕过截止。',kind='gap')]
+        rid=self.plan['runs'].get(module) if self.plan else next((x['run_id'] for x in self.ctx['coverage'] if x['key']==module),None)
+        with opened(self.path) as c:d=views.inputs(c,self.ctx['source_id'],module,p['start'],index,rid)
+        items=[d['window']['item']] if d['window'] else d['items'][:6]
+        return [self.fact('input:'+module+':'+str(x['index'])+':'+p['start'],p['hour']+' UTC · '+x['name'],x['value'],x['unit'],text=(x.get('formula') or '')+'；'+d['status']+'，不声称单点贡献或原历史冻结快照。',start=p['start'],kind='model_input') for x in items]
+
+    def quantity_price_facts(self):
+        points=[]
+        for p in self.ctx['points']:
+            ps=p['predictions'];v=lambda k,col='value':(ps[k] or {}).get(col)
+            points.append({'start':p['start'],'baseline_pv':v('pv_day'),'baseline_price':v('price_day'),'updated_pv':v('pv_update'),'updated_price':v('price_update'),'pv':v('pv_update') if v('pv_update') is not None else v('pv_day'),'price':v('price_update') if v('price_update') is not None else v('price_day'),'spread':v('price_update','correction')})
+        facts=evidence_for(self.ctx,points,[])
+        return self.original_facts([f for f in facts if f['kind'] in ('relationship','background')]) or [self.fact('relationships-empty','量价关系缺项',text='缺合格模型结果，不根据原始实际反填预测。',kind='gap')]
+
+    def compare_updates(self,kind):
+        base,updated=('pv_day','pv_update') if kind=='power' else ('price_day','price_update');unit='MW' if kind=='power' else '美元/MWh'
+        common=[p for p in self.ctx['points'] if p['predictions'][base] and p['predictions'][updated]]
+        result=[self.fact('compare-count:'+kind,'基线与修订共同覆盖',len(common),'小时',text='只按相同目标时段配对，不跨运行补齐。',kind='coverage')]
+        paired=[p for p in common if p['actual_visible'] and (p['pv_comparison'] is not None if kind=='power' else p['values'].get('rt_lmp') is not None)]
+        if paired:
+            actual=lambda p:p['pv_comparison'] if kind=='power' else p['values']['rt_lmp']
+            for key,label in ((base,'日前基线对照'),(updated,'日内采用值对照')):
+                mae=sum(abs(p['predictions'][key]['value']-actual(p)) for p in paired)/len(paired)
+                result.append(self.fact('compare-mae:'+key,label+' · 同目标平均绝对误差',mae,unit,text='两者都对'+('同点原模型截零光伏实际' if kind=='power' else '同点实时实际价格')+'比较；仅当前后验观察范围。',kind='metric'))
+        return result
+
+    def search_documents(self,question):
+        r=retrieve(self.path,self.ctx['source_id'],question,mode=self.ctx['mode'],cutoff=self.ctx['cutoff'],access=self.access)
+        items=[]
+        for f in r['facts'][:4]:items.append({**f,'text':f['text'][:600]})
+        return self.original_facts(items) or [self.fact('documents-empty','适用原文未命中',text='没有当前权限、资料范围与时点都符合的原文；不拿研究材料冒充官方规则。',kind='gap')]
+
+    def check_rules(self):
+        with opened(self.path) as c:n=c.execute("SELECT count(*) FROM energy_document WHERE source_id=? AND market='CAISO' AND purpose='official_rule'",(self.ctx['source_id'],)).fetchone()[0]
+        return [self.fact('rule-count','当前绑定的官方规则资料',n,'份',text='绑定也不等于已适用或可执行；仍需主体、品种、日期和真实业务输入。',kind='rule_check'),self.fact('rule-money','正式金额暂不计算',text='缺真实适用依据，不使用默认费率或申报比例；量价研究继续。',kind='gap')]
+
+    def read_plan(self):
+        if not self.plan:return [self.fact('plan-missing','尚未选择固定方案',text='不自动选择另一个方案，也不替用户确认归档。',kind='gap')]
+        p=self.plan;result=[self.fact('plan-version','所选研究方案版本',p['version'],'版',text='已归档只读。' if p['archive'] else '待人工核对，未归档。',kind='plan')]
+        point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
+        for key,unit in (('pv','MW'),('price','美元/MWh')):
+            result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))
+        return result
+
+    def read_review(self):
+        if not self.plan or not self.plan['reviews']:return [self.fact('review-missing','尚无已存固定版本复盘',text='需由用户在方案页确认归档并生成同点复盘，智能体不代做确认。',kind='gap')]
+        r=self.plan['reviews'][0];result=[]
+        for key,unit in (('pv','MW'),('price','美元/MWh')):
+            m=r['metrics'][key]
+            result += [self.fact('review-count:'+key,('功率' if key=='pv' else '价格')+'共同样本',m['count'],'小时',kind='metric'),self.fact('review-model:'+key,'模型参考平均绝对误差',m['model_mae'],unit,kind='metric'),self.fact('review-human:'+key,'人工参考平均绝对误差',m['reference_mae'],unit,kind='metric')]
+        return result
+
+    def read_experiences(self):
+        with opened(self.path) as c:uses=experience_choices(c,self.ctx)
+        result=[]
+        for u in uses[:4]:
+            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=('可参考，非自动采纳。' if u['decision']=='used' else '排除。')+u['reason']+'；'+u['text'][:220],kind='experience'))
+        return result or [self.fact('case-empty','当前没有已确认参考案例',text='不生成虚构经验，也不把本次模型文字自动登记为已确认经验。',kind='gap')]

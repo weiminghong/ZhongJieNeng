@@ -50,7 +50,9 @@ def validate_report(value, evidence, facts=None):
             for match in re.finditer(r"([零〇一二三四五六七八九十两]+)(?:点|时)(?!间|段|候)",item["text"]+item["title"]):
                 if chinese_hour(match[1]) not in allowed:
                     raise ValueError("文字时刻未由所引用的同点事实支持，请由依据标签显示")
-    if re.search(r"[零〇一二三四五六七八九十百千万两]+(?:小时|分钟)",texts):
+    # “同一小时” identifies a shared interval, rather than claiming a duration.
+    quantities=texts.replace("同一小时","同一时段")
+    if re.search(r"[零〇一二三四五六七八九十百千万两]+(?:小时|分钟)",quantities):
         raise ValueError("自由数量未验证，请由依据标签显示")
     if re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", texts.replace("NP15","NP市场")):
         raise ValueError("分析含未验证数字、因果或执行承诺")

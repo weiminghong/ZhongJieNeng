@@ -150,6 +150,39 @@ def create_app(db_path=None, *, start_worker=True):
         with opened(path) as c:
             return adjacency(c,pid)
 
+    @app.get('/api/v1/energy/agent/skills')
+    def agent_skills(request:Request):
+        report_access(request)
+        from .energy_skills import catalog
+        return {'skills':catalog(),'writes':'人工修改、归档与确认经验由用户在具体业务页面操作'}
+
+    @app.post('/api/v1/energy/agent/tasks')
+    def agent_task(b:Command,request:Request):
+        auth.origin(request);access=report_access(request)
+        from .energy_agent import enqueue
+        return enqueue(path,b.payload,actor(request,False),b.key,access)
+
+    @app.get('/api/v1/energy/agent/runs/{rid}')
+    def agent_result(rid:str,request:Request):
+        access=report_access(request)
+        from .energy_agent import get_result
+        return get_result(path,rid,actor(request,False),access)
+
+    @app.post('/api/v1/energy/agent/runs/{rid}/cancel')
+    def agent_cancel(rid:str,b:Command,request:Request):
+        auth.origin(request);report_access(request)
+        from .energy_agent import cancel
+        return cancel(path,rid,actor(request,False),b.key)
+
+    @app.get('/api/v1/energy/plans/{pid}/agent')
+    def plan_agent_result(pid:str,request:Request):
+        access=report_access(request)
+        with opened(path) as c:p=workflow.plan_detail(c,pid)
+        rid=p['analysis'].get('agent',{}).get('run_id')
+        if not rid:return {'status':'not_recorded','message':'该历史方案没有原生工具调用记录，不按新智能体任务补写轨迹'}
+        from .energy_agent import get_result
+        return get_result(path,rid,actor(request,False),access,report=True)
+
     @app.post("/api/v1/energy/plans")
     def create_plan(b: Command, request: Request):
         report_access(request)
@@ -158,13 +191,15 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.get("/api/v1/energy/tasks/{jid}")
     def task(jid:str,request:Request):
-        current=actor(request)
+        current=actor(request,False)
         with opened(path) as c:
             row=c.execute("SELECT * FROM energy_job WHERE id=?",(jid,)).fetchone()
             if not row or row["actor"]!=current:
                 raise PermissionError("此任务不属于当前登录身份")
             result=json.loads(row["result_json"]) if row["result_json"] else {}
-            return {"state":row["state"],"message":row["error"] or {"pending":"等待整理研究事实","running":"正在结合证据生成分析，可离开页面稍后返回","succeeded":"方案与分析状态已保存"}.get(row["state"],"任务未完成"),**result}
+            is_agent=json.loads(row["payload_json"]).get("kind")=="agent"
+            messages={"pending":"等待核对当前业务事实","running":"正在选择工具并核对依据，可离开页面稍后返回","succeeded":"研判与实际核查记录已保存"} if is_agent else {"pending":"等待整理研究事实","running":"正在结合证据生成分析，可离开页面稍后返回","succeeded":"方案与分析状态已保存"}
+            return {"state":row["state"],"message":row["error"] or messages.get(row["state"],"任务未完成"),**result}
 
     @app.post("/api/v1/energy/plans/{pid}/{kind}")
     def mutate(pid: str, kind: str, b: Command, request: Request):

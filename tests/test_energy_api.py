@@ -50,5 +50,14 @@ class EnergyAPITests(unittest.TestCase):
         strict=retrieve(self.f.db,self.f.sid,'光伏功率预测',mode='strict',cutoff=self.f.body['cutoff']);self.assertEqual(strict['facts'],[])
         original=self.client.get('/api/v1/energy/documents/'+r['documents'][0]['id']+'/original');self.assertEqual(original.content,p.read_bytes())
 
+    def test_agent_queue_and_owner_permissions(self):
+        from cecep_console.model_settings import ModelSettings
+        self.login();body={k:self.f.body[k] for k in ('source_id','day','cutoff','mode','context_key','purpose')};body.update(skill='data_check',question='核对当前已有资料缺项与模型可调用性')
+        r=self.client.post('/api/v1/energy/agent/tasks',json={'key':'api-agent-job','payload':body});self.assertEqual(r.status_code,200);rid=r.json()['agent_run_id']
+        with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):self.assertTrue(run_one(self.f.db))
+        view=self.client.get('/api/v1/energy/agent/runs/'+rid);self.assertEqual(view.status_code,200);self.assertEqual(view.json()['status'],'tools_only');self.assertGreaterEqual(len(view.json()['steps']),3)
+        self.client.post('/api/v1/auth/logout',json={});self.client.post('/api/v1/auth/register',json={'username':'other_reader','display_name':'另一位隔离用户','password':'test-only-other-password','confirm_password':'test-only-other-password'})
+        self.assertEqual(self.client.get('/api/v1/energy/agent/runs/'+rid).status_code,403)
+
 
 if __name__=='__main__':unittest.main()
