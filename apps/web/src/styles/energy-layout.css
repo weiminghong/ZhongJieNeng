@@ -102,9 +102,9 @@
  .energy-source-name small{margin:0;font-size:10px}
  .energy-day-control{max-width:100%;gap:3px}
  .energy-day-control input{width:122px}
- .energy-cutoff{max-width:100%;width:100%;white-space:normal}
- .energy-cutoff input{min-width:0;width:100%;flex:1;max-width:220px}
- .energy-scope-help{margin-left:0}
+
+
+
  .energy-home-main .energy-summary-row{grid-template-columns:1fr}
  .energy-home-main .energy-summary-row>button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--ce-color-outline)}
  .energy-home-main .energy-summary-row strong{font-size:22px}

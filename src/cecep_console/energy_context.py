@@ -39,7 +39,8 @@ def bundle_context(c, bundle_id):
         p["predictions"] = {}
         for module in MODULES:
             saved = points.get(module, {}).get(p["start"])
-            p["predictions"][module] = {"value": saved["predicted"], "raw": saved["raw_prediction"], "baseline": saved["baseline_value"], "correction": saved["correction"]} if saved and module in qualified else None
+            p["predictions"][module] = {"value": saved["predicted"], "raw": saved["raw_prediction"], "baseline": saved["baseline_value"], "correction": saved["correction"],
+                                         'lower':saved['lower_value'],'upper':saved['upper_value'],'interval_target':'adopted'} if saved and module in qualified else None
     for coverage in ctx["coverage"]:
         module = coverage["key"]
         # Keep the exact reference for diagnostic tools; qualification controls
@@ -51,11 +52,21 @@ def bundle_context(c, bundle_id):
     ctx["context_key"] = digest({"source": ctx["source_id"], "day": ctx["day"], "cutoff": ctx["cutoff"], "mode": ctx["mode"], "runs": {k: r["id"] for k, r in runs.items()}})
     ctx["bundle_id"] = bundle_id
     ctx["binding"] = {"name": "固定研究结果", "created_at": row["created_at"], "purpose": row["purpose"]}
+    from .energy_simulation_effects import project_bundle
+    ctx = project_bundle(c, bundle_id, ctx)
     return ctx
 
 
 def checked_context(c, body):
     if not body.get("bundle_id"):
+        from .energy_simulation import latest_session, current_context
+        session=latest_session(c,body['source_id']) if body.get('mode')=='reconstruction' else None
+        if body.get('simulation_id') and (not session or session['id']!=body['simulation_id']):
+            raise ValueError('模拟轮次已经变化，请返回当前轮次核对')
+        if session and session['day']==body['day']:
+            ctx=current_context(c,session['id'])
+            if instant(body['cutoff'])!=ctx['cutoff']: raise ValueError('模拟业务时钟已推进，请核对当前时点后操作')
+            return ctx
         return context(c, body["source_id"], body["day"], body["cutoff"], body["mode"])
     ctx = bundle_context(c, body["bundle_id"])
     if (ctx["source_id"], ctx["day"], ctx["cutoff"], ctx["mode"]) != (body["source_id"], body["day"], instant(body["cutoff"]), body["mode"]):
@@ -65,7 +76,7 @@ def checked_context(c, body):
 
 def freeze(path, body, actor, key):
     actor = require_actor(actor)
-    allowed = {"source_id", "day", "cutoff", "mode", "context_key", "purpose", "reason"}
+    allowed = {"source_id", "day", "cutoff", "mode", "context_key", "purpose", "reason", "simulation_id"}
     if set(body) - allowed:
         raise ValueError("固定请求含未登记字段，身份和预测由系统提供")
     if body.get("purpose") not in ("day_ahead", "intraday"):
@@ -85,6 +96,9 @@ def freeze(path, body, actor, key):
         for coverage in ctx["coverage"]:
             c.execute("INSERT INTO energy_bundle_module VALUES(?,?,?,?,?)", (oid, coverage["key"], coverage["run_id"], "succeeded" if coverage["count"] else "missing", "固定原保存结果" if coverage["count"] else "原范围缺项"))
         action(c, actor, "forecast_selection_frozen", oid, {"day": ctx["day"], "purpose": body["purpose"], "context_key": ctx["context_key"]})
+        if ctx.get('simulation'):
+            from .energy_simulation_effects import BINDING
+            action(c,actor,BINDING,oid,{**ctx['simulation'],'session_id':ctx['simulation']['id'],'cutoff':ctx['cutoff']})
         result = {"bundle_id": oid, "message": "当前预测与原基线已固定，后续新结果不会替换此选择"}
         remember(c, key, actor, request, result)
         return result

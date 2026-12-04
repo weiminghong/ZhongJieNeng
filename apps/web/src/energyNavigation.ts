@@ -9,6 +9,10 @@ export function validDay(value:string){
  const parsed=Date.parse(value+'T00:00:00Z');
  return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===value;
 }
+export function datasetDayEnd(day:string){
+ if(!validDay(day))return '';
+ return new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,19);
+}
 export function cutoffControl(value:string){
  if(!value)return '';
  if(!validDay(value.slice(0,10)))return '';
@@ -22,10 +26,8 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  if(rawPage&&!pages.includes(rawPage as EnergyPage))problem='链接页面不存在，请重新选择业务页面。';
  const day=p.get('day')||'';
  if(day&&!validDay(day))problem='链接业务日期无效，请重新选择资料范围内的日期。';
- const rawMode=p.get('mode')||'reconstruction',mode:Mode=rawMode==='strict'?'strict':'reconstruction';
- if(!['strict','reconstruction'].includes(rawMode))problem='链接研究模式无效，请重新选择。';
- const rawCutoff=p.get('cutoff')||'',cutoff=cutoffControl(rawCutoff);
- if(rawCutoff&&!cutoff)problem='链接时间无效，未改用其他观察截止。';
+ // Browse the dataset's native day. Saved records restore their own timestamps.
+ const mode:Mode='reconstruction',cutoff=datasetDayEnd(day);
  const rawTask=p.get('task'),module=modules.includes(rawTask as Module)?rawTask as Module:page==='intraday'?'pv_update':'pv_day';
  const measure:'level'|'spread'=p.get('measure')==='level'?'level':module==='price_update'?'spread':'level';
  if(rawTask&&!modules.includes(rawTask as Module))problem='链接预测任务不存在，请重新选择。';
@@ -38,10 +40,9 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  return {page,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
 }
 export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView;measure?:'level'|'spread'}){
- const q=new URLSearchParams({page:value.page,day:value.day,mode:value.mode,task:value.module});
+ const q=new URLSearchParams({page:value.page,day:value.day,task:value.module});
  if(value.source)q.set('source',value.source);
  if(value.module==='price_update')q.set('measure',value.measure||'spread');
- if(value.cutoff)q.set('cutoff',cutoffInstant(value.cutoff));
  if(value.selected)q.set('hour',value.selected.slice(11,13));
  if(value.plan)q.set('plan',value.plan);
  if(value.bundle)q.set('bundle',value.bundle);

@@ -61,13 +61,29 @@ class BusinessAgentTests(unittest.TestCase):
         self.assertEqual(r['model_receipt']['state'],'blocked');self.assertFalse(r['model_receipt']['executed'])
         with opened(self.db) as c:self.assertEqual(c.execute('SELECT count(*) FROM energy_run').fetchone()[0],before)
 
+    def test_result_diagnosis_uses_an_actual_output_hour_inside_requested_window(self):
+        body=self.body('price_day',True)
+        body.update(selected_start=self.fixture.f.times[2],window_start=self.fixture.f.times[0],window_end=self.fixture.f.times[1],operation='reconstruction')
+        original=service._artifact
+        def admitted(c,s,m):
+            if m['id']==body['model_id']:return {'ready':True,'reason':'显式软件路由夹具','checks':[],'artifact_hash':m['manifest']['native_artifact']['sha256']}
+            return original(c,s,m)
+        with patch.object(agent,'load_settings',return_value=ModelSettings()),patch.object(service,'_environment',return_value=True),patch.object(service,'_artifact',side_effect=admitted),patch.object(runtime,'native_predict',side_effect=lambda m,r,x:[1.0]*len(x)):
+            q=business.enqueue_prediction(self.db,body,self.actor,'exact-diagnosis-output-window',self.access)
+            runtime.run_one(self.db);runtime.run_one(self.db);runtime.run_one(self.db)
+        result=business.prediction_result(self.db,q['agent_run_id'],self.actor,self.access)
+        self.assertEqual(result['result_analysis_scope']['selected_start'],self.fixture.f.times[0])
+        self.assertNotEqual(result['result_analysis_scope']['selected_start'],body['selected_start'])
+
     def test_native_tool_calls_reach_real_model_services_and_keep_blocked_receipt(self):
         body=self.body('price_day');requests=[]
         def provider(request,timeout):
             data=json.loads(request.data);requests.append(data)
-            if not any(m['role']=='tool' for m in data['messages']):
-                names=['inspect_context','source_quality','check_rules','search_documents','inspect_prediction','prepare_prediction_inputs','execute_prediction','read_prediction_receipt']
-                message={'role':'assistant','content':None,'tool_calls':[{'id':'fixture-'+str(i),'type':'function','function':{'name':name,'arguments':json.dumps({'question':'核对当前预测任务的适用规则及模型工具边界'}) if name=='search_documents' else '{}'}} for i,name in enumerate(names)]}
+            names=['inspect_context','source_quality','check_rules','search_documents','inspect_prediction','prepare_prediction_inputs','execute_prediction','read_prediction_receipt']
+            completed=[m['name'] for m in data['messages'] if m['role']=='tool']
+            if len(completed)<len(names):
+                name=names[len(completed)]
+                message={'role':'assistant','content':None,'tool_calls':[{'id':'fixture-'+str(len(completed)),'type':'function','function':{'name':name,'arguments':json.dumps({'question':'核对当前预测任务的适用规则及模型工具边界'}) if name=='search_documents' else '{}'}}]}
             else:
                 facts=[f for m in data['messages'] if m['role']=='tool' for f in json.loads(m['content']).get('facts',[])]
                 ref=next(f['id'] for f in facts if f['kind']=='model_execution')
@@ -82,7 +98,7 @@ class BusinessAgentTests(unittest.TestCase):
         with patch.object(agent,'load_settings',return_value=settings),patch.object(agent,'provider_open',side_effect=provider):
             q=business.enqueue_prediction(self.db,body,self.actor,'native-business-model-tools',self.access);runtime.run_one(self.db)
         r=business.prediction_result(self.db,q['agent_run_id'],self.actor,self.access)
-        self.assertEqual(r['state'],'succeeded');self.assertEqual(r['model_receipt']['state'],'blocked');self.assertEqual(len(requests),2)
+        self.assertEqual(r['state'],'succeeded');self.assertEqual(r['model_receipt']['state'],'blocked');self.assertEqual(len(requests),9)
         out=agent.get_result(self.db,q['agent_run_id'],self.actor,self.access)['result']['agent']
         self.assertEqual(out['native_tool_calls'],8);self.assertFalse(out['new_small_model_inference']);self.assertFalse(out['prediction_job_requested'])
         self.assertTrue(out['prediction_request_recorded'])
@@ -133,6 +149,30 @@ class BusinessAgentTests(unittest.TestCase):
         with opened(self.db) as c:ctx=__import__('cecep_console.energy_context',fromlist=['bundle_context']).bundle_context(c,body['bundle_id'])
         scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key','bundle_id')}
         with self.assertRaises(PermissionError):agent.start(self.db,{**scope,'purpose':'day_ahead','skill':'plan_research','question':'不允许在分析中夹带模型执行','prediction_request':body},self.actor,'analysis-must-remain-readonly',self.access)
+
+    def test_editor_permission_is_rechecked_before_each_prediction_tool(self):
+        from cecep_console.energy_agent_tools import Tools
+        body=self.body('price_day');q=business.enqueue_prediction(self.db,body,self.actor,'permission-changes-mid-task',self.access)
+        with opened(self.db) as c:scope=json.loads(c.execute('SELECT context_json FROM energy_agent_run WHERE id=?',(q['agent_run_id'],)).fetchone()[0])
+        tools=Tools(self.db,scope,self.access);tools.execution_key=q['agent_run_id']
+        policy={'test-policy':{'principal':self.actor,'roles':['reader'],'visibilities':['internal'],'scopes':['energy_project'],'environments':['research']}}
+        with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps(policy)}):
+            with self.assertRaises(PermissionError):business.prediction_tool(tools,'execute_prediction')
+        with opened(self.db) as c:self.assertEqual(c.execute("SELECT count(*) FROM energy_job WHERE json_extract(payload_json,'$.kind')='bound_model_inference'").fetchone()[0],0)
+
+    def test_receipt_supported_program_block_is_not_unverified_market_causality(self):
+        fact={'id':'model-receipt','name':'专业模型执行委托','kind':'model_execution','value':None,'unit':'','start':None,
+              'execution_state':'blocked','weight_registration_missing':True}
+        item={'title':'缺权重导致无法形成新预测','text':'当前固定模型未产生新推理。','evidence':[fact['id']]}
+        report={'summary':'本轮执行条件缺项。','recommendations':[item],'risks':[dict(item)],'counterview':[dict(item)]}
+        self.assertEqual(agent.validate_answer(report,[fact],{})['risks'][0]['title'],item['title'])
+        curve={**report,'risks':[{**item,'title':'缺权重导致无法形成新修正曲线'}]}
+        self.assertEqual(agent.validate_answer(curve,[{**fact,'kind':'model_execution_receipt'}],{})['risks'][0]['title'],'缺权重导致无法形成新修正曲线')
+        with self.assertRaises(ValueError):agent.validate_answer(report,[{**fact,'weight_registration_missing':False}],{})
+        with self.assertRaises(ValueError):agent.validate_answer(report,[{**fact,'execution_state':'pending'}],{})
+        for title in ('缺权重导致电价下跌','云量导致出力下降','保证收益增加'):
+            bad={**report,'recommendations':[{**item,'title':title}]}
+            with self.assertRaises(ValueError):agent.validate_answer(bad,[fact],{})
 
     def test_review_action_pins_snapshot_and_queues_existing_review_skill(self):
         from cecep_console.energy_workflow import create_plan,mutate,plan_detail

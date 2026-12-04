@@ -1,0 +1,22 @@
+.energy-plan-workspace[data-view=plan] .energy-plan-editor{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:12px;padding:18px 16px;background:var(--ce-color-surface-container)}
+.energy-plan-workspace[data-view=plan] .energy-plan-editor>*{grid-column:1/-1;margin:0}
+.energy-plan-workspace[data-view=plan] .energy-plan-editor>.energy-edit-field{grid-column:1/-1;min-width:0}
+.energy-plan-workspace[data-view=plan] .energy-edit-field input{min-height:44px;font-size:16px;padding:8px;width:100%;box-sizing:border-box}
+.energy-plan-workspace[data-view=plan] .energy-edit-field label{font-size:12px;display:grid;gap:7px;line-height:1.6}
+.energy-plan-workspace[data-view=plan] .energy-edit-field label small{font-size:11px}
+.energy-plan-workspace[data-view=plan] .energy-edit-field>span{font-size:11px;line-height:1.7;display:block;margin-top:5px}
+.energy-plan-workspace[data-view=plan] .energy-plan-editor>label{font-size:12px;line-height:1.7}
+.energy-plan-workspace[data-view=plan] .energy-plan-editor textarea{width:100%;min-height:70px;box-sizing:border-box;margin-top:6px}
+.energy-plan-workspace[data-view=plan] .energy-plan-editor>h2{font-size:23px}
+.energy-plan-adoption-notes{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 0;padding:14px 0 4px;border-top:1px solid var(--ce-color-outline)}
+.energy-plan-adoption-notes>p{flex-basis:100%;margin:0;font-size:13px;line-height:1.8;color:var(--ce-color-on-surface-variant)}
+.energy-plan-adoption-notes>button{min-height:40px;font-size:12px}
+.energy-plan-archive-review{padding:16px 18px;border-block:1px solid var(--ce-color-outline);background:var(--ce-color-surface-container);display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,1fr) auto;align-items:center;gap:16px}
+.energy-plan-archive-review h3{margin:0 0 6px;font-size:15px}
+.energy-plan-archive-review p{margin:0;font-size:12px;line-height:1.8;color:var(--ce-color-on-surface-variant)}
+.energy-plan-archive-review label{font-size:12px;display:grid;gap:7px}
+.energy-plan-archive-review input{min-height:44px;min-width:0}
+.energy-plan-archive-review .energy-page-actions{display:flex;gap:8px}
+.energy-plan-workspace .energy-plan-selection button{min-height:40px}
+@media(max-width:1000px){.energy-plan-archive-review{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.energy-plan-archive-review .energy-page-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:600px){.energy-plan-archive-review{display:flex;flex-direction:column;align-items:stretch;padding:14px}.energy-plan-workspace[data-view=plan] .energy-plan-editor{padding:16px 14px}.energy-plan-workspace[data-view=plan] .energy-plan-editor>.energy-edit-field{grid-column:1/-1}}

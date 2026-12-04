@@ -27,6 +27,9 @@ def attach(app,path,read_access,write_actor):
     @app.get('/api/v1/energy/reviews/{review_id}/analysis')
     def review(review_id:str,request:Request):
         a=access(request);return service.review_result(path,review_id,a.principal,a)
+    @app.get('/api/v1/energy/model-services/receipts/{receipt_id}/analysis')
+    def prediction_analysis(receipt_id:str,request:Request):
+        a=access(request);return service.model_result_analysis(path,receipt_id,a.principal,a)
     added=app.router.routes[first:];del app.router.routes[first:]
     index=next((i for i,r in enumerate(app.router.routes) if ':path}' in getattr(r,'path','')),len(app.router.routes))
     app.router.routes[index:index]=added

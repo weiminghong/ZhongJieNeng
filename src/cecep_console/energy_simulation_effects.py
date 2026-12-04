@@ -1,0 +1,136 @@
+"""Bind every computed event to the same risk, agent and plan context."""
+import json
+
+from .energy_store import opened, action, encoded, digest, ident, now
+from .energy_contracts import MODULES
+
+BINDING = 'simulation_bundle_bound'
+RISK = 'simulation_risk_assessed_v1'
+
+
+def plan_scope(c,plan):
+    row=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1',(BINDING,plan['bundle_id'])).fetchone()
+    if not row:return None
+    bound=json.loads(row['detail'])
+    from .energy_simulation import get_session,get_state
+    session=get_session(c,bound['session_id']);state=get_state(c,session['id'])
+    return {'id':session['id'],'round':session['round'],'business_time':bound['cutoff'],
+            'current_business_time':state['business_time'],'current_revision':state['revision'],
+            'phase':state['phase'],'state':state['state'],'historical_outputs_used':False}
+
+
+def guard_plan(c,plan,body,starts=None):
+    scope=plan_scope(c,plan)
+    if not scope:return None
+    if body.get('expected_simulation_revision')!=scope['current_revision']:
+        raise ValueError('模拟业务时钟已变化，请重新核对此方案的可调整时段')
+    from .energy_simulation import latest_session
+    if latest_session(c,plan['source_id'])['id']!=scope['id']:
+        raise ValueError('这是已保留的旧轮次，只能查看，不能作为当前采用调整')
+    if starts is not None and any(start<scope['current_business_time'] for start in starts):
+        raise ValueError('已开始或已经过去的时段不能修改；只另存本轮尚未执行区间')
+    return scope
+
+
+def adoption_map(c,session_id):
+    """Per-hour human decisions, never a market submission or final plan backfill."""
+    from .energy_simulation import get_session,_targets
+    session=get_session(c,session_id)
+    result={r['start_at']:None for r in _targets(c,session)}
+    rows=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_adoption_confirmed_v1' AND json_extract(detail,'$.session_id')=? ORDER BY id",(session_id,))
+    for row in rows:
+        record=json.loads(row['detail'])
+        for start in record['starts']:
+            if start in result and record['simulated_confirmed_at']<=start:
+                result[start]={'plan_id':record['plan_id'],'simulated_confirmed_at':record['simulated_confirmed_at'],'confirmation_kind':'workbench_simulated_adoption'}
+    return result
+
+
+def project_bundle(c, bundle_id, ctx):
+    row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1', (BINDING,bundle_id)).fetchone()
+    if not row: return ctx
+    bound = json.loads(row['detail'])
+    from .energy_simulation import get_session, get_state, paused
+    from .energy_simulation_time import disclose
+    session = get_session(c, bound['session_id'])
+    if (ctx['source_id'],ctx['day'],ctx['cutoff']) != (session['source_id'],session['day'],bound['cutoff']):
+        raise ValueError('本轮固定结果的来源、日期或信息截止不一致')
+    rows = {r['start_at']:dict(r) for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=?', (ctx['source_id'],ctx['day']))}
+    for point in ctx['points']:
+        revealed = disclose(rows[point['start']],ctx['cutoff'],session['policy'])
+        point['values'] = revealed['values']
+        point['observation_values'] = {key: revealed['values'].get(key) if revealed['evidence'].get(key,{}).get('available') else None for key in point['observation_values']}
+        pv = point['observation_values'].get('solar_actual_mw')
+        point.update(field_availability=revealed['evidence'], simulation_disclosure=True, actual_visible=any(v is not None for v in point['observation_values'].values()),
+                     pv_comparison=max(0.,pv) if pv is not None else None)
+    for coverage in ctx['coverage']:
+        run = c.execute('SELECT created_at FROM energy_run WHERE id=?',(coverage.get('run_id'),)).fetchone()
+        outcome=bound.get('model_results',{}).get(coverage['key'],{})
+        coverage['prediction_generated_at'] = run['created_at'] if run else None
+        coverage['status'] = '本轮真实模型预测' if run else '本轮此项尚未完成'
+        coverage['reason']='；'.join(outcome.get('reasons',[])) or ('本轮输入与模型回执已固定' if run else '此项尚未完成本轮真实模型调用')
+        coverage['callable']=outcome.get('state')=='succeeded'
+    state=get_state(c,session['id'])
+    if state['state']=='queued':
+        job=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
+        if job and job['state']=='failed':state={**state,'state':'failed'}
+    ctx['simulation'] = {**bound, 'id':session['id'], 'round':session['round'], 'business_time':ctx['cutoff'],
+                         'current_business_time':state['business_time'],'current_revision':state['revision'],
+                         'current_state':state['state'],'paused':paused(c,session['id']),
+                         'historical_outputs_used':False, 'policy_hash':session['policy']['policy_hash']}
+    valid={r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.session_id')=?",(BINDING,session['id']))}
+    ctx['plans']=[p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?',(p['id'],)).fetchone()['bundle_id'] in valid]
+    ctx['binding']['name'] = '本轮自动预测 · 固定时点'
+    link=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bundle_id,)).fetchone()
+    if link:
+        details=json.loads(link['detail']);job=c.execute('SELECT state,result_json FROM energy_job WHERE id=?',(details.get('report_job_id'),)).fetchone()
+        if job:
+            value=json.loads(job['result_json']) if job['result_json'] else {}
+            ctx['simulation'].update(plan_state=job['state'],plan_id=value.get('plan_id'))
+    ctx['publication_status'] = '按原生区间逐时揭示的历史数据业务仿真；未知原始发布时间保留未知'
+    return ctx
+
+
+def finish_event(path, session, expected_revision):
+    from .energy_simulation import get_state, STATE
+    from .energy_context import bundle_context
+    from .energy_simulation_risk import report as assess
+    with opened(path,write=True) as c:
+        state = get_state(c,session['id'])
+        if state['revision'] != expected_revision: return None
+        at = state['business_time']; purpose = 'day_ahead' if state['phase']=='day_ahead' else 'intraday'
+        signature = digest([session['id'],at,state['runs']]); request_hash='simulation-fixed:'+signature
+        old = c.execute('SELECT id FROM energy_bundle WHERE request_hash=?',(request_hash,)).fetchone()
+        bid = old['id'] if old else ident('bundle')
+        counts = state.get('output_counts',{})
+        bound = {'session_id':session['id'],'source_id':session['source_id'],'day':session['day'],
+                 'cutoff':at,'phase':state['phase'],'state':state['state'],'revision':state['revision'],
+                 'actual_processed_at':state['processed_at'],'successful_model_calls':state['successful_model_calls'],
+                 'prediction_complete':state.get('prediction_complete',False),'model_results':state['modules']}
+        if not old:
+            c.execute('INSERT INTO energy_bundle VALUES(?,?,?,?,?,?,?,?,?)',(bid,now(),session['actor'],session['source_id'],session['day'],at,'reconstruction',purpose,request_hash))
+            for module in MODULES:
+                rid=state['runs'].get(module)
+                c.execute('INSERT INTO energy_bundle_module VALUES(?,?,?,?,?)',(bid,module,rid,'succeeded' if rid else 'missing','本轮真实模型结果' if rid else '本轮此项尚未完成'))
+            action(c,session['actor'],BINDING,bid,bound)
+        ctx=bundle_context(c,bid)
+        previous=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC LIMIT 1',(RISK,session['id'])).fetchone()
+        report=assess(ctx,purpose,json.loads(previous['detail'])['report'] if previous else None)
+        report_signature=digest(sorted({(w['rule'],w['state']) for w in report['warnings']}))
+        if not c.execute('SELECT 1 FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,\'$.bundle_id\')=?',(RISK,session['id'],bid)).fetchone():
+            action(c,session['actor'],RISK,session['id'],{'bundle_id':bid,'risk_signature':report_signature,'report':report})
+        # Numeric updates do not wait for the language provider. Text jobs keep
+        # their own fixed bundle even if the next source hour arrives meanwhile.
+        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose)
+        jid=state.get('report_job_id')
+        if meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day'):
+            key='simulation-advice:'+digest([session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
+            jid=saved['id'] if saved else ident('job')
+            if not saved:
+                body={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key','bundle_id')}
+                body.update(purpose=purpose,analysis_intent='retrospective',reason='按本轮已完成的真实模型预测整理量价建议，保留本次信息截止、风险及依据；待人工采用。')
+                stamp=now();c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)",(jid,stamp,stamp,session['actor'],key,encoded({'kind':'report','body':body})))
+                c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(jid,stamp,'pending','本轮量价结果和风险已固定，正在形成方案建议'))
+        action(c,session['actor'],'simulation_event_effects',bid,{'report_job_id':jid,'risk_reference':bid})
+        action(c,session['actor'],STATE,session['id'],{**state,'bundle_id':bid,'risk_reference':bid,'report_job_id':jid})
+        return bid

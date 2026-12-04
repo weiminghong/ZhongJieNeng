@@ -1,0 +1,58 @@
+# 前端时间与业务操作 Harness
+
+本模块约束现有CAISO工作台的日期、记录范围和业务入口。沿已确定的产品结构迭代，不另造演示产品。训练、RSI、数据下载与真实经营确认不因界面提交得到授权。
+
+## 时间与范围
+
+- **TIME01**：业务日、资料观察截止、原决策截止、实绩观察截止、模拟业务时钟和真实执行时间分别命名。UTC原生计算保持不变；当地时间附时区，不能用本机时区补造发布时间。
+- **TIME02**：一页只有一个全局业务日选择。各页共用时间区；方案显示固定截止和覆盖范围，复盘的观察范围、模型目标窗口、业务时钟推进和经验适用日期属于不同操作，分别保留，不能合成一个会覆写旧记录的控件。
+- **SCOPE01**：日期／版本／来源联动按用户意图处理，旧方案、旧风险与旧复盘保持原范围。迟到响应只回原对象；跨日、夏令时、同一时点不同UTC写法必须验证。
+- **HISTORY01**：目标日前的日期默认是历史记录，只显示保存预测、真实实绩与事后偏差，不显示当前待处理风险。目标日只采用本轮仿真新结果及按时钟揭示的真实数据；未执行成功不改读原D日曲线。历史方案只读，保存的分析与复盘作为记录回看，不重新变成当前采用待办。
+
+## 入口与呈现
+
+- **ACTION01**：同一页面、同一对象、同一动作保留一个清楚入口；不同页面的必要返回／上下游定位可以保留。模型输入与基础资料是不同层，分别从唯一的输入入口及关联数据／运行数据进入。
+- **ACTION02**：风险统计不是第二个处理按钮；零待办不摆不可用按钮。方案统一入口；主建议／备选保留内容，去掉跳相同标签的重复按钮。确认区展开后不再显示重复打开确认区的按钮。
+- **UI01**：核心结果、所选时段判断和必要动作在桌面首屏可见。按1280×720、1440×810、1720×720及375窄屏检查；整页滚动，无表内纵向滚动。不能靠缩小正文、隐藏必要信息或仅验证画布存在来通过检查。
+- **EVIDENCE01**：原模型、采用值、源预报、实际观测及金额分开。软件夹具不能证明真实新推理、真实人审或正式结算；缺资料只阻断对应分项。
+
+## 每次相关提交如何自动分析与调整
+
+1. `git commit` 的项目本地钩子按**暂存内容**识别界面／时间／Harness影响，生成`runtime/harness/reviews/`收据，不读取或输出凭据。
+2. 从实际App的相对导入关系追踪当前界面，并核对下列职责合同。已登记但尚未接主入口的分支明确标识，不冒充上线功能；新增可达时间控件未声明职责、数量不符或引用缺失会指出具体文件。开发者把可复用规则合并到本模块，不为每个问题新增一份Harness。
+3. 控件覆盖表由钩子按暂存代码自动同步。若表发生变化，需将该受限生成区的修改一并暂存后提交；不会自动暂存、覆盖人工规则段或用未暂存的新代码冒充已检查版本。
+4. 对相关提交在临时目录重建暂存的前端源码，执行合同中的检查。无相关改动时跳过界面检查。规则已覆盖的普通改动不机械重写AGENTS。
+5. 静态分析不能代替业务判断：提交者仍须按本模块回顾新缺口，并将跨日期、重复入口及实际页面反例加入检查。视觉／接口／真实模型／生产发布分别说明，不把其中一项当成全部完成。
+
+安装（仅本仓库、保留已有pre-commit）：`python scripts/install_project_harness.py --install`。
+
+开发中分析并同步：`python scripts/review_project_harness.py --worktree --sync --check`。正式钩子使用`--staged --sync --check`。报告生成在忽略目录，既不改业务库，也不发送消息或启动训练。
+
+## 可执行职责合同
+
+```json
+{
+  "version": 1,
+  "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_record_scope.mjs"],
+  "time_controls": {
+    "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
+    "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},
+    "apps/web/src/EnergyBusinessClock.tsx": {"datetime-local": {"count": 1, "role": "服务端核验后的业务时钟推进"}},
+    "apps/web/src/EnergyModelOperations.tsx": {"datetime-local": {"count": 2, "role": "模型目标窗口起止"}},
+    "apps/web/src/EnergyExperienceManager.tsx": {"date": {"count": 2, "role": "经验适用起止日期"}}
+  }
+}
+```
+
+## 自动同步的控件覆盖表
+
+<!-- project-harness:time-controls:start -->
+| 控件所属文件 | 类型 | 数量 | 业务职责 | 入口状态 |
+|---|---|---:|---|---|
+| `apps/web/src/EnergyBusinessClock.tsx` | datetime-local | 1 | 服务端核验后的业务时钟推进 | 当前入口可达 |
+| `apps/web/src/EnergyExperienceManager.tsx` | date | 2 | 经验适用起止日期 | 当前入口可达 |
+| `apps/web/src/EnergyModelOperations.tsx` | datetime-local | 2 | 模型目标窗口起止 | 当前入口可达 |
+| `apps/web/src/EnergyTimeContext.tsx` | date | 1 | 全局业务日 | 当前入口可达 |
+| `apps/web/src/EnergyTimeContext.tsx` | datetime-local | 1 | 独立复盘观察截止 | 当前入口可达 |
+| `apps/web/src/EnergyWorkspace.tsx` | month | 1 | 历史月份筛选 | 当前入口可达 |
+<!-- project-harness:time-controls:end -->

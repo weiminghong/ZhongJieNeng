@@ -1,5 +1,6 @@
 """Authenticated software workflow; no fixture outcome is a market result."""
 import os
+from datetime import datetime,timedelta
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,21 @@ class AuthenticatedWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.f = fixtures.EnergyFlow(methodName="runTest")
         self.f.setUp()
+        # This suite exercises archived research across two dates. Keep a later
+        # explicit synthetic day so neither historical date becomes simulated
+        # today; last-day native behavior has its own independent contract tests.
+        from cecep_console.energy_store import ident,encoded
+        import json
+        with opened(self.f.db,write=True) as c:
+            rows=list(c.execute("SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)='2025-01-02'",(self.f.sid,)))
+            for row in rows:
+                item=dict(row);item['id']=ident('synthetic_interval')
+                for key in ('start_at','end_at'):item[key]=(datetime.fromisoformat(item[key])+timedelta(days=1)).isoformat()
+                item['source_row']+=24
+                values=json.loads(item['values_json'])
+                if 'timestamp_utc' in values:values['timestamp_utc']=item['start_at']
+                item['values_json']=encoded(values)
+                c.execute('INSERT INTO energy_interval VALUES('+','.join('?' for _ in item)+')',tuple(item.values()))
         self.environment = patch.dict(os.environ, {
             "CECEP_DB_PATH": str(self.f.root / "auth.sqlite3"),
             "CECEP_ENERGY_DB_PATH": str(self.f.db),

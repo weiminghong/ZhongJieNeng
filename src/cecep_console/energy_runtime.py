@@ -109,6 +109,9 @@ def task_access(actor,role='editor'):
 
 
 def native_predict(model, root, matrix):
+    if model['manifest'].get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
+        from .energy_original_forecaster import predict
+        return predict(model, root, matrix)
     import numpy as np
     manifest = model["manifest"]
     artifact = manifest.get("native_artifact")
@@ -177,11 +180,15 @@ def register_frozen_model(path, source_id, module, artifact, snapshot_ids, actor
         return {"model_id":mid,"status":"callable_verified"}
 
 
-def run_one(path):
+def run_one(path, *, lane='all'):
+    if lane not in ('all','forecasts','analysis'):
+        raise ValueError('未知的业务执行队列')
     t = now()
     lease = instant(datetime.now(timezone.utc)+timedelta(minutes=5))
     with opened(path, write=True) as c:
-        job = c.execute("SELECT * FROM energy_job WHERE state='pending' OR (state='running' AND lease_until<?) ORDER BY rowid LIMIT 1", (t,)).fetchone()
+        forecast_kind="(json_extract(payload_json,'$.kind') IS NULL OR json_extract(payload_json,'$.kind') IN ('last_day_online_v1','bound_model_inference','source_driven_native_v1'))"
+        selection='1' if lane=='all' else forecast_kind if lane=='forecasts' else 'NOT '+forecast_kind
+        job = c.execute("SELECT * FROM energy_job WHERE (state='pending' OR (state='running' AND lease_until<?)) AND "+selection+" ORDER BY rowid LIMIT 1", (t,)).fetchone()
         if not job:
             return False
         job = dict(job)
@@ -189,6 +196,22 @@ def run_one(path):
         c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], t, "running", "已取得独占执行租期，核对原权重和输入快照"))
     try:
         b = json.loads(job["payload_json"])
+        if b.get('kind') == 'last_day_online_v1':
+            from .energy_simulation import run_step
+            return run_step(path, job, lease)
+        if b.get('kind')=='source_driven_native_v1':
+            from .energy_online import process_source
+            task_access(job['actor'])
+            answer=process_source(path,b['source_id'],job['actor'],day=b.get('day'),job_id=job['id'],lease=lease)
+            complete=answer['state']=='completed'
+            problems=list(dict.fromkeys(v['message'] for v in answer['modules'].values() if v.get('message')))
+            problem='；'.join(problems)[:900] if problems else None
+            with opened(path,write=True) as c:
+                changed=c.execute("UPDATE energy_job SET state=?,updated_at=?,result_json=?,error=?,lease_until=NULL WHERE id=? AND state='running' AND lease_until=?",
+                    ('succeeded' if complete else 'failed',now(),encoded(answer),problem,job['id'],lease)).rowcount
+                if changed:c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',
+                    (job['id'],now(),'succeeded' if complete else 'failed','新推理、风险与方案任务已接续' if complete else '数据已接入，部分模型未完成；已保存真实结果与具体缺项'))
+            return True
         if b.get('kind')=='plan_reassessment':
             from .energy_reassessment import reassess
             result=reassess(path,b['plan_id'],b['body'],job['actor'],'reassess-job:'+job['id'],task_access(job['actor']),job_id=job['id'],lease=lease)
@@ -282,15 +305,20 @@ def run_one(path):
     return True
 
 
-def worker(path, stop):
+def worker(path, stop, *, lane='all'):
     while not stop.is_set():
         try:
             from .energy_scheduler import tick
-            scheduled = tick(path, "cecep-storage-controller").get("claimed", False)
+            scheduled = tick(path, "cecep-storage-controller").get("claimed", False) if lane!='analysis' else False
         except Exception:
             scheduled = False
         try:
-            active = run_one(path)
+            from .energy_simulation import tick as simulation_tick
+            if lane!='analysis':simulation_tick(path, bootstrap=True)
+        except Exception:
+            pass
+        try:
+            active = run_one(path,lane=lane)
         except Exception:
             active = False
         stop.wait(1 if active or scheduled else 15)

@@ -13,11 +13,12 @@ def price_anchor(row, *, purpose, mode):
     their anchor is a retrospective reference, never proof of publication.
     """
     actual = row.get("observation_values", {}).get("dam_lmp")
-    visible=row.get('field_availability',{}).get('dam_lmp',{}).get('available') if mode=='strict' else row.get('actual_visible')
+    simulated=row.get('simulation_disclosure') is True
+    visible=row.get('field_availability',{}).get('dam_lmp',{}).get('available') if mode=='strict' or simulated else row.get('actual_visible')
     if purpose == "intraday" and visible and actual is not None:
         return {"kind": "known_day_ahead_clearing", "value": actual,
-                "qualification": "decision_context" if mode == "strict" else "retrospective_observation",
-                "name": "已知日前出清价" if mode == "strict" else "事后可见日前出清价"}
+                "qualification": "simulation_disclosure" if simulated else "decision_context" if mode == "strict" else "retrospective_observation",
+                "name": "本轮已揭示日前出清价" if simulated else "已知日前出清价" if mode == "strict" else "事后可见日前出清价"}
     predicted = (row.get("predictions", {}).get("price_day") or {}).get("value")
     return {"kind": "day_ahead_model", "value": predicted,
             "qualification": "model_reference", "name": "日前模型价格参考"}

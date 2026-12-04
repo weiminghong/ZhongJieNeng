@@ -1,0 +1,370 @@
+"""Append-only last-day sessions. Each job advances one disclosed business event."""
+from datetime import datetime, timedelta
+import json
+import math
+
+from .energy_contracts import MODULES, instant, require_actor
+from .energy_store import opened, source, action, encoded, digest, ident, now, command_result, remember
+from .energy_simulation_time import make_policy, validate_policy, disclosure_version, disclose
+
+PROTOCOL = 'last_day_online_v1'
+SESSION = 'last_day_session_created_v1'
+STATE = 'last_day_session_state_v1'
+CONTROL = 'last_day_session_control_v1'
+ORDER = ('pv_day', 'price_day', 'pv_update', 'price_update')
+
+
+def _time(value): return datetime.fromisoformat(instant(value))
+
+
+def get_session(c, session_id):
+    row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1', (SESSION, session_id)).fetchone()
+    if not row: raise ValueError('所选仿真轮次不存在')
+    session = json.loads(row['detail'])
+    validate_policy(session['policy'])
+    original = source(c, session['source_id'])
+    if original['content_hash'] != session['source_hash']: raise ValueError('仿真来源版本已变化')
+    return session
+
+
+def get_state(c, session_id):
+    get_session(c, session_id)
+    row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC LIMIT 1', (STATE, session_id)).fetchone()
+    if not row: raise ValueError('此仿真轮次缺少持久状态')
+    return json.loads(row['detail'])
+
+
+def latest_session(c, source_id):
+    source(c, source_id)
+    row = c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=? ORDER BY id DESC LIMIT 1", (SESSION, source_id)).fetchone()
+    return get_session(c, row['object_id']) if row else None
+
+
+def paused(c, session_id):
+    row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC LIMIT 1', (CONTROL, session_id)).fetchone()
+    return bool(json.loads(row['detail'])['paused']) if row else False
+
+
+def control(path, session_id, body, actor, key):
+    if not isinstance(body, dict) or set(body) != {'paused', 'expected_revision'} or type(body['paused']) is not bool or type(body['expected_revision']) is not int:
+        raise ValueError('请选择明确的暂停或继续操作及当前轮次状态')
+    payload = {'operation': CONTROL, 'session_id': session_id, 'body': body}
+    with opened(path, write=True) as c:
+        previous = command_result(c, key, actor, payload)
+        if previous: return previous
+        state = get_state(c, session_id)
+        if state['revision'] != body['expected_revision']: raise ValueError('仿真时点已变化，请核对当前状态后操作')
+        action(c, actor, CONTROL, session_id, {'paused': body['paused'], 'revision': state['revision']})
+        result = {'paused': body['paused'], 'message': '当前任务完成后暂停推进' if body['paused'] else '已继续推进本轮模拟时钟'}
+        remember(c, key, actor, payload, result)
+        return result
+
+
+def retry(path, session_id, body, actor, key):
+    if not isinstance(body, dict) or set(body) != {'expected_revision'} or type(body['expected_revision']) is not int:
+        raise ValueError('重试必须绑定当前固定事件')
+    payload = {'operation': 'retry_simulation_event', 'session_id': session_id, 'body': body}
+    with opened(path, write=True) as c:
+        previous = command_result(c, key, actor, payload)
+        if previous: return previous
+        session, state = get_session(c, session_id), get_state(c, session_id)
+        if state['revision'] != body['expected_revision']: raise ValueError('事件已推进，未改用另一个时点重试')
+        job = c.execute('SELECT * FROM energy_job WHERE id=?', (state.get('job_id'),)).fetchone()
+        if not job or json.loads(job['payload_json']).get('session_id') != session_id: raise ValueError('当前事件的原任务不完整')
+        if job['state'] == 'failed' and state['state'] == 'queued':
+            c.execute("UPDATE energy_job SET state='pending',updated_at=?,error=NULL,lease_until=NULL WHERE id=?", (now(), job['id']))
+            c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job['id'], now(), 'pending', '沿原模型、输入截止和轮次恢复；旧失败事件保留'))
+            result = {'job_id': job['id'], 'same_delegation': True}
+        elif state['state'] == 'blocked':
+            new_state = _enqueue(c, session, state, state['business_time'], state['phase'])
+            result = {'job_id': new_state['job_id'], 'same_scope': True}
+        else:
+            raise ValueError('当前事件正在执行或已经完成，无需重复提交')
+        remember(c, key, actor, payload, result)
+        return result
+
+
+def _targets(c, session):
+    return [dict(r) for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at', (session['source_id'], session['day']))]
+
+
+def _visible_version(c, session, at):
+    # Older intervals are already revealed at the first cutoff. Their immutable
+    # values are bound by source_hash, so only later intervals need projection.
+    rows = c.execute('SELECT * FROM energy_interval WHERE source_id=? AND end_at>? AND start_at<? ORDER BY start_at', (session['source_id'], session['policy']['day_ahead_cutoff'], session['policy']['end'])).fetchall()
+    return disclosure_version(rows, at, session['policy'])
+
+
+def _enqueue(c, session, state, at, phase):
+    revision = state['revision']+1
+    visible = _visible_version(c, session, at)
+    request = {'kind': PROTOCOL, 'session_id': session['id'], 'revision': revision, 'at': at, 'phase': phase, 'visible_version': visible}
+    key = 'last-day-step:'+digest(request)
+    prior = c.execute('SELECT id FROM energy_job WHERE request_key=?', (key,)).fetchone()
+    job_id, stamp = (prior['id'] if prior else ident('job')), now()
+    if not prior:
+        c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)", (job_id, stamp, stamp, session['actor'], key, encoded(request)))
+        c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job_id, stamp, 'pending', '已固定本轮揭示范围，等待专业预测工具执行'))
+    state = {**state, 'revision': revision, 'business_time': at, 'phase': phase,
+             'state': 'queued', 'visible_version': visible, 'job_id': job_id,
+             'queued_at': stamp, 'prediction_complete': False}
+    action(c, session['actor'], STATE, session['id'], state)
+    return state
+
+
+def start(path, body, actor, key):
+    actor = require_actor(actor)
+    if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds'} or not isinstance(body.get('source_id'), str):
+        raise ValueError('仿真只接受既有来源和明确的新轮次操作，不接受模型输出或任意截止')
+    if 'restart' in body and type(body['restart']) is not bool: raise ValueError('新轮次选项格式不正确')
+    seconds = body.get('step_seconds', 10)
+    if type(seconds) is not int or not 1 <= seconds <= 3600: raise ValueError('模拟时钟推进间隔必须为一至三千六百秒')
+    payload = {'operation': PROTOCOL, 'body': body}
+    with opened(path, write=True) as c:
+        old = command_result(c, key, actor, payload)
+        if old: return old
+        src = source(c, body['source_id'])
+        prior = latest_session(c, src['id'])
+        if prior and not body.get('restart'):
+            result = {'session_id': prior['id'], 'reused': True}
+            remember(c, key, actor, payload, result); return result
+        day = c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?', (src['id'],)).fetchone()[0]
+        if not day: raise ValueError('来源没有可用的原生区间')
+        models = {}
+        for row in c.execute('SELECT id,module,status FROM energy_model WHERE source_id=? ORDER BY rowid', (src['id'],)):
+            if row['module'] not in models or row['status'] == 'callable_verified': models[row['module']] = row['id']
+        session_id, stamp = ident('simulation'), now()
+        static = {}
+        for field in src['metadata'].get('fields', []):
+            if field['key'] not in ('hub','node','weather_latitude','weather_longitude') or field.get('role') not in ('identity','location'): continue
+            values = c.execute('SELECT DISTINCT json_extract(values_json,?) AS value FROM energy_interval WHERE source_id=? LIMIT 2', ('$.'+field['key'],src['id'])).fetchall()
+            if len(values) == 1 and values[0]['value'] is not None: static[field['key']] = values[0]['value']
+        session = {'protocol': PROTOCOL, 'id': session_id, 'actor': actor, 'created_at': stamp,
+                   'source_id': src['id'], 'source_hash': src['content_hash'], 'day': day,
+                   'model_ids': models, 'policy': make_policy(day, static_fields=static), 'step_seconds': seconds,
+                   'round': c.execute("SELECT count(*) FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=?", (SESSION, src['id'])).fetchone()[0]+1}
+        targets = _targets(c, session)
+        if len(targets) != 24 or any(_time(r['end_at'])-_time(r['start_at']) != timedelta(hours=1) for r in targets):
+            raise ValueError('当前仿真合同要求原生UTC二十四小时，不能插值或复制时段适配')
+        action(c, actor, SESSION, session_id, session)
+        state = {'session_id': session_id, 'revision': 0, 'runs': {}, 'modules': {},
+                 'successful_model_calls': 0, 'business_time': session['policy']['day_ahead_cutoff'],
+                 'phase': 'day_ahead', 'state': 'created'}
+        state = _enqueue(c, session, state, state['business_time'], 'day_ahead')
+        result = {'session_id': session_id, 'job_id': state['job_id'], 'reused': False}
+        remember(c, key, actor, payload, result)
+        return result
+
+
+def _bootstrap(path):
+    import os
+    from pathlib import Path
+    from .energy_runtime import task_access
+    config = Path(os.environ.get('CECEP_ONLINE_SOURCE_CONFIG', str(Path(__file__).resolve().parents[2]/'runtime/private/online-source.json')))
+    if not config.is_file(): return
+    selected = json.loads(config.read_text(encoding='utf-8'))
+    if selected.get('enabled') is not True: return
+    actor, source_id = selected.get('actor'), selected.get('source_id')
+    if not isinstance(actor, str) or not isinstance(source_id, str): return
+    access = task_access(actor)
+    if 'internal' not in access.visibilities or not ({'*','energy_project',source_id} & set(access.scopes)): raise PermissionError('自动仿真身份无权访问所选来源')
+    with opened(path) as c:
+        original = source(c, source_id)
+        if latest_session(c, source_id): return
+    start(path, {'source_id':source_id}, actor, 'simulation-bootstrap:'+digest([PROTOCOL,source_id,original['content_hash']]))
+
+
+def tick(path, *, bootstrap=False):
+    """Pace a single native-hour event after the previous job terminates."""
+    if bootstrap: _bootstrap(path)
+    submitted = 0
+    with opened(path, write=True) as c:
+        latest = {}
+        for row in c.execute('SELECT object_id,detail FROM energy_action WHERE kind=? ORDER BY id', (SESSION,)):
+            session = json.loads(row['detail']); latest[session['source_id']] = session
+        for session in latest.values():
+            if paused(c, session['id']): continue
+            state = get_state(c, session['id'])
+            if state['state'] == 'queued': continue
+            if state['business_time'] >= session['policy']['end']: continue
+            if ( _time(now())-_time(state.get('processed_at') or session['created_at']) ).total_seconds() < session['step_seconds']: continue
+            at = session['policy']['start'] if state['phase'] == 'day_ahead' else min((_time(state['business_time'])+timedelta(hours=1)).isoformat(), session['policy']['end'])
+            _enqueue(c, session, state, at, 'intraday' if at < session['policy']['end'] else 'review')
+            submitted += 1
+    return {'submitted': submitted, 'active': bool(latest)}
+
+
+def _lease(c, job, lease):
+    row = c.execute('SELECT state,lease_until FROM energy_job WHERE id=?', (job['id'],)).fetchone()
+    if not row or row['state'] != 'running' or row['lease_until'] != lease: raise ValueError('仿真任务执行租期已变化')
+
+
+def run_step(path, job, lease):
+    """Called by the existing durable worker, never by a page refresh."""
+    from .energy_runtime import native_predict, task_access
+    from .energy_simulation_inputs import build_matrix
+    request = json.loads(job['payload_json'])
+    task_access(job['actor'])
+    with opened(path) as c:
+        _lease(c, job, lease)
+        session, state = get_session(c, request['session_id']), get_state(c, request['session_id'])
+        if state['revision'] != request['revision'] or state['job_id'] != job['id']: raise ValueError('仿真回执不属于当前固定事件')
+        if _visible_version(c, session, request['at']) != request['visible_version']: raise ValueError('固定揭示范围与原任务不一致')
+        targets = _targets(c, session)
+        at, runs, outcomes = request['at'], dict(state['runs']), dict(state['modules'])
+    active = ('pv_day', 'price_day') if request['phase'] == 'day_ahead' else ('pv_update', 'price_update') if request['phase'] == 'intraday' else ()
+    new_calls = 0
+    for module in active:
+        with opened(path) as c:
+            _lease(c, job, lease)
+            model_row = c.execute('SELECT * FROM energy_model WHERE id=?', (session['model_ids'].get(module),)).fetchone()
+            if not model_row:
+                outcomes[module] = {'state': 'blocked', 'reasons': ['本轮没有绑定此项原模型']}; continue
+            model = {**dict(model_row), 'manifest': json.loads(model_row['manifest'])}
+            if (model['source_id'], model['module']) != (session['source_id'], module): raise ValueError('固定模型跨来源或任务')
+            selected = targets if module.endswith('day') else [r for r in targets if r['start_at'] == at]
+            reasons = []
+            baseline_id = runs.get('pv_day' if module == 'pv_update' else 'price_day') if module.endswith('update') else None
+            if module.endswith('update') and not baseline_id: reasons.append('本轮缺少真实计算的日前基线，未借历史曲线')
+            baseline = None
+            if baseline_id:
+                base = c.execute('SELECT * FROM energy_run WHERE id=?', (baseline_id,)).fetchone()
+                if not base or base['origin'] != 'inference' or json.loads(base['input_json']).get('session_id') != session['id']: raise ValueError('日前基线不属于本轮真实推理')
+                baseline = {'run_id': baseline_id, 'available_at': json.loads(base['input_json'])['simulated_available_at'],
+                            'values': {r['start_at']: r['predicted'] for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (baseline_id,))}}
+            try:
+                prepared = build_matrix(c, session['source_id'], model, selected, at, session['policy'], baseline=baseline)
+            except (ValueError, OSError, ImportError) as exc:
+                explanation = str(exc) if isinstance(exc, ValueError) else '原输入工序的既有资产或依赖未就绪'
+                prepared = {'ready':False,'issues':[{'name':'原输入工序','feature':'','target_start':selected[0]['start_at'] if selected else '',
+                              'reason':explanation,'blocking':True}], 'matrix':[], 'snapshots':[]}
+            from .energy_model_services import _artifact
+            try:
+                asset = _artifact(c, source(c, session['source_id']), model)
+            except ValueError as exc:
+                asset = {'ready':False,'reason':str(exc)}
+            if not asset['ready']: reasons.append(asset['reason'] or '未绑定经核验的可加载原权重')
+            manifest = model['manifest']
+            dtypes = [(manifest.get('feature_sources', {}).get(name) or {}).get('dtype') or manifest.get('feature_dtype') or manifest.get('preprocessor', {}).get('features_dtype') or manifest.get('feature_reconstruction', {}).get('dtype') for name in manifest.get('feature_names', [])]
+            if dtypes and any(dtype != 'float32' for dtype in dtypes): reasons.append('输入数值表示与现有原生调用的float32合同尚未对齐，未静默改写输入')
+            if not prepared['ready']:
+                missing_contract = len({i['feature'] for i in prepared['issues'] if i['blocking']})
+                reasons.append(str(missing_contract)+'项输入缺在线来源合同或本时点合法值')
+            if reasons:
+                outcomes[module] = {'state': 'blocked', 'reasons': reasons, 'input_issues': prepared['issues'], 'input_issue_count': len(prepared['issues']), 'input_qualified':prepared['ready']}; continue
+            key = 'last-day-model:'+digest([session['id'], module, model['id'], baseline_id, prepared['values_hash']])
+            prior = c.execute('SELECT id FROM energy_run WHERE request_key=?', (key,)).fetchone()
+            if prior:
+                runs[module] = prior['id']; outcomes[module] = {'state': 'succeeded', 'run_id': prior['id'], 'reused': True}; continue
+            root = source(c, session['source_id'])['metadata']['asset_root']
+            retained = [dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (runs.get(module),)) if r['start_at'] not in {t['start_at'] for t in selected}] if module.endswith('update') else []
+        # File/hash/feature order are verified by the original native caller.
+        task_access(job['actor'])
+        from .energy_prediction_skill import execute_timed_skill
+        started=now()
+        raw_output = execute_timed_skill(path,job,lease,session,model,prepared,root,runs,native_predict)
+        if len(raw_output) != len(selected) or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in raw_output): raise ValueError('模型输出长度或数值与本轮目标区间不一致')
+        task_access(job['actor'])
+        with opened(path, write=True) as c:
+            _lease(c, job, lease)
+            rid, stamp = ident('run'), now()
+            inputs = {'protocol': PROTOCOL, 'session_id': session['id'], 'model_id': model['id'],
+                      'simulated_available_at': at, 'actual_started_at':started, 'actual_finished_at': stamp,
+                      'policy_hash': session['policy']['policy_hash'], 'snapshots': prepared['snapshots'],
+                      'baseline_run_id': baseline_id, 'native_call_points': len(selected),
+                      'native_output': model.get('_native_output'),
+                      'retained_run_id': runs.get(module) if module.endswith('update') else None}
+            c.execute('INSERT INTO energy_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (rid, stamp, session['source_id'], model['id'], module, session['day'], at, 'reconstruction', 'inference', baseline_id, prepared['input_hash'], encoded(inputs), encoded(['本轮仿真输入政策，不证明真实历史发布时间']), key))
+            for row in retained:
+                c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)', (rid, *[row[k] for k in ('start_at','end_at','raw_prediction','baseline_value','correction','predicted','lower_value','upper_value')]))
+            for point_index, (row, raw) in enumerate(zip(selected, raw_output)):
+                b = baseline['values'].get(row['start_at']) if baseline else None
+                if baseline and b is None: raise ValueError('本轮基线缺同目标小时')
+                value = b+raw if baseline else raw
+                clip = model['manifest'].get('output', {}).get('adopted_clip_min')
+                if module == 'pv_update': clip = 0 if clip is None else clip
+                if clip is not None: value = max(clip, value)
+                bounds = (model.get('_native_output') or {}).get('bounds', [])
+                lower, upper = bounds[point_index] if point_index < len(bounds) else (None, None)
+                c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)', (rid, row['start_at'], row['end_at'], raw, b, raw if baseline else None, value, lower, upper))
+            runs[module] = rid; new_calls += 1
+            outcomes[module] = {'state': 'succeeded', 'run_id': rid, 'native_points': len(selected), 'input_qualified':True,
+                                'input_issues':prepared['issues'],'input_issue_count':len(prepared['issues'])}
+    with opened(path, write=True) as c:
+        _lease(c, job, lease)
+        current = get_state(c, session['id'])
+        if current['revision'] != request['revision']: raise ValueError('仿真事件已切换，未把回执贴到另一轮次')
+        counts = {m: c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?', (rid,)).fetchone()[0] for m, rid in runs.items()}
+        complete = all(counts.get(m) == len(targets) for m in ORDER)
+        calls = c.execute("SELECT count(*) FROM energy_run WHERE origin='inference' AND json_extract(input_json,'$.session_id')=?", (session['id'],)).fetchone()[0]
+        final = {**current, 'revision': current['revision']+1, 'runs': runs, 'modules': outcomes,
+                 'state': ('ended' if complete else 'ended_incomplete') if request['phase'] == 'review' else 'ready' if all(outcomes.get(m, {}).get('state') == 'succeeded' for m in active) else 'blocked',
+                 'successful_model_calls': calls, 'output_counts': counts,
+                 'processed_at': now(), 'prediction_complete': complete, 'historical_outputs_used': False}
+        final['new_predictions']=new_calls>0
+        action(c, job['actor'], STATE, session['id'], final)
+        c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?", (now(), encoded({'session_id': session['id'], 'revision': final['revision'], 'model_results_complete': complete}), job['id']))
+        c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job['id'], now(), 'succeeded', '本轮揭示与资格处理已保存；预测是否完成按各模型实际回执判断'))
+    from .energy_simulation_effects import finish_event
+    finish_event(path, session, final['revision'])
+    return True
+
+
+def current_context(c, session_id):
+    """Only this round's native outputs, and only the currently disclosed data."""
+    from .energy_views import context
+    session, state = get_session(c, session_id), get_state(c, session_id)
+    state = dict(state)
+    if state.get('bundle_id'):
+        from .energy_context import bundle_context
+        fixed = bundle_context(c, state['bundle_id'])
+        fixed['simulation'].update(current_state=state['state'], pending_business_time=state['business_time'] if state['state']=='queued' else None)
+        return fixed
+    if state['state'] == 'queued':
+        job = c.execute('SELECT state,error FROM energy_job WHERE id=?', (state['job_id'],)).fetchone()
+        if job and job['state'] == 'failed': state.update(state='failed', error=job['error'])
+    ctx = context(c, session['source_id'], session['day'], state['business_time'], 'reconstruction')
+    targets = _targets(c, session)
+    predictions = {m: {r['start_at']: dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (rid,))} for m, rid in state['runs'].items()}
+    for point, raw in zip(ctx['points'], targets):
+        revealed = disclose(raw, state['business_time'], session['policy'])
+        point['values'] = revealed['values']
+        point['observation_values'] = {k: v if revealed['evidence'].get(k, {}).get('available') else None for k, v in point['observation_values'].items()}
+        pv = point['observation_values'].get('solar_actual_mw')
+        point.update(actual_visible=any(point['observation_values'].get(k) is not None for k in ('solar_actual_mw','dam_lmp','rt_lmp','rt_minus_da_lmp')), pv_comparison=max(0,pv) if pv is not None else None,
+                     field_availability=revealed['evidence'], predictions={})
+        for module in MODULES:
+            p = predictions.get(module, {}).get(raw['start_at'])
+            point['predictions'][module] = {'value': p['predicted'], 'raw': p['raw_prediction'], 'baseline': p['baseline_value'], 'correction': p['correction'],
+                                             'lower':p['lower_value'],'upper':p['upper_value'],'interval_target':'adopted'} if p else None
+    for coverage in ctx['coverage']:
+        module = coverage['key']; outcome = state['modules'].get(module, {})
+        coverage.update(run_id=state['runs'].get(module), count=len(predictions.get(module, {})), status='本轮真实推理结果' if module in state['runs'] else '本轮尚无新预测',
+                        callable=outcome.get('state') == 'succeeded', reason='；'.join(outcome.get('reasons', [])) or '本轮模型及输入条件正在独立核验')
+    # Historical plans remain available in the historical view; never present
+    # an unrelated saved D-day plan as this session's current adopted version.
+    valid_bundles = {r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind='simulation_bundle_bound' AND json_extract(detail,'$.session_id')=?", (session_id,))}
+    ctx['plans'] = [p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?', (p['id'],)).fetchone()['bundle_id'] in valid_bundles]
+    ctx.update(context_key=digest([PROTOCOL, session_id, state['revision'], state['visible_version'], state['runs']]),
+               simulation={'id': session_id, 'round': session['round'], 'state': state['state'], 'revision': state['revision'], 'paused': paused(c, session_id),
+                           'business_time': state['business_time'], 'phase': state['phase'], 'step_seconds': session['step_seconds'], 'problem': state.get('error'),
+                           'actual_processed_at': state.get('processed_at'), 'model_results': state['modules'],
+                           'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],
+                           'prediction_complete': state['prediction_complete'], 'historical_outputs_used': False},
+               publication_status='模拟揭示合同；原真实发布时间不补造')
+    return ctx
+
+
+def unstarted_context(c,source_id,day):
+    """The simulated current day never falls back to its archived predictions."""
+    from .energy_views import context
+    policy=make_policy(day);ctx=context(c,source_id,day,policy['day_ahead_cutoff'],'reconstruction')
+    rows=c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at',(source_id,day))
+    for point,row in zip(ctx['points'],rows):
+        revealed=disclose(row,ctx['cutoff'],policy)
+        point.update(values=revealed['values'],observation_values={k:None for k in point['observation_values']},actual_visible=False,
+                     pv_comparison=None,predictions={m:None for m in MODULES},field_availability=revealed['evidence'])
+    for item in ctx['coverage']:item.update(count=0,run_id=None,callable=False,status='本轮尚未启动',reason='尚无本轮真实模型调用回执')
+    ctx['plans']=[];ctx['context_key']=digest(['simulation-not-started',source_id,day,policy['policy_hash']])
+    ctx['publication_status']='最后一天模拟当前业务日；尚未启动，不引用原D日曲线'
+    return ctx

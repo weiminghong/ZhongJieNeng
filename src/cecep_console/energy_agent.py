@@ -34,6 +34,10 @@ def validate_answer(value,facts,scope):
     refs={x for k in ('recommendations','risks','counterview') for i in original.get(k,[]) if isinstance(i,dict) for x in i.get('evidence',[]) if isinstance(x,str)}
     def safe(text,ids):
         if not isinstance(text,str):return text
+        # An explicit program guard is evidence for an execution blockage, not
+        # evidence for weather or market causality. Require the cited receipt.
+        if any(byid.get(i,{}).get('kind') in ('model_execution','model_execution_receipt') and byid[i].get('execution_state')=='blocked' and byid[i].get('weight_registration_missing') is True for i in ids):
+            text=re.sub(r'缺(?:少)?(?:冻结)?权重(?:登记)?导致(?:无法|不能)(?:形成|生成|执行)(?:新)?(?:预测曲线|修正曲线|预测|推理)','工具确认权重登记缺项，未产生新推理',text)
         allowed={f['start'][11:16] for oid in ids if (f:=byid.get(oid)) and f.get('start')}
         def check(hour,minute=0):
             if f'{int(hour):02d}:{int(minute):02d}' not in allowed:raise ValueError('正文时刻没有对应引用的同点事实支持')

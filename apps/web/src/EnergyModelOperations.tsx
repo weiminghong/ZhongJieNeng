@@ -1,9 +1,11 @@
+import {EnergyTimeFacts} from './EnergyTimeContext';
+import {utcLabel} from './energyTimePresentation';
 import {useEffect,useRef,useState} from 'react';
 import {fmt,operationKey,request} from './api';
 import {businessError} from './presentation';
 import EnergyDialog from './EnergyDialog';
 import {moduleName,Pages} from './EnergyDetail';
-import type {EContext,Module} from './energyTypes';
+import type {EContext,Module,Analysis} from './energyTypes';
 import './styles/energy-model-operations.css';
 
 export type EnergyModelOperationsProps={ctx:EContext;module:Module;selected:string;planId?:string;changed:()=>void};
@@ -12,6 +14,7 @@ type Scope={source_id:string;day:string;cutoff:string;mode:string;context_key:st
 type Selection=Scope & {module:Module;model_id?:string;run_id?:string;baseline_id?:string;operation:string;window_start:string;window_end:string};
 type Inspection={model:Model|null;scope:Scope;baseline?:{id:string;origin:string;cutoff:string}|null;historical:{available:boolean;points:number;name:string;origin?:string;model_id?:string};inputs:{ready:boolean;can_prepare:boolean;prepared_points?:number;reason:string};inference:{can_execute:boolean;reasons:string[]};window?:{problems:string[];points:number}};
 type Receipt={receipt_id:string;kind:string;state:string;message:string;executed?:boolean;job_id?:string|null;scope:Scope;delegation?:{request:Selection;selection:{model_id:string|null;baseline_id:string|null;bundle_id:string|null};snapshots:string[]};result?:{count?:number;run_id?:string;points?:number};events?:{at:string;state:string;message:string}[]};
+type BusinessPrediction={agent_run_id:string;state:string;scope:Scope&{prediction_request?:Selection;selected_start?:string};analysis:Analysis|null;model_receipt:Receipt|null;message:string};
 type Results={state:string;origin?:string;reason:string;points:{start:string;end:string;value:number|null;actual:number|null;unit:string}[]};
 type Inputs={state:string;reason:string;kind:string;snapshots:{start:string;feature_count:number;items:{index:number;name:string;value:number|null;unit:string}[]}[]};
 type Plan={id:string;name:string;enabled:boolean;state:string;state_name:string;message:string;scope:{source_name:string;day:string;cutoff:string;module_name:string;mode_name:string;window_start:string;window_end:string};check_seconds:number;output_interval_minutes:number;check_count:number;delegation_count:number;completed_count:number;receipt_id:string|null;events:{at:string;message:string;state_name:string}[];total:number;page:number;page_size:number;worker_note:string};
@@ -55,6 +58,7 @@ function useCommand(binding:string,changed:()=>void){
 
 export default function EnergyModelOperations(props:EnergyModelOperationsProps){
  const {ctx,module,selected,planId}=props;
+ if(ctx.simulation)return <section className="energy-model-operations" aria-label="自动预测运行记录"><header><h2>原模型自动预测</h2><span>本轮已实际调用 {ctx.simulation.successful_model_calls} 次</span></header><p>后台按业务时点运行已有预测 skill，经模型执行工具调用原模型；每个新小时追加支持窗口内的修订。</p><table><thead><tr><th>业务任务</th><th>已生成 / 全日</th><th>本次预测完成时间</th><th>当前状态</th></tr></thead><tbody>{ctx.coverage.map(c=><tr key={c.key}><td>{moduleName[c.key]}</td><td>{c.count} / {c.expected}</td><td>{c.prediction_generated_at?utc(c.prediction_generated_at):'尚未返回'}</td><td>{c.count?c.status:'等待本轮模型结果'}</td></tr>)}</tbody></table><p className="energy-model-note">原日前基线和旧版本保留；风险及量价建议与生成版本对应。人工采用及归档在量价方案中完成。</p></section>;
  const identity=JSON.stringify([ctx.source_id,ctx.day,ctx.cutoff,ctx.mode,ctx.context_key,ctx.bundle_id,module,selected,planId,ctx.coverage.map(x=>x.run_id)]);
  if(!ctx.bundle_id)return <section className="energy-model-operations" aria-label="模型操作"><h2>模型与持续计划</h2><p className="energy-model-note">请先固定当前预测范围，再检查、准备或委托模型。当前页面不会自动选择最新结果。</p></section>;
  if(!ctx.points.some(p=>sameTime(p.start,selected)))return <section className="energy-model-operations"><p role="alert">请选择当前来源中的有效小时，再操作固定模型。</p></section>;
@@ -80,7 +84,7 @@ function ModelPanel({ctx,module,selected,planId,changed}:EnergyModelOperationsPr
  const refresh=()=>{setRevision(r=>r+1);changed();};
  return <section className="energy-model-operations" aria-label="模型与持续计划">
   <header><h2>模型与持续计划</h2><span>{moduleName[module]} · {ctx.mode==='reconstruction'?'历史研究复算':'严格事前核验'}</span></header>
-  <p className="energy-model-scope">{ctx.source_name} · {ctx.day} · 截止 {utc(ctx.cutoff)}<br/>固定结果：{ctx.binding?.name||'当前已固定版本'}{ctx.binding?.created_at?' · 保存于 '+utc(ctx.binding.created_at):''}</p>
+  <EnergyTimeFacts className="energy-model-time-scope" items={[{name:"执行信息范围",value:ctx.binding?"当前固定版本":"当前页面范围"},{name:"固定结果保存时间 · UTC",value:ctx.binding?.created_at?utcLabel(ctx.binding.created_at):"尚无固定结果"}]}/>
   <div className="energy-model-selection"><div><strong>{report?.model?.name||chosen?.name||(inspection.loading?'正在核对固定版本中的模型':report?'此固定范围尚无模型引用':'模型条件尚未核对')}</strong><p>{baselineModule?(baseline?'已绑定当前固定结果中的'+moduleName[baselineModule]+'基线':'当前固定结果缺对应日前基线'):'日前任务无需日内修订基线'}</p></div><button onClick={()=>setPicker(true)}>选择本来源模型</button></div>
   <div className="energy-model-window"><label>窗口开始（UTC）<input aria-label="模型窗口开始（UTC）" type="datetime-local" step="3600" min={ctx.day+'T00:00'} max={ctx.day+'T23:00'} value={start} onChange={e=>setStart(e.target.value)}/></label><label>窗口结束（UTC）<input aria-label="模型窗口结束（UTC）" type="datetime-local" step="3600" min={ctx.day+'T01:00'} max={new Date(Date.parse(ctx.day+'T00:00:00Z')+86400000).toISOString().slice(0,16)} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
   {!windowValid&&<p role="alert">请选择本业务日已有资料覆盖的完整小时窗口，结束须晚于开始。</p>}
@@ -109,19 +113,30 @@ function BoundOperations({selection,report,checking,selected,changed}:{selection
  const binding=stable(selection),receiptKey='cecep-model-receipt:'+binding;
  const [tab,setTab]=useState<'execute'|'schedule'>('execute'),[receiptId,setReceiptId]=useState(()=>stored(receiptKey)),[confirm,setConfirm]=useState(false),[readView,setReadView]=useState<'saved'|'inputs'|'executed'|null>(null);
  const command=useCommand(binding,changed);
+ const workflowKey=receiptKey+':business:'+selected;
+ const [workflowId,setWorkflowId]=useState(()=>stored(workflowKey));
+ const adoptedWorkflow=useRef(stored(workflowKey+':adopted'));
+ const workflow=useRead<BusinessPrediction>(workflowId?'/api/v1/energy/prediction-workflows/'+encodeURIComponent(workflowId):null,undefined,0,1500);
+ const workflowActive=!!workflowId&&(!workflow.data||['pending','running'].includes(workflow.data.state));
  const receipt=useRead<Receipt>(receiptId?MODEL+'/receipts/'+encodeURIComponent(receiptId):null,undefined,0,5000);
  const current=receipt.data;
+ const diagnosis=useRead<{state:string;analysis?:Analysis|null;message?:string}>(current?.state==='succeeded'?MODEL+'/receipts/'+encodeURIComponent(receiptId)+'/analysis':null,undefined,0,2500);
  const matches=!current||!!current.delegation&&current.delegation.selection.model_id===selection.model_id&&current.delegation.selection.bundle_id===selection.bundle_id&&current.delegation.selection.baseline_id===(selection.baseline_id||null)&&current.delegation.request.module===selection.module&&current.scope.source_id===selection.source_id&&current.scope.day===selection.day&&sameTime(current.scope.cutoff,selection.cutoff)&&current.scope.mode===selection.mode&&current.scope.context_key===selection.context_key&&current.scope.bundle_id===selection.bundle_id&&sameTime(current.delegation.request.window_start,selection.window_start)&&sameTime(current.delegation.request.window_end,selection.window_end)&&current.delegation.request.operation===selection.operation;
  const working=matches&&!!current&&['pending','running'].includes(current.state);
  const accept=(r:Receipt)=>{save(receiptKey,r.receipt_id);setReceiptId(r.receipt_id);setReadView(null);command.setMessage(r.message);};
- const disabled=command.busy||checking||working||!!receiptId&&(!current||!matches||!!receipt.error);
+ const workflowScope=workflow.data?.scope;
+ const wfRequest=workflowScope?.prediction_request;
+ const workflowMatches=!workflowScope||workflowScope.source_id===selection.source_id&&workflowScope.day===selection.day&&sameTime(workflowScope.cutoff,selection.cutoff)&&workflowScope.mode===selection.mode&&workflowScope.context_key===selection.context_key&&workflowScope.bundle_id===selection.bundle_id&&sameTime(workflowScope.selected_start||'',selected)&&!!wfRequest&&wfRequest.module===selection.module&&wfRequest.model_id===selection.model_id&&(wfRequest.baseline_id||null)===(selection.baseline_id||null)&&sameTime(wfRequest.window_start,selection.window_start)&&sameTime(wfRequest.window_end,selection.window_end);
+ useEffect(()=>{const r=workflow.data;if(r&&workflowMatches&&r.model_receipt&&adoptedWorkflow.current!==workflowId){accept(r.model_receipt);adoptedWorkflow.current=workflowId;save(workflowKey+':adopted',workflowId);}},[workflow.data,workflowMatches,workflowId,workflowKey]);
+ const disabled=command.busy||checking||working||workflowActive||!!receiptId&&(!current||!matches||!!receipt.error);
  return <div className="energy-model-bound"><nav className="energy-tabs" aria-label="模型业务操作"><button aria-current={tab==='execute'?'page':undefined} onClick={()=>setTab('execute')}>操作与回执</button><button aria-current={tab==='schedule'?'page':undefined} onClick={()=>setTab('schedule')}>持续计划</button></nav>
+  {workflowId&&current?.state!=='succeeded'&&<p className="energy-model-note" role="status">{!workflowMatches?'业务研判回执与当前固定窗口不同，未使用该结果。':workflow.error||workflow.data?.analysis?.summary||workflow.data?.message||'正在按当前预测业务核验输入、组织专业模型工具调用。'}</p>}
   {command.error&&<p role="alert" className="energy-model-error">{command.error}</p>}{command.message&&<p role="status">{command.message}</p>}
   {tab==='execute'?<><div className="energy-model-actions"><button disabled={!report.historical.available||command.busy} onClick={()=>setReadView('saved')}>查看本模型保存结果</button><button disabled={disabled||!report.inputs.can_prepare} onClick={()=>void command.run<Receipt>(MODEL+'/prepare',selection,r=>command.setMessage(`${r.message}${r.result?.count!==undefined?' · '+r.result.count+'个输入点':''}`))}>准备固定版本输入</button><button disabled={command.busy} onClick={()=>setReadView('inputs')}>查看选中小时输入</button><button className="primary-button" disabled={disabled||!report.inference.can_execute} onClick={()=>setConfirm(true)}>提交一次新推理</button></div>
    <p className="energy-model-note">准备输入不会调用预测模型；委托提交不等于执行成功。当前输出仍为原生小时。</p>
-   {receiptId&&<section className="energy-model-receipt" aria-label="本次执行回执"><h3>本次执行回执</h3>{receipt.error?<p role="alert">{receipt.error}</p>:!matches?<p role="alert">回执与当前固定范围不一致，已停止展示。请返回原范围核对。</p>:current?<><strong>{stateNames[current.state]||'状态待核对'}</strong><p>{current.message}</p>{current.state==='succeeded'&&current.executed&&<button onClick={()=>setReadView('executed')}>查看本次精确输出</button>}{current.state==='failed'&&current.job_id&&<button disabled={command.busy} onClick={()=>void command.run<Receipt>(MODEL+'/receipts/'+encodeURIComponent(receiptId)+'/retry',{},accept)}>恢复这个固定失败任务</button>}{current.events?.length?<p className="energy-model-note">最近记录：{utc(current.events[current.events.length-1].at)} · {current.events[current.events.length-1].message}</p>:null}</>:<p role="status">正在读取已保存回执…</p>}</section>}
+   {receiptId&&<section className="energy-model-receipt" aria-label="本次执行回执"><h3>本次执行回执</h3>{receipt.error?<p role="alert">{receipt.error}</p>:!matches?<p role="alert">回执与当前固定范围不一致，已停止展示。请返回原范围核对。</p>:current?<><strong>{stateNames[current.state]||'状态待核对'}</strong><p>{current.message}</p>{current.state==='succeeded'&&<p className="energy-model-note">{diagnosis.error||diagnosis.data?.analysis?.summary||diagnosis.data?.message||'正在接续本次输出的风险与依据核对。'}</p>}{current.state==='succeeded'&&current.executed&&<button onClick={()=>setReadView('executed')}>查看本次精确输出</button>}{current.state==='failed'&&current.job_id&&<button disabled={command.busy} onClick={()=>void command.run<Receipt>(MODEL+'/receipts/'+encodeURIComponent(receiptId)+'/retry',{},accept)}>恢复这个固定失败任务</button>}{current.events?.length?<p className="energy-model-note">最近记录：{utc(current.events[current.events.length-1].at)} · {current.events[current.events.length-1].message}</p>:null}</>:<p role="status">正在读取已保存回执…</p>}</section>}
    {readView&&<ReadDetails key={readView+receiptId} kind={readView} selection={selection} selected={selected} receiptId={receiptId} close={()=>setReadView(null)}/>}</>:<SchedulePanel selection={selection} modelName={report.model!.name} changed={changed}/>}
-  {confirm&&<EnergyDialog title="确认本次固定模型执行" close={()=>{if(!command.busy)setConfirm(false);}}><div className="energy-model-operations"><p>{report.model!.name} · {moduleName[selection.module]}</p><p>{utc(selection.window_start)} 至 {utc(selection.window_end)}</p><p>使用当前固定来源、输入快照及原日前基线。提交后等待真实执行回执；不训练、不自动形成或归档方案。</p><button className="primary-button" disabled={disabled||!report.inference.can_execute} onClick={()=>{setConfirm(false);void command.run<Receipt>(MODEL+'/execute',selection,accept);}}>确认提交固定模型</button></div></EnergyDialog>}
+  {confirm&&<EnergyDialog title="确认本次固定模型执行" close={()=>{if(!command.busy)setConfirm(false);}}><div className="energy-model-operations"><p>{report.model!.name} · {moduleName[selection.module]}</p><p>{utc(selection.window_start)} 至 {utc(selection.window_end)}</p><p>使用当前固定来源、输入快照及原日前基线。提交后等待真实执行回执；不训练、不自动形成或归档方案。</p><button className="primary-button" disabled={disabled||!report.inference.can_execute} onClick={()=>{setConfirm(false);void command.run<{agent_run_id:string;message:string}>('/api/v1/energy/prediction-workflows',{...selection,selected_start:selected},r=>{save(workflowKey,r.agent_run_id);setWorkflowId(r.agent_run_id);command.setMessage(r.message);});}}>确认提交固定模型</button></div></EnergyDialog>}
  </div>;
 }
 

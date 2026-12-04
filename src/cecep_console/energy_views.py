@@ -57,7 +57,7 @@ def catalog(c):
         sources.append({"id": s["id"], "name": m["name"], "start": m["start"][:10], "end": (datetime.fromisoformat(m["end"])-timedelta(hours=1)).date().isoformat(),
                         "prediction_start": dates[0], "prediction_end": dates[1], "prediction_days": dates[2], "row_count": m["row_count"],
                         "field_count": len(m["fields"]), "market": "CAISO NP15", "timezone": "UTC", "currency": "USD",
-                        "models": [{"module": x["module"], "name": x["name"], "status": x["status"], "feature_count": x["manifest"]["feature_count"], "dependencies": x["manifest"].get("model_dependencies", []), "rows": x["manifest"]["reference_predictions"]["rows"]} for x in ms]})
+                        "models": [{"module": x["module"], "name": x["name"], "status": x["status"], "feature_count": x["manifest"]["feature_count"], "dependencies": x["manifest"].get("model_dependencies", []), "rows": x["manifest"].get("reference_predictions",{}).get("rows",0)} for x in ms]})
     return {"sources": sources, "default_source": sources[0]["id"] if sources else None,
             "default_day": (sources[0]["prediction_end"] or sources[0]["end"]) if sources else None,
             "modules": [{"key": k, **v} for k, v in MODULES.items()]}
@@ -197,6 +197,17 @@ def inputs(c, sid, module, start, index=None, run_id=None):
     start = instant(start)
     vals = None
     exact_snapshot=None
+    if execution and execution['origin']=='inference' and m.get('original_sequence_protocol')=='original_timesfm3_causal_history_v1':
+        from .energy_original_forecaster import input_detail as original_detail
+        bound=execution;seen=set()
+        while bound and bound['id'] not in seen:
+            seen.add(bound['id']);stored=json.loads(bound['input_json'])
+            snap=next((x for x in stored.get('snapshots',[]) if isinstance(x,dict) and x.get('start')==start),None)
+            if snap:return original_detail(c,{'name':ms[-1]['name'],'module':module,'manifest':m},snap,start,bound['cutoff_at'],index)
+            previous=stored.get('retained_run_id')
+            bound=c.execute('SELECT * FROM energy_run WHERE id=? AND model_id=?',(previous,execution['model_id'])).fetchone() if previous else None
+        return {'name':ms[-1]['name'],'start':start,'feature_count':3,'items':[],'window':None,'groups':[],
+                'dependencies':m.get('model_dependencies',[]),'status':'此时段尚未产生本轮支持窗口内的滚动预测，原日前基线仍保留'}
     if execution and execution['origin']=='inference':
         references=json.loads(execution['input_json']).get('snapshots',[])
         for oid in references:

@@ -38,11 +38,15 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
               'intent':p['analysis'].get('intent','retrospective' if p['mode']=='reconstruction' else 'decision'),
               'risk_snapshot':p['analysis'].get('risk_snapshot'),
               'risk_scope':'原模型风险，人工采用值通过当前方案工具独立读取'}
-    for annotation in ('counterfactual','adjustment_kind','clock_revision','clock_event_id','anchor_plan_id','original_bundle_id','business_time','adjustment_cutoff','publication_evidence_created','decision_eligible'):
+    for annotation in ('counterfactual','adjustment_kind','clock_revision','clock_event_id','anchor_plan_id','original_bundle_id','business_time','adjustment_cutoff','publication_evidence_created','decision_eligible','simulation_basis','simulated_adoption','missing_items'):
         if annotation in p['analysis']:analysis[annotation]=p['analysis'][annotation]
     from .energy_plan_risk import evaluate as evaluate_plan_risk, facts as plan_risk_facts
     analysis['adopted_risk']=evaluate_plan_risk(p['points'],purpose=p['purpose'],cutoff=p['cutoff_at'],
         intent=analysis['intent'],parent=p['analysis'].get('adopted_risk'),analysis_current=True)
+    if p.get('simulation'):
+        from .energy_simulation_risk import report
+        ctx['analysis_reference_digest']=original_digest
+        analysis['adopted_risk']=report(ctx,p['purpose'],previous=p['analysis'].get('adopted_risk'),points=p['points'])
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
         if prior:return prior
@@ -70,7 +74,7 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
 
 
 def enqueue(path,pid,body,actor,key):
-    if set(body)-{'source_id','day','cutoff','mode','reason','selected_start'}:raise ValueError('重新研判只接受固定方案范围、所选时段和理由')
+    if set(body)-{'source_id','day','cutoff','mode','reason','selected_start','expected_simulation_revision'}:raise ValueError('重新研判只接受固定方案范围、所选时段和理由')
     reason(body.get('reason'))
     payload={'kind':'plan_reassessment','plan_id':pid,'body':body}
     with opened(path,write=True) as c:

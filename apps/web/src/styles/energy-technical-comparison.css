@@ -1,0 +1,74 @@
+.energy-technical-comparison { color:var(--ce-color-on-surface); min-width:0; font-size:.875rem; }
+.energy-technical-comparison *, .energy-technical-comparison *::before { box-sizing:border-box; }
+.energy-technical-comparison .etc-heading, .energy-technical-comparison .etc-controls, .energy-technical-comparison .etc-pairs, .energy-technical-comparison .etc-chart-controls, .energy-technical-comparison .etc-table-heading, .energy-technical-comparison .etc-pagination { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.energy-technical-comparison .etc-heading, .energy-technical-comparison .etc-table-heading { justify-content:space-between; }
+.energy-technical-comparison .etc-heading h3, .energy-technical-comparison .etc-table-heading h4, .energy-technical-comparison .etc-point h4 { margin:0; font-size:1rem; }
+.energy-technical-comparison .etc-heading > span, .energy-technical-comparison .etc-table-heading > span, .energy-technical-comparison .etc-scope, .energy-technical-comparison .etc-missing { color:var(--ce-color-on-surface-variant); }
+.energy-technical-comparison .etc-controls { justify-content:space-between; margin:1rem 0 .5rem; gap:.75rem; }
+.energy-technical-comparison .etc-pairs button, .energy-technical-comparison .etc-pagination button, .energy-technical-comparison .etc-chart-controls select, .energy-technical-comparison .etc-table button { font:inherit; color:var(--ce-color-on-surface); background:var(--ce-color-surface); border:1px solid var(--ce-color-outline); border-radius:.25rem; min-height:2.25rem; padding:.375rem .75rem; cursor:pointer; }
+.energy-technical-comparison .etc-pairs button[aria-pressed="true"] { border-color:var(--ce-color-primary); background:var(--ce-color-primary-container); color:var(--ce-color-primary); font-weight:600; }
+.energy-technical-comparison button:hover:not(:disabled) { background:var(--ce-color-surface-container); }
+.energy-technical-comparison :is(button,select,input):focus-visible { outline:2px solid var(--ce-color-primary); outline-offset:2px; }
+.energy-technical-comparison button:disabled { opacity:.55; cursor:default; }
+.energy-technical-comparison .etc-scope, .energy-technical-comparison .etc-direction, .energy-technical-comparison .etc-empty, .energy-technical-comparison .etc-energy { margin:.75rem 0; line-height:1.65; overflow-wrap:anywhere; }
+.energy-technical-comparison .etc-empty { padding:1rem; border-left:3px solid var(--ce-color-outline); background:var(--ce-color-surface-container); }
+.energy-technical-comparison .etc-metrics { display:flex; flex-wrap:wrap; gap:.75rem 2rem; margin:1rem 0 .75rem; }
+.energy-technical-comparison .etc-metrics dt { color:var(--ce-color-on-surface-variant); margin-bottom:.375rem; }
+.energy-technical-comparison .etc-metrics dd { margin:0; font-size:1.125rem; font-variant-numeric:tabular-nums; }
+.energy-technical-comparison .etc-metrics dd span { font-size:.875rem; margin-left:.5rem; }
+.energy-technical-comparison .etc-distribution { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin:.75rem 0 1rem; }
+.energy-technical-comparison .etc-distribution svg { width:12rem; max-width:100%; height:.75rem; }
+.energy-technical-comparison .etc-improved-fill { fill:var(--ce-color-success); }
+.energy-technical-comparison .etc-degraded-fill { fill:var(--ce-color-warning); }
+.energy-technical-comparison .etc-unchanged-fill { fill:var(--ce-color-data); }
+.energy-technical-comparison .etc-improved { color:var(--ce-color-success); }
+.energy-technical-comparison .etc-degraded { color:var(--ce-color-warning); }
+.energy-technical-comparison .etc-unchanged { color:var(--ce-color-on-surface); }
+.energy-technical-comparison .etc-chart-controls { padding:.75rem 0; border-top:1px solid var(--ce-color-outline); }
+.energy-technical-comparison .etc-chart-controls label { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.energy-technical-comparison .etc-chart-controls select { width:auto; max-width:100%; }
+.energy-technical-comparison .etc-window input { width:8rem; accent-color:var(--ce-color-primary); }
+.energy-technical-comparison .etc-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,19rem); gap:1rem; align-items:start; }
+.energy-technical-comparison .etc-main > div { min-width:0; }
+.energy-technical-comparison .etc-chart { height:17rem; min-width:0; }
+.energy-technical-comparison .etc-chart > .chart { height:100%; width:100%; min-height:0; margin:0; }
+.energy-technical-comparison .etc-point { padding:1rem; background:var(--ce-color-surface-container); border-radius:.25rem; min-width:0; overflow-wrap:anywhere; }
+.energy-technical-comparison .etc-point p { line-height:1.6; margin:.75rem 0; }
+.energy-technical-comparison .etc-point dl { margin:0; }
+.energy-technical-comparison .etc-point dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem .5rem; padding:.5rem 0; border-bottom:1px solid var(--ce-color-outline); }
+.energy-technical-comparison .etc-point dt { color:var(--ce-color-on-surface-variant); }
+.energy-technical-comparison .etc-point dd { margin:0; font-variant-numeric:tabular-nums; }
+.energy-technical-comparison .etc-energy { color:var(--ce-color-on-surface-variant); }
+.energy-technical-comparison .etc-table-heading { margin:1.25rem 0 .75rem; }
+.energy-technical-comparison .etc-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:.8125rem; }
+.energy-technical-comparison .etc-table th, .energy-technical-comparison .etc-table td { padding:.625rem .5rem; border-bottom:1px solid var(--ce-color-outline); text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.energy-technical-comparison .etc-table thead th { background:var(--ce-color-surface-container); font-weight:600; }
+.energy-technical-comparison .etc-table th { font-size:inherit; }
+.energy-technical-comparison .etc-table th:first-child { width:24%; text-align:left; }
+.energy-technical-comparison .etc-table th:last-child { width:21%; }
+.energy-technical-comparison .etc-table .etc-status { text-align:left; line-height:1.5; color:var(--ce-color-on-surface-variant); }
+.energy-technical-comparison .etc-table tr[aria-selected="true"] { background:var(--ce-color-primary-container); }
+.energy-technical-comparison .etc-table button { text-align:left; font-weight:400; padding:.25rem .375rem; border-color:var(--ce-color-outline); }
+.energy-technical-comparison .etc-table button[aria-pressed="true"] { border-color:var(--ce-color-primary); }
+.energy-technical-comparison .etc-pagination { justify-content:flex-end; padding:1rem 0; font-size:.8125rem; }
+@media (max-width:900px) {
+  .energy-technical-comparison .etc-main { grid-template-columns:minmax(0,1fr); }
+  .energy-technical-comparison .etc-point dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1rem; }
+}
+@media (max-width:600px) {
+  .energy-technical-comparison .etc-heading { align-items:flex-start; }
+  .energy-technical-comparison .etc-pairs { gap:.375rem; }
+  .energy-technical-comparison .etc-pairs button { padding:.375rem .5rem; min-height:2.75rem; }
+  .energy-technical-comparison .etc-point dl { grid-template-columns:minmax(0,1fr); }
+  .energy-technical-comparison .etc-metrics { display:grid; gap:.75rem; }
+  .energy-technical-comparison .etc-table, .energy-technical-comparison .etc-table tbody, .energy-technical-comparison .etc-table tr, .energy-technical-comparison .etc-table th, .energy-technical-comparison .etc-table td { display:block; width:100%; }
+  .energy-technical-comparison .etc-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .energy-technical-comparison .etc-table tr { padding:.75rem; margin-bottom:.75rem; border:1px solid var(--ce-color-outline); border-radius:.25rem; }
+  .energy-technical-comparison .etc-table th:first-child { width:100%; border:0; padding:0 0 .5rem; }
+  .energy-technical-comparison .etc-table td { display:flex; justify-content:space-between; gap:1rem; padding:.5rem 0; }
+  .energy-technical-comparison .etc-table td::before { content:attr(data-label); text-align:left; color:var(--ce-color-on-surface-variant); flex-shrink:0; }
+  .energy-technical-comparison .etc-table td:last-child { border:0; }
+  .energy-technical-comparison .etc-table button { min-height:2.75rem; }
+  .energy-technical-comparison .etc-pagination { justify-content:space-between; gap:.375rem; }
+  .energy-technical-comparison .etc-pagination button { min-height:2.75rem; padding:.375rem .5rem; }
+}

@@ -40,7 +40,7 @@ CATALOG={
  'inspect_context':('确认当前范围',Empty,'读取锁定的来源、UTC业务日、观察截止及研究模式，先执行此工具。'),
  'source_quality':('检查资料质量',Empty,'核对当前真实原件的缺值、负值及来源范围，不修改原值。'),
  'model_readiness':('检查模型可调用性',Empty,'分开历史保存结果与可加载权重；无权重不宣称重新推理。'),
- 'read_forecasts':('读取原保存预测',ForecastArgs,'读取指定模块的真实保存值；hours为UTC小时，最多八项，空列表取所选及重点小时。'),
+ 'read_forecasts':('读取固定预测结果',ForecastArgs,'读取本轮已真实计算的预测或明确标识的历史保存值；hours为UTC小时，最多八项，空列表取所选及重点小时。'),
  'read_series':('核对时段数据',SeriesArgs,'读取限定字段与小时；只能使用观察范围内的实际，严格模式不绕过时点。'),
  'model_inputs':('追溯模型输入',InputArgs,'按保存运行绑定原模型输入。index为空时给分组样本，指定index时核对原窗口。'),
  'quantity_price_facts':('计算量价重点',Empty,'确定性计算峰谷同点关系、修订幅度及价差方向，不猜天气因果。'),
@@ -133,6 +133,10 @@ class Tools:
         return result
 
     def assess_risk(self):
+        if self.ctx.get('simulation'):
+            from .energy_simulation_risk import report,facts
+            risk=self.plan['analysis'].get('adopted_risk') if self.plan else report(self.ctx,self.ctx['purpose'])
+            return self.original_facts(facts(risk)) if risk else [self.fact('sim-risk-missing','本版风险快照缺项',text='未用其他版本替换原风险快照。',kind='gap')]
         from .energy_risk import context_report,evidence_facts
         adopted=[]
         if self.plan:
@@ -194,6 +198,13 @@ class Tools:
         return [self.fact('scope','当前研究范围',text=self.src['metadata']['name']+'；UTC小时与美元；'+('后验研究，原发布时点未知' if self.ctx['mode']=='reconstruction' else '严格时点核验，不使用未证实可得的数据'),kind='scope'),self.fact('hours','原始小时数',len(self.ctx['points']),'小时',kind='coverage'),self.fact('money','正式金额依据缺项',text='主体权益、适用核算规则与费用未齐，仅限制金额，不阻断已有量价研究。',kind='gap')]
 
     def source_quality(self):
+        if self.ctx.get('simulation'):
+            from .energy_simulation_views import raw_detail
+            with opened(self.path) as c:
+                data=raw_detail(c,self.ctx['simulation']['id'],self.ctx['points'][0]['start'],self.ctx['cutoff'])
+            selected=sorted(data['quality'],key=lambda q:q['missing']+q['invalid'],reverse=True)[:6]
+            return [self.fact('sim-quality:'+str(i),q['name']+' · 已揭示缺值',q['missing'],'小时',
+                      text='仅本轮信息截止已揭示资料；未揭示不等于真实缺测。',kind='quality') for i,q in enumerate(selected)]
         fields=[f for f in self.src['metadata']['fields'] if isinstance(f.get('quality'),dict)]
         problematic=sorted(fields,key=lambda f:f['quality'].get('missing',0)+f['quality'].get('invalid',0),reverse=True)[:6]
         return ([self.fact('quality:'+f['key'],f['name']+' · 全来源缺失',f['quality'].get('missing',0),'个小时',text='统计全来源，不是所选日；有效数字不等于生产测量边界已核验。',kind='quality') for f in problematic] if problematic else [self.fact('quality-missing','原件质量统计缺项',text='尚无可引用的完整质量统计，不推断所有字段有效。',kind='gap')])+[self.fact('weather','气象范围',text='旧金山单点历史再分析代理，不是NP15全区场站实测或提前发布预报。',kind='scope')]
@@ -211,11 +222,17 @@ class Tools:
             if not valid:return [self.fact('forecast-gap:'+module,MODULES[module]['name']+' · 当前缺项',text='没有符合当前模式的保存结果；严格模式缺时点证明，不用源预报或真实值冒充模型输出。',kind='gap')]
             selected=next((p for p in valid if p['start']==self.selected),valid[0]);rows=list({p['start']:p for p in [selected,max(valid,key=lambda p:p['predictions'][module]['value']),min(valid,key=lambda p:p['predictions'][module]['value'])]}.values())
         result=[]
+        with opened(self.path) as c:
+            rid=next((x['run_id'] for x in self.ctx['coverage'] if x['key']==module),None)
+            execution=c.execute('SELECT r.origin,m.manifest FROM energy_run r JOIN energy_model m ON m.id=r.model_id WHERE r.id=?',(rid,)).fetchone() if rid else None
+        fresh=bool(execution and execution['origin']=='inference')
+        description='本轮已真实调用固定模型生成，输入截止及模型版本可追溯。' if fresh else '原保存结果用于当前研究，不代表本次重新推理或当时可得。'
+        level_difference=bool(execution and json.loads(execution['manifest']).get('output',{}).get('kind')=='native_absolute_level_difference')
         for p in rows:
             pred=p['predictions'][module]
             if not pred:continue
-            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text='原保存结果用于当前研究，不代表本次重新推理或当时可得。',start=p['start'],kind='prediction',module=module))
-            if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
+            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text=description,start=p['start'],kind='prediction',module=module))
+            if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('新预测减本轮日前基线' if module=='pv_update' and level_difference else '原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
         return result or [self.fact('forecast-empty:'+module,'对应小时没有保存预测',text='不补造预测点。',kind='gap')]
 
     def read_series(self,field,hours):
@@ -225,7 +242,8 @@ class Tools:
         result=[]
         for p in self.choose_hours(hours):
             value=p['values'].get(field)
-            if not p['actual_visible']:value=None
+            visible=(p.get('field_availability',{}).get(field,{}).get('available') is True) if self.ctx.get('simulation') else p['actual_visible']
+            if not visible:value=None
             result.append(self.fact('series:'+field+':'+p['start'],p['hour']+' UTC · '+f['name'],value if isinstance(value,(int,float)) else None,f['unit'],text='观察范围内原值。' if p['actual_visible'] else '超出当前观察范围，不向智能体提供该值；完整原件可由用户单独核对。',start=p['start'],kind='observation' if p['actual_visible'] else 'gap'))
         return result
 
@@ -235,9 +253,13 @@ class Tools:
         if self.ctx['mode']=='strict':
             return [self.fact('input-time-unverified:'+module,'输入时点证据未具备',text='原矩阵是事后重建；未通过逐值可得性核验，不向事前任务提供其数值。',kind='gap')]
         p=next(p for p in self.ctx['points'] if int(p['hour'][:2])==hour)
-        if not p['actual_visible']:return [self.fact('input-block:'+module+str(hour),'输入可得性未通过',text='目标小时超出当前观察范围；不通过原矩阵调阅绕过截止。',kind='gap')]
+        if not p['actual_visible'] and not self.ctx.get('simulation'):return [self.fact('input-block:'+module+str(hour),'输入可得性未通过',text='目标小时超出当前观察范围；不通过原矩阵调阅绕过截止。',kind='gap')]
         rid=self.plan['runs'].get(module) if self.plan else next((x['run_id'] for x in self.ctx['coverage'] if x['key']==module),None)
-        with opened(self.path) as c:d=views.inputs(c,self.ctx['source_id'],module,p['start'],index,rid)
+        with opened(self.path) as c:
+            if self.ctx.get('simulation'):
+                from .energy_simulation_views import input_detail
+                d=input_detail(c,self.ctx['simulation']['id'],module,p['start'],rid,index)
+            else:d=views.inputs(c,self.ctx['source_id'],module,p['start'],index,rid)
         items=[d['window']['item']] if d['window'] else d['items'][:6]
         return [self.fact('input:'+module+':'+str(x['index'])+':'+p['start'],p['hour']+' UTC · '+x['name'],x['value'],x['unit'],text=(x.get('formula') or '')+'；'+d['status']+'，不声称单点贡献或原历史冻结快照。',start=p['start'],kind='model_input') for x in items]
 

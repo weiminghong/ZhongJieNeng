@@ -1,46 +1,59 @@
-import EnergyDisclosure from './EnergyDisclosure';
-import {useEffect,useRef,useState} from 'react';
-import {fmt,useResource} from './api';
-import {EnergyLine} from './EnergyCharts';
-import BusinessSelect from './BusinessSelect';
-import type {EContext,EInputs,Module,RawDetail} from './energyTypes';
+import {useState} from 'react';
+import {TriangleAlert} from 'lucide-react';
+import {fmt} from './api';
+import EnergyInputDialog, {type InputSelection} from './EnergyInputDialog';
+import EnergySelectedMetrics from './EnergySelectedMetrics';
 import EnergyPointWarnings from './EnergyPointWarnings';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
-export const numeric=(v:unknown):number|null=>typeof v==='number'&&Number.isFinite(v)?v:null;
-export function marketTime(value:string){return new Date(value).toLocaleString('zh-CN',{timeZone:'America/Los_Angeles',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'shortOffset'});}
-export const moduleName:Record<Module,string>={pv_day:'日前功率',pv_update:'日内功率修正',price_day:'日前价格',price_update:'日内价差修正'};
-export function Pages({page,pages,set,total}:{page:number;pages:number;set:(p:number)=>void;total:number}){return <nav className="energy-pages" aria-label="明细翻页"><button disabled={page===0} onClick={()=>set(page-1)}>上一页</button><span>{page+1} / {pages} · {total}项</span><button disabled={page+1>=pages} onClick={()=>set(page+1)}>下一页</button></nav>;}
+import type {EContext, Module} from './energyTypes';
+import {numberValue} from './energyLinkedPresentation';
+import {forecastReading, forecastUnit} from './energyForecastPresentation';
+import {marketLocalLabel} from './energyTimePresentation';
+import {isHistoricalRecord} from './energyRecordScope';
+import {inputRecordName, type InputRecordKind} from './energyInputPresentation';
 
-type DetailView='overview'|'inputs';
-export default function EnergyDetail({ctx,start,module,openRaw,measure='level',initialTab='point',openRelated,openRisk,warnings=[],riskFocus=0,riskLoading=false,riskError=''}:{ctx:EContext;start:string;module:Module;measure?:'level'|'spread';initialTab?:'point'|'inputs';openRaw?:(group?:string)=>void;openRelated?:()=>void;openRisk?:()=>void;warnings?:AdoptedWarning[];riskFocus?:number;riskLoading?:boolean;riskError?:string}){
- const [view,setView]=useState<DetailView>(initialTab==='inputs'?'inputs':'overview'),[page,setPage]=useState(0),[search,setSearch]=useState(''),[inputGroup,setInputGroup]=useState(''),[inputIndex,setInputIndex]=useState<number|null>(null);
- const root=useRef<HTMLElement>(null),lastView=useRef(view);
- const lastRisk=useRef(riskFocus);useEffect(()=>{if(lastRisk.current!==riskFocus){lastRisk.current=riskFocus;setView('overview');}},[riskFocus]);
- useEffect(()=>{if(lastView.current!==view){if(view==='overview')root.current?.querySelector<HTMLButtonElement>(`[data-detail-entry="${lastView.current}"]`)?.focus();else root.current?.querySelector<HTMLHeadingElement>('[data-detail-title]')?.focus();lastView.current=view;}},[view]);
- const run=ctx.coverage.find(x=>x.key===module)?.run_id;
- const inp=useResource<EInputs>(view==='inputs'?`/api/v1/energy/inputs?${new URLSearchParams({source_id:ctx.source_id,module,start,...(run?{run_id:run}:{}),...(inputIndex!==null?{index:String(inputIndex)}:{})})}`:null);
- const point=ctx.points.find(x=>x.start===start),pred=point?.predictions[module],isSpread=measure==='spread'&&module==='price_update';
- const actual=point?.actual_visible?(module.startsWith('pv')?point.pv_comparison:numeric(point.observation_values?.[isSpread?'rt_minus_da_lmp':module==='price_day'?'dam_lmp':'rt_lmp'])):null,shown=isSpread?pred?.correction:pred?.value;
- const items=inp.data?.items.filter(x=>(!inputGroup||x.group===inputGroup)&&x.name.includes(search))||[],pages=Math.max(1,Math.ceil(items.length/5)),current=Math.min(page,pages-1),unit=module.startsWith('pv')?'MW':'美元/MWh';
- const overview=()=>{setView('overview');setInputIndex(null);};
- return <aside ref={root} className={'energy-detail energy-detail-stack'+(view!=='overview'?' is-reading-detail':'')} aria-label="选中小时详情">
- <header className="energy-detail-heading"><h2>{start.slice(11,16)}—{point?.end.slice(11,16)} <small>UTC</small></h2><span className="energy-muted">市场当地 {marketTime(start)}</span></header>
- <section className="energy-point-result" aria-label="预测与实际对照"><dl className="energy-detail-values"><div><dt>{isSpread?'预测价差':'模型采用值'}</dt><dd className="energy-model-value">{fmt(shown)}</dd></div><div><dt>{module.startsWith('pv')?'实际（截零对照）':'事后实际'}</dt><dd className="energy-actual-value">{fmt(actual)}</dd></div></dl><div className="energy-detail-unit"><span>{unit}</span>{pred?.correction!==null&&pred?.correction!==undefined&&<span>{isSpread?'采用价格':'修正量'} {fmt(isSpread?pred.value:pred.correction)}</span>}</div>{pred?.baseline!==null&&pred?.baseline!==undefined&&<p className="energy-point-baseline">日前基线 <b>{fmt(pred.baseline)} {unit}</b></p>}{shown!==null&&shown!==undefined&&actual!==null&&<p className="energy-point-difference">预测减实际 <b>{fmt(shown-actual)} {unit}</b></p>}</section>
- <EnergyPointWarnings concise warnings={warnings.filter(w=>w.start===start&&w.state!=='missing')} loading={riskLoading} error={riskError} open={openRisk}/>
- {view==='overview'?<div className="energy-detail-actions">
- <button data-detail-entry="inputs" onClick={()=>{setView('inputs');setInputIndex(null);}}>查看本次模型输入</button>
- {openRelated&&<button onClick={openRelated}>查看关联基础数据</button>}
- <EnergyDisclosure title="结果来源与计算关系"><dl className="energy-evidence-notes"><div><dt>结果来源</dt><dd>原工程保存的XGBoost结果，本次未重新推理。</dd></div><div><dt>输入口径</dt><dd>按原脚本重建；未保留原发布时间和冻结输入快照。</dd></div><div><dt>计算关系</dt><dd>{module==='pv_update'?'日前基线加原始残差，采用值按原模型截零。':module==='price_update'?'预测日前价加预测价差；价差标签为实际实时价减实际日前价。':'同小时量价结果用于业务配对，不代表互为模型输入。'}</dd></div><div><dt>政策依据</dt><dd>缺少已核验且绑定的CAISO政策原文，正式金额标缺。</dd></div><button data-dialog-close onClick={()=>openRaw?.(module.startsWith('price')?'市场价格':'光伏与风电')}>核对来源原值</button></dl></EnergyDisclosure>
- </div>:<section className="energy-detail-reading"><header><h3 tabIndex={-1} data-detail-title>模型输入详情</h3><button className="energy-text-button" onClick={overview}>返回时段概览</button></header>
- {<>{inp.error&&<p role="alert">{inp.error}</p>}{inp.loading&&<p role="status">正在读取输入…</p>}{inp.data&&<><div className="energy-input-heading"><span>{inp.data.status} · {inp.data.feature_count}项</span>{inputIndex!==null&&<button className="energy-text-button" onClick={()=>setInputIndex(null)}>返回输入列表</button>}</div>{inputIndex===null?<><input type="search" aria-label="搜索模型输入" placeholder="搜索输入名称" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><label className="energy-detail-filter">输入分组<BusinessSelect aria-label="模型输入分组" value={inputGroup} onChange={e=>{setInputGroup(e.target.value);setPage(0);}}><option value="">全部</option>{inp.data.groups.map(g=><option key={g} value={g}>{g}</option>)}</BusinessSelect></label><div className="energy-input-list">{items.slice(current*5,current*5+5).map(x=><button key={x.index} onClick={()=>setInputIndex(x.index)}><span>{x.name}</span><b>{x.display_value||fmt(x.value,3)}<small>{x.unit}</small></b></button>)}</div>{!items.length&&<p className="energy-empty">没有匹配的模型输入，请调整搜索名称。</p>}{pages>1&&<Pages page={current} pages={pages} total={items.length} set={setPage}/>}</>:<InputWindow input={inp.data} sourceId={ctx.source_id}/>}</>}</>}
- </section>}
- </aside>;
+export const numeric = numberValue;
+export const marketTime = marketLocalLabel;
+export const moduleName: Record<Module, string> = {pv_day: '日前功率', pv_update: '日内功率修正', price_day: '日前价格', price_update: '日内价差修正'};
+export function Pages({page, pages, set, total}: {page: number; pages: number; set: (page: number) => void; total: number}) {
+  return <nav className="energy-pages" aria-label="明细翻页"><button disabled={!page} onClick={() => set(page - 1)}>上一页</button><span>{page + 1} / {pages} · {total}项</span><button disabled={page + 1 >= pages} onClick={() => set(page + 1)}>下一页</button></nav>;
 }
 
-function InputWindow({input,sourceId}:{input:EInputs;sourceId:string}){
- const w=input.window;const [origin,setOrigin]=useState('');useEffect(()=>setOrigin(''),[input.start,w?.item.index]);
- const raw=useResource<RawDetail>(origin&&w?.source_kind==='raw'?`/api/v1/energy/raw?${new URLSearchParams({source_id:sourceId,start:origin})}`:null);
- if(!w)return null;
- if(origin){const field=raw.data?.fields.find(f=>f.key===w.source_field);return <section className="energy-input-origin"><button className="energy-text-button" onClick={()=>setOrigin('')}>← 返回输入窗口</button><h3>来源 {origin.slice(0,16).replace('T',' ')} UTC</h3>{w.source_kind==='baseline'?<><p>绑定的原日前基线，同源同小时。</p><strong className="energy-feature-number">{fmt(w.points.find(p=>p.start===origin)?.value)} <small>{w.item.unit}</small></strong></>:<>{raw.error&&<p role="alert">{raw.error}</p>}{field?<dl className="energy-values"><div><dt>{field.name}<small>{field.role_name}</small></dt><dd>{typeof field.value==='number'?fmt(field.value):field.value??'缺失'}<small>{field.unit}</small></dd></div><div><dt>原件定位</dt><dd>第{raw.data?.source_row}行</dd></div></dl>:<p>正在读取对应字段原值…</p>}</>}<p className="energy-muted">目标日与选中预测点保留；此处是输入来源时段。</p></section>;}
- return <section className="energy-input-window"><h3>{w.item.name}</h3><strong className="energy-feature-number">{w.item.display_value||fmt(w.item.value,3)} <small>{w.item.unit}</small></strong>{w.source_available&&w.points.length>1?<><EnergyLine labels={w.points.map(x=>x.start.slice(5,16).replace('T',' '))} selected="" lines={[{name:'来源窗口',values:w.points.map(x=>x.value),style:'actual'},...(w.item.transform.stat==='mean'?[{name:'原输入均值',values:w.points.map(()=>w.item.value),style:'reference' as const}]:[])]} unit={w.item.unit} height={185} label="所选输入的真实来源窗口" onPoint={i=>w.points[i]&&setOrigin(w.points[i].start)}/><p className="energy-muted">{w.sample_count}/{w.points.length}个有效小时 · 点图查看对应原值</p></>:w.source_available&&w.points.length===1?<><p>来源时刻 {w.points[0].start.slice(0,16).replace('T',' ')} UTC</p><button className="energy-text-button" onClick={()=>setOrigin(w.points[0].start)}>{w.source_kind==='baseline'?'核对绑定的日前基线':'查看这个来源时段的原值'} →</button></>:<p className="energy-muted">{w.source_kind==='derived'?'此项为时间或组合派生值，来自原脚本重建矩阵，不冒充单列原始观测。':'对应原始值缺失，保留为空，不用相邻小时代替。'}</p>}{w.item.formula&&<p className="energy-muted">{w.item.formula}</p>}<p className="energy-muted">{w.note}</p></section>;
+type Props = {
+  ctx: EContext; start: string; module: Module; measure?: 'level' | 'spread'; linked?: boolean; compact?: boolean;
+  initialTab?: 'point' | 'inputs'; openRaw?: (group?: string) => void; openRelated?: () => void; recordKind?: InputRecordKind; roundLabel?: string;
+  openRisk?: () => void; warnings?: AdoptedWarning[]; riskFocus?: number; riskLoading?: boolean; riskError?: string;
+};
+
+export default function EnergyDetail({ctx, start, module, measure, linked = false, compact = false, initialTab = 'point', openRaw, openRelated, openRisk, recordKind, roundLabel, warnings = [], riskLoading = false, riskError = ''}: Props) {
+  const historical=isHistoricalRecord(ctx);
+  const scope = ctx as EContext & {simulation?: {id?: string}; simulation_id?: string};
+  const kind = recordKind ?? (scope.simulation?.id ? 'current' : 'history');
+  const capture = (): InputSelection => {
+    return {sourceId: ctx.source_id, module, start, runId: ctx.coverage.find(item => item.key === module)?.run_id ?? null, simulationId: scope.simulation_id || scope.simulation?.id, bundleId: ctx.bundle_id, recordKind: kind, roundLabel};
+  };
+  const [inputSelection, setInputSelection] = useState<InputSelection | null>(() => initialTab === 'inputs' ? capture() : null);
+  const point = ctx.points.find(item => item.start === start), prediction = point?.predictions[module];
+  const spread = module === 'price_update' && (measure??'spread') === 'spread', power = module.startsWith('pv'), intraday = module.endsWith('update');
+  const values = point ? forecastReading(point, module) : null;
+  const value = spread ? prediction?.correction : prediction?.value, unit = forecastUnit(module);
+  const actual = point?.actual_visible ? power ? point.pv_comparison : numberValue(point.observation_values?.[spread ? 'rt_minus_da_lmp' : module === 'price_day' ? 'dam_lmp' : 'rt_lmp']) : null;
+  const currentWarnings = (historical?[]:warnings).filter(warning => warning.start === start && warning.state !== 'missing');
+  const otherModule:Module = power ? intraday?'price_update':'price_day' : intraday?'pv_update':'pv_day';
+  const other = point?.predictions[otherModule]?.value ?? null;
+  const otherName = power ? intraday?'原模型实时价格参考':'同点日前电价预测' : intraday?'同点修正后出力':'同点日前出力预测';
+  const end = point ? (point.end.slice(0,10)!==point.start.slice(0,10)?'次日':'')+point.end.slice(11,16) : '—';
+  if (linked) return <EnergySelectedMetrics ctx={ctx} start={start} module={module} kind={kind} warnings={warnings} loading={riskLoading} error={riskError} openInputs={()=>setInputSelection(capture())} openRisk={openRisk}>{inputSelection && <EnergyInputDialog selection={inputSelection} close={()=>setInputSelection(null)}/>}</EnergySelectedMetrics>;
+  return <aside className={'energy-detail energy-detail-stack' + (linked ? ' energy-detail-linked' : '')} aria-label="选中小时详情">
+    <header className="energy-detail-heading"><h2>{start.slice(11,16)}—{end} <small>UTC</small></h2><p className="energy-detail-local-time">市场当地 {marketTime(start)}</p></header>
+    <section className="energy-point-result" aria-label="预测与实际对照"><dl className="energy-detail-hero"><div><dt>{spread?'预测价差':intraday?'修正后预测':'日前预测'}</dt><dd className="energy-model-value">{fmt(value)}</dd><small>{unit}</small></div><div><dt>{historical?'实际观测':'已揭示实绩'}</dt><dd>{fmt(actual)}</dd><small>{actual===null?point?.actual_visible?'资料缺失':'尚未揭示':unit}</small></div></dl></section>
+    {linked && intraday && !spread && <dl className="energy-forecast-equation"><div><dt>日前基线</dt><dd>{fmt(values?.baseline)} {unit}</dd></div><div><dt>模型修正量</dt><dd>{values?.correction!==null&&values?.correction!==undefined&&values.correction>0?'+':''}{fmt(values?.correction)} {unit}</dd></div></dl>}
+    {linked && spread && <dl className="energy-forecast-equation"><div><dt>原模型日前价</dt><dd>{fmt(point?.predictions.price_day?.value)} 美元/MWh</dd></div><div><dt>原模型加回参考</dt><dd>{fmt(prediction?.value)} 美元/MWh</dd></div></dl>}
+    {linked && !historical && <section className="energy-detail-judgement" aria-label="本时段风险判断"><h3>本时段关注</h3>{riskError?<p role="alert">{riskError}</p>:riskLoading?<p role="status">正在核对风险…</p>:currentWarnings.length?currentWarnings.slice(0,compact?1:2).map(warning=><div key={warning.key}><strong><TriangleAlert size={14}/>{warning.name}</strong><p>{compact?"当前条件已触发，请核对本时段采用值；完整依据与处理在风险核对中查看。":warning.text}</p></div>):<p className="energy-muted">当前时段没有已记录的触发条件，资料资格与缺项仍需核对。</p>}{currentWarnings.length>(compact?1:2)&&<p className="energy-muted">另有 {currentWarnings.length-(compact?1:2)} 项，完整条件在风险核对中查看。</p>}{openRisk&&<button className="energy-text-button" onClick={openRisk}>查看风险依据与处理</button>}</section>}
+    {!linked && !historical && <EnergyPointWarnings concise warnings={currentWarnings} loading={riskLoading} error={riskError} open={openRisk}/>}
+    {historical&&<p className="energy-historical-point-note">历史同点偏差 {value!==null&&value!==undefined&&actual!==null?fmt(value-actual)+' '+unit:'缺少共同样本'}</p>}
+    {linked && <section className="energy-detail-related-value" aria-label="同点量价参考"><span>{otherName}</span><strong>{fmt(other)} <small>{power?'美元/MWh':'MW'}</small></strong></section>}
+    <div className="energy-detail-actions"><button aria-label={inputRecordName(kind)+'与来源'} data-detail-entry="inputs" onClick={()=>setInputSelection(capture())}>{inputRecordName(kind)}</button>{!linked&&openRelated&&<button onClick={openRelated}>关联基础数据</button>}{openRaw&&!linked&&<button className="energy-text-button" onClick={()=>openRaw(power?'光伏与风电':'市场价格')}>查看原始记录</button>}</div>
+    {inputSelection&&<EnergyInputDialog selection={inputSelection} close={()=>setInputSelection(null)}/>}
+  </aside>;
 }

@@ -1,4 +1,6 @@
 import EnergyDisclosure from './EnergyDisclosure';
+import EnergyOperationalRisk,{type OnlineBusinessState} from './EnergyOperationalRisk';
+import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import Chart,{baseOption,color} from './Chart';
 import type {EChartsOption} from 'echarts';
@@ -21,9 +23,12 @@ export function EnergyRiskWorkspace({ctx,module,selected,choose}:{ctx:EContext;m
  const query=new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode,...(ctx.bundle_id?{bundle_id:ctx.bundle_id}:{})});
  const resource=useResource<EnergyRiskReport>('/api/v1/energy/risk?'+query.toString(),ctx.context_key);
  const report=resource.data?.context_key===ctx.context_key?resource.data:null;
+ const online=useResource<OnlineBusinessState>(ctx.simulation?null:'/api/v1/energy/online-status?source_id='+encodeURIComponent(ctx.source_id),0,5000);
+ const currentOnline:OnlineBusinessState|undefined=ctx.simulation?{source_id:ctx.source_id,day:ctx.day,state:ctx.simulation.prediction_complete?'completed':ctx.simulation.current_state==='blocked'?'blocked':'partial',input_cutoff:ctx.cutoff,processed_at:ctx.simulation.actual_processed_at,runs:Object.fromEntries(ctx.coverage.filter(c=>c.run_id).map(c=>[c.key,c.run_id])) as Partial<Record<Module,string>>,prediction_times:Object.fromEntries(ctx.coverage.filter(c=>c.prediction_generated_at).map(c=>[c.key,c.prediction_generated_at])) as Partial<Record<Module,string>>,plan_id:ctx.simulation.plan_id,plan_state:ctx.simulation.plan_state,model_execution_count:ctx.simulation.successful_model_calls}:online.data||undefined;
+ const warning=useResource<{context_key:string;warnings:AdoptedWarning[]}>('/api/v1/energy/forecast-warnings?'+query.toString()+'&purpose='+(module.endsWith('update')?'intraday':'day_ahead'),ctx.context_key);
  if(resource.error)return <section className="energy-section energy-risk-empty" role="alert"><h2>风险分析未完成</h2><p>{resource.error}</p></section>;
  if(!report)return <section className="energy-section energy-risk-empty" aria-live="polite" aria-busy="true"><h2>量价风险</h2><p>正在核对当前结果与历史样本…</p></section>;
- return <EnergyRiskAnalysis report={report} module={module} selected={selected} choose={choose} showHeader={false}/>;
+ return <EnergyOperationalRisk ctx={ctx} module={module} selected={selected} choose={choose} report={report} warnings={warning.data?.context_key===ctx.context_key?warning.data.warnings:[]} online={currentOnline} onlineError={ctx.simulation?undefined:online.error} history={<EnergyRiskAnalysis report={report} module={module} selected={selected} choose={choose} showHeader={false}/>}/>;
 }
 
 export function EnergyRiskAnalysis({report,module,selected,choose,showHeader=true}:{report:EnergyRiskReport;module:Module;selected:string;choose:(start:string)=>void;showHeader?:boolean}){

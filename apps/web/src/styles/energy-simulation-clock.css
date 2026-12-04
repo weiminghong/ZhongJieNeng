@@ -1,0 +1,5 @@
+.energy-simulation-clock{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;font-size:.8125rem;color:var(--ce-color-on-surface-variant);margin-left:auto;max-width:100%}
+.energy-simulation-clock button{font-size:inherit;padding:.375rem .625rem;min-height:2rem}
+.energy-simulation-confirm{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;flex-basis:100%;padding:.5rem 0;border-top:1px solid var(--ce-color-outline)}
+.energy-simulation-clock [role=alert]{color:var(--ce-color-error);flex-basis:100%}
+@media(max-width:768px){.energy-simulation-clock{margin-left:0;flex-basis:100%}}

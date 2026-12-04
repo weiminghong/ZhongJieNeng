@@ -46,9 +46,15 @@ def enqueue_prediction(path,body,actor,key,access):
 
 def prediction_tool(tools,name):
     """Only an explicitly authorised prediction business can reach write tools."""
+    from .energy_prediction_skill import NativeInvocation
+    invocation=getattr(tools,'_native_prediction',None)
+    if isinstance(invocation,NativeInvocation):
+        return invocation.tool(tools,name)
     from . import energy_model_services as models
     request=tools.scope.get('prediction_request')
     if not isinstance(request,dict):raise PermissionError('本轮仅有分析权限，没有预测执行委托')
+    from .energy_runtime import task_access
+    tools.access=task_access(tools.access.principal,'editor')
     validate_prediction(tools.path,request,tools.access.principal,tools.access,tools.scope)
     rid=getattr(tools,'execution_key',None)
     if not rid:raise PermissionError('预测工具缺受控业务任务关联')
@@ -67,15 +73,20 @@ def prediction_tool(tools,name):
         except ValueError as exc:return [tools.fact('input-gap','当前输入准备缺项',text=str(exc),kind='gap')]
         return [tools.fact('prepared-inputs','当前固定输入准备结果',r['result'].get('count'), '点',r['message'],kind='model_input')]
     if name=='execute_prediction':
+        report=models.inspect(tools.path,request,tools.access)
+        prepared=prediction_tool(tools,'prepare_prediction_inputs') if not report['inputs'].get('ready') else []
+        tools.access=task_access(tools.access.principal,'editor')
         r=models.request_execution(tools.path,request,tools.access.principal,'agent-model:'+rid,tools.access)
         tools.prediction_receipt_id=r['receipt_id']
-        return [tools.fact('prediction-execution','专业模型执行委托',text=r['message']+'；'+('；'.join(r['checks']['reasons']) if r['state']=='blocked' else '等待同一固定委托的实际运行结果。'),
-            kind='model_execution',model_receipt_id=r['receipt_id'],execution_state=r['state'],executed=False,module=request['module'])]
+        return prepared+[tools.fact('prediction-execution','专业模型执行委托',text=r['message']+'；'+('；'.join(r['checks']['reasons']) if r['state']=='blocked' else '等待同一固定委托的实际运行结果。'),
+            kind='model_execution',model_receipt_id=r['receipt_id'],execution_state=r['state'],executed=False,module=request['module'],
+            weight_registration_missing=any(x.get('name')=='冻结权重登记' and x.get('state')=='blocked' for x in report.get('artifact',{}).get('checks',[])))]
     receipt_id=getattr(tools,'prediction_receipt_id',None)
     if not receipt_id:return [tools.fact('receipt-gap','尚未取得本次执行回执',text='先提交本轮受控模型委托，不能改读其他运行。',kind='gap')]
     r=models.get_receipt(tools.path,receipt_id,tools.access.principal,tools.access)
     return [tools.fact('prediction-receipt','当前专业模型执行状态',text=r['message'],kind='model_execution_receipt',
-        model_receipt_id=receipt_id,execution_state=r['state'],executed=bool(r.get('executed')),module=request['module'])]
+        model_receipt_id=receipt_id,execution_state=r['state'],executed=bool(r.get('executed')),module=request['module'],
+        weight_registration_missing=any('没有可调用的冻结权重登记' in reason for reason in r.get('checks',{}).get('reasons',[])))]
 
 
 def prediction_result(path,rid,actor,access):
@@ -93,7 +104,7 @@ def prediction_result(path,rid,actor,access):
         if linked:post=energy_agent.get_result(path,json.loads(linked['detail'])['agent_run_id'],actor,access)
     analysis=(post.get('result') or {}).get('analysis') if post else None
     return {'agent_run_id':rid,'state':r['status'],'scope':r['scope'],'analysis':analysis or result.get('analysis'),
-            'result_analysis_state':post['status'] if post else None,
+            'result_analysis_state':post['status'] if post else None,'result_analysis_scope':post['scope'] if post else None,
             'model_receipt':receipt,'message':r.get('problem') or ('专业工具执行回执已关联到当前业务。' if receipt else '正在核查当前固定模型与输入条件。')}
 
 
@@ -112,7 +123,10 @@ def after_model_job(path,job_id):
         request=payload['delegate']['request'];run=c.execute('SELECT * FROM energy_run WHERE id=?',(result['run_id'],)).fetchone()
         if not run or run['origin']!='inference' or run['source_id']!=request['source_id'] or run['module']!=request['module']:
             raise ValueError('完成记录与本次专业预测任务不一致')
-        first_point=c.execute('SELECT min(start_at) FROM energy_prediction WHERE run_id=?',(run['id'],)).fetchone()[0]
+        target_starts=[r[0] for r in c.execute('SELECT start_at FROM energy_prediction WHERE run_id=? ORDER BY start_at',(run['id'],))]
+        if not target_starts:raise ValueError('完成的模型任务没有实际输出时段')
+        selected=instant(request['selected_start']) if request.get('selected_start') else None
+        selected=selected if selected in target_starts else target_starts[0]
         old=c.execute('SELECT * FROM energy_bundle WHERE id=?',(request['bundle_id'],)).fetchone()
         if not old:raise ValueError('原预测业务的固定范围不存在')
         refs={r['module']:r['run_id'] for r in c.execute('SELECT * FROM energy_bundle_module WHERE bundle_id=?',(old['id'],))}
@@ -128,13 +142,25 @@ def after_model_job(path,job_id):
             for m in MODULES:c.execute('INSERT INTO energy_bundle_module VALUES(?,?,?,?,?)',(bid,m,refs.get(m),'succeeded' if refs.get(m) else 'missing','本次执行完成后的固定结果；原基线和过去记录保留'))
         ctx=bundle_context(c,bid)
     body={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key','bundle_id')}
-    body.update(purpose=purpose,skill=purpose,selected_start=request.get('selected_start') or first_point,
+    body.update(purpose=purpose,skill=purpose,selected_start=selected,
                 question='核对本次已完成专业预测的真实输出、原输入、基线修订与量价风险。只解释通过原信息截止核验的结果，不补造可得时点。')
     q=energy_agent.enqueue(path,body,job['actor'],'prediction-result:'+run['id'],task_access(job['actor'],'reader'))
     with opened(path,write=True) as c:
         if not c.execute("SELECT 1 FROM energy_action WHERE kind='prediction_analysis_linked' AND object_id=?",(job_id,)).fetchone():
             action(c,job['actor'],'prediction_analysis_linked',job_id,{'agent_run_id':q['agent_run_id'],'run_id':run['id'],'bundle_id':bid})
     return q
+
+
+def model_result_analysis(path,receipt_id,actor,access):
+    import json
+    from . import energy_model_services as models,energy_agent
+    receipt=models.get_receipt(path,receipt_id,actor,access)
+    with opened(path) as c:
+        row=c.execute("SELECT detail FROM energy_action WHERE kind='prediction_analysis_linked' AND object_id=? AND actor=? ORDER BY id DESC LIMIT 1",(receipt.get('job_id'),actor)).fetchone()
+    if not row:return {'state':'not_requested','message':'数值执行回执保持可查，此任务尚未取得结果研判。'}
+    r=energy_agent.get_result(path,json.loads(row['detail'])['agent_run_id'],actor,access)
+    return {'state':r['status'],'scope':r['scope'],'analysis':(r.get('result') or {}).get('analysis'),
+            'message':r.get('problem') or '正在核对本次真实输出、基线与风险。'}
 
 
 def enqueue_review(path,review_id,actor,access):

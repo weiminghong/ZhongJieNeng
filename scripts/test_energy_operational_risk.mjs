@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),esbuild=require('../apps/web/node_modules/esbuild');
+mkdirSync(path.join(root,'runtime'),{recursive:true});const out=path.join(root,'runtime/operational-risk-check.cjs');
+esbuild.buildSync({stdin:{contents:`import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import Risk from './EnergyOperationalRisk';export const render=(p:any)=>renderToStaticMarkup(<Risk {...p} history={<p>固定历史诊断</p>}/>);`,loader:'tsx',resolveDir:path.join(root,'apps/web/src')},outfile:out,bundle:true,platform:'node',format:'cjs',jsx:'automatic',loader:{'.css':'empty'},logLevel:'silent'});
+const {render}=require(out);const point={start:'2025-12-31T20:00:00+00:00',end:'2025-12-31T21:00:00+00:00',hour:'20:00',actual_visible:false,pv_comparison:99,observation_values:{dam_lmp:25,rt_lmp:29},predictions:{pv_day:{value:10},pv_update:{value:8,correction:-2},price_day:{value:20},price_update:{value:24,correction:4}}};
+const ctx={source_id:'source-private',day:'2025-12-31',cutoff:'2026-01-01T04:00:00+00:00',mode:'reconstruction',points:[point],coverage:[{key:'pv_update',run_id:'run-private'}]};
+const report={modules:[{module:'pv_update',model_interval:{available:false},ranges:[{start:point.start,sample_count:0}]}],revisions:[]};
+const props={ctx,module:'pv_update',selected:point.start,choose:()=>{},report,warnings:[],online:{source_id:ctx.source_id,day:ctx.day,state:'blocked',input_cutoff:'2026-01-01T00:00:00+00:00',runs:{}}};const html=render(props);
+assert.match(html,/风险分析|模型预测价|日前模型参考/);assert.match(html,/本轮新预测尚未完成/);assert.match(html,/已处理来源时段截至.*2026-01-01 00:00/);assert.doesNotMatch(html,/21\/24|播放|暂停|下一条|模拟时钟|恢复权重/);assert.doesNotMatch(html,/>99(?:\.|<)/);assert.match(html,/没有已校准的原生预测区间/);assert.match(html,/不创建脱离方案的处理记录/);
+const linked=render({...props,online:{...props.online,state:'completed',plan_id:'plan-private',runs:{pv_update:'run-private'},prediction_times:{pv_update:'2026-12-04T12:00:00+00:00'}}});assert.match(linked,/查看方案建议/);assert.match(linked,/新预测生成于 12:00:00/);assert.match(linked,/在方案中记录处理意见/);
+console.log('通过：业务风险面板无播放控制；来源时间/预测回执/版本分明，未到实际不泄漏，处置绑定真实方案。');

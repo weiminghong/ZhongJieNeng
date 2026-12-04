@@ -68,15 +68,18 @@ def create_app(db_path=None, *, start_worker=True):
         initialize(path)
         from .energy_runtime import worker
         stop = threading.Event()
-        runner = threading.Thread(target=worker, args=(path, stop), daemon=True, name="energy-frozen-inference")
+        runner = threading.Thread(target=worker, args=(path, stop), kwargs={'lane':'forecasts'}, daemon=True, name="energy-frozen-inference")
+        analyst = threading.Thread(target=worker, args=(path, stop), kwargs={'lane':'analysis'}, daemon=True, name="energy-business-analysis")
         if start_worker:
             runner.start()
+            analyst.start()
         try:
             yield
         finally:
             stop.set()
             if start_worker:
                 runner.join(timeout=2)
+                analyst.join(timeout=2)
 
     app = FastAPI(title="中节能 · CAISO光伏量价研究", lifespan=lifespan)
     app.middleware("http")(auth.gate)
@@ -111,6 +114,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_factor_evidence(app,path,report_access,actor)
     from .energy_quality_navigation_api import attach as attach_quality_navigation
     attach_quality_navigation(app,path,report_access,actor)
+    from .energy_simulation_api import attach as attach_simulation
+    attach_simulation(app,path,report_access,actor)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -154,7 +159,10 @@ def create_app(db_path=None, *, start_worker=True):
     @app.get("/api/v1/energy/context")
     def context(source_id: str, day: str, cutoff: str, request:Request, mode: str = "reconstruction"):
         with opened(path) as c:
-            result=views.context(c, source_id, day, cutoff, mode)
+            from .energy_simulation import latest_session, current_context, unstarted_context
+            current=latest_session(c,source_id) if mode=='reconstruction' else None
+            last=c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?',(source_id,)).fetchone()[0]
+            result=current_context(c,current['id']) if current and current['day']==day else unstarted_context(c,source_id,day) if mode=='reconstruction' and day==last else views.context(c, source_id, day, cutoff, mode)
         access=access_from_request(request)
         if 'internal' not in access.visibilities or not ({'*','energy_project',source_id} & set(access.scopes)):
             result['plans']=[]
@@ -190,13 +198,47 @@ def create_app(db_path=None, *, start_worker=True):
             return bundle_context(c, bid)
 
     @app.get("/api/v1/energy/raw")
-    def raw(source_id: str, start: str):
+    def raw(source_id: str, start: str, bundle_id:str|None=None,run_id:str|None=None,target_start:str|None=None):
         with opened(path) as c:
+            if run_id:
+                run=c.execute('SELECT source_id,input_json FROM energy_run WHERE id=?',(run_id,)).fetchone()
+                if not run or run['source_id']!=source_id:raise ValueError('原值来源与所选模型输入不一致')
+                sid=json.loads(run['input_json']).get('session_id')
+                if sid:
+                    from .energy_simulation_views import raw_detail
+                    return raw_detail(c,sid,start,input_run_id=run_id,target_start=target_start)
+            if bundle_id:
+                from .energy_context import bundle_context
+                bound=bundle_context(c,bundle_id)
+                if bound['source_id']!=source_id:raise ValueError('来源与固定数据范围不一致')
+                if bound.get('simulation'):
+                    from .energy_simulation_views import raw_detail
+                    return raw_detail(c,bound['simulation']['id'],start,bound['cutoff'])
+            from .energy_simulation import latest_session
+            current=latest_session(c,source_id)
+            if current and start[:10]==current['day']:
+                from .energy_simulation_views import raw_detail
+                return raw_detail(c,current['id'],start)
             return views.raw_detail(c, source_id, start)
 
     @app.get("/api/v1/energy/inputs")
-    def inputs(source_id: str, module: str, start: str, index: int | None = None,run_id:str|None=None):
+    def inputs(source_id: str, module: str, start: str, index: int | None = None,run_id:str|None=None,bundle_id:str|None=None):
         with opened(path) as c:
+            if run_id:
+                run=c.execute('SELECT source_id,input_json FROM energy_run WHERE id=?',(run_id,)).fetchone()
+                if not run or run['source_id']!=source_id:raise ValueError('模型输入与来源不一致')
+                sid=json.loads(run['input_json']).get('session_id')
+                if sid:
+                    from .energy_simulation_views import input_detail
+                    return input_detail(c,sid,module,start,run_id,index)
+            if bundle_id:
+                from .energy_context import bundle_context
+                fixed=bundle_context(c,bundle_id)
+                if fixed['source_id']!=source_id:raise ValueError('输入来源与固定版本不一致')
+                run_id=next((x['run_id'] for x in fixed['coverage'] if x['key']==module),None)
+                if fixed.get('simulation'):
+                    from .energy_simulation_views import input_detail
+                    return input_detail(c,fixed['simulation']['id'],module,start,run_id,index)
             return views.inputs(c, source_id, module, start, index,run_id)
 
     @app.post('/api/v1/energy/inputs/prepare')
