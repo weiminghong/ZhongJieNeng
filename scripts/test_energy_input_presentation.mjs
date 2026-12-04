@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 const require = createRequire(import.meta.url);
-const ts = require('../apps/web/node_modules/typescript');
+const root = fileURLToPath(new URL('../', import.meta.url));
+const ts = require(path.join(process.env.CECEP_WEB_NODE_MODULES || path.join(root, 'apps/web/node_modules'), 'typescript'));
 const source = fs.readFileSync(new URL('../apps/web/src/energyInputPresentation.ts', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022}}).outputText;
 const {inputRecordName, inputDialogTitle, captureInputSelection, inputEndpoint, inputRawEndpoint, inputPayloadProblem} = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));

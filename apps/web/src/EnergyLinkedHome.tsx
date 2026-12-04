@@ -5,7 +5,7 @@ import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import type {EContext, Module} from './energyTypes';
 import {businessText} from './presentation';
 import {isIntraday} from './energyLinkedPresentation';
-import {warningGroups} from './energyWarnings';
+import {forecastRiskGroups} from './energyForecastRiskPresentation';
 import {isHistoricalRecord,currentRecordWarnings} from './energyRecordScope';
 import './styles/energy-home-workflow.css';
 
@@ -24,7 +24,7 @@ export default function EnergyLinkedHome(props: Props) {
   const {ctx, activeModule, selected, choose, selectTask, navigate,priceMeasure} = props;
   const [riskFocus,setRiskFocus] = useState(0);
   const historical=isHistoricalRecord(ctx);
-  const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings),groups=warningGroups(ctx.points,warnings);
+  const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings),groups=forecastRiskGroups(ctx,warnings);
   const riskCount=groups.filter(g=>g.state==='attention').length,gapCount=groups.filter(g=>g.state==='missing').length;
   const activeCoverage=ctx.coverage.find(c=>c.key===activeModule);
   const currentPlan=ctx.plans.find(plan=>plan.id===ctx.simulation?.plan_id)||ctx.plans.find(plan=>plan.purpose===(intraday?'intraday':'day_ahead'));

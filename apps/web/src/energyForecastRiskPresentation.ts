@@ -19,7 +19,7 @@ export function forecastRiskGroups(ctx:EContext, warnings:AdoptedWarning[]):Fore
   for (const warning of current.filter(item => item.start === null)) {
     const identity = key(warning);
     const group = groups.find(item => item.key === identity);
-    if (group) {if (!group.conditions.some(item => item.key === warning.key)) group.conditions.push(warning); continue;}
+    if (group) {if (!group.conditions.some(item => item.key === warning.key)) group.conditions.push(warning); group.coverage = '全范围'; continue;}
     groups.push({key:identity, name:warning.name, state:warning.transition === 'resolved' ? 'resolved' : warning.state, indices:[], text:warning.resolution || warning.text, coverage:'全范围', conditions:[warning]});
   }
   return groups;

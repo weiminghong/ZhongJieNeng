@@ -32,7 +32,7 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
     ? quantity === 'power' ? point.pv_comparison : numberValue(point.observation_values?.[intraday ? 'rt_lmp' : 'dam_lmp'])
     : null;
   const shownActual=(value:number|null,field:string)=>value===null?(point&&actualAvailability(point,field)==='not_revealed'?'未到时点':'资料缺失'):fmt(value);
-  const current = currentRecordWarnings(ctx, warnings).filter(item => item.start === start && item.transition !== 'resolved');
+  const current = currentRecordWarnings(ctx, warnings).filter(item => (item.start === start || item.start === null) && item.transition !== 'resolved');
   const names = [...new Set(current.map(item => businessText(item.name)))];
   const rawCorrection = point?.predictions.pv_update?.correction;
 

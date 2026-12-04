@@ -24,5 +24,6 @@ assert.equal(m.forecastRiskGroups({...ctx,simulation:{...ctx.simulation,wall_clo
 const html=m.panel(ctx,warnings,points[0].start);assert.match(html,/0\.00/);assert.doesNotMatch(html,/本轮输入|查看输入与依据|role="dialog"|private_fixture|fixture_20/);
 const absent=m.panel(ctx,warnings,points[2].start);assert.match(absent,/不覆盖当前时段/);assert.doesNotMatch(absent,/20点原条件|21点原条件|本时段条件值/);
 const home=m.home(ctx,warnings);assert.match(home,/1类风险需关注/);assert.doesNotMatch(home,/home-risk-detail|本轮风险与缺项|返回预测结果|本轮输入/);
+const globalHome=m.home(ctx,[global]);assert.match(globalHome,/1类预测资料缺项/);assert.match(globalHome,/查看风险/,'全范围缺项也必须能从同点右栏进入');
 assert.deepEqual(warnings,before);
 console.log('通过：风险同类合并，证据只取当前小时，零负值保留，全范围缺项可见，历史不变待办，首页无大块展开及输入入口。');
