@@ -1,5 +1,11 @@
 export type InputRecordKind = 'current' | 'history';
 
+export function inputWindowRange(start:string,end:string):string {
+  const from=start.slice(start.slice(0,4)===end.slice(0,4)?5:0,16).replace('T',' ');
+  const to=end.slice(start.slice(0,4)===end.slice(0,4)?5:0,16).replace('T',' ');
+  return from+'—'+to+' UTC';
+}
+
 export function inputNameParts(name: string): {name: string; detail: string} {
   const [base, ...detail] = name.replace(/^按原模型截零的光伏实际功率/, '光伏出力（原模型截零）').split(' · ');
   return {name: base, detail: detail.join(' · ')};

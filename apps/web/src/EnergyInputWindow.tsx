@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 import {fmt, useResource} from './api';
 import {EnergyLine} from './EnergyCharts';
 import type {EInputs, RawDetail} from './energyTypes';
-import {inputRawEndpoint} from './energyInputPresentation';
+import {inputRawEndpoint,inputWindowRange} from './energyInputPresentation';
 
 export default function EnergyInputWindow({input, sourceId, simulationId}: {input: EInputs; sourceId: string; simulationId?: string}) {
   const window = input.window;
@@ -46,8 +46,8 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
             : window.source_kind==='derived'?'此项由时间或多项数据派生。'
               : hasFixedValue?'该项使用值已保存，来源序列明细未提供。':'对应来源缺失。'}</p>}
       <dl>
-        <div><dt>使用值</dt><dd>{window.item.display_value || fmt(window.item.value, 3)} <small>{unit}</small></dd></div>
-        <div><dt>取值范围</dt><dd>{window.start.slice(5, 16).replace('T', ' ')}—{window.end.slice(5, 16).replace('T', ' ')} UTC</dd></div>
+        <div><dt>{window.source_kind==='sequence'?'模型接收':'使用值'}</dt><dd>{window.item.display_value || fmt(window.item.value, 3)}{window.source_kind!=='sequence'&&<small> {unit}</small>}</dd></div>
+        <div><dt>{window.source_kind==='sequence'?'完整输入范围':'对应范围'}</dt><dd>{inputWindowRange(window.start,window.end)}</dd></div>
         <div><dt>可核对样本</dt><dd>{samples}</dd></div>
         {window.item.formula && <div><dt>计算方式</dt><dd>{businessText(window.item.formula)}</dd></div>}
       </dl>

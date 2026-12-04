@@ -37,6 +37,9 @@ export function weatherValues(ctx: Pick<EContext, 'mode'>, point: EPoint): Recor
 }
 
 export function inputMethod(input: EInput): string {
+  if (input.transform.kind === 'historical_sequence') return '历史序列';
+  if (input.transform.kind === 'composition_baseline') return '结果合成';
+  if (input.transform.kind === 'forecast_horizon') return '预测时距';
   if (input.transform.kind === 'direct') return '原始取值';
   if (input.transform.kind === 'lag') return '历史同期';
   if (input.transform.kind === 'rolling') return input.transform.stat === 'mean' ? '窗口均值' : '窗口统计';
@@ -44,6 +47,8 @@ export function inputMethod(input: EInput): string {
 }
 
 export function inputCategory(input: EInput): string {
+  if (input.transform.kind === 'composition_baseline') return '结果合成';
+  if (input.transform.kind === 'forecast_horizon') return '预测设置';
   const text = input.group + ' ' + input.name;
   if (/天气|气象|辐射|辐照|云|风速|温度|湿度|weather/i.test(text)) return '天气';
   if (/日历|时间|小时周期|星期|月份|calendar/i.test(text)) return '日历';

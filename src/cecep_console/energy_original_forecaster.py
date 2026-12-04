@@ -210,21 +210,29 @@ def admit(path,sid,actor,descriptor):
 
 def input_detail(c,model,snapshot,start,cutoff,index=None):
     history,base,lead=snapshot['values'];proof=snapshot['evidence'][0];unit='MW' if model['module'].startswith('pv') else '美元/MWh'
-    items=[{'index':0,'name':'已揭示历史序列（显示末值）','group':'历史序列','value':history[-1],'unit':unit,'transform':{'kind':'historical_sequence'}},
-           {'index':1,'name':'本轮日前基线','group':'基线与目标','value':base,'unit':unit,'transform':{'kind':'baseline'}},
-           {'index':2,'name':'目标距离本次截止','group':'基线与目标','value':lead,'unit':'小时','transform':{'kind':'calendar'}}]
+    names={'pv_day':'历史光伏出力','pv_update':'历史光伏出力','price_day':'历史日前电价','price_update':'历史实时—日前价差'}
+    items=[{'index':0,'name':names[model['module']],'group':'历史序列','value':None,'display_value':str(len(history))+'点历史序列','unit':unit,'transform':{'kind':'historical_sequence'}}]
+    if model['module'].endswith('update'):
+        items.append({'index':1,'name':'本轮日前基线','group':'结果合成','value':base,'unit':unit,'transform':{'kind':'composition_baseline'}})
+    items.append({'index':2,'name':'目标时段距离输入截止','group':'预测设置','value':lead,'unit':'小时','transform':{'kind':'forecast_horizon'}})
     window=None
     if index is not None:
-        if index not in (0,1,2):raise ValueError('此模型输入项不存在')
+        item=next((item for item in items if item['index']==index),None)
+        if item is None:raise ValueError('此模型输入项不存在')
         points=[]
         if index==0:
             end=datetime.fromisoformat(proof['window_end']);lo=max(0,len(history)-168)
             points=[{'start':(end-timedelta(hours=len(history)-i)).isoformat(),'value':v} for i,v in enumerate(history) if i>=lo]
-        window={'item':items[index],'start':proof['window_start'],'end':proof['window_end'],'points':points,
-                'sample_count':len(history) if index==0 else 1,'source_available':bool(points),'source_field':proof['field'],
+        begin,finish=(proof['window_start'],proof['window_end']) if index==0 else (start,snapshot['end']) if index==1 else (cutoff,start)
+        note=('模型接收完整历史序列；图中仅展示最后168个小时，单击可核对固定使用值。已揭示区间内原有'+str(proof.get('raw_missing_count',0))+'个缺值按原工序填补，源值未覆盖。') if index==0 else '用于本轮结果合成，不作为历史序列模型的额外输入特征。' if index==1 else '模型按目标时距请求预测，并取出对应小时；这是调用设置，不是额外气象或市场特征。'
+        window={'item':item,'start':begin,'end':finish,'points':points,
+                'sample_count':len(history) if index==0 else 1,'source_available':bool(points),'source_field':proof['field'] if index==0 else '',
                 'source_kind':'sequence' if index==0 else 'baseline' if index==1 else 'derived','baseline_run_id':snapshot['evidence'][1].get('baseline_run_id'),
-                'note':'完整历史序列按本次截止固定；图中显示最近一周。历史缺值按原工序仅在已揭示区间内插值，原始缺值不覆盖。'}
-    return {'name':model['name'],'start':start,'feature_count':3,'items':items,'groups':['历史序列','基线与目标'],'window':window,
+                'note':note}
+    return {'name':model['name'],'start':start,'feature_count':len(items),'input_kind':'historical_sequence','input_summary':'原TimesFM3 · 历史序列预测',
+            'input_count_label':'1组历史序列 · 1项预测设置'+(' · 1项结果合成参数' if model['module'].endswith('update') else ''),
+            'input_notice':'该次模型使用截止前的完整历史序列。气象、风电与负荷可在关联数据核对，本次未作为该模型入参；历史多特征模型的输入保留在历史记录。',
+            'items':items,'groups':list(dict.fromkeys(item['group'] for item in items)),'window':window,
             'status':'原模型本轮固定输入 · '+str(len(history))+'个历史小时','input_cutoff':cutoff,'dependencies':model['manifest'].get('model_dependencies',[])}
 
 

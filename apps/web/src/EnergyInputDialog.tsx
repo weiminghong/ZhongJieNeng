@@ -28,6 +28,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
   const inputs = sourceProblem ? null : resource.data;
   const prepared = inputs?.status.includes('输入准备') ?? false;
   const items = inputs?.items.filter(item => (group === '全部' || inputCategory(item) === group) && item.name.includes(search.trim())) ?? [];
+  const categories=['全部',...new Set(inputs?.items.map(inputCategory)??[])];
   const pages = Math.max(1, Math.ceil(items.length / 5));
   const current = Math.min(page, pages - 1);
   const visible = items.slice(current * 5, current * 5 + 5);
@@ -44,10 +45,11 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
 
   const content=<>
     <div className="energy-input-modal">
-      <p className="energy-input-model-name">{moduleNames[selection.module]}{selection.roundLabel ? ' · ' + selection.roundLabel : inputs?.input_cutoff ? ' · 输入截至 ' + inputs.input_cutoff.slice(5, 16).replace('T', ' ') + ' UTC' : ''}{inputs ? ' · ' + inputs.feature_count + '项输入' : ''}{inputs?.original_snapshot === false ? ' · 历史重建' : inputs?.original_snapshot === true ? ' · 保存输入' : ''}</p>
+      <p className="energy-input-model-name">{moduleNames[selection.module]}{inputs?.input_summary?' · '+inputs.input_summary:''}{selection.roundLabel ? ' · ' + selection.roundLabel : inputs?.input_cutoff ? ' · 输入截至 ' + inputs.input_cutoff.slice(5, 16).replace('T', ' ') + ' UTC' : ''}{inputs ? ' · ' + (inputs.input_count_label??inputs.feature_count+'项输入') : ''}{inputs?.original_snapshot === false ? ' · 历史重建' : inputs?.original_snapshot === true ? ' · 保存输入' : ''}</p>
+      {inputs?.input_notice&&<p className="energy-muted">{inputs.input_notice}</p>}
       {!selection.runId ? <p className="energy-empty">该时段没有对应的预测记录，无法查看输入。</p> : <>
         <div className="energy-input-controls">
-          <nav aria-label="输入类别">{['全部', '天气', '历史', '市场', '日历'].map(name =>
+          <nav aria-label="输入类别">{categories.map(name =>
             <button key={name} aria-pressed={group === name} onClick={() => filter(name, search)}>{name}</button>)}</nav>
           <input type="search" aria-label="搜索模型输入" placeholder="搜索输入名称" value={search}
             onChange={event => filter(group, event.target.value)}/>
@@ -58,7 +60,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
         {prepared && <p role="status">输入已准备，此时段尚无执行结果。</p>}
         {inputs && <div className="energy-input-columns">
           <section aria-label="模型输入列表">
-            <table><thead><tr><th>输入名称</th><th>{prepared ? '准备值' : '使用值'}</th><th>单位</th><th>处理方式</th></tr></thead>
+            <table><thead><tr><th>输入名称</th><th>{prepared ? '准备值' : inputs.input_kind==='historical_sequence'?'输入内容／参数':'使用值'}</th><th>单位</th><th>处理方式</th></tr></thead>
               <tbody>{visible.map(item => <tr key={item.index} aria-selected={selectedIndex === item.index}>
                 <td><button aria-label={businessText(item.name)} onClick={() => setIndex(item.index)}><span>{inputNameParts(businessText(item.name)).name}</span>{inputNameParts(businessText(item.name)).detail && <small>{inputNameParts(businessText(item.name)).detail}</small>}</button></td>
                 <td>{item.display_value || fmt(item.value, 3)}</td><td>{item.unit || '—'}</td><td>{inputMethod(item)}</td>

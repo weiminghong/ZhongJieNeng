@@ -55,5 +55,31 @@ class OriginalForecasterTests(unittest.TestCase):
         values=[float(i) for i in range(170)];values[20]=None
         self.assertEqual(original.fill(values)[20],20.)
 
+    def test_daily_input_explains_the_sequence_not_its_last_zero(self):
+        snapshot={'values':[[4.]*167+[0.],None,27],'end':'2025-01-02T16:00:00+00:00',
+                  'evidence':[{'window_start':'2024-12-26T12:00:00+00:00','window_end':self.policy['day_ahead_cutoff'],'field':'solar_actual_mw','raw_missing_count':1},{}]}
+        report=original.input_detail(None,self.model('pv_day'),snapshot,'2025-01-02T15:00:00+00:00',self.policy['day_ahead_cutoff'],0)
+        self.assertEqual([item['index'] for item in report['items']],[0,2])
+        self.assertIsNone(report['items'][0]['value'])
+        self.assertEqual(report['items'][0]['display_value'],'168点历史序列')
+        self.assertEqual(report['window']['points'][-1]['value'],0.)
+        self.assertEqual(report['window']['sample_count'],168)
+        self.assertEqual(report['window']['end'],self.policy['day_ahead_cutoff'])
+        with self.assertRaises(ValueError):original.input_detail(None,self.model('pv_day'),snapshot,'2025-01-02T15:00:00+00:00',self.policy['day_ahead_cutoff'],1)
+        self.assertEqual(snapshot['values'][0][-1],0.)
+
+    def test_update_baseline_is_a_composition_parameter_with_its_own_range(self):
+        start=self.policy['start'];end='2025-01-02T01:00:00+00:00'
+        snapshot={'values':[[20.]*168,0.,0],'end':end,
+                  'evidence':[{'window_start':'2024-12-26T00:00:00+00:00','window_end':start,'field':'solar_actual_mw'},{'baseline_run_id':'explicit-fixture-baseline'}]}
+        report=original.input_detail(None,self.model('pv_update'),snapshot,start,start,1)
+        self.assertEqual(report['window']['item']['transform']['kind'],'composition_baseline')
+        self.assertEqual(report['window']['item']['value'],0.)
+        self.assertEqual((report['window']['start'],report['window']['end']),(start,end))
+        self.assertEqual(report['window']['baseline_run_id'],'explicit-fixture-baseline')
+        self.assertEqual(report['window']['source_field'],'')
+        horizon=original.input_detail(None,self.model('pv_update'),snapshot,start,start,2)
+        self.assertEqual(horizon['window']['item']['transform']['kind'],'forecast_horizon')
+
 
 if __name__=='__main__':unittest.main()
