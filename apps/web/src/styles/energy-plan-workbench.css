@@ -128,6 +128,8 @@
 .energy-app .plan-workbench-approval{padding-block:6px;min-height:44px}
 .plan-workbench-header{margin-bottom:6px}
 .energy-app[data-page=plan] .energy-content:has(.plan-workbench){padding-top:12px;padding-bottom:12px}
+.energy-app[data-page=plan] .energy-content:has(.plan-workbench)>.energy-plan-purpose{display:none}
+.energy-app[data-page=plan] .energy-content>.plan-workbench{margin-top:0}
 @media(min-width:1700px) and (min-height:900px){.plan-workbench .plan-workbench-curve .energy-chart{height:176px!important}.plan-workbench-grid{grid-template-columns:minmax(0,1fr) 388px}.plan-workbench-board{padding:16px 20px 8px}.plan-workbench-side{padding:16px;gap:14px}.plan-workbench-table th,.plan-workbench-table td{padding-block:8px}.plan-workbench-side>section+section{padding-top:14px}}
 @media(max-width:1100px){.plan-workbench-grid{grid-template-columns:minmax(0,1fr) 320px}.plan-workbench-header-actions>select,.plan-workbench-header-actions>.bounded-picker{width:190px}.plan-workbench-approval{grid-template-columns:auto minmax(100px,1fr) auto}.plan-workbench-approval>button{grid-column:3}.plan-workbench-check{grid-column:1/3;grid-row:2}}
 @media(max-width:900px){.plan-workbench-grid{grid-template-columns:minmax(0,1fr)}.plan-workbench-side{border-left:0;border-top:1px solid var(--ce-color-outline);display:grid;grid-template-columns:1fr 1fr;gap:16px}.plan-workbench-agent{grid-row:1/3;grid-column:2;border-top:0!important;padding-top:0!important}.plan-workbench-editor{margin-top:0}.plan-workbench-header{align-items:flex-start}.plan-workbench-header-actions{flex-wrap:wrap;justify-content:flex-end;max-width:50%}}
