@@ -8,6 +8,17 @@ export type Line={name:string;values:(number|null)[];style?:'actual'|'reference'
 const lineRole=(line:Line)=>line.tone?'chart-'+line.tone:({actual:'chart-actual',reference:'chart-baseline',model:'chart-model',human:'chart-human',residual:'chart-residual'}[line.style||'model']);
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
 const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const warningTooltip=(warning:ChartWarning,time:string)=>{
+ const [name,...details]=warning.text.split(/\r?\n/);
+ const meanings:Record<string,[string,string][]>= {
+  '出力下调且价格上行':[['出力下调','当前功率参考低于同一时段的日前功率基线。'],['价格上行','当前价格参考高于所用的日前价格基准；不是与实际实时价格比较。']],
+  '出力上调且价格下行':[['出力上调','当前功率参考高于同一时段的日前功率基线。'],['价格下行','当前价格参考低于所用的日前价格基准；不是与实际实时价格比较。']],
+  '两种价格加回参考不同':[['原模型参考','日前预测价＋预测价差。'],['业务参考','已知日前出清价＋预测价差。基准不同，不直接表示模型冲突。']],
+  '正出力对应负向价差':[['正出力','同一时段的功率参考大于零。'],['负向价差','预测的“实时价减日前价”小于零。']],
+ };
+ const explanation=meanings[name]?.map(([term,text])=>'<b>'+tooltipText(term)+'</b>：'+tooltipText(text)).join('<br/>')||tooltipText(details.slice(1).join(' '));
+ return tooltipText(time)+' UTC<br/><b>'+tooltipText(name)+'</b><br/>'+explanation+'<br/>'+warning.count+'个时段符合条件，图标为合并代表点。<br/>这是条件提醒，不代表已发生损失。点击定位查看依据。';
+};
 export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=270,label,warnings=[],cutoff}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;onWarning?:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string}){
  const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value));
  const chooseWarning=onWarning||onPoint;
@@ -28,7 +39,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
    lineStyle:{color:color(lineRole(l)),width:l.style==='model'||l.style==='human'?2:1.5,type:l.style==='reference'?'dotted':l.style==='actual'?'dashed':'solid'},
    emphasis:{focus:'none',lineStyle:{width:2.5}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:color('on-surface-variant'),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:color('on-surface-variant'),fontSize:10,position:'insideEndTop' as const}}]:[])]}:undefined,
-  })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:15,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>{const w=plotted[p.dataIndex];return tooltipText(labels[w.index])+' UTC<br/>'+tooltipText(w.text.split(/\r?\n/)[0])+'<br/>'+w.count+'个时段 · 点击定位查看依据';}},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'triangle':w.state==='missing'?'emptyCircle':'diamond',itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
+  })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:16,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>warningTooltip(plotted[p.dataIndex],labels[plotted[p.dataIndex].index])},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'circle':w.state==='missing'?'emptyCircle':'diamond',label:{show:w.state==='attention',formatter:'i',fontSize:11,fontWeight:'bold',color:color('surface')},itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
  } as EChartsOption)}/></div></div>;
 }
 
