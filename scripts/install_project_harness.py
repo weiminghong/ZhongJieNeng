@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,11 +13,11 @@ MARKER = '# cecep-project-harness v1'
 
 
 def command(root: Path, *args: str) -> str:
-    return subprocess.check_output(['git', '-C', str(root), *args], text=True).strip()
+    return subprocess.check_output(['git', '-C', str(root), *args], text=True, env=os.environ.copy()).strip()
 
 
 def install(root: Path) -> dict:
-    configured = subprocess.run(['git', '-C', str(root), 'config', '--get', 'core.hooksPath'], capture_output=True, text=True)
+    configured = subprocess.run(['git', '-C', str(root), 'config', '--get', 'core.hooksPath'], capture_output=True, text=True, env=os.environ.copy())
     if configured.returncode == 0 and configured.stdout.strip():
         raise ValueError('项目已有自定义hooksPath，未覆盖。请把 .githooks/pre-commit 接入现有pre-commit，保留其他钩子。')
     hooks = Path(command(root, 'rev-parse', '--git-path', 'hooks'))
@@ -57,7 +58,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--install', action='store_true', required=True)
     parser.parse_args()
-    root = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip()).resolve()
+    root = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True, env=os.environ.copy()).strip()).resolve()
     try:
         print(json.dumps(install(root), ensure_ascii=False))
         return 0

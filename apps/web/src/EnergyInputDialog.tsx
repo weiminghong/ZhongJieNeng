@@ -1,3 +1,4 @@
+import {businessText} from './presentation';
 import {useEffect, useState} from 'react';
 import {fmt, useResource} from './api';
 import EnergyDialog from './EnergyDialog';
@@ -59,7 +60,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close}
           <section aria-label="模型输入列表">
             <table><thead><tr><th>输入名称</th><th>{prepared ? '准备值' : '使用值'}</th><th>单位</th><th>处理方式</th></tr></thead>
               <tbody>{visible.map(item => <tr key={item.index} aria-selected={selectedIndex === item.index}>
-                <td><button aria-label={item.name} onClick={() => setIndex(item.index)}><span>{inputNameParts(item.name).name}</span>{inputNameParts(item.name).detail && <small>{inputNameParts(item.name).detail}</small>}</button></td>
+                <td><button aria-label={businessText(item.name)} onClick={() => setIndex(item.index)}><span>{inputNameParts(businessText(item.name)).name}</span>{inputNameParts(businessText(item.name)).detail && <small>{inputNameParts(businessText(item.name)).detail}</small>}</button></td>
                 <td>{item.display_value || fmt(item.value, 3)}</td><td>{item.unit || '—'}</td><td>{inputMethod(item)}</td>
               </tr>)}</tbody></table>
             {!items.length && <p className="energy-empty">{inputs.items.length ? '没有匹配的输入。' : '该轮暂无可核对的输入。'}</p>}

@@ -1,3 +1,4 @@
+import {businessText} from './presentation';
 import {EnergyTimeFacts} from './EnergyTimeContext';
 import {utcLabel} from './energyTimePresentation';
 import {useEffect,useRef,useState} from 'react';
@@ -91,7 +92,7 @@ function ModelPanel({ctx,module,selected,planId,changed}:EnergyModelOperationsPr
   {inspection.error&&<p role="alert" className="energy-model-error">{inspection.error}</p>}
   {inspection.loading&&!report&&<p role="status">正在核对固定模型、原权重和输入条件…</p>}
   {report&&<><dl className="energy-model-capabilities"><div><dt>读取保存结果</dt><dd>{report.historical.available?`${report.historical.origin==='inference'?'已保存推理':'原工程保存'} · ${report.historical.points}点`:'本模型缺对应保存结果'}</dd></div><div><dt>准备模型输入</dt><dd>{report.inputs.ready?`已有${report.inputs.prepared_points??0}个输入点`:report.inputs.can_prepare?'可按固定模型准备':'当前条件不足'}</dd></div><div><dt>执行新推理</dt><dd>{report.inference.can_execute?'条件通过，待明确提交':'尚不能执行'}</dd></div></dl>
-   <p className="energy-model-note">{report.inputs.reason}</p>
+   <p className="energy-model-note">{businessText(report.inputs.reason)}</p>
    {!!report.inference.reasons.length&&<ul className="energy-model-reasons" aria-label="新推理缺项">{report.inference.reasons.map((r,i)=><li key={i}>{r}</li>)}</ul>}
    <button disabled={inspection.loading} onClick={()=>setRevision(r=>r+1)}>核对模型资产与输入条件</button>
    {fixed&&<BoundOperations key={selectionKey} selection={fixed} report={report} checking={inspection.loading} selected={selected} changed={refresh}/>}
@@ -105,7 +106,7 @@ function ModelPicker({sourceId,module,close,choose}:{sourceId:string;module:Modu
  const [query,setQuery]=useState(''),[page,setPage]=useState(0);
  const data=useRead<{models:Model[];total:number;page:number;page_size:number}>(MODEL+'?'+new URLSearchParams({source_id:sourceId,query,page:String(page)}));
  return <EnergyDialog title="选择本来源的具体模型版本" close={close}><div className="energy-model-operations energy-model-picker" onKeyDownCapture={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}}}><label>搜索模型名称<input type="search" autoFocus maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label><p>当前任务：{moduleName[module]}。其他任务的模型不能混用。</p>
- {data.error?<p role="alert">{data.error}</p>:data.loading?<p role="status">正在读取模型版本…</p>:data.data?.models.length?<ul>{data.data.models.map(m=><li key={m.id}><button disabled={m.module!==module} onClick={()=>choose(m)}><strong>{m.name}</strong><span>{m.module?moduleName[m.module]:'任务未登记'} · {m.status==='callable_verified'?'已有调用登记，仍须核对本窗口':m.status==='recorded_only'?'仅历史结果':'资格待核对'}</span></button></li>)}</ul>:<p>没有匹配的模型，请调整搜索名称。</p>}
+ {data.error?<p role="alert">{data.error}</p>:data.loading?<p role="status">正在读取模型版本…</p>:data.data?.models.length?<ul>{data.data.models.map(m=><li key={m.id}><button disabled={m.module!==module} onClick={()=>choose(m)}><strong>{businessText(m.name)}</strong><span>{m.module?moduleName[m.module]:'任务未登记'} · {m.status==='callable_verified'?'已有调用登记，仍须核对本窗口':m.status==='recorded_only'?'仅历史结果':'资格待核对'}</span></button></li>)}</ul>:<p>没有匹配的模型，请调整搜索名称。</p>}
  {data.data&&<Pages page={data.data.page} pages={Math.max(1,Math.ceil(data.data.total/5))} total={data.data.total} set={setPage}/>}</div></EnergyDialog>;
 }
 
@@ -148,7 +149,7 @@ function ReadDetails({kind,selection,selected,receiptId,close}:{kind:'saved'|'in
  const items=inputs?.snapshots.flatMap(s=>s.items.map(f=>({...f,start:s.start})))||[];
  const total=inputs?items.length:result?.points.length||0,pages=Math.max(1,Math.ceil(total/5)),current=Math.min(page,pages-1);
  return <section className="energy-model-reading"><header><h3>{kind==='inputs'?'选中小时输入':kind==='executed'?'本次精确输出':'本模型保存结果'}</h3><button onClick={close}>返回模型操作</button></header>
- {data.error?<p role="alert">{data.error}</p>:data.loading?<p role="status">正在读取固定版本资料…</p>:<><p>{data.data?.reason}</p>{total>0?<><table><thead><tr>{inputs?<><th>输入名称</th><th>原输入值</th></>:<><th>UTC小时</th><th>模型值</th><th>可配对实际</th></>}</tr></thead><tbody>{inputs?items.slice(current*5,current*5+5).map(f=><tr key={f.start+f.index}><td>{f.name}</td><td>{fmt(f.value)} {f.unit}</td></tr>):result?.points.slice(current*5,current*5+5).map(p=><tr key={p.start}><td>{utc(p.start)}</td><td>{fmt(p.value)} {p.unit}</td><td>{fmt(p.actual)} {p.unit}</td></tr>)}</tbody></table><Pages page={current} pages={pages} total={total} set={setPage}/></>:<p className="energy-model-note">此范围没有可展示的对应记录；不会从其他版本补齐。</p>}</>}
+ {data.error?<p role="alert">{data.error}</p>:data.loading?<p role="status">正在读取固定版本资料…</p>:<><p>{businessText(data.data?.reason)}</p>{total>0?<><table><thead><tr>{inputs?<><th>输入名称</th><th>原输入值</th></>:<><th>UTC小时</th><th>模型值</th><th>可配对实际</th></>}</tr></thead><tbody>{inputs?items.slice(current*5,current*5+5).map(f=><tr key={f.start+f.index}><td>{businessText(f.name)}</td><td>{fmt(f.value)} {f.unit}</td></tr>):result?.points.slice(current*5,current*5+5).map(p=><tr key={p.start}><td>{utc(p.start)}</td><td>{fmt(p.value)} {p.unit}</td><td>{fmt(p.actual)} {p.unit}</td></tr>)}</tbody></table><Pages page={current} pages={pages} total={total} set={setPage}/></>:<p className="energy-model-note">此范围没有可展示的对应记录；不会从其他版本补齐。</p>}</>}
  </section>;
 }
 
@@ -167,7 +168,7 @@ function SchedulePanel({selection,modelName,changed}:{selection:Selection;modelN
   <button type="submit" className="primary-button" disabled={!valid||command.busy}>保存为暂停计划</button>
  </form>{command.error&&<p role="alert">{command.error}</p>}{command.message&&<p role="status">{command.message}</p>}
  <h3>本来源已有计划</h3><p className="energy-model-note">以下计划按各自保存范围运行，未自动改绑到当前所选模型。</p>
- {plans.error?<p role="alert">{plans.error}</p>:!plans.data?<p role="status">正在读取持续计划…</p>:plans.data.plans.length?<><ul className="energy-model-plan-list">{plans.data.plans.map(p=><li key={p.id}><button onClick={()=>setSelectedPlan(p.id)} aria-pressed={selectedPlan===p.id}><strong>{p.name}</strong><span>{p.scope.day} · {p.scope.module_name} · {p.state_name}</span></button></li>)}</ul><Pages page={plans.data.page} pages={Math.max(1,Math.ceil(plans.data.total/5))} total={plans.data.total} set={setPage}/></>:<p>本来源尚无持续计划。不会自动创建。</p>}
+ {plans.error?<p role="alert">{plans.error}</p>:!plans.data?<p role="status">正在读取持续计划…</p>:plans.data.plans.length?<><ul className="energy-model-plan-list">{plans.data.plans.map(p=><li key={p.id}><button onClick={()=>setSelectedPlan(p.id)} aria-pressed={selectedPlan===p.id}><strong>{businessText(p.name)}</strong><span>{p.scope.day} · {p.scope.module_name} · {p.state_name}</span></button></li>)}</ul><Pages page={plans.data.page} pages={Math.max(1,Math.ceil(plans.data.total/5))} total={plans.data.total} set={setPage}/></>:<p>本来源尚无持续计划。不会自动创建。</p>}
  {selectedPlan&&<ScheduleDetail key={selectedPlan} id={selectedPlan} changed={update} close={()=>setSelectedPlan('')}/>}
  </div>;
 }
@@ -179,7 +180,7 @@ function ScheduleDetail({id,changed,close}:{id:string;changed:()=>void;close:()=
  const control=(action:'enable'|'pause'|'retry')=>void command.run<{message:string}>(SCHEDULE+'/'+encodeURIComponent(id)+'/control',{command:action,reason:reason.trim()},r=>{command.setMessage(r.message);setReason('');});
  if(showReceipt&&plan?.receipt_id)return <ScheduleReceipt key={plan.receipt_id} id={plan.receipt_id} close={()=>setShowReceipt(false)}/>;
  return <section className="energy-model-reading" aria-label="持续计划详情"><header><h3>{plan?.name||'持续计划详情'}</h3><button onClick={close}>关闭计划详情</button></header>
- {data.error?<p role="alert">{data.error}</p>:!plan?<p role="status">正在读取保存计划…</p>:<><p>{plan.scope.source_name} · {plan.scope.module_name} · {plan.scope.mode_name}<br/>{utc(plan.scope.window_start)} 至 {utc(plan.scope.window_end)}<br/>信息截止：{utc(plan.scope.cutoff)}</p><strong>{plan.state_name}</strong><p>{plan.message}</p><dl className="energy-model-counts"><div><dt>检查</dt><dd>{plan.check_count}次</dd></div><div><dt>已委托</dt><dd>{plan.delegation_count}次</dd></div><div><dt>推理完成</dt><dd>{plan.completed_count}次</dd></div></dl><p>每{plan.check_seconds}秒检查 · 输出粒度{plan.output_interval_minutes}分钟</p><p className="energy-model-note">{plan.worker_note}</p>
+ {data.error?<p role="alert">{data.error}</p>:!plan?<p role="status">正在读取保存计划…</p>:<><p>{businessText(plan.scope.source_name)} · {plan.scope.module_name} · {plan.scope.mode_name}<br/>{utc(plan.scope.window_start)} 至 {utc(plan.scope.window_end)}<br/>信息截止：{utc(plan.scope.cutoff)}</p><strong>{plan.state_name}</strong><p>{plan.message}</p><dl className="energy-model-counts"><div><dt>检查</dt><dd>{plan.check_count}次</dd></div><div><dt>已委托</dt><dd>{plan.delegation_count}次</dd></div><div><dt>推理完成</dt><dd>{plan.completed_count}次</dd></div></dl><p>每{plan.check_seconds}秒检查 · 输出粒度{plan.output_interval_minutes}分钟</p><p className="energy-model-note">{plan.worker_note}</p>
  <label>启停或恢复依据<textarea aria-label="持续计划启停依据" value={reason} onChange={e=>setReason(e.target.value)} minLength={3} maxLength={1200} rows={2} disabled={command.busy}/></label><div className="energy-model-actions"><button disabled={command.busy||data.loading||reason.trim().length<3} onClick={()=>control(plan.enabled?'pause':'enable')}>{plan.enabled?'暂停后续检查':'明确启用计划'}</button>{['execution_failed','submission_failed'].includes(plan.state)&&<button disabled={command.busy||data.loading||reason.trim().length<3} onClick={()=>control('retry')}>恢复此计划失败任务</button>}</div>
  <p className="energy-model-note">暂停停止后续检查，已提交的任务继续保留原回执。浏览器关闭不代表后台计划暂停。</p>
  {plan.receipt_id&&<button onClick={()=>setShowReceipt(true)}>查看此计划执行回执</button>}

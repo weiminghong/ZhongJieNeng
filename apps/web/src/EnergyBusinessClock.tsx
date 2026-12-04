@@ -16,7 +16,7 @@ type Session={authenticated:boolean;user:{username:string;display_name:string}|n
 type Snapshot={clock:Clock;hours:Hour[];session:Session};
 type Advance={clock_mode:ClockMode;advance_to?:string;expected_revision:number;reason:string;confirmed:true};
 type Receipt={state:'advanced';clock:Clock};
-export type EnergyBusinessClockProps={plan:EPlan;selected:string;changed:()=>void};
+export type EnergyBusinessClockProps={plan:EPlan;selected:string;changed:()=>void;readOnly?:boolean};
 const endpoint='/api/v1/energy/business-clock';
 const scopeKey=(scope:Scope)=>JSON.stringify([scope.plan_id,scope.source_id,scope.family_id]);
 const utc=utcLabel;
@@ -111,20 +111,20 @@ function AdvanceDialog({plan,snapshot,current,session,busy,advance,close}:{plan:
  </EnergyDialog>;
 }
 
-function ClockPanel({plan,selected,changed}:EnergyBusinessClockProps){
+function ClockPanel({plan,selected,changed,readOnly=false}:EnergyBusinessClockProps){
  const service=useClock(plan,changed),[dialog,setDialog]=useState<Snapshot|null>(null),[page,setPage]=useState(0),id=useId();
  const clock=service.data?.clock,hours=service.data?.hours??[],pages=Math.max(1,Math.ceil(hours.length/5)),index=Math.min(page,pages-1);
  const selectedHour=hours.find(h=>Date.parse(h.start)===Date.parse(selected));
  const inference=clock?.model_records.map(r=>r.model_executed_at).filter((t):t is string=>!!t).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
  return <section className="energy-business-clock" aria-labelledby={id+'-title'} aria-busy={service.loading||service.busy}>
-  <header><div><h3 id={id+'-title'}>业务时钟与可调整时段</h3><p>{plan.day} · 第{plan.version}版 · 时段按 UTC 表示</p></div><button type="button" disabled={!clock||!!service.error||service.busy||clock.counterfactual_lineage||!service.data?.session.authenticated||!service.data.session.user?.username} onClick={()=>{if(service.data)setDialog(service.data);}}>{clock?.initialized?'推进时钟':'启用时钟'}</button></header>
+  <header><div><h3 id={id+'-title'}>{readOnly?'保存的时钟与时段记录':'业务时钟与可调整时段'}</h3><p>{plan.day} · 第{plan.version}版 · 时段按 UTC 表示</p></div>{readOnly?<span className="energy-muted">历史记录只读</span>:<button type="button" disabled={!clock||!!service.error||service.busy||clock.counterfactual_lineage||!service.data?.session.authenticated||!service.data.session.user?.username} onClick={()=>{if(service.data)setDialog(service.data);}}>{clock?.initialized?'推进时钟':'启用时钟'}</button>}</header>
   {service.loading&&!clock&&<p role="status">正在核对服务端时钟与方案时段…</p>}
   {service.error&&<p role="alert" className="energy-business-clock-error">{service.error} 当前资格暂不可用，系统将自动重新核对。</p>}
   {service.message&&<p role="status" className="energy-business-clock-success">{service.message}</p>}
   {service.data&&!service.data.session.authenticated&&<p className="energy-business-clock-note">请登录后推进时钟；时段资格与编辑权限仍由服务端核验。</p>}
   {clock&&<><EnergyTimeFacts className="energy-business-clock-times" items={[
    {name:'原决策截止 · UTC',value:utc(clock.original_decision_cutoff)},
-   {name:clock.clock_name+' · UTC',value:clock.business_time?utc(clock.business_time):'请明确启用时钟'},
+   {name:clock.clock_name+' · UTC',value:clock.business_time?utc(clock.business_time):readOnly?'无已保存业务时点':'请明确启用时钟'},
    {name:'本次调整边界 · UTC',value:clock.adjustment_cutoff?utc(clock.adjustment_cutoff):'尚未建立'},
    {name:'服务器核对时间 · UTC',value:utc(clock.system_time)},
    {name:'原方案关联的最近模型执行 · UTC',value:inference?utc(inference):'没有新推理记录'},
@@ -134,7 +134,7 @@ function ClockPanel({plan,selected,changed}:EnergyBusinessClockProps){
   {selected&&<div className="energy-business-clock-selected"><strong>所选时段 · {hourLabel(selected)} UTC</strong><span>{service.error?'资格待重新核对':selectedHour?hourState(selectedHour):'当前方案没有此时段的核验结果'}</span>{selectedHour&&!service.error&&<p>{selectedHour.reason}</p>}</div>}
   {!!hours.length&&!service.error&&<><table><caption>服务端逐时段核验 · 当前页{index+1} / {pages}</caption><thead><tr><th scope="col">目标小时（UTC）</th><th scope="col">调整状态</th><th scope="col">处理说明</th></tr></thead><tbody>{hours.slice(index*5,index*5+5).map(hour=><tr key={hour.start} className={Date.parse(hour.start)===Date.parse(selected)?'energy-business-clock-current':undefined}><th scope="row">{hourLabel(hour.start)}–{hourLabel(hour.end)}</th><td>{hourState(hour)}</td><td>{hour.reason}</td></tr>)}</tbody></table><nav className="energy-business-clock-pages" aria-label="时钟时段翻页"><button type="button" disabled={index===0} onClick={()=>setPage(index-1)}>上一页</button><span>{index+1} / {pages} · {hours.length}个时段</span><button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>下一页</button></nav></>}
   {!hours.length&&!service.error&&<p role="status">此方案没有可核验的目标时段，请核对原方案范围。</p>}</>}
-  {dialog&&clock&&service.data&&<AdvanceDialog plan={plan} snapshot={dialog} current={clock} session={service.data.session} busy={service.busy} advance={service.advance} close={()=>setDialog(null)}/>}
+  {!readOnly&&dialog&&clock&&service.data&&<AdvanceDialog plan={plan} snapshot={dialog} current={clock} session={service.data.session} busy={service.busy} advance={service.advance} close={()=>setDialog(null)}/>}
  </section>;
 }
 

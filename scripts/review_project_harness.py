@@ -27,11 +27,11 @@ class ReviewProblem(Exception):
 
 
 def git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(['git', '-C', str(root), *args], capture_output=True, check=check)
+    return subprocess.run(['git', '-C', str(root), *args], capture_output=True, check=check, env=os.environ.copy())
 
 
 def repository() -> Path:
-    return Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip()).resolve()
+    return Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True, env=os.environ.copy()).strip()).resolve()
 
 
 def index_entries(root: Path) -> dict[str, tuple[str, str]]:

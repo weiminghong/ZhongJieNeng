@@ -1,6 +1,6 @@
 """Read-only risk routes using the application's existing authentication guard."""
-from pathlib import Path
 import json
+from pathlib import Path
 
 from fastapi import Request
 
@@ -26,6 +26,8 @@ def attach(app, path: Path, read_access):
     @app.get('/api/v1/energy/forecast-warnings')
     def forecast_warnings(request:Request,source_id:str,day:str,cutoff:str,purpose:str,mode:str='reconstruction',bundle_id:str|None=None):
         read_access(request)
+        if purpose not in ('day_ahead','intraday'):
+            raise ValueError('请选择日前量价或日内修订用途')
         from .energy_forecast_risk import report
         with opened(path) as c:
             from .energy_context import checked_context
@@ -36,7 +38,10 @@ def attach(app, path: Path, read_access):
                 prior=json.loads(row['detail']) if row else None
                 result=prior['report'] if prior and prior.get('bundle_id')==ctx.get('bundle_id') else report(ctx,purpose,prior['report'] if prior else None)
                 return {**result,'context_key':ctx['context_key']}
-            return report(c,source_id,day,cutoff,mode,purpose,bundle_id)
+            return {**{key:ctx[key] for key in ('source_id','day','cutoff','mode','context_key')},
+                    'purpose':purpose,'record_kind':'history','active':False,'warnings':[],
+                    'automatic_actions':[],'new_inference':False,
+                    'notice':'历史预测与实绩供记录回看，不作为本轮仿真的当前风险提醒。'}
 
     # Applications may already contain retired-API and SPA fallbacks. The new
     # concrete endpoint must precede those fallbacks even when attached late.

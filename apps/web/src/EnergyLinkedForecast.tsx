@@ -48,7 +48,7 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, war
   const hasValues=(lines:Line[])=>lines.some(line=>line.values.some(value=>value!==null&&value!==undefined&&Number.isFinite(value)));
   const missing=(target:Module)=><div className="energy-linked-missing" role="status"><h3>本轮{target.startsWith('pv')?'出力':'价格'}预测尚未生成</h3><p>{ctx.coverage.find(c=>c.key===target)?.reason||'模型和输入条件尚未齐备。'}</p><span>原D日保存曲线未作为本轮预测；可在风险与偏差、模型执行中核对具体缺项。</span></div>;
 
-  return <section className="energy-linked-workspace energy-dual-forecast" aria-label="量价联动工作区">
+  return <section className={'energy-linked-workspace energy-dual-forecast energy-direct-forecast'+(hourlyDetails?'':' energy-core-forecast')} aria-label="量价联动工作区">
     <div className="energy-linked-charts">{ctx.display_reference&&<p className="energy-reference-loading" role="status">{ctx.display_reference.name}。灰线不计入本轮预测完成数。</p>}
       <section className="energy-linked-chart" aria-label="功率联动图">
         <header><h2>光伏出力</h2><span>MW</span></header>

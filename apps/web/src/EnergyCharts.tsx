@@ -5,8 +5,9 @@ import type {ChartWarning} from './energyWarnings';
 import './styles/energy-chart-warnings.css';
 
 export type Line={name:string;values:(number|null)[];style?:'actual'|'reference'|'model'|'human'|'residual';tone?:'power'|'price'|'update'|'spread'};
-export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>v!==null&&(index===0||values[index-1]===null)&&(index===values.length-1||values[index+1]===null));
 const lineRole=(line:Line)=>line.tone?'chart-'+line.tone:({actual:'chart-actual',reference:'chart-baseline',model:'chart-model',human:'chart-human',residual:'chart-residual'}[line.style||'model']);
+export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>typeof v==='number'&&Number.isFinite(v)&&(index===0||values[index-1]===null)&&(index===values.length-1||values[index+1]===null));
+const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
 const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=270,label,warnings=[],cutoff}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;onWarning?:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string}){
  const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value));
@@ -19,7 +20,11 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
   xAxis:{type:'category',boundaryGap:false,data:labels,axisLine:{lineStyle:{color:color('outline')}},axisTick:{show:false},axisLabel:{hideOverlap:true,showMinLabel:true,showMaxLabel:true,color:color('on-surface-variant')}},
   yAxis:{type:'value',name:unit,nameTextStyle:{align:'left',color:color('on-surface-variant'),fontSize:12},axisLabel:{color:color('on-surface-variant'),fontSize:12},axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:color('chart-grid'),type:'solid',width:1}}},
   series:[...lines.map((l,i)=>({
-   name:l.name,type:'line',data:l.values,color:color(lineRole(l)),connectNulls:false,showSymbol:hasIsolatedPoint(l.values),symbol:l.style==='actual'?'rect':l.style==='reference'?'triangle':'circle',symbolSize:7,
+   name:l.name,type:'line',data:l.values,color:color(lineRole(l)),connectNulls:false,showSymbol:true,symbol:l.style==='actual'?'rect':l.style==='reference'?'triangle':l.style==='human'?'diamond':'circle',symbolSize:(_value:unknown,params:{dataIndex:number})=>{
+    const at=params.dataIndex;
+    if(!finitePoint(l.values[at]))return 0;
+    return labels[at]===selected?7:l.style==='human'||hasIsolatedPoint([l.values[at-1]??null,l.values[at],l.values[at+1]??null])?6:0;
+   },
    itemStyle:{color:color(lineRole(l))},
    lineStyle:{color:color(lineRole(l)),width:l.style==='model'||l.style==='human'?2:1.5,type:l.style==='reference'?'dotted':l.style==='actual'?'dashed':'solid'},
    emphasis:{focus:'series',lineStyle:{width:2.5}},
