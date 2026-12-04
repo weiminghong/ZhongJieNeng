@@ -1,4 +1,7 @@
 .energy-home-flow{min-width:0}
+.energy-home-attention{margin-bottom:12px;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface)}
+.energy-home-attention>button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:8px 12px;text-align:left;border:0;border-radius:0;color:var(--ce-color-warning);background:transparent;font-size:13px}
+.energy-home-attention>button span{font-size:12px;color:var(--ce-color-on-surface-variant)}
 .energy-home-flow-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .energy-home-core-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex:1;min-width:0;border:1px solid var(--ce-color-outline);border-radius:5px;background:var(--ce-color-surface);overflow:hidden}
 .energy-home-core-tabs>button{display:grid;gap:3px;align-content:center;justify-content:start;min-height:52px;padding:7px 12px;text-align:left;border:0;border-right:1px solid var(--ce-color-outline);border-radius:0;background:transparent;white-space:normal}

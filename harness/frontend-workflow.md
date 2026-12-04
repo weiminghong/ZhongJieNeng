@@ -15,6 +15,7 @@
 
 - **ACTION01**：同一页面、同一对象、同一动作保留一个清楚入口；不同页面的必要返回／上下游定位可以保留。模型输入与基础资料是不同层，分别从唯一的输入入口及关联数据／运行数据进入。
 - **ACTION02**：风险统计不是第二个处理按钮；零待办不摆不可用按钮。方案统一入口；主建议／备选保留内容，去掉跳相同标签的重复按钮。确认区展开后不再显示重复打开确认区的按钮。
+- **ACTION03**：总览聚焦预测结果，只提示实际触发的风险或缺项；未归档草稿不能自动计为待办。模拟重跑只放核心功能的“预测运行”，人工采用与确认放“量价方案”；所用数据从同点“预测依据”在页内查看。数据来源与原生单位放运行数据及图表，不占每页独立来源栏。
 - **UI01**：核心结果、所选时段判断和必要动作在桌面首屏可见。按1280×720、1440×810、1720×720及375窄屏检查；整页滚动，无表内纵向滚动。不能靠缩小正文、隐藏必要信息或仅验证画布存在来通过检查。
 - **EVIDENCE01**：原模型、采用值、源预报、实际观测及金额分开。软件夹具不能证明真实新推理、真实人审或正式结算；缺资料只阻断对应分项。
 
@@ -35,7 +36,7 @@
 ```json
 {
   "version": 1,
-  "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_record_scope.mjs"],
+  "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_record_scope.mjs", "scripts/test_energy_input_presentation.mjs", "scripts/test_energy_entry_hierarchy.mjs"],
   "time_controls": {
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
     "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},

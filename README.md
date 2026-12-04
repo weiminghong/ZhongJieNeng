@@ -14,6 +14,7 @@
 
 ## 当前文档入口
 
+- [本地开发、GitHub同步与服务器运行 Harness](harness/development-deployment.md)。
 - [产品范围](PRODUCT.md)与[当前设计规范](DESIGN.md)。
 - [CAISO分层数据与方案交互合同](design/CAISO分层数据与方案交互合同.md)。
 - [CAISO功能需求与实施台账](design/CAISO功能需求审查与实施策略.md)。

@@ -11,13 +11,13 @@
 - 前端使用Huashu的内容优先、信息层级和逐屏评审方法，生产实现遵循frontend-ui-engineering与DESIGN语义Token；沿用户已确定的业务工作台方向迭代，不再要求选择三套方向，不做广告式大屏或脱离真实API的另一个产品。
 - 详细纠偏及实际阻断见 `design/CAISO原型恢复-数据与业务纠偏合同.md`。底下旧阶段约束如与本节冲突，以本节及用户后续明确指令为准；历史验收不能冒充新基线验收。
 
-- 唯一本地工作区：`C:\Users\wmh\Documents\ChatGPT\中节能项目`；唯一发布工作区：GB10 `priv@10.21.179.91:/home/priv/ZhongJieNeng`。普通产品源码在本地开发、测试、构建、提交后发布；服务器实验与大资产只在服务器处理。
+- 唯一本地工作区：`C:\Users\wmh\Documents\ChatGPT\中节能项目`；唯一发布工作区：GB10 `priv@10.21.179.91:/home/priv/ZhongJieNeng`。遵循[本地开发、GitHub同步与服务器运行 Harness](harness/development-deployment.md)：本地只编辑、审阅及进行Git/同步操作，先提交推送GitHub，再让服务器同步同一提交；项目检查、测试、构建、代码生成、服务和模型运行一律在服务器。服务器实验与大资产继续只在服务器处理。
 - 当前发布分支为 `codex/agent-workbench`。不得修改 `short-drama-production/`、`vendor/` 子模块内部代码或夹带其他任务资产。
 - `src/cecep_console/storage_sql/001_initial.sql` 不可修改。迁移按序号追加，校验旧迁移 checksum，必须保留旧库数据。L1、预测、审计采用追加式记录；只有 `serving_*` 允许重建。
-- `DESIGN.md` 是颜色唯一事实源。运行 `node scripts/generate_design_tokens.mjs` 生成 CSS；组件和图表只读语义 Token，禁止硬编码颜色。
+- `DESIGN.md` 是颜色唯一事实源。仅在服务器运行 `node scripts/generate_design_tokens.mjs` 生成 CSS；组件和图表只读语义 Token，禁止硬编码颜色。生成文件若需入库，回传最小差异由本地提交，再经GitHub同步验证。
 - 前后端使用真实 `/api/v1/*`；失败显示错误、空数据显示空状态，禁止静默 mock、假成功或虚构证据。所有合成输入及演示模型显式标记 `source_mode=synthetic`。未配置 LLM 必须标记 `deterministic_tools_only`；演示模型没有真实训练与生产能力证明。
 - 收益由确定性规则引擎计算；演示 ±5% 免考只作沙盘参考，不声称为真实市场规则。PIT 回放按 `available_at <= cutoff_at`；训练不得使用 serving 宽表。
-- 完成逻辑批次：运行完整 Python 测试、Token 生成与 Web build → 精确 stage 本批次文件 → 中文 `[codex]` commit → push `origin/codex/agent-workbench` → GB10 fast-forward、迁移、同步已验证 dist、只重启 `cecep-storage.service` → HTTP 与 DB 验收。不得影响 8501/8502 服务。
+- 完成逻辑批次：本地精确 stage 本批文件 → 中文 `[codex]` commit → push GitHub `origin/codex/agent-workbench`并确认提交 → GB10同步同一SHA → 服务器隔离候选执行完整Python测试、相关Harness检查、Token生成与Web build → 按发布授权fast-forward正式工作区、迁移并使用服务器构建产物、只重启`cecep-storage.service` → 服务器HTTP与DB验收。禁止本地运行项目检查、测试、构建或上传本地dist；不得影响8501/8502。仅同步代码不自动授权业务执行。
 - 凭据仅从环境或交互秘密输入获取，不进入仓库、日志和验收收据。运行产物置于忽略的 `runtime/`。
 
 - 永久用词规范：所有前端界面文案、代码注释、CSS 类名、API 文案、文档及提交信息，禁止使用车辆操控相关称谓及其英文座舱称谓；统一使用 `智能体助手`、`随行智能体`、`双栏工作区`、`外部演示面板`、`.forecast-workspace`。
@@ -33,4 +33,4 @@
 
 - 业务导航按数据准备、日前准备、日内跟踪、量价方案、复盘与证据接续。预测完整性、观测配对和方案输入资格分开判断。业务表的日前小时价注明对齐口径，原始空值不改写；日内修订绑定日前基线及截止，禁止未来输入泄漏或改写旧预测。
 
-- 时间与入口改动遵循 [前端时间与业务操作 Harness](harness/frontend-workflow.md)。每个相关逻辑批次自动分析暂存代码与Harness影响，把可复用教训合并到该模块；已有规则能覆盖时不机械扩写AGENTS。安装本项目pre-commit后，每次相关提交按暂存版本同步控件覆盖表并运行检查，缺职责、缺检查或暂存版本不通过则指出具体问题；不自动暂存，不把工作区中未提交的新代码当作已验证提交，也不触发外部消息、模型训练或RSI。
+- 时间与入口改动遵循[前端时间与业务操作 Harness](harness/frontend-workflow.md)。本地提交钩子只提示，实际分析、控件覆盖核验和项目检查在服务器同步同一提交后执行。把可复用教训合并到该模块，已有规则能覆盖时不机械扩写AGENTS；生成表若改变，回本地提交后重新同步。不自动暂存、不用未提交代码冒充已验证版本，也不触发外部消息、模型训练或RSI。

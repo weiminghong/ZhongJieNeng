@@ -4,6 +4,7 @@
 *.css text eol=lf
 *.html text eol=lf
 *.sh text eol=lf
+.githooks/* text eol=lf
 *.md text eol=lf
 *.toml text eol=lf
 *.txt text eol=lf
