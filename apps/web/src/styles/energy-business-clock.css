@@ -1,0 +1,32 @@
+.energy-business-clock{min-width:0;color:var(--ce-color-on-surface)}
+.energy-business-clock>header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0}
+.energy-business-clock h3{font-size:1rem;margin:0}
+.energy-business-clock>header p,.energy-business-clock-note,.energy-business-clock-form small{color:var(--ce-color-on-surface-variant);font-size:.8125rem;line-height:1.6}
+.energy-business-clock>header p{margin:.25rem 0 0}
+.energy-business-clock-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:0;padding:1rem 0;border-block:1px solid var(--ce-color-outline)}
+.energy-business-clock-times dt{font-size:.75rem;color:var(--ce-color-on-surface-variant);line-height:1.5}
+.energy-business-clock-times dd{font-size:.875rem;font-variant-numeric:tabular-nums;margin:.25rem 0 0;overflow-wrap:anywhere}
+.energy-business-clock-selected{border-left:.25rem solid var(--ce-color-primary);background:var(--ce-color-surface-container);padding:.75rem 1rem;margin:1rem 0;font-size:.875rem}
+.energy-business-clock-selected>span{display:block;margin-top:.25rem}
+.energy-business-clock-selected p{margin:.5rem 0 0;color:var(--ce-color-on-surface-variant);font-size:.8125rem;line-height:1.6}
+.energy-business-clock table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.8125rem}
+.energy-business-clock caption{text-align:left;padding:.75rem 0;color:var(--ce-color-on-surface-variant)}
+.energy-business-clock table th,.energy-business-clock table td{padding:.75rem .5rem;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--ce-color-outline);line-height:1.6}
+.energy-business-clock thead th:first-child{width:24%}.energy-business-clock thead th:nth-child(2){width:27%}
+.energy-business-clock-current{background:var(--ce-color-primary-container)}
+.energy-business-clock-pages,.energy-business-clock-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.75rem;padding-top:1rem;font-size:.8125rem}
+.energy-business-clock-error{color:var(--ce-color-error);background:var(--ce-color-error-container);padding:.75rem;line-height:1.6;overflow-wrap:anywhere;font-size:.875rem}
+.energy-business-clock-success{color:var(--ce-color-success);background:var(--ce-color-success-container);padding:.75rem;line-height:1.6;font-size:.875rem}
+.energy-business-clock-form{display:grid;gap:1rem;min-width:0;color:var(--ce-color-on-surface);font-size:.875rem}
+.energy-business-clock-form p{margin:0;line-height:1.6}
+.energy-business-clock-form fieldset{margin:0;border:1px solid var(--ce-color-outline);padding:1rem;display:grid;gap:.75rem;min-width:0}
+.energy-business-clock-form legend{padding:0 .25rem}
+.energy-business-clock-form>label{display:grid;gap:.5rem;min-width:0}
+.energy-business-clock-form input[type=datetime-local],.energy-business-clock-form textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface);color:var(--ce-color-on-surface);padding:.625rem;font:inherit;border-radius:.25rem}
+.energy-business-clock-form textarea{resize:vertical;min-height:5rem}
+.energy-business-clock-form fieldset label,.energy-business-clock-form>label.energy-business-clock-confirm{display:flex;align-items:flex-start;gap:.5rem;line-height:1.6}
+.energy-business-clock-form input[type=radio],.energy-business-clock-form input[type=checkbox]{width:1rem;height:1rem;flex:0 0 1rem;margin:.1875rem 0 0;accent-color:var(--ce-color-primary)}
+.energy-business-clock button,.energy-business-clock-form button{min-height:2.5rem;white-space:normal}
+.energy-business-clock button:focus-visible,.energy-business-clock-form :is(button,input,textarea):focus-visible{outline:2px solid var(--ce-color-primary);outline-offset:3px}
+@media(max-width:768px){.energy-business-clock-times{grid-template-columns:repeat(2,minmax(0,1fr))}.energy-business-clock>header{align-items:flex-start}.energy-business-clock>header>button{flex-shrink:0}.energy-business-clock table{font-size:.75rem}.energy-business-clock table th,.energy-business-clock table td{padding:.625rem .25rem}}
+@media(max-width:380px){.energy-business-clock-times{grid-template-columns:minmax(0,1fr)}.energy-business-clock>header{flex-wrap:wrap}.energy-business-clock-form fieldset{padding:.75rem}.energy-business-clock-pages{justify-content:space-between;gap:.5rem}.energy-business-clock-actions>button{flex:1}}

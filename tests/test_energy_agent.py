@@ -13,6 +13,14 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_nonzero_manual_delta_cannot_be_described_as_unchanged(self):
+        facts=[{'id':'manual-difference','name':'人工功率相对原模型差量','kind':'manual_delta','value':1,'unit':'MW','start':None,'text':'显式软件差量'}]
+        item={'title':'核对采用值','text':'人工采用值需要独立复核。','evidence':['manual-difference']}
+        report={'summary':'当前人工采用值与原模型参考一致。','recommendations':[item],'risks':[item],'counterview':[item]}
+        with self.assertRaisesRegex(ValueError,'非零人工差量'):agent.validate_answer(report,facts,{})
+        report['summary']='当前人工采用值存在修改，需按新值复核。'
+        self.assertEqual(agent.validate_answer(report,facts,{})['summary'],report['summary'])
+
     def setUp(self):
         self.f=fixtures.EnergyFlow();self.f.setUp();self.actor='test:agent-owner';self.access=Access(principal=self.actor)
         self.body={k:self.f.body[k] for k in ('source_id','day','cutoff','mode','context_key','purpose')};self.body.update(skill='plan_research',question='核对量价关系并给出有依据的建议')
@@ -21,7 +29,7 @@ class AgentTests(unittest.TestCase):
     def provider(self,request,timeout):
         body=json.loads(request.data);self.requests.append(body)
         if not any(x['role']=='tool' for x in body['messages']):
-            wanted=[('inspect_context',{}),('read_forecasts',{'module':'pv_update'}),('read_forecasts',{'module':'price_update'}),('quantity_price_facts',{}),('search_documents',{'question':'光伏量价方案'}),('check_rules',{})]
+            wanted=[('inspect_context',{}),('read_forecasts',{'module':'pv_update'}),('read_forecasts',{'module':'price_update'}),('quantity_price_facts',{}),('search_documents',{'question':'光伏量价方案'}),('check_rules',{}),('assess_risk',{})]
             message={'role':'assistant','content':None,'tool_calls':[{'id':'call-'+str(i),'type':'function','function':{'name':n,'arguments':encoded(a)}} for i,(n,a) in enumerate(wanted)]}
         else:
             facts=[f for m in body['messages'] if m['role']=='tool' for f in json.loads(m['content']).get('facts',[])];oid=next(f['id'] for f in facts if f['kind']=='relationship')
@@ -40,8 +48,9 @@ class AgentTests(unittest.TestCase):
 
     def test_real_dispatch_trace_and_pinned_skill(self):
         rid=agent.start(self.f.db,self.body,self.actor,'test-agent-run',self.access);r=self.execute(rid)
-        self.assertEqual(r['status'],'succeeded');self.assertEqual(r['agent']['native_tool_calls'],6);self.assertEqual(len(self.requests),2)
-        view=agent.get_result(self.f.db,rid,self.actor,self.access);self.assertEqual(len(view['steps']),6);self.assertTrue(view['can_save_draft'])
+        self.assertEqual(r['status'],'succeeded');self.assertEqual(r['agent']['native_tool_calls'],7);self.assertEqual(len(self.requests),2)
+        view=agent.get_result(self.f.db,rid,self.actor,self.access);self.assertEqual(len(view['steps']),7);self.assertTrue(view['can_save_draft'])
+        self.assertTrue(any(s['name']=='计算数值风险依据' for s in view['steps']))
         self.assertTrue(all(s['selection']=='大模型选用' for s in view['steps']))
         self.assertEqual(agent.start(self.f.db,self.body,self.actor,'test-agent-run',self.access),rid)
         with patch('cecep_console.energy_agent.provider_open',side_effect=AssertionError('completed run must not call model again')):self.assertEqual(agent.execute(self.f.db,rid,self.access),r)
@@ -66,6 +75,7 @@ class AgentTests(unittest.TestCase):
             row=dict(c.execute("SELECT * FROM energy_run WHERE module='pv_day' AND day='2025-01-01' LIMIT 1").fetchone());row.update(id=ident('run'),created_at=now(),request_key='new-global-baseline')
             c.execute('INSERT INTO energy_run VALUES('+','.join('?' for _ in row)+')',list(row.values()));c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)',(row['id'],'2025-01-01T00:00:00+00:00','2025-01-01T01:00:00+00:00',999,None,None,999,None,None))
         r=self.execute(rid);self.assertEqual(r['status'],'succeeded');self.assertFalse(any(f.get('value')==999 for f in r['evidence']))
+        self.assertEqual(agent.start(self.f.db,self.body,self.actor,'snapshot-agent',self.access),rid)
 
     def test_actor_and_draft_save_link(self):
         rid=agent.start(self.f.db,self.body,self.actor,'save-agent',self.access);r=self.execute(rid)
@@ -73,7 +83,7 @@ class AgentTests(unittest.TestCase):
         from cecep_console.energy_workflow import create_plan,plan_detail
         plan=create_plan(self.f.db,{**self.f.body,'agent_run_id':rid},self.actor,'from-agent',access=self.access)
         with opened(self.f.db) as c:p=plan_detail(c,plan['plan_id'])
-        self.assertEqual(p['analysis']['agent']['run_id'],rid);self.assertEqual(p['analysis']['agent']['native_tool_calls'],6)
+        self.assertEqual(p['analysis']['agent']['run_id'],rid);self.assertEqual(p['analysis']['agent']['native_tool_calls'],7)
         references={f['id'] for f in p['evidence']};self.assertTrue(all(x in references for section in ('recommendations','risks','counterview') for item in p['analysis'][section] for x in item['evidence']))
 
     def test_llm_disabled_fallback_is_explicit(self):

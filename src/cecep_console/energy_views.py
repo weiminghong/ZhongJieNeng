@@ -10,8 +10,9 @@ import re
 
 from .energy_contracts import MODULES, hours, instant
 from .energy_store import source, encoded, digest
+from .energy_observations import observation_values, role_name
 
-ROLE_NAMES = {"actual": "实际值", "aggregated_actual": "实际统计", "external_forecast": "源预报", "reanalysis": "历史再分析", "historical_reanalysis": "历史再分析", "derived": "派生值", "timestamp": "时间", "identity": "范围标识", "location": "位置"}
+ROLE_NAMES = {"actual": "实际值", "aggregated_actual": "实际统计", "external_forecast": "源预报", "reanalysis": "历史再分析", "historical_reanalysis": "历史再分析", "derived": "派生值", "research_correction": "人工研究修正", "timestamp": "时间", "identity": "范围标识", "location": "位置"}
 GROUPS = {"power": "光伏与风电", "load": "系统负荷", "price": "市场价格", "weather": "气象背景", "spread": "价差", "identity": "来源与位置", "location": "来源与位置", "calendar": "时间"}
 
 
@@ -27,10 +28,13 @@ def models(c, sid):
     return [latest[k] for k in MODULES if k in latest]
 
 
-def run_points(c, sid, day, mode="reconstruction"):
+def run_points(c, sid, day, mode="reconstruction", cutoff=None):
     result = {}
     for row in c.execute("SELECT * FROM energy_run WHERE source_id=? AND day=? AND mode=? ORDER BY rowid DESC", (sid, day, mode)):
         r = dict(row)
+        if mode=='strict' and cutoff is not None:
+            from .energy_prediction_qualification import qualified_run
+            if not qualified_run(c,r,cutoff):continue
         if r["module"] in result:
             continue
         r["points"] = [dict(p) for p in c.execute("SELECT * FROM energy_prediction WHERE run_id=? ORDER BY start_at", (r["id"],))]
@@ -67,7 +71,7 @@ def context(c, sid, day, cutoff, mode):
     raw = rows_for_day(c, sid, day)
     if not raw:
         raise ValueError("此日期不在当前来源的数据范围内")
-    runs = run_points(c, sid, day, mode)
+    runs = run_points(c, sid, day, mode,cutoff=cutoff)
     by_module = {k: {p["start_at"]: p for p in r["points"]} for k, r in runs.items()}
     points = []
     for row in raw:
@@ -75,13 +79,38 @@ def context(c, sid, day, cutoff, mode):
         ps = {}
         for key in MODULES:
             p = by_module.get(key, {}).get(row["start_at"])
-            ps[key] = {"value": p["predicted"], "raw": p["raw_prediction"], "baseline": p["baseline_value"], "correction": p["correction"]} if p and mode == "reconstruction" else None
-        pv = values.get("solar_actual_mw")
+            ps[key] = {"value": p["predicted"], "raw": p["raw_prediction"], "baseline": p["baseline_value"], "correction": p["correction"]} if p else None
+        observations=observation_values(s['metadata'],values)
+        pv = observations['values'].get('solar_actual_mw')
+        field_qualification={}
+        if mode=="strict":
+            # This endpoint is the decision view. The raw endpoint retains the
+            # complete archive; missing publication evidence never passes here.
+            from .energy_time_policy import qualify_field
+            definitions={f['key']:f for f in s['metadata']['fields']}
+            timing=json.loads(row['availability_json'])
+            field_qualification={key:qualify_field(value,definitions.get(key,{}),timing.get(key),target_start=row['start_at'],target_end=row['end_at'],cutoff=cutoff) for key,value in values.items()}
+            original_values=values
+            values={key:q['value'] for key,q in field_qualification.items()}
+            pv=values.get('solar_actual_mw')
+            identities={f['key']:original_values.get(f['key']) for f in s['metadata']['fields'] if f.get('role') in ('timestamp','identity','location') or f['key'] in ('node','hub')}
+            observations=observation_values(s['metadata'],{**values,**identities})
         points.append({"start": row["start_at"], "end": row["end_at"], "hour": row["start_at"][11:16], "source_row": row["source_row"],
-                       "values": values, "actual_visible": row["end_at"] <= cutoff if mode == "reconstruction" else bool(row["available_at"] and row["available_at"] <= cutoff), "pv_comparison": max(0, pv) if pv is not None else None, "predictions": ps})
+                       "values": values, "observation_values": observations["values"], "observation_qualifications": observations["qualifications"],"field_availability":field_qualification, "actual_visible": row["end_at"] <= cutoff if mode == "reconstruction" else any(v is not None for v in observations['values'].values()), "pv_comparison": max(0, pv) if pv is not None else None, "predictions": ps})
+    readiness={}
+    registered={m['module']:m for m in models(c,sid)}
+    from .energy_model_services import _artifact,_dispatch_ready
+    for key in MODULES:
+        selected=c.execute('SELECT * FROM energy_model WHERE id=?',(runs[key]['model_id'],)).fetchone() if key in runs else None
+        model={**dict(selected),'manifest':json.loads(selected['manifest'])} if selected else registered.get(key)
+        if model:
+            capability=_artifact(c,s,model)
+            readiness[key]={'callable':bool(capability['ready'] and _dispatch_ready()),
+                'reason':capability['reason'] if not capability['ready'] else '已登记冻结权重；仍须单独核验固定输入、预测窗口与执行回执'}
+        else:readiness[key]={'callable':False,'reason':'当前来源未登记此任务模型，不借用其他来源或父版本'}
     coverage = [{"key": key, "name": spec["name"], "unit": spec["unit"], "count": sum(p["predictions"][key] is not None for p in points),
-                 "expected": len(points), "run_id": runs.get(key, {}).get("id"), "status": "历史保存结果" if key in runs and mode == "reconstruction" else "严格时点未证实" if mode == "strict" else "原工程未保存此日结果",
-                 "callable": False, "reason": "原工程未保存可加载权重；历史结果不等于重新推理"} for key, spec in MODULES.items()]
+                 "expected": len(points), "run_id": runs.get(key, {}).get("id"), "status": "历史保存结果" if key in runs and mode == "reconstruction" else "截止前已核验推理结果" if key in runs else "严格时点未证实" if mode == "strict" else "原工程未保存此日结果",
+                 **readiness[key]} for key, spec in MODULES.items()]
     plans = []
     for row in c.execute("SELECT p.*,a.created_at AS archived_at,(SELECT count(*) FROM energy_review r WHERE r.plan_id=p.id) AS reviews FROM energy_plan p LEFT JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.day=? ORDER BY p.rowid DESC", (sid, day)):
         plans.append({k: row[k] for k in ("id", "family_id", "version", "created_at", "purpose", "cutoff_at", "mode", "archived_at", "reviews", "coverage_start", "coverage_end")})
@@ -102,7 +131,7 @@ def raw_detail(c, sid, start):
     for f in s["metadata"]["fields"]:
         if f["key"] == "timestamp_utc":
             continue
-        fields.append({**f, "group_name": GROUPS.get(f["group"], "其他原始字段"), "role_name": ROLE_NAMES.get(f["role"], "原始资料"),
+        fields.append({**f, "group_name": GROUPS.get(f["group"], "其他原始字段"), "role_name": role_name(f["role"]),
                        "value": vals.get(f["key"]), "original": original.get(f["key"]), "publication": "未保留发布时间",
                        "valid_start": instant(datetime.fromisoformat(row["start_at"])-timedelta(hours=1)) if f["key"] in ("shortwave_radiation", "direct_radiation", "diffuse_radiation") else row["start_at"],
                        "valid_end": row["start_at"] if f["key"] in ("shortwave_radiation", "direct_radiation", "diffuse_radiation") else row["end_at"]})
@@ -248,16 +277,23 @@ def history(c, sid, module, month, cutoff=None):
     except (ValueError,TypeError):
         raise ValueError("月份无效，请使用月份选择器") from None
     result = []
-    for r in c.execute("SELECT r.day,r.id FROM energy_run r WHERE r.source_id=? AND r.module=? AND r.day LIKE ? ORDER BY r.day", (sid, module, month+"%")):
+    meta=source(c,sid)['metadata']
+    bound=instant(cutoff) if cutoff else None
+    days=[r[0] for r in c.execute("SELECT DISTINCT day FROM energy_run WHERE source_id=? AND module=? AND mode='reconstruction' AND day LIKE ? ORDER BY day",(sid,module,month+'%'))]
+    for day in days:
+        run=run_points(c,sid,day,'reconstruction').get(module)
+        if not run:
+            result.append({'day':day,'count':0,'prediction_count':0,'mae':None})
+            continue
         samples = []
         key = {"pv_day": "solar_actual_mw", "pv_update": "solar_actual_mw", "price_day": "dam_lmp", "price_update": "rt_lmp"}[module]
-        for row in c.execute("SELECT p.predicted,i.values_json,i.end_at FROM energy_prediction p JOIN energy_interval i ON i.source_id=? AND i.start_at=p.start_at WHERE p.run_id=?", (sid, r["id"])):
-            if cutoff and row["end_at"]>instant(cutoff):
+        for row in c.execute("SELECT p.predicted,i.values_json,i.end_at FROM energy_prediction p JOIN energy_interval i ON i.source_id=? AND i.start_at=p.start_at WHERE p.run_id=?", (sid, run["id"])):
+            if bound and row["end_at"]>bound:
                 continue
-            a = json.loads(row["values_json"]).get(key)
+            a = observation_values(meta,json.loads(row["values_json"]))['values'].get(key)
             if a is not None:
                 a = max(0, a) if module.startswith("pv_") else a
                 samples.append(abs(a-row["predicted"]))
-        saved=c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?',(r['id'],)).fetchone()[0]
-        result.append({"day": r["day"], "count": len(samples),"prediction_count":saved, "mae": sum(samples)/len(samples) if samples else None})
+        saved=len(run['points'])
+        result.append({"day":day, "count": len(samples),"prediction_count":saved, "mae": sum(samples)/len(samples) if samples else None})
     return {"days": result, "unit": MODULES[module]["unit"], "metric": "保存结果的同点平均绝对误差", "mode": "reconstruction"}

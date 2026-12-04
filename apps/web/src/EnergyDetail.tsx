@@ -2,27 +2,31 @@ import {useEffect,useRef,useState} from 'react';
 import {fmt,useResource} from './api';
 import {EnergyLine} from './EnergyCharts';
 import type {EContext,EInputs,Module,RawDetail} from './energyTypes';
+import EnergyPointWarnings from './EnergyPointWarnings';
+import type {AdoptedWarning} from './EnergyAdoptedRisk';
 export const numeric=(v:unknown):number|null=>typeof v==='number'&&Number.isFinite(v)?v:null;
 export function marketTime(value:string){return new Date(value).toLocaleString('zh-CN',{timeZone:'America/Los_Angeles',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'shortOffset'});}
 export const moduleName:Record<Module,string>={pv_day:'日前功率',pv_update:'日内功率修正',price_day:'日前价格',price_update:'日内价差修正'};
 export function Pages({page,pages,set,total}:{page:number;pages:number;set:(p:number)=>void;total:number}){return <nav className="energy-pages" aria-label="明细翻页"><button disabled={page===0} onClick={()=>set(page-1)}>上一页</button><span>{page+1} / {pages} · {total}项</span><button disabled={page+1>=pages} onClick={()=>set(page+1)}>下一页</button></nav>;}
 
 type DetailView='overview'|'inputs'|'evidence';
-export default function EnergyDetail({ctx,start,module,openRaw,measure='level'}:{ctx:EContext;start:string;module:Module;measure?:'level'|'spread';openRaw?:(group?:string)=>void}){
- const [view,setView]=useState<DetailView>('overview'),[group,setGroup]=useState(''),[page,setPage]=useState(0),[search,setSearch]=useState(''),[inputGroup,setInputGroup]=useState(''),[inputIndex,setInputIndex]=useState<number|null>(null);
+export default function EnergyDetail({ctx,start,module,openRaw,measure='level',initialTab='point',warnings=[],riskFocus=0,riskLoading=false,riskError=''}:{ctx:EContext;start:string;module:Module;measure?:'level'|'spread';initialTab?:'point'|'inputs';openRaw?:(group?:string)=>void;warnings?:AdoptedWarning[];riskFocus?:number;riskLoading?:boolean;riskError?:string}){
+ const [view,setView]=useState<DetailView>(initialTab==='inputs'?'inputs':'overview'),[group,setGroup]=useState(''),[page,setPage]=useState(0),[search,setSearch]=useState(''),[inputGroup,setInputGroup]=useState(''),[inputIndex,setInputIndex]=useState<number|null>(null);
  const root=useRef<HTMLElement>(null),lastView=useRef(view);
+ const lastRisk=useRef(riskFocus);useEffect(()=>{if(lastRisk.current!==riskFocus){lastRisk.current=riskFocus;setView('overview');}},[riskFocus]);
  useEffect(()=>{if(lastView.current!==view){if(view==='overview')root.current?.querySelector<HTMLButtonElement>(`[data-detail-entry="${lastView.current}"]`)?.focus();else root.current?.querySelector<HTMLHeadingElement>('[data-detail-title]')?.focus();lastView.current=view;}},[view]);
  const run=ctx.coverage.find(x=>x.key===module)?.run_id;
  const raw=useResource<RawDetail>(`/api/v1/energy/raw?${new URLSearchParams({source_id:ctx.source_id,start})}`);
  const inp=useResource<EInputs>(`/api/v1/energy/inputs?${new URLSearchParams({source_id:ctx.source_id,module,start,...(run?{run_id:run}:{}),...(inputIndex!==null?{index:String(inputIndex)}:{})})}`);
  const point=ctx.points.find(x=>x.start===start),pred=point?.predictions[module],isSpread=measure==='spread'&&module==='price_update';
- const actual=point?.actual_visible?(module.startsWith('pv')?point.pv_comparison:numeric(point.values[isSpread?'rt_minus_da_lmp':module==='price_day'?'dam_lmp':'rt_lmp'])):null,shown=isSpread?pred?.correction:pred?.value;
+ const actual=point?.actual_visible?(module.startsWith('pv')?point.pv_comparison:numeric(point.observation_values?.[isSpread?'rt_minus_da_lmp':module==='price_day'?'dam_lmp':'rt_lmp'])):null,shown=isSpread?pred?.correction:pred?.value;
  const groups=[...new Set(raw.data?.fields.map(f=>f.group_name)||[])],preferred=isSpread?'价差':module.startsWith('price')?'市场价格':'光伏与风电',actualGroup=groups.includes(group)?group:groups.includes(preferred)?preferred:groups[0];
  const fields=raw.data?.fields.filter(f=>f.group_name===actualGroup)||[],items=inp.data?.items.filter(x=>(!inputGroup||x.group===inputGroup)&&x.name.includes(search))||[],pages=Math.max(1,Math.ceil(items.length/5)),current=Math.min(page,pages-1),unit=module.startsWith('pv')?'MW':'美元/MWh';
  const overview=()=>{setView('overview');setInputIndex(null);};
  return <aside ref={root} className={'energy-detail energy-detail-stack'+(view!=='overview'?' is-reading-detail':'')} aria-label="选中小时详情">
  <header className="energy-detail-heading"><h2>{start.slice(11,16)}—{point?.end.slice(11,16)} <small>UTC</small></h2><span className="energy-muted">市场当地 {marketTime(start)}</span></header>
  <section className="energy-point-result" aria-label="预测与实际对照"><dl className="energy-detail-values"><div><dt>{isSpread?'预测价差':'模型采用值'}</dt><dd className="energy-model-value">{fmt(shown)}</dd></div><div><dt>{module.startsWith('pv')?'实际（截零对照）':'事后实际'}</dt><dd className="energy-actual-value">{fmt(actual)}</dd></div></dl><div className="energy-detail-unit"><span>{unit}</span>{pred?.correction!==null&&pred?.correction!==undefined&&<span>{isSpread?'采用价格':'修正量'} {fmt(isSpread?pred.value:pred.correction)}</span>}</div></section>
+ <EnergyPointWarnings warnings={warnings.filter(w=>w.start===start)} loading={riskLoading} error={riskError}/>
  {view==='overview'?<div className="energy-detail-sections">
  <section className="energy-detail-block" aria-label="原始数据摘要"><header><h3>原始数据</h3><select aria-label="原始数据分组" value={actualGroup||''} onChange={e=>setGroup(e.target.value)}>{groups.map(g=><option key={g} value={g}>{g}</option>)}</select></header>{raw.error?<p role="alert">{raw.error}</p>:raw.loading?<p role="status">正在读取原始数据…</p>:<dl className="energy-values energy-detail-raw">{fields.slice(0,3).map(f=><div key={f.key}><dt>{f.name}</dt><dd>{typeof f.value==='number'?fmt(f.value):f.value??'缺失'} <small>{f.unit}</small></dd></div>)}</dl>}<footer><span>预览 {Math.min(3,fields.length)} / {fields.length}项</span><button className="energy-text-button" onClick={()=>openRaw?.(actualGroup)}>查看完整原始记录</button></footer></section>
  <section className="energy-detail-block" aria-label="模型输入摘要"><header><h3>模型输入 <small>{inp.data?.feature_count??'—'}项</small></h3><button className="energy-text-button" data-detail-entry="inputs" onClick={()=>{setView('inputs');setInputIndex(null);}}>查看全部</button></header>{inp.error?<p role="alert">{inp.error}</p>:inp.loading?<p role="status">正在读取模型输入…</p>:<div className="energy-input-preview">{inp.data?.items.slice(0,3).map(x=><button key={x.index} onClick={()=>{setInputIndex(x.index);setView('inputs');}}><span>{x.name}</span><b>{x.display_value||fmt(x.value,2)} <small>{x.unit}</small></b></button>)}</div>}<p className="energy-detail-caption">按原脚本顺序预览，事后重建输入</p></section>

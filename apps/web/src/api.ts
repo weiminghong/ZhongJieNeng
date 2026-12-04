@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import type { Scope } from "./types";
 import { businessError } from "./presentation";
 import {replayApiPath} from './replayContext';
+export function operationKey(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof globalThis.crypto?.getRandomValues !== "function")
+    throw new Error("当前浏览器无法生成操作标记，请使用支持安全随机数的浏览器。");
+  globalThis.crypto.getRandomValues(bytes);
+  return "operation_" + Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
 export function query(scope: Scope) {
   const p = new URLSearchParams();
   Object.entries(scope).forEach(([k, v]) => {

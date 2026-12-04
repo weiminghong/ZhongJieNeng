@@ -1,0 +1,49 @@
+import type {Module,Mode} from './energyTypes';
+
+export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence'|'settings';
+export type ForecastView='curves'|'risk'|'history'|'models';
+const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence','settings'];
+const modules:Module[]=['pv_day','pv_update','price_day','price_update'];
+export function validDay(value:string){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const parsed=Date.parse(value+'T00:00:00Z');
+ return Number.isFinite(parsed)&&new Date(parsed).toISOString().slice(0,10)===value;
+}
+export function cutoffControl(value:string){
+ if(!value)return '';
+ if(!validDay(value.slice(0,10)))return '';
+ const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/.test(value)?value:value+'Z');
+ return Number.isFinite(parsed)?new Date(parsed).toISOString().slice(0,19):'';
+}
+export const cutoffInstant=(value:string)=>value?(value.length===16?value+':00':value)+'+00:00':'';
+export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
+ const p=new URLSearchParams(search);let problem='';
+ const rawPage=p.get('page'),page=pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
+ if(rawPage&&!pages.includes(rawPage as EnergyPage))problem='链接页面不存在，请重新选择业务页面。';
+ const day=p.get('day')||'';
+ if(day&&!validDay(day))problem='链接业务日期无效，请重新选择资料范围内的日期。';
+ const rawMode=p.get('mode')||'reconstruction',mode:Mode=rawMode==='strict'?'strict':'reconstruction';
+ if(!['strict','reconstruction'].includes(rawMode))problem='链接研究模式无效，请重新选择。';
+ const rawCutoff=p.get('cutoff')||'',cutoff=cutoffControl(rawCutoff);
+ if(rawCutoff&&!cutoff)problem='链接时间无效，未改用其他观察截止。';
+ const rawTask=p.get('task'),module=modules.includes(rawTask as Module)?rawTask as Module:page==='intraday'?'pv_update':'pv_day';
+ if(rawTask&&!modules.includes(rawTask as Module))problem='链接预测任务不存在，请重新选择。';
+ const hour=p.get('hour')||'';
+ if(hour&&!/^(?:[01]?\d|2[0-3])$/.test(hour))problem='链接小时无效，请重新选择原生时段。';
+ const source=p.get('source')||'',plan=p.get('plan')||'',bundle=p.get('bundle')||'',review=p.get('review')||'';
+ if([source,plan,bundle,review].some(x=>x.length>200||x&&!/^[\w-]+$/.test(x)))problem='链接对象无效，未自动切换到其他记录。';
+ if(review&&!plan)problem='复盘链接缺少对应方案，未自动选择其他记录。';
+ const view=p.get('analysis'),analysis:ForecastView=view==='risk'||view==='history'||view==='models'?view:'curves';
+ return {page,day,mode,cutoff,module,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
+}
+export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView}){
+ const q=new URLSearchParams({page:value.page,day:value.day,mode:value.mode,task:value.module});
+ if(value.source)q.set('source',value.source);
+ if(value.cutoff)q.set('cutoff',cutoffInstant(value.cutoff));
+ if(value.selected)q.set('hour',value.selected.slice(11,13));
+ if(value.plan)q.set('plan',value.plan);
+ if(value.bundle)q.set('bundle',value.bundle);
+ if(value.review&&value.page==='review')q.set('review',value.review);
+ if((value.page==='day'||value.page==='intraday')&&value.analysis!=='curves')q.set('analysis',value.analysis);
+ return '/?'+q.toString();
+}

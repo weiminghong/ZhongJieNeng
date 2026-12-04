@@ -37,6 +37,7 @@ CATALOG={
  'model_inputs':('追溯模型输入',InputArgs,'按保存运行绑定原模型输入。index为空时给分组样本，指定index时核对原窗口。'),
  'quantity_price_facts':('计算量价重点',Empty,'确定性计算峰谷同点关系、修订幅度及价差方向，不猜天气因果。'),
  'compare_updates':('比较基线与修订',CompareArgs,'只在共同小时比较基线、修订及同目标实际；不混日前价与实时价的误差。'),
+ 'assess_risk':('计算数值风险依据',Empty,'按固定预测核对同模型历史误差、负价时段和样本范围；历史误差不是预测置信保证。保存方案只读原风险快照，不替换归档依据。'),
  'search_documents':('检索项目原文',SearchArgs,'在当前来源绑定且有权的原文中做全文与语义检索，不访问外网。项目要求不是官方市场规则。'),
  'check_rules':('核对规则依据',Empty,'检查当前市场已绑定的官方执行依据及金额缺项；不默认费用或比例。'),
  'read_plan':('读取固定方案',Empty,'只读取用户选中的方案及人工差量，未选择则明确缺项，不自动选另一个对象。'),
@@ -51,7 +52,8 @@ def definitions(skill):
 
 class Tools:
     def __init__(self,path,scope,access):
-        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None
+        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None
+        if scope.get('review_id') and not scope.get('plan_id'):raise ValueError('复盘核查必须同时选择原归档方案')
         with opened(path) as c:
             self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,scope)
             self.ctx['context_key']=scope['context_key'];self.src=source(c,scope['source_id'])
@@ -60,6 +62,8 @@ class Tools:
                 if any(p[k]!=scope[v] for k,v in [('source_id','source_id'),('day','day'),('mode','mode')]) or p['cutoff_at']!=self.ctx['cutoff']:
                     raise ValueError('所选方案与当前来源、日期或观察截止不一致')
                 self.plan=p
+                self.review=next((r for r in p['reviews'] if r['id']==scope.get('review_id')),None) if scope.get('review_id') else p['reviews'][0] if p['reviews'] else None
+                if scope.get('review_id') and not self.review:raise ValueError('所选复盘不属于当前归档方案，未改用最新记录')
                 # Explain the saved object with its own runs, never latest forecasts.
                 for point in self.ctx['points']:
                     point['predictions']={k:None for k in MODULES}
@@ -83,10 +87,14 @@ class Tools:
                 for coverage in self.ctx['coverage']:coverage['run_id']=frozen.get(coverage['key'])
             self.ctx['purpose']=p['purpose'] if self.plan else scope['purpose']
         self.selected=scope.get('selected_start') or self.ctx['points'][12]['start']
+        from .energy_time_policy import restrict_stage
+        restrict_stage(self.ctx,self.ctx['purpose'])
         if self.selected not in {p['start'] for p in self.ctx['points']}:raise ValueError('选中小时不属于当前业务日')
 
     def fact(self,key,name,value=None,unit='',text='',start=None,kind='tool_fact',**extra):
-        oid='agent-fact-'+digest([self.ctx['context_key'],self.scope.get('plan_id'),key])[:20]
+        identity=[self.ctx['context_key'],self.scope.get('plan_id'),key]
+        if self.review:identity.append(self.review['id'])
+        oid='agent-fact-'+digest(identity)[:20]
         f={'id':oid,'kind':kind,'name':name,'value':value,'unit':unit,'text':text,'start':start,**extra};self.facts[oid]=f;return f
 
     def original_facts(self,items):
@@ -95,6 +103,25 @@ class Tools:
             # Keep the exact origin IDs where a stored document or case is referenced.
             self.facts[f['id']]=f;result.append(f)
         return result
+
+    def assess_risk(self):
+        from .energy_risk import context_report,evidence_facts
+        adopted=[]
+        if self.plan:
+            from .energy_plan_risk import facts as adopted_facts
+            adopted=adopted_facts(self.plan['analysis'].get('adopted_risk') or {'warnings':[]})
+            report=self.plan['analysis'].get('risk_snapshot')
+            if not report:
+                return self.original_facts(adopted)+[self.fact('missing-risk','原风险快照缺项',text='此旧方案未保存数值风险快照，不用新历史结果改写原依据。',kind='gap')]
+        else:
+            with opened(self.path) as c:
+                report=context_report(c,self.ctx['source_id'],self.ctx['day'],self.ctx['cutoff'],self.ctx['mode'],run_ids=self.scope.get('_forecast_runs'))
+        facts=self.original_facts(adopted+evidence_facts(report))
+        if not facts:
+            return [self.fact('missing-risk-history','可配对历史样本不足',text='当前固定任务没有截止内的同模型历史误差样本，不推断零风险或置信区间。',kind='gap')]
+        # Full run references stay in persisted evidence; the model receives a
+        # bounded numeric summary rather than hundreds of internal references.
+        return [{k:v for k,v in f.items() if k!='run_refs'} for f in facts]
 
     def choose_hours(self,hours):
         if any(type(h) is not int or not 0<=h<=23 for h in hours):raise ValueError('小时必须为UTC零至二十三时')
@@ -122,6 +149,8 @@ class Tools:
         return [self.fact('model:'+m['module'],MODULES[m['module']]['name']+' · 可加载冻结权重',int(m['status']=='callable_verified'),'个',text='历史保存结果与新推理分开。未提供权重不得执行新推理；输入时点仍需独立核验。',kind='model') for m in ms]
 
     def read_forecasts(self,module,hours):
+        from .energy_time_policy import stage_modules
+        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('日前任务不能读取日内修订；请进入对应日内范围核查')
         rows=self.choose_hours(hours) if hours else []
         if not rows:
             valid=[p for p in self.ctx['points'] if p['predictions'][module]]
@@ -147,6 +176,10 @@ class Tools:
         return result
 
     def model_inputs(self,module,hour,index):
+        from .energy_time_policy import stage_modules
+        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('此阶段不能读取日内模型输入')
+        if self.ctx['mode']=='strict':
+            return [self.fact('input-time-unverified:'+module,'输入时点证据未具备',text='原矩阵是事后重建；未通过逐值可得性核验，不向事前任务提供其数值。',kind='gap')]
         p=next(p for p in self.ctx['points'] if int(p['hour'][:2])==hour)
         if not p['actual_visible']:return [self.fact('input-block:'+module+str(hour),'输入可得性未通过',text='目标小时超出当前观察范围；不通过原矩阵调阅绕过截止。',kind='gap')]
         rid=self.plan['runs'].get(module) if self.plan else next((x['run_id'] for x in self.ctx['coverage'] if x['key']==module),None)
@@ -166,9 +199,9 @@ class Tools:
         base,updated=('pv_day','pv_update') if kind=='power' else ('price_day','price_update');unit='MW' if kind=='power' else '美元/MWh'
         common=[p for p in self.ctx['points'] if p['predictions'][base] and p['predictions'][updated]]
         result=[self.fact('compare-count:'+kind,'基线与修订共同覆盖',len(common),'小时',text='只按相同目标时段配对，不跨运行补齐。',kind='coverage')]
-        paired=[p for p in common if p['actual_visible'] and (p['pv_comparison'] is not None if kind=='power' else p['values'].get('rt_lmp') is not None)]
+        paired=[p for p in common if p['actual_visible'] and (p['pv_comparison'] is not None if kind=='power' else p.get('observation_values',{}).get('rt_lmp') is not None)]
         if paired:
-            actual=lambda p:p['pv_comparison'] if kind=='power' else p['values']['rt_lmp']
+            actual=lambda p:p['pv_comparison'] if kind=='power' else p['observation_values']['rt_lmp']
             for key,label in ((base,'日前基线对照'),(updated,'日内采用值对照')):
                 mae=sum(abs(p['predictions'][key]['value']-actual(p)) for p in paired)/len(paired)
                 result.append(self.fact('compare-mae:'+key,label+' · 同目标平均绝对误差',mae,unit,text='两者都对'+('同点原模型截零光伏实际' if kind=='power' else '同点实时实际价格')+'比较；仅当前后验观察范围。',kind='metric'))
@@ -190,19 +223,29 @@ class Tools:
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))
+        for changed in p['points']:
+            for field,manual in changed.get('manual',{}).items():
+                result.append(self.fact('manual-current:'+field+':'+changed['start'],changed['start'][11:16]+' UTC · 当前人工'+('功率' if field=='pv' else '价格')+'采用值',changed[field],'MW' if field=='pv' else '美元/MWh',text=manual['reason'],start=changed['start'],kind='manual'))
+                result.append(self.fact('manual-delta:'+field+':'+changed['start'],changed['start'][11:16]+' UTC · 人工'+('功率' if field=='pv' else '价格')+'相对原模型差量',manual['delta'],'MW' if field=='pv' else '美元/MWh',text='当前采用值减原模型值；非零表示确有人工改动，不能声称与原模型完全一致。',start=changed['start'],kind='manual_delta'))
         return result
 
     def read_review(self):
         if not self.plan or not self.plan['reviews']:return [self.fact('review-missing','尚无已存固定版本复盘',text='需由用户在方案页确认归档并生成同点复盘，智能体不代做确认。',kind='gap')]
-        r=self.plan['reviews'][0];result=[]
+        r=self.review;result=[]
+        if not r:return [self.fact('review-selection-missing','所选复盘不可用',text='请明确选择对应归档的复盘记录。',kind='gap')]
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             m=r['metrics'][key]
             result += [self.fact('review-count:'+key,('功率' if key=='pv' else '价格')+'共同样本',m['count'],'小时',kind='metric'),self.fact('review-model:'+key,'模型参考平均绝对误差',m['model_mae'],unit,kind='metric'),self.fact('review-human:'+key,'人工参考平均绝对误差',m['reference_mae'],unit,kind='metric')]
+        for key,m in r['metrics'].get('targets',{}).items():
+            result.append(self.fact('review-target:'+key,m['name']+'平均绝对误差',m['mae'],m['unit'],text='固定复盘内有效配对'+str(m['count'])+'点；目标与加回口径分别核对。',kind='metric'))
         return result
 
     def read_experiences(self):
         with opened(self.path) as c:uses=experience_choices(c,self.ctx)
         result=[]
         for u in uses[:4]:
-            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=('可参考，非自动采纳。' if u['decision']=='used' else '排除。')+u['reason']+'；'+u['text'][:220],kind='experience'))
+            life=u.get('current_lifecycle') or u.get('lifecycle') or {}
+            status=life.get('state',life.get('current_state','active'))
+            prefix='原引用现已'+{'withdrawn':'撤回','needs_review':'列为待复核'}.get(status,'变更')+'，只解释原方案，不用于新建议。' if status!='active' else '可参考，非自动采纳。' if u['decision']=='used' else '排除。'
+            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=prefix+u['reason']+'；'+u['text'][:220],kind='experience'))
         return result or [self.fact('case-empty','当前没有已确认参考案例',text='不生成虚构经验，也不把本次模型文字自动登记为已确认经验。',kind='gap')]

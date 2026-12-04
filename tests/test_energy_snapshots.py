@@ -48,7 +48,8 @@ class EnergySnapshots(unittest.TestCase):
                                     feature_reconstruction={"features_path": relative, "features_sha256": self.sha(relative), "native_missing_allowed": module.startswith("price")},
                                     reference_predictions={"relative_path": "pred.csv", "sha256": self.sha("pred.csv"), "timestamp_column": "timestamp_utc", "rows": 3,
                                                            "output_column": column, "baseline_column": baseline, "correction_column": correction}))
-        fields = [dict(key=k, name=k, unit="fixture", role="timestamp" if k == "timestamp_utc" else "actual", group="power")
+        units={"timestamp_utc":"ISO8601","solar_actual_mw":"MW","dam_lmp":"USD/MWh","rt_lmp":"USD/MWh","temperature_2m":"°C"}
+        fields = [dict(key=k, name=k, unit=units[k], role="timestamp" if k == "timestamp_utc" else "actual", group="power")
                   for k in ["timestamp_utc", "solar_actual_mw", "dam_lmp", "rt_lmp", "temperature_2m"]]
         self.handoff = dict(profile="caiso_np15", source_name="显式合成软件测试夹具，非业务资料", known_gaps=["未提供权重或原始发布时间"],
                             datasets=[dict(relative_path="source.csv", sha256=self.sha("source.csv"), time_column="timestamp_utc", fields=fields,

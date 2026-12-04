@@ -11,6 +11,8 @@ from .energy_imports import checked_file
 from .energy_store import opened, source, now, encoded, digest, ident, action
 from .energy_views import models, context
 
+BOUND_MODEL_SERVICE_PROTOCOL = 'bound_model_job_v1'
+
 
 def validate_features(model, snapshots, cutoff, mode):
     if not snapshots:
@@ -32,8 +34,11 @@ def validate_features(model, snapshots, cutoff, mode):
             raise ValueError("模型输入含非法数字")
         if not missing_allowed and any(v is None for v in values):
             raise ValueError("此模型未确认支持原生缺值，不能补零推理")
-        if mode == "strict" and (s["mode"] != "strict" or len(availability) != len(values) or any(not t or instant(t) > instant(cutoff) for t in availability)):
+        if mode == "strict" and (s["mode"] != "strict" or len(availability) != len(values) or any((v is not None or not missing_allowed) and (not t or instant(t) > instant(cutoff)) for v,t in zip(values,availability))):
             raise ValueError("部分特征缺发布时间或晚于信息截止，严格事前推理已阻断")
+        if mode == 'strict':
+            from .energy_time_policy import validate_feature_times
+            validate_feature_times(names,values,json.loads((s['provenance_json'] if 'provenance_json' in s.keys() else None) or '{}'),cutoff,missing_allowed=missing_allowed)
         output.append(values)
     return output
 
@@ -66,7 +71,7 @@ def enqueue(path, body, actor, key):
 def enqueue_report(path, body, actor, key):
     from .energy_workflow import check_context, reason
     require_actor(actor);reason(body.get("reason"))
-    if set(body)-{"source_id","day","cutoff","mode","context_key","purpose","reason","analysis","agent_run_id"}:
+    if set(body)-{"source_id","day","cutoff","mode","context_key","purpose","reason","analysis","agent_run_id","bundle_id","analysis_intent"}:
         raise ValueError("研究请求包含未登记字段；身份和模型输出由系统提供")
     if body.get("purpose") not in ("day_ahead", "intraday"):
         raise ValueError("请选择量价方案用途")
@@ -182,6 +187,18 @@ def run_one(path):
         c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], t, "running", "已取得独占执行租期，核对原权重和输入快照"))
     try:
         b = json.loads(job["payload_json"])
+        if b.get('kind')=='plan_reassessment':
+            from .energy_reassessment import reassess
+            result=reassess(path,b['plan_id'],b['body'],job['actor'],'reassess-job:'+job['id'],task_access(job['actor']),job_id=job['id'],lease=lease)
+            with opened(path,write=True) as c:
+                owner=c.execute('SELECT state,lease_until FROM energy_job WHERE id=?',(job['id'],)).fetchone()
+                if owner['state']=='running' and owner['lease_until']==lease:
+                    c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?",(now(),encoded(result),job['id']))
+                    c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(job['id'],now(),'succeeded','当前采用值的新分析版本已保存，旧版本保留'))
+            return True
+        if b.get('kind')=='bound_model_inference':
+            from .energy_model_services import run_bound_job
+            return run_bound_job(path,job,lease)
         if b.get('kind')=='agent':
             from .energy_agent import execute
             answer=execute(path,b['run_id'],task_access(job['actor'],'reader'))
@@ -255,7 +272,12 @@ def run_one(path):
 def worker(path, stop):
     while not stop.is_set():
         try:
+            from .energy_scheduler import tick
+            scheduled = tick(path, "cecep-storage-controller").get("claimed", False)
+        except Exception:
+            scheduled = False
+        try:
             active = run_one(path)
         except Exception:
             active = False
-        stop.wait(1 if active else 15)
+        stop.wait(1 if active or scheduled else 15)

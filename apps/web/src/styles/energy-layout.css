@@ -1,0 +1,132 @@
+/* One primary work area per view; detail and source records stay reachable. */
+.energy-content>*+*{margin-top:12px}
+.energy-page-heading{margin-bottom:12px}
+.energy-page-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.energy-analysis-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.energy-analysis-toolbar>.energy-tabs{margin:0;min-width:0}
+.energy-analysis-toolbar>.energy-text-button{margin-left:auto}
+.energy-home-workspace{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:16px;align-items:start}
+.energy-home-main,.energy-home-aside{display:grid;gap:12px;min-width:0}
+.energy-home-main>.energy-summary-row{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.energy-home-main .energy-summary-row>button{padding:12px 14px;min-width:0}
+.energy-home-main .energy-summary-row strong{font-size:25px;line-height:1.3;overflow-wrap:anywhere}
+.energy-home-main .energy-summary-row small{font-size:10px}
+.energy-home-main .energy-summary-row p{margin:5px 0 0}
+.energy-home-main>.energy-home-charts{margin:0;gap:12px}
+.energy-home-charts .energy-section-header{padding:10px 12px;min-height:40px}
+.energy-home-focus .energy-section-header{padding:10px 14px;min-height:40px}
+.energy-home-focus th,.energy-home-focus td{padding:8px 12px;font-size:11px}
+.energy-home-focus td button{min-height:27px}
+.energy-work-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 12px}
+.energy-work-counts button{border:0;background:transparent;padding:0;display:grid;gap:4px;justify-content:start;text-align:left;min-width:0}
+.energy-work-counts b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.energy-work-counts span{font-size:10px;line-height:1.5;color:var(--ce-color-on-surface-variant)}
+.energy-recent-plans{padding:0 14px 12px}
+.energy-recent-plans>button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--ce-color-outline);border-radius:0;background:transparent;padding:12px 0;font-size:11px;white-space:normal}
+.energy-recent-plans>button b{font-size:10px;font-weight:500;color:var(--ce-color-on-surface-variant);white-space:nowrap}
+.energy-recent-plans>p{font-size:11px;color:var(--ce-color-on-surface-variant);margin:8px 0}
+.energy-home-aside .energy-coverage{padding:4px 14px 10px}
+.energy-home-aside .energy-coverage button{padding:10px 0}
+.energy-primary-forecast .energy-section-header{min-height:42px;padding:10px 16px}
+.energy-detail{padding:14px}
+.energy-detail>header{padding-bottom:10px}
+.energy-detail>header h2{margin:0;font-size:22px}
+.energy-detail>header h2 small{font-size:10px;font-weight:400;margin-left:6px}
+.energy-detail-values{padding:10px 0}
+.energy-detail .energy-values>div{padding:8px 0}
+.energy-detail .energy-values dt{font-size:11px}
+.energy-detail .energy-values dd{font-size:12px}
+.energy-detail>.energy-tabs{margin:6px 0}
+.energy-plan-main>.energy-tabs{margin:4px 0 12px;gap:16px}
+.energy-plan-main>.energy-section-header{min-height:32px}
+.energy-plan-main>.energy-review-controls{margin:0 0 12px}
+.energy-plan-viewbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 12px;flex-wrap:wrap}
+.energy-plan-viewbar>.energy-tabs{margin:0}
+.energy-plan-content-tabs{flex-wrap:wrap;gap:14px}
+.energy-plan-heading h2{margin:0 0 4px}
+.energy-plan-editor>h2{font-size:22px;margin:0}
+.energy-plan-editor>h2 small{font-size:10px;font-weight:400}
+.energy-review-controls{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.energy-review-controls label{min-width:0;max-width:230px}
+.energy-review-controls input{max-width:220px}
+.energy-review-controls .business-select{min-width:0;max-width:230px}
+.energy-review-record-name{font-size:11px;color:var(--ce-color-on-surface-variant)}
+.energy-review-metrics{padding:12px 0;gap:12px}
+.energy-review-metrics strong{font-size:20px;margin-top:3px}
+.energy-review-metrics small{font-size:10px}
+.energy-review-charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding-top:12px}
+.energy-version-strip{padding:8px 16px;gap:12px}
+.energy-version-strip>.energy-muted{margin-left:auto}
+.energy-plan-main .energy-candidates{padding-top:12px}
+.energy-plan-main .energy-candidates strong{font-size:23px}
+.energy-risk-detail-section dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.energy-risk-detail-section dd small{display:block;margin:1px 0 0}
+@media(min-width:1400px){.energy-content{padding-top:16px}.energy-home-main .energy-summary-row strong{font-size:27px}}
+@media(max-width:1180px){.energy-home-workspace{grid-template-columns:minmax(0,1fr) 240px}.energy-home-main .energy-summary-row strong{font-size:22px}.energy-home-charts{grid-template-columns:minmax(0,1fr)}.energy-home-focus th,.energy-home-focus td{padding:8px}.energy-home-aside .energy-section-header{padding:12px}}
+@media(max-width:1050px){
+ .energy-app{display:grid;grid-template-columns:60px minmax(0,1fr)}
+ .energy-navigation{position:sticky;top:0;width:60px;height:100dvh;min-height:0;display:flex;flex-direction:column;padding:16px 8px;overflow:visible}
+ .energy-brand{display:flex;justify-content:center;padding:0 0 20px;gap:0}
+ .energy-brand>div{display:none}
+ .energy-navigation nav{display:grid;gap:5px;overflow:visible;min-width:0;width:100%}
+ .energy-navigation nav button{display:flex;justify-content:center;align-items:center;width:44px;min-height:44px;padding:0;gap:0}
+ .energy-navigation nav button span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+ .energy-navigation-bottom{margin-top:auto;padding-top:12px}
+ .energy-navigation-bottom button{justify-content:center;width:44px;min-height:44px;padding:0;font-size:0;gap:0}
+ .energy-navigation-bottom>span{display:none}
+ .energy-home-workspace{grid-template-columns:minmax(0,1fr)}
+ .energy-home-aside{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .energy-home-charts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .energy-forecast-grid{grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+ .energy-plan-grid{grid-template-columns:minmax(0,1fr) 250px}
+}
+@media(max-width:760px){
+ .energy-forecast-grid,.energy-plan-grid{grid-template-columns:minmax(0,1fr)}
+ .energy-review-charts{grid-template-columns:minmax(0,1fr)}
+ .energy-home-aside{grid-template-columns:minmax(0,1fr)}
+ .energy-plan-editor{border-left:0;border-top:1px solid var(--ce-color-outline)}
+ .energy-analysis-toolbar{gap:8px;align-items:flex-start}
+ .energy-page-heading{align-items:flex-start;gap:10px;flex-wrap:wrap}
+}
+@media(max-width:600px){
+ .energy-content{padding:14px 12px 22px}
+ .energy-topbar{padding:10px 12px;min-height:54px;height:auto;gap:8px;flex-wrap:nowrap}
+ .energy-topbar h1{font-size:16px;margin:0;min-width:0}
+ .energy-topbar>.energy-status{display:none}
+ .energy-assistant-button{font-size:0!important;min-width:32px;padding:6px}
+ .energy-account{gap:4px}
+ .energy-account>span{max-width:65px;font-size:11px;overflow-wrap:anywhere}
+ .energy-account small{display:none}
+ .energy-context{padding:10px 12px;gap:8px;min-height:0;flex-wrap:wrap;align-items:center}
+ .energy-source-name{width:100%;min-width:0;display:flex;align-items:center;gap:6px;font-size:11px}
+ .energy-source-name small{margin:0;font-size:10px}
+ .energy-day-control{max-width:100%;gap:3px}
+ .energy-day-control input{width:122px}
+ .energy-cutoff{max-width:100%;width:100%;white-space:normal}
+ .energy-cutoff input{min-width:0;width:100%;flex:1;max-width:220px}
+ .energy-scope-help{margin-left:0}
+ .energy-home-main .energy-summary-row{grid-template-columns:1fr}
+ .energy-home-main .energy-summary-row>button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--ce-color-outline)}
+ .energy-home-main .energy-summary-row strong{font-size:22px}
+ .energy-home-main .energy-summary-row p{grid-column:1/-1;font-size:10px;margin:0}
+ .energy-home-charts{grid-template-columns:minmax(0,1fr)}
+ .energy-home-focus th,.energy-home-focus td{padding:7px 4px;font-size:10px;overflow-wrap:anywhere}
+ .energy-home-focus td button{font-size:10px}
+ .energy-version-strip{padding:8px 12px;gap:6px;align-items:flex-start;flex-direction:column}
+ .energy-version-strip>.energy-muted{margin-left:0}
+ .energy-page-actions{gap:6px}
+ .energy-page-actions button{font-size:11px}
+ .energy-analysis-toolbar .energy-tabs{gap:12px}
+ .energy-review-controls{align-items:flex-start}
+ .energy-review-controls label{max-width:100%;width:100%}
+ .energy-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.energy-plan-grid.energy-plan-grid-wide{grid-template-columns:minmax(0,1fr)}
+.energy-management-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:12px 0}
+.energy-management-grid>div{min-width:0}
+.energy-management-grid label{margin:12px 0}
+.energy-management-item{display:grid;gap:6px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--ce-color-outline);border-radius:0;background:transparent;white-space:normal;overflow-wrap:anywhere}
+.energy-management-item[aria-pressed=true]{color:var(--ce-color-primary)}
+.energy-management-item>span{font-size:11px;font-weight:400}
+@media(max-width:760px){.energy-management-grid{grid-template-columns:minmax(0,1fr)}}

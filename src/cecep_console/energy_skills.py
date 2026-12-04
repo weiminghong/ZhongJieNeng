@@ -16,11 +16,12 @@ class Skill:
 
 COMMON=('inspect_context','model_readiness','search_documents','read_experiences','check_rules')
 SKILLS={
+ 'plan_reassessment':Skill('重新核查当前方案','读取指定人工版本的当前采用值、原模型及依据；不把原文字或原模型风险称为人工修改后的新结论。',COMMON+('read_plan','read_forecasts','quantity_price_facts','assess_risk'),('inspect_context','read_plan','assess_risk','search_documents','read_experiences'),version='1.1'),
  'data_check':Skill('核对运行数据','检查已有资料、缺值、范围与真实可用性，不补造资料。',COMMON+('source_quality','read_series','model_inputs'),('inspect_context','source_quality','model_readiness')),
- 'day_ahead':Skill('研判日前量价','核对日前功率与价格的重点小时，说明当前研究边界。',COMMON+('read_forecasts','model_inputs','quantity_price_facts','read_series'),('inspect_context','read_forecasts','quantity_price_facts','search_documents')),
- 'intraday':Skill('核对日内修订','比较原基线、原始修正量与采用值，分开价格和价差目标。',COMMON+('read_forecasts','model_inputs','compare_updates','quantity_price_facts','read_series'),('inspect_context','read_forecasts','compare_updates','search_documents')),
- 'plan_research':Skill('研究量价方案','综合量价事实、原文和参考案例提出建议与备选，金额缺项单独说明。',COMMON+('read_forecasts','model_inputs','compare_updates','quantity_price_facts','read_series','read_plan'),('inspect_context','read_forecasts','quantity_price_facts','search_documents','check_rules')),
- 'review':Skill('复盘与案例核对','对固定方案检查共同样本和人工差量，案例不自动变成策略。',COMMON+('read_plan','read_review','compare_updates','quantity_price_facts'),('inspect_context','read_plan','read_review','read_experiences')),
+ 'day_ahead':Skill('研判日前量价','核对日前功率与价格的重点小时，说明当前研究边界。',COMMON+('read_forecasts','model_inputs','quantity_price_facts','read_series','assess_risk'),('inspect_context','read_forecasts','quantity_price_facts','search_documents','assess_risk'),version='1.1'),
+ 'intraday':Skill('核对日内修订','比较原基线、原始修正量与采用值，分开价格和价差目标。',COMMON+('read_forecasts','model_inputs','compare_updates','quantity_price_facts','read_series','assess_risk'),('inspect_context','read_forecasts','compare_updates','search_documents','assess_risk'),version='1.1'),
+ 'plan_research':Skill('研究量价方案','综合量价事实、原文和参考案例提出建议与备选，金额缺项单独说明。',COMMON+('read_forecasts','model_inputs','compare_updates','quantity_price_facts','read_series','read_plan','assess_risk'),('inspect_context','read_forecasts','quantity_price_facts','search_documents','check_rules','assess_risk'),version='1.1'),
+ 'review':Skill('复盘与案例核对','对固定方案检查共同样本和人工差量，案例不自动变成策略。',COMMON+('read_plan','read_review','compare_updates','quantity_price_facts','assess_risk'),('inspect_context','read_plan','read_review','read_experiences'),version='1.1'),
 }
 
 

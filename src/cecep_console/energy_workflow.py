@@ -19,7 +19,10 @@ def reason(value):
 def check_context(c, body):
     if any(not isinstance(body.get(k),str) or not body[k] for k in ("source_id", "day", "cutoff", "mode", "context_key")):
         raise ValueError("请选择完整的来源、业务日期、信息截止与研究模式")
-    ctx = context(c, body["source_id"], body["day"], body["cutoff"], body["mode"])
+    from .energy_context import checked_context
+    ctx = checked_context(c, body)
+    from .energy_time_policy import analysis_intent
+    ctx['analysis_intent']=analysis_intent(body)
     if body.get("context_key") != ctx["context_key"]:
         raise ValueError("日期、来源或结果已变化，请核对当前画面后再操作")
     return ctx
@@ -40,7 +43,10 @@ def plan_detail(c, pid):
         e = c.execute("SELECT * FROM energy_experience WHERE review_id=?", (r["id"],)).fetchone()
         r["experience"] = dict(e) if e else None
     p["versions"] = [{"id": r["id"], "version": r["version"], "reason": r["reason"], "created_at": r["created_at"], "archived": bool(r["archived"])} for r in c.execute("SELECT p.*,(SELECT count(*) FROM energy_archive a WHERE a.plan_id=p.id) AS archived FROM energy_plan p WHERE family_id=? ORDER BY version", (p["family_id"],))]
-    p["experience_uses"] = [dict(r) for r in c.execute("SELECT u.*,e.text,e.known_at FROM energy_experience_use u JOIN energy_experience e ON e.id=u.experience_id WHERE u.plan_id=?", (pid,))]
+    p["experience_uses"] = [dict(r) for r in c.execute("SELECT u.*,e.text,e.known_at,e.kind FROM energy_experience_use u JOIN energy_experience e ON e.id=u.experience_id WHERE u.plan_id=?", (pid,))]
+    from .energy_lifecycle import case_state
+    for use in p["experience_uses"]:
+        use["current_lifecycle"]=case_state(c,use["experience_id"])
     p["comparison"] = candidate_summary(p["points"])
     p["money"] = {"available": False, "missing": ["可交易主体与权益", "适用核算规则及费用", "合同、计量和账单"]}
     return p
@@ -99,9 +105,13 @@ def experience_choices(c, ctx):
         mode_match=scope.get("mode")==ctx["mode"]
         known = e["known_at"] <= ctx["cutoff"]
         used = match and purpose_match and mode_match and (known or ctx["mode"] == "reconstruction")
+        from .energy_lifecycle import eligibility
+        lifecycle=eligibility(c,e["id"],ctx) if match else None
+        lifecycle_blocked=bool(used and lifecycle and not lifecycle["usable"])
+        used=used and not lifecycle_blocked
         conclusion={"supported":"有共同样本支持，仍需核对本次适用性","counterexample":"反例仅作风险参考","uncertain":"仍需观察，未证实为有效策略"}[e["kind"]]
-        result.append({"experience_id": e["id"], "text": e["text"], "decision": "used" if used else "excluded",
-                       "reason": (("同源事后研究案例，非当时已知；" if not known else "同源且截止前已确认；")+conclusion+"，只引用案例，不自动采纳策略") if used else "来源不匹配" if not match else "原用途不匹配" if not purpose_match else "研究模式不匹配" if not mode_match else "晚于严格信息截止", "known_at": e["known_at"],"kind":e["kind"],"purpose":scope.get("purpose")})
+        result.append({"experience_id": e["id"], "text": e["text"] if match else "其他来源的经验，未带入本次分析", "decision": "used" if used else "excluded",
+                       "reason": (("同源事后研究案例，非当时已知；" if not known else "同源且截止前已确认；")+conclusion+"，只引用案例，不自动采纳策略") if used else lifecycle["reason"] if lifecycle_blocked else "来源不匹配" if not match else "原用途不匹配" if not purpose_match else "研究模式不匹配" if not mode_match else "晚于严格信息截止", "known_at": e["known_at"],"kind":e["kind"],"purpose":scope.get("purpose"),"lifecycle":lifecycle})
     return result
 
 
@@ -116,9 +126,15 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
             return prior
         ctx = check_context(c, body)
         ctx["purpose"]=body["purpose"]
-        runs = run_points(c, ctx["source_id"], ctx["day"],ctx["mode"])
+        from .energy_time_policy import restrict_stage
+        restrict_stage(ctx,body['purpose'])
+        if ctx['analysis_intent']=='decision' and not any(x['count'] for x in ctx['coverage']):
+            raise ValueError('当前缺少通过截止核验的预测，不能生成事前可执行方案；原结果仍可独立研究')
+        from .energy_context import retained_runs
+        runs = retained_runs(c, ctx, {x["key"]: x["run_id"] if x['count'] else None for x in ctx["coverage"]})
         uses = experience_choices(c, ctx)
         points = []
+        from .energy_plan_risk import price_anchor
         for row in ctx["points"]:
             ps = row["predictions"]
             val = lambda k, field="value": (ps[k] or {}).get(field)
@@ -127,8 +143,12 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
                            "pv": val("pv_update") if updated and val("pv_update") is not None else val("pv_day"),
                            "price": val("price_update") if updated and val("price_update") is not None else val("price_day"),
                            "spread": val("price_update", "correction"), "model_pv": val("pv_update") if updated and val("pv_update") is not None else val("pv_day"),
-                           "model_price": val("price_update") if updated and val("price_update") is not None else val("price_day"), "manual": {}})
+                           "model_price": val("price_update") if updated and val("price_update") is not None else val("price_day"),
+                           "price_anchor":price_anchor(row,purpose=body["purpose"],mode=ctx["mode"]), "manual": {}})
         facts = evidence_for(ctx, points, uses)
+        from .energy_risk import context_report, evidence_facts
+        risk_snapshot = context_report(c, ctx["source_id"], ctx["day"], ctx["cutoff"], ctx["mode"], run_ids={k: r["id"] for k, r in runs.items()})
+        facts += evidence_facts(risk_snapshot)
     from .energy_knowledge import retrieve
     try:
         retrieval = retrieve(path, ctx["source_id"], "光伏 功率 电价 价差 日前 日内 智能体 方案 风险", mode=ctx["mode"], cutoff=ctx["cutoff"], access=access)
@@ -155,6 +175,7 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
             result=saved['result']
         else:
             scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')}
+            if ctx.get('bundle_id'):scope['bundle_id']=ctx['bundle_id']
             scope.update(purpose=body['purpose'],skill='plan_research',question=why)
             rid=energy_agent.start(path,scope,actor,'plan-agent:'+key,agent_access)
             result=energy_agent.execute(path,rid,agent_access)
@@ -163,6 +184,19 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
     else:
         analysis=analyze(selected,{"day":ctx['day'],"mode":ctx['mode'],"purpose":body['purpose'],"cutoff":ctx['cutoff']},enabled=False)
     analysis["retrieval"] = {"gaps": retrieval.get("gaps", []), "document_facts": sum(f['kind']=='project_document' for f in facts), "channels": retrieval.get("channels", [])}
+    analysis["risk_snapshot"] = risk_snapshot
+    analysis['intent']=ctx['analysis_intent']
+    analysis['reference_digest']=digest(points)
+    decision_points=[p for p in points if p['start']>ctx['cutoff']]
+    complete=bool(decision_points) and all(p['pv'] is not None and p['price'] is not None for p in decision_points)
+    analysis['decision_eligible']=ctx['analysis_intent']=='decision' and complete
+    analysis['decision_qualification']={'complete_reference':complete,'future_points':len(decision_points),
+        'paired_points':sum(p['pv'] is not None and p['price'] is not None for p in decision_points),
+        'execution_authorized':False,'reason':'量价参考完整仍须核对规则、权限与人工确认' if complete else '未来范围量价参考未完整配对，仅保留不完整草案'}
+    from .energy_plan_risk import evaluate as evaluate_plan_risk, facts as plan_risk_facts
+    analysis['adopted_risk']=evaluate_plan_risk(points,purpose=body['purpose'],cutoff=ctx['cutoff'],intent=ctx['analysis_intent'])
+    facts+=plan_risk_facts(analysis['adopted_risk'])
+    analysis["input_selection"] = {"bundle_id": body.get("bundle_id"), "context_key": ctx["context_key"]}
     with opened(path, write=True) as c:
         prior = command_result(c, key, actor, body)
         if prior:
@@ -173,7 +207,7 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
         c.execute("INSERT INTO energy_bundle VALUES(?,?,?,?,?,?,?,?,?)", (bundle, now(), actor, ctx["source_id"], ctx["day"], ctx["cutoff"], ctx["mode"], body["purpose"], digest({"key": key, "actor": actor, "body": body})))
         chosen = {}
         for module in MODULES:
-            run = runs.get(module) if ctx["mode"] == "reconstruction" else None
+            run = runs.get(module)
             chosen[module] = run["id"] if run else None
             c.execute("INSERT INTO energy_bundle_module VALUES(?,?,?,?,?)", (bundle, module, chosen[module], "succeeded" if run else "blocked" if ctx["mode"] == "strict" else "missing", "历史保存结果" if run else "缺严格发布时点与可加载权重" if ctx["mode"] == "strict" else "原工程未保存此日输出"))
         c.execute("INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (pid, family, 1, now(), actor, ctx["source_id"], bundle, ctx["day"], ctx["cutoff"], ctx["mode"], body["purpose"], points[0]["start"], points[-1]["end"], encoded(chosen), None, why, encoded(analysis), encoded(points), encoded(facts), None))
@@ -197,6 +231,15 @@ def revise(c, pid, body, actor):
     changes = body.get("changes")
     if not isinstance(changes, list) or not changes or len(changes) > 24:
         raise ValueError("请选择要修改的小时，最多一次修改全天二十四个小时")
+    from .energy_business_clock import guard_adjustment
+    plan_intent=p["analysis"].get("intent","decision" if p["mode"]=="strict" else "retrospective")
+    adjustment_intent=body.get("adjustment_intent","execution" if plan_intent=="decision" else "counterfactual")
+    if plan_intent!="decision" and adjustment_intent=="execution":
+        raise ValueError("事后研究方案只能另存反事实研究，不能转为执行调整")
+    if any(not isinstance(x,dict) or not isinstance(x.get("start"),str) for x in changes):
+        raise ValueError("每个修改项须指定当前方案内的小时")
+    clock=guard_adjustment(c,{"plan_id":pid,"source_id":p["source_id"],"family_id":p["family_id"]},
+                           [x["start"] for x in changes],intent=adjustment_intent)
     bytime = {x["start"]: x for x in p["points"]}
     seen = set()
     effective = 0
@@ -210,6 +253,8 @@ def revise(c, pid, body, actor):
             raise ValueError("修改时段重复或不属于当前方案")
         seen.add(start)
         point = bytime[start]
+        from .energy_time_policy import guard_edit
+        guard_edit(start,p['cutoff_at'],intent=p['analysis'].get('intent','decision' if p['mode']=='strict' else 'retrospective'),purpose=p['purpose'])
         for field in ("pv", "price"):
             if field not in change:
                 continue
@@ -227,12 +272,19 @@ def revise(c, pid, body, actor):
     if not effective:
         raise ValueError("没有有效数值变更，不另存空版本")
     new_id = ident("plan")
-    facts = [f for f in p["evidence"] if f["kind"] != "manual"]
+    facts = [f for f in p["evidence"] if f["kind"] not in ("manual","adopted_risk")]
     for point in p["points"]:
         for field, m in point["manual"].items():
             for metric, value, title in (("value", m["value"], "当前采用值"), ("delta", m["delta"], "相对模型差量")):
                 facts.append({"id": "manual-"+digest([point["start"], field, metric])[:16], "kind": "manual", "name": point["start"][11:16]+(" · 人工功率" if field == "pv" else " · 人工价格")+title, "value": value, "unit": "MW" if field == "pv" else "美元/MWh", "text": m["reason"], "start": point["start"]})
-    c.execute("INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (new_id, p["family_id"], p["version"]+1, now(), actor, p["source_id"], p["bundle_id"], p["day"], p["cutoff_at"], p["mode"], p["purpose"], p["coverage_start"], p["coverage_end"], encoded(p["runs"]), pid, why, encoded({**p["analysis"], "manual_revision": True}), encoded(p["points"]), encoded(facts), encoded(candidate_summary(p["points"]))))
+    revised_analysis={**p["analysis"],"manual_revision":True,**clock["required_annotation"]}
+    from .energy_plan_risk import evaluate as evaluate_plan_risk, facts as plan_risk_facts
+    revised_analysis['adopted_risk']=evaluate_plan_risk(p['points'],purpose=p['purpose'],cutoff=p['cutoff_at'],
+        intent=plan_intent,parent=p['analysis'].get('adopted_risk'),analysis_current=False)
+    facts+=plan_risk_facts(revised_analysis['adopted_risk'])
+    if clock["required_annotation"]["counterfactual"]:
+        revised_analysis["decision_eligible"]=False
+    c.execute("INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (new_id, p["family_id"], p["version"]+1, now(), actor, p["source_id"], p["bundle_id"], p["day"], p["cutoff_at"], p["mode"], p["purpose"], p["coverage_start"], p["coverage_end"], encoded(p["runs"]), pid, why, encoded(revised_analysis), encoded(p["points"]), encoded(facts), encoded(candidate_summary(p["points"]))))
     c.execute("INSERT INTO energy_experience_use SELECT ?,experience_id,decision,reason FROM energy_experience_use WHERE plan_id=?", (new_id, pid))
     action(c, actor, "plan_revised", new_id, {"parent": pid, "reason": why, "changes": changes})
     return {"plan_id": new_id, "message": "人工参考已另存新版本，原模型输出保持可追溯"}
@@ -253,6 +305,8 @@ def archive(c, pid, body, actor):
         raise ValueError("请明确确认归档当前版本")
     if p["archive"]:
         raise ValueError("当前版本已归档")
+    if p['mode']=='strict' and (p['analysis'].get('manual_revision') or p['analysis'].get('reference_digest')!=digest(p['points'])):
+        raise ValueError('当前采用值尚无匹配的新分析，不能归档为已核对事前方案')
     if not any(x["pv"] is not None or x["price"] is not None for x in p["points"]):
         raise ValueError("缺少可归档的量价结果；缺项报告保留，不能标为已完成方案")
     latest = c.execute("SELECT max(version) FROM energy_plan WHERE family_id=?", (p["family_id"],)).fetchone()[0]
@@ -280,13 +334,29 @@ def review(c, pid, body, actor):
     observed = instant(body["observed_until"])
     samples = []
     price_key = "dam_lmp" if p["purpose"] == "day_ahead" else "rt_lmp"
+    from .energy_observations import observation_values
+    metadata=source(c,p['source_id'])['metadata']
     for point in p["points"]:
         row = c.execute("SELECT * FROM energy_interval WHERE source_id=? AND start_at=?", (p["source_id"], point["start"])).fetchone()
-        values = json.loads(row["values_json"])
-        available = row["available_at"] is not None and row["available_at"] <= observed if p["mode"] == "strict" else row["end_at"] <= observed
+        raw_values=json.loads(row['values_json'])
+        if p['mode']=='strict':
+            from .energy_time_policy import qualify_field
+            timing=json.loads(row['availability_json'])
+            visible={f['key']:qualify_field(raw_values.get(f['key']),f,timing.get(f['key']),target_start=row['start_at'],target_end=row['end_at'],cutoff=observed)['value'] for f in metadata['fields']}
+            identities={f['key']:raw_values.get(f['key']) for f in metadata['fields'] if f.get('role') in ('timestamp','identity','location') or f['key'] in ('node','hub')}
+            values=observation_values(metadata,{**visible,**identities})['values']
+            available=True  # Every value has already passed its own release check.
+        else:
+            values=observation_values(metadata,raw_values)['values']
+            available=row['end_at']<=observed
         actual = values.get("solar_actual_mw") if available else None
+        residual_row=c.execute("SELECT q.correction FROM energy_prediction q JOIN energy_run r ON r.id=q.run_id WHERE q.run_id=? AND q.start_at=? AND r.source_id=? AND r.module='pv_update'",(p["runs"].get("pv_update"),point["start"],p["source_id"])).fetchone()
         samples.append({**point, "pv_actual": max(0, actual) if actual is not None else None, "raw_pv_actual": actual,
                         "price_actual": values.get(price_key) if available else None,
+                        "day_price_actual":values.get("dam_lmp") if available else None,
+                        "rt_price_actual":values.get("rt_lmp") if available else None,
+                        "power_residual_prediction":residual_row["correction"] if residual_row else None,
+                        "power_residual_actual":max(0,actual)-point["baseline_pv"] if actual is not None and point["baseline_pv"] is not None else None,
                         "spread_actual": values.get("rt_minus_da_lmp") if available else None,
                         "baseline_pv_error": point["baseline_pv"]-max(0, actual) if actual is not None and point["baseline_pv"] is not None else None,
                         "updated_pv_error": point["updated_pv"]-max(0, actual) if actual is not None and point["updated_pv"] is not None else None,
@@ -295,12 +365,29 @@ def review(c, pid, body, actor):
     summary = {"pv": metrics(samples, "pv"), "price": metrics(samples, "price")}
     if not any(x["count"] for x in summary.values()):
         raise ValueError("当前观察范围没有同点实际值，不能生成成功复盘")
-    sh = digest({"source": source(c, p["source_id"])["content_hash"], "samples": samples, "observed_until": observed})
+    from .energy_risk import error_statistics
+    targets={}
+    for key,name,unit,predicted,actual_key in (
+        ("pv_baseline","日前功率","MW","baseline_pv","pv_actual"),
+        ("pv_residual","原始功率残差","MW","power_residual_prediction","power_residual_actual"),
+        ("pv_updated","日内更新功率","MW","updated_pv","pv_actual"),
+        ("pv_reference","人工采用功率","MW","pv","pv_actual"),
+        ("price_day","日前模型价格","美元/MWh","baseline_price","day_price_actual"),
+        ("price_spread","实时减日前价差","美元/MWh","spread","spread_actual"),
+        ("price_updated","加回后的实时价格","美元/MWh","updated_price","rt_price_actual"),
+        ("price_reference","当前采用价格","美元/MWh","price","price_actual"),
+    ):
+        targets[key]={"name":name,"unit":unit,**error_statistics([(s.get(predicted),s.get(actual_key)) for s in samples])}
+    summary["targets"]=targets
+    summary["protocol"]="separate_targets_v1"
+    from .energy_project_metrics import review_metrics
+    summary["project_metrics"]=review_metrics(samples,body.get('direction_policy'))
+    sh = digest({"source": source(c, p["source_id"])["content_hash"], "samples": samples, "observed_until": observed,"protocol":summary["protocol"],"metrics_contract":summary["project_metrics"]["contract"],"direction_policy":body.get('direction_policy')})
     prior = c.execute("SELECT id FROM energy_review WHERE plan_id=? AND source_hash=?", (pid, sh)).fetchone()
     rid = prior["id"] if prior else ident("review")
     if not prior:
         c.execute("INSERT INTO energy_review VALUES(?,?,?,?,?,?,?,?,?)", (rid, pid, now(), actor, observed, p["mode"], encoded(samples), encoded(summary), sh))
-        action(c, actor, "review_created", rid, {"plan_id": pid, "matched": {k: v["count"] for k, v in summary.items()}})
+        action(c, actor, "review_created", rid, {"plan_id": pid, "matched": {k: summary[k]["count"] for k in ("pv","price")},"target_counts":{k:v["count"] for k,v in targets.items()},"protocol":summary["protocol"]})
     return {"plan_id": pid, "review_id": rid, "message": "同区间复盘已保存，模型、修订与人工参考分别比较"}
 
 
@@ -317,7 +404,7 @@ def confirm_review(c, rid, body, actor):
     if c.execute("SELECT 1 FROM energy_experience WHERE review_id=?", (rid,)).fetchone():
         raise ValueError("此复盘已确认经验，请勿重复确认")
     ms = json.loads(r["metrics_json"])
-    if not any(v["count"] for v in ms.values()):
+    if not any(ms.get(k,{}).get("count",0) for k in ("pv","price")):
         raise ValueError("没有有效配对样本，不能生成经验")
     kind = body.get("kind")
     if kind not in ("supported", "counterexample", "uncertain"):

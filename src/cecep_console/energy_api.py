@@ -68,6 +68,24 @@ def create_app(db_path=None, *, start_worker=True):
     app = FastAPI(title="中节能 · CAISO光伏量价研究", lifespan=lifespan)
     app.middleware("http")(auth.gate)
     app.include_router(auth.router)
+    from .energy_risk_api import attach as attach_risk
+    attach_risk(app, path, lambda request: actor(request, False))
+    from .energy_lifecycle_api import attach as attach_lifecycle
+    attach_lifecycle(app,path,report_access,actor)
+    from .energy_comparisons_api import attach as attach_comparisons
+    from .energy_rules_api import attach as attach_rules
+    from .energy_model_services_api import attach as attach_model_services
+    attach_comparisons(app,path,report_access,actor)
+    attach_rules(app,path,report_access,actor)
+    attach_model_services(app,path,report_access,actor)
+    from .energy_ingest_api import attach as attach_ingest
+    from .energy_predeclaration_api import attach as attach_predeclaration
+    from .energy_business_clock_api import attach as attach_clock
+    from .energy_scheduler_api import attach as attach_scheduler
+    attach_ingest(app,path,report_access,actor)
+    attach_predeclaration(app,path,report_access,actor)
+    attach_clock(app,path,report_access,actor)
+    attach_scheduler(app,path,report_access,actor)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -113,6 +131,28 @@ def create_app(db_path=None, *, start_worker=True):
         with opened(path) as c:
             return views.context(c, source_id, day, cutoff, mode)
 
+    @app.get("/api/v1/energy/decision-context")
+    def decision_context(source_id: str, day: str, cutoff: str, purpose: str):
+        from .energy_time_policy import restrict_stage
+        with opened(path) as c:
+            result=restrict_stage(views.context(c,source_id,day,cutoff,"strict"),purpose)
+        result["usage"]="decision"
+        result["purpose"]=purpose
+        result["qualification"]={"eligible":any(x["count"] for x in result["coverage"]),"reason":"仅返回通过事前资格的字段与结果；原件浏览走独立入口"}
+        return result
+
+    @app.post("/api/v1/energy/bundles")
+    def freeze_results(b: Command, request: Request):
+        from .energy_context import freeze
+        return freeze(path, b.payload, actor(request), b.key)
+
+    @app.get("/api/v1/energy/bundles/{bid}")
+    def fixed_results(bid: str, request: Request):
+        actor(request, False)
+        from .energy_context import bundle_context
+        with opened(path) as c:
+            return bundle_context(c, bid)
+
     @app.get("/api/v1/energy/raw")
     def raw(source_id: str, start: str):
         with opened(path) as c:
@@ -127,10 +167,14 @@ def create_app(db_path=None, *, start_worker=True):
     def prepare_inputs(b:Command,request:Request):
         who=actor(request)
         with opened(path) as c:
-            workflow.check_context(c,b.payload)
+            selected_context=workflow.check_context(c,b.payload)
+            selected_run=next((x['run_id'] for x in selected_context['coverage'] if x['key']==b.payload.get('module')),None)
+            retained=c.execute('SELECT model_id,baseline_id FROM energy_run WHERE id=?',(selected_run,)).fetchone() if selected_run else None
+            if retained and any(b.payload.get(k) is not None and b.payload[k]!=retained[k] for k in ('model_id','baseline_id')):
+                raise ValueError('所选模型或基线与当前固定预测不一致，请先明确切换结果')
         from .energy_snapshots import prepare_inputs
         p=b.payload
-        return prepare_inputs(path,p['source_id'],p['module'],p['day'],p['cutoff'],who,model_id=p.get('model_id'),baseline_id=p.get('baseline_id'),mode=p['mode'])
+        return prepare_inputs(path,p['source_id'],p['module'],p['day'],p['cutoff'],who,model_id=retained['model_id'] if retained else p.get('model_id'),baseline_id=retained['baseline_id'] if retained else p.get('baseline_id'),mode=p['mode'])
 
     @app.get("/api/v1/energy/history")
     def history(source_id: str, module: str, month: str,cutoff:str|None=None):
@@ -149,6 +193,22 @@ def create_app(db_path=None, *, start_worker=True):
         from .energy_graph import adjacency
         with opened(path) as c:
             return adjacency(c,pid)
+
+    @app.get('/api/v1/energy/plans/{pid}/risk-actions')
+    def adopted_risk_actions(pid:str,request:Request,page:int=Query(0,ge=0)):
+        report_access(request)
+        from .energy_plan_risk import actions
+        return actions(path,pid,page)
+
+    @app.post('/api/v1/energy/plans/{pid}/risk-actions')
+    def adopted_risk_handle(pid:str,b:Command,request:Request):
+        current_actor=actor(request)
+        current_access=report_access(request)
+        from .energy_plan_risk import handle
+        try:
+            return handle(path,pid,b.payload,current_actor,b.key,current_access)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from None
 
     @app.get('/api/v1/energy/agent/skills')
     def agent_skills(request:Request):
@@ -197,9 +257,18 @@ def create_app(db_path=None, *, start_worker=True):
             if not row or row["actor"]!=current:
                 raise PermissionError("此任务不属于当前登录身份")
             result=json.loads(row["result_json"]) if row["result_json"] else {}
-            is_agent=json.loads(row["payload_json"]).get("kind")=="agent"
+            payload=json.loads(row["payload_json"])
+            is_agent=payload.get("kind")=="agent"
+            body=payload.get("body",payload)
+            scope={k:body[k] for k in ("source_id","day","cutoff","mode") if k in body}
             messages={"pending":"等待核对当前业务事实","running":"正在选择工具并核对依据，可离开页面稍后返回","succeeded":"研判与实际核查记录已保存"} if is_agent else {"pending":"等待整理研究事实","running":"正在结合证据生成分析，可离开页面稍后返回","succeeded":"方案与分析状态已保存"}
-            return {"state":row["state"],"message":row["error"] or messages.get(row["state"],"任务未完成"),**result}
+            return {"state":row["state"],"message":row["error"] or messages.get(row["state"],"任务未完成"),"scope":scope,**result}
+
+    @app.post('/api/v1/energy/plans/{pid}/reassess')
+    def reassess_plan(pid:str,b:Command,request:Request):
+        report_access(request)
+        from .energy_reassessment import enqueue
+        return enqueue(path,pid,b.payload,actor(request),b.key)
 
     @app.post("/api/v1/energy/plans/{pid}/{kind}")
     def mutate(pid: str, kind: str, b: Command, request: Request):
@@ -220,14 +289,25 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.post("/api/v1/energy/execution")
     def execution(b: Command, request: Request):
-        from .energy_runtime import enqueue
-        return enqueue(path, b.payload, actor(request), b.key)
+        who=actor(request)
+        access=report_access(request)
+        if not b.payload.get('bundle_id') or not b.payload.get('model_id') or not b.payload.get('operation'):
+            raise ValueError('请先固定结果、具体模型和执行方式；不能按动态最新模型直接发起推理')
+        from .energy_model_services import request_execution
+        return request_execution(path,b.payload,who,b.key,access)
 
     @app.get("/api/v1/energy/execution")
-    def execution_status(source_id: str):
+    def execution_status(source_id: str,request:Request):
+        current=actor(request,False)
         with opened(path) as c:
-            rows = [dict(r) for r in c.execute("SELECT id,created_at,updated_at,payload_json,state,error FROM energy_job ORDER BY rowid DESC LIMIT 200")]
-        return {"jobs": [{"id": r["id"], "module": json.loads(r["payload_json"])["module"], "day": json.loads(r["payload_json"])["day"], "state": r["state"], "message": r["error"] or {"pending":"等待执行","running":"正在核对并推理","succeeded":"已保存真实推理"}.get(r["state"],"未完成"), "updated_at":r["updated_at"]} for r in rows if json.loads(r["payload_json"]).get("source_id") == source_id]}
+            rows=[dict(r) for r in c.execute('SELECT id,updated_at,payload_json,state,error FROM energy_job WHERE actor=? ORDER BY rowid DESC LIMIT 200',(current,))]
+        jobs=[]
+        for row in rows:
+            payload=json.loads(row['payload_json'])
+            body=payload.get('delegate',{}).get('request',payload)
+            if body.get('source_id')!=source_id or body.get('module') is None:continue
+            jobs.append({'id':row['id'],'module':body['module'],'day':body['day'],'state':row['state'],'message':row['error'] or {'pending':'等待执行','running':'正在核对固定模型与输入','succeeded':'已保存真实推理'}.get(row['state'],'未完成'),'updated_at':row['updated_at']})
+        return {'jobs':jobs}
 
     @app.get("/api/v1/energy/knowledge")
     def knowledge(source_id: str, request: Request, question: str = "光伏 功率 电价 价差 智能体 方案", mode: str = "reconstruction", cutoff: str | None = None):

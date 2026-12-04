@@ -19,16 +19,24 @@ from cecep_console.energy_runtime import enqueue,run_one,validate_features
 class EnergyFlow(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name);self.db=self.root/'energy.sqlite3'
-        headers=['timestamp_utc','solar_actual_mw','dam_lmp','rt_lmp','rt_minus_da_lmp','temperature_2m']
+        headers=['timestamp_utc','solar_actual_mw','dam_lmp','rt_lmp','rt_minus_da_lmp','temperature_2m','node']
         rows=[];pred=[]
         start=datetime(2025,1,1,tzinfo=timezone.utc)
         for i in range(48):
             t=(start+timedelta(hours=i)).isoformat()
-            rows.append([t,'' if i==0 else str(20+i),str(10+i),str(12+i),'2',str(15+i/10)])
+            rows.append([t,'' if i==0 else str(20+i),str(10+i),str(12+i),'2',str(15+i/10),'TH_NP15_GEN-APND'])
             pred.append([t,str(18+i),str(18+i),str(0),str(9+i),str(2),str(11+i)])
         self.write_csv('source.csv',headers,rows)
         self.write_csv('pred.csv',['timestamp_utc','pv','pv_update','residual','da','spread','rt'],pred)
-        fields=[dict(key=k,name=k,unit='MW',group='power',role='timestamp' if k=='timestamp_utc' else 'actual',product='test_fixture') for k in headers]
+        units={'timestamp_utc':'ISO8601','solar_actual_mw':'MW','dam_lmp':'USD/MWh','rt_lmp':'USD/MWh','rt_minus_da_lmp':'USD/MWh','temperature_2m':'°C','node':'标识'}
+        fields=[dict(key=k,name=k,unit=units[k],group='power',role='timestamp' if k=='timestamp_utc' else 'actual',product='test_fixture') for k in headers]
+        for f in fields:
+            if f['key'] in ('dam_lmp','rt_lmp','rt_minus_da_lmp'):
+                f.update(provider='CAISO',spatial_scope='TH_NP15_GEN-APND',native_time_semantics='hour_start_utc')
+                f['product']={'dam_lmp':'PRC_LMP_DAM','rt_lmp':'PRC_INTVL_LMP_RTM','rt_minus_da_lmp':'original_rt_minus_da'}[f['key']]
+                f['aggregation']='mean' if f['key']=='rt_lmp' else 'value'
+            if f['key']=='rt_minus_da_lmp':f.update(role='derived_actual',transform='rt_lmp - dam_lmp')
+            if f['key']=='node':f['role']='identity'
         models=[]
         for module,column,baseline,correction in [('pv_day','pv',None,None),('pv_update','pv_update','pv','residual'),('price_day','da',None,None),('price_update','rt','da','spread')]:
             models.append(dict(module_id=module,feature_count=2,feature_names=['solar_actual_mw_lag_2h','hour'],model_dependencies=[module.replace('update','day')] if baseline else [],output={'addback_baseline':module.replace('update','day') if baseline else None},reference_predictions=dict(relative_path='pred.csv',sha256=self.sha('pred.csv'),timestamp_column='timestamp_utc',output_column=column,baseline_column=baseline,correction_column=correction,rows=48),preprocessor={'script':'explicit-test-fixture'},strict_pit_supported=False))
@@ -62,7 +70,7 @@ class EnergyFlow(unittest.TestCase):
         with opened(self.db) as c:
             r=context(c,self.sid,'2025-01-01','2024-12-31T12:00:00Z','strict')
             self.assertTrue(all(x['count']==0 for x in r['coverage']))
-            self.assertEqual(r['points'][3]['values']['dam_lmp'],13)
+            self.assertIsNone(r['points'][3]['values']['dam_lmp'])
             study=context(c,self.sid,'2025-01-01','2025-01-01T12:00:00Z','reconstruction')
             self.assertEqual(sum(p['actual_visible'] for p in study['points']),12)
             self.assertEqual(study['points'][20]['values']['dam_lmp'],30)
@@ -82,6 +90,24 @@ class EnergyFlow(unittest.TestCase):
             view=context(c,self.sid,'2025-01-01','2025-01-01T23:59:00Z','reconstruction')
             self.assertEqual(view['points'][0]['predictions']['pv_day']['value'],200)
             self.assertIsNone(view['points'][0]['predictions']['pv_update'])
+
+    def test_history_uses_the_same_latest_run_and_baseline_pair_as_curves(self):
+        from cecep_console.energy_store import ident,now
+        from cecep_console.energy_views import history
+        with opened(self.db,write=True) as c:
+            row=dict(c.execute("SELECT * FROM energy_run WHERE module='pv_day' AND day='2025-01-01' LIMIT 1").fetchone())
+            row.update(id=ident('run'),created_at=now(),request_key='history-new-baseline')
+            c.execute('INSERT INTO energy_run VALUES('+','.join('?' for _ in row)+')',list(row.values()))
+            c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)',(row['id'],'2025-01-01T02:00:00+00:00','2025-01-01T03:00:00+00:00',200,None,None,200,None,None))
+        with opened(self.db) as c:
+            ctx=context(c,self.sid,'2025-01-01','2025-01-02T00:00:00Z','reconstruction')
+            day=next(x for x in history(c,self.sid,'pv_day','2025-01')['days'] if x['day']=='2025-01-01')
+            self.assertEqual(day,{'day':'2025-01-01','count':1,'prediction_count':1,'mae':178})
+            self.assertEqual(len([x for x in history(c,self.sid,'pv_day','2025-01')['days'] if x['day']=='2025-01-01']),1)
+            self.assertEqual(ctx['points'][2]['predictions']['pv_day']['value'],200)
+            update=next(x for x in history(c,self.sid,'pv_update','2025-01')['days'] if x['day']=='2025-01-01')
+            self.assertEqual(update['prediction_count'],0)
+            self.assertEqual(next(x['count'] for x in ctx['coverage'] if x['key']=='pv_update'),0)
 
     def test_complete_version_archive_review_experience(self):
         pid=self.plan();p=self.details(pid);start=p['points'][2]['start']

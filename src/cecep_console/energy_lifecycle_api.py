@@ -1,0 +1,46 @@
+"""Human-confirmed experience and improvement operations, with existing guards."""
+from fastapi import Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from . import energy_lifecycle as lifecycle
+from .energy_store import opened
+
+
+class Command(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    key:str=Field(min_length=8,max_length=160)
+    payload:dict
+
+
+def attach(app,path,read_access,write_actor):
+    @app.get("/api/v1/energy/experiences")
+    def experiences(request:Request,source_id:str,page:int=0):
+        read_access(request)
+        with opened(path) as c:return lifecycle.list_cases(c,source_id,page)
+
+    @app.get("/api/v1/energy/experiences/{oid}")
+    def experience(oid:str,request:Request):
+        read_access(request)
+        with opened(path) as c:return lifecycle.case_detail(c,oid)
+
+    @app.post("/api/v1/energy/experiences/{oid}/events")
+    def experience_event(oid:str,b:Command,request:Request):
+        return lifecycle.case_event(path,oid,b.payload,write_actor(request),b.key)
+
+    @app.get("/api/v1/energy/improvements")
+    def improvements(request:Request,source_id:str,page:int=0):
+        read_access(request)
+        with opened(path) as c:return lifecycle.list_improvements(c,source_id,page)
+
+    @app.get("/api/v1/energy/improvements/{oid}")
+    def improvement(oid:str,request:Request):
+        read_access(request)
+        with opened(path) as c:return lifecycle.improvement_detail(c,oid)
+
+    @app.post("/api/v1/energy/improvements")
+    def new_improvement(b:Command,request:Request):
+        return lifecycle.create_improvement(path,b.payload,write_actor(request),b.key)
+
+    @app.post("/api/v1/energy/improvements/{oid}/events")
+    def improvement_event(oid:str,b:Command,request:Request):
+        return lifecycle.transition(path,oid,b.payload,write_actor(request),b.key)

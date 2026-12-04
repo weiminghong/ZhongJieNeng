@@ -14,7 +14,7 @@ class ScopedWorkflowTests(unittest.TestCase):
   self.c.executescript('CREATE TABLE source_version(source_version_id TEXT PRIMARY KEY,content_sha256 TEXT);CREATE TABLE simulation_site(site_id TEXT PRIMARY KEY,source_version_id TEXT);CREATE TABLE raw_interval(interval_id INTEGER PRIMARY KEY,source_line_no INTEGER,source_version_id TEXT DEFAULT \'source\',UNIQUE(interval_id,source_version_id));CREATE TABLE plant_output(site_id TEXT,interval_id INTEGER,source_version_id TEXT,pv_source_forecast TEXT,pv_actual TEXT);')
   self.c.executescript(e.schema());self.c.executescript((e.BASE/'002_layer_guards.sql').read_text())
   self.c.execute('INSERT INTO foundation_migration VALUES(?,?,?)',(1,hashlib.sha256(e.schema().encode()).hexdigest(),e.now()))
-  self.c.execute('INSERT INTO foundation_migration VALUES(?,?,?)',(2,hashlib.sha256((e.BASE/'002_layer_guards.sql').read_bytes()).hexdigest(),e.now()))
+  self.c.execute('INSERT INTO foundation_migration VALUES(?,?,?)',(2,hashlib.sha256((e.BASE/'002_layer_guards.sql').read_text(encoding='utf-8').encode()).hexdigest(),e.now()))
   self.c.execute("INSERT INTO source_version VALUES('source','hash')");self.c.execute("INSERT INTO simulation_site VALUES('public-data-plant','source')");self.c.execute("INSERT INTO processing_batch VALUES('batch','source','native21_v1','{}','now')");self.c.commit();scopes.migrate(self.c)
   self.models={};base=datetime.fromisoformat('2025-11-01T00:00:00+08:00');i=0
   for d in range(30):

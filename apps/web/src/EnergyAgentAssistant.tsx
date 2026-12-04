@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import {request,useResource,fmt} from './api';
+import {operationKey,request,useResource,fmt} from './api';
 import EnergyDialog from './EnergyDialog';
 import {Pages} from './EnergyDetail';
 import type {EContext,Analysis,Evidence} from './energyTypes';
 import './styles/energy-agent.css';
 
 type Skill={key:string;name:string;purpose:string;version:string};
-type Scope={source_id:string;day:string;cutoff:string;mode:string;context_key:string;purpose:string;selected_start?:string;plan_id?:string};
+type Scope={source_id:string;day:string;cutoff:string;mode:string;context_key:string;purpose:string;bundle_id?:string;selected_start?:string;plan_id?:string;review_id?:string};
 type Step={name:string;state:string;selection?:string;elapsed_ms?:number;facts:{name:string;value:number|null;unit:string;start:string|null}[]};
 type Agent={id:string;skill:string;skill_name:string;skill_version:string;question:string;scope:Scope;status:string;problem?:string|null;steps:Step[];can_save_draft:boolean;result:{analysis:Analysis;evidence:Evidence[];agent:{native_tool_calls:number;workflow_tool_calls:number;business_writes_performed:boolean}}|null};
 
@@ -23,8 +23,8 @@ export function PlanAgentTrace({planId}:{planId:string}){
  return 'steps' in r.data?<AgentResult data={r.data}/>:<p className="energy-empty">{r.data.message}</p>;
 }
 
-export default function EnergyAgentAssistant({ctx,initialSkill,selected,planId,close,saved}:{ctx:EContext;initialSkill:string;selected:string;planId?:string;close:()=>void;saved:(id:string)=>void}){
- const fixed=useRef(ctx),selectedPoint=useRef(selected),fixedPlan=useRef(planId),scopeKey='cecep-energy-agent:'+fixed.current.context_key+':'+(fixedPlan.current||'');
+export default function EnergyAgentAssistant({ctx,initialSkill,selected,planId,reviewId,close,saved}:{ctx:EContext;initialSkill:string;selected:string;planId?:string;reviewId?:string;close:()=>void;saved:(id:string)=>void}){
+ const fixed=useRef(ctx),selectedPoint=useRef(selected),fixedPlan=useRef(planId),scopeKey='cecep-energy-agent:'+fixed.current.context_key+':'+(fixedPlan.current||'')+':'+(reviewId||'');
  const old=useRef<{job:string;run:string}|null>(null);if(old.current===null){try{old.current=JSON.parse(sessionStorage.getItem(scopeKey)||'{}');}catch{old.current={job:'',run:''};}}
  const [skill,setSkill]=useState(initialSkill),[question,setQuestion]=useState('请核对当前量价重点、输入和原文依据，给出可供人工审阅的建议。'),[job,setJob]=useState(old.current?.job||''),[rid,setRid]=useState(old.current?.run||''),[done,setDone]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const skills=useResource<{skills:Skill[]}>('/api/v1/energy/agent/skills');
@@ -34,12 +34,12 @@ export default function EnergyAgentAssistant({ctx,initialSkill,selected,planId,c
  useEffect(()=>{if(run.data&&['succeeded','failed','tools_only'].includes(run.data.status))setDone(true);},[run.data]);
  const hydrated=useRef('');useEffect(()=>{const d=run.data;if(d&&hydrated.current!==d.id){hydrated.current=d.id;setSkill(d.skill);setQuestion(d.question);}},[run.data]);
  const purpose=fixedPlan.current?fixed.current.plans.find(p=>p.id===fixedPlan.current)?.purpose||'day_ahead':skill==='intraday'?'intraday':skill==='day_ahead'?'day_ahead':initialSkill==='intraday'?'intraday':'day_ahead';
- function scope(){const c=fixed.current;return {source_id:c.source_id,day:c.day,cutoff:c.cutoff,mode:c.mode,context_key:c.context_key,purpose,selected_start:selectedPoint.current,...(fixedPlan.current?{plan_id:fixedPlan.current}:{})};}
- async function start(){if(busy)return;setBusy(true);setError('');setMessage('');try{const r=await request<{job_id:string;agent_run_id:string}>('/api/v1/energy/agent/tasks',{key:crypto.randomUUID(),payload:{...scope(),skill,question}});setJob(r.job_id);setRid(r.agent_run_id);setDone(false);sessionStorage.setItem(scopeKey,JSON.stringify({job:r.job_id,run:r.agent_run_id}));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- async function save(){if(!run.data||busy)return;setBusy(true);setError('');try{const c=run.data.scope;const r=await request<{job_id:string}>('/api/v1/energy/plans',{key:crypto.randomUUID(),payload:{source_id:c.source_id,day:c.day,cutoff:c.cutoff,mode:c.mode,context_key:c.context_key,purpose:c.purpose,reason:run.data.question,agent_run_id:run.data.id}});setMessage('研究方案正在保存，人工修改和归档仍需在方案页确认。');
+ function scope(){const c=fixed.current;return {source_id:c.source_id,day:c.day,cutoff:c.cutoff,mode:c.mode,context_key:c.context_key,...(c.bundle_id?{bundle_id:c.bundle_id}:{}),purpose,selected_start:selectedPoint.current,...(fixedPlan.current?{plan_id:fixedPlan.current}:{}),...(reviewId?{review_id:reviewId}:{})};}
+ async function start(){if(busy)return;setBusy(true);setError('');setMessage('');try{const r=await request<{job_id:string;agent_run_id:string}>('/api/v1/energy/agent/tasks',{key:operationKey(),payload:{...scope(),skill,question}});setJob(r.job_id);setRid(r.agent_run_id);setDone(false);sessionStorage.setItem(scopeKey,JSON.stringify({job:r.job_id,run:r.agent_run_id}));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function save(){if(!run.data||busy)return;setBusy(true);setError('');try{const c=run.data.scope;const r=await request<{job_id:string}>('/api/v1/energy/plans',{key:operationKey(),payload:{source_id:c.source_id,day:c.day,cutoff:c.cutoff,mode:c.mode,context_key:c.context_key,...(c.bundle_id?{bundle_id:c.bundle_id}:{}),purpose:c.purpose,reason:run.data.question,agent_run_id:run.data.id}});setMessage('研究方案正在保存，人工修改和归档仍需在方案页确认。');
  const until=Date.now()+90000;while(Date.now()<until){await new Promise(r=>setTimeout(r,1200));const t=await request<{state:string;message:string;plan_id?:string}>('/api/v1/energy/tasks/'+r.job_id);if(t.state==='failed')throw Error(t.message);if(t.state==='succeeded'&&t.plan_id){saved(t.plan_id);return;}}throw Error('保存任务仍在后台运行，请稍后在量价方案查看，勿重复提交。');
  }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- async function stop(){try{const r=await request<{message:string}>('/api/v1/energy/agent/runs/'+encodeURIComponent(rid)+'/cancel',{key:crypto.randomUUID(),payload:{}});setDone(true);setMessage(r.message);}catch(e){setError((e as Error).message);}}
+ async function stop(){try{const r=await request<{message:string}>('/api/v1/energy/agent/runs/'+encodeURIComponent(rid)+'/cancel',{key:operationKey(),payload:{}});setDone(true);setMessage(r.message);}catch(e){setError((e as Error).message);}}
  const stale=ctx.context_key!==fixed.current.context_key;
  return <EnergyDialog title="智能体助手" close={close} wide><div className="energy-agent-scope"><span>CAISO NP15 · {fixed.current.day} UTC</span><span>观察截至 {fixed.current.cutoff.slice(0,16).replace('T',' ')} UTC</span><span>{fixed.current.mode==='reconstruction'?'历史研究':'严格时点核验'}</span><span>核对时段 {(run.data?.scope.selected_start||selectedPoint.current).slice(11,16)} UTC</span></div><form className="energy-agent-form" onSubmit={e=>{e.preventDefault();void start();}}><label>业务任务<select aria-label="智能体业务任务" value={skill} onChange={e=>setSkill(e.target.value)} disabled={busy||!!job&&!done}>{skills.data?.skills.map(s=><option key={s.key} value={s.key}>{s.name}</option>)}</select></label><label>你希望核对什么<textarea aria-label="智能体业务问题" rows={2} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1200} minLength={3} required disabled={busy||!!job&&!done}/></label><button className="primary-button" disabled={busy||!!job&&!done||stale||question.trim().length<3} type="submit">{job&&!done?'正在研判…':rid?'重新发起研判':'开始研判'}</button></form>{(error||skills.error||run.error||task.error)&&<p className="energy-error" role="alert">{error||skills.error||run.error||task.error}</p>}{task.data&&!done&&<p role="status" className="energy-muted">{task.data.message}</p>}{message&&<p className="energy-success" role="status">{message}</p>}{run.data&&<AgentResult data={run.data}/>}<footer className="energy-agent-actions">{job&&!done&&<button onClick={()=>void stop()}>停止本次研判</button>}<span>工具只读核查；不代替用户修改、归档或确认经验。</span>{run.data?.can_save_draft&&<button className="primary-button" onClick={()=>void save()} disabled={busy||stale}>{busy?'正在保存…':'保存到量价方案'}</button>}{stale&&<span className="energy-error">页面范围已变化，保留本次任务结果；请按当前范围重新研判后再保存。</span>}</footer></EnergyDialog>;
 }

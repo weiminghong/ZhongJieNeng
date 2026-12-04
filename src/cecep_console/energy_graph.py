@@ -30,7 +30,7 @@ def adjacency(c,pid):
     if p['archive']:
         aid='archive:'+pid;node(aid,'archive','固定归档',at=p['archive']['created_at']);edge(pid,aid,'确认归档')
         for review in p['reviews']:
-            node(review['id'],'review','同点实绩复盘',counts={k:v['count'] for k,v in review['metrics'].items()});edge(aid,review['id'],'固定共同区间')
+            node(review['id'],'review','同点实绩复盘',counts={k:review['metrics'][k]['count'] for k in ('pv','price')},target_counts={k:v['count'] for k,v in review['metrics'].get('targets',{}).items()});edge(aid,review['id'],'固定共同区间')
             e=review['experience']
             if e:
                 node(e['id'],'experience','已确认研究案例',conclusion=e['kind']);edge(review['id'],e['id'],'人工确认意见')
