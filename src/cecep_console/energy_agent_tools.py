@@ -25,10 +25,18 @@ class InputArgs(Arguments):
     hour:int=Field(ge=0,le=23)
     index:int|None=Field(default=None,ge=0,le=500)
 class CompareArgs(Arguments):kind:Literal['power','price']
+class IntervalArgs(Arguments):
+    module:Literal['pv_day','pv_update','price_day','price_update']
+    hour:int|None=Field(default=None,ge=0,le=23,strict=True)
+    family:Literal['registered_supervised','original_timesfm3']='registered_supervised'
 class SearchArgs(Arguments):question:str=Field(min_length=2,max_length=240)
 
 
 CATALOG={
+ 'inspect_prediction':('核验当前模型执行条件',Empty,'仅核验当前业务已经固定的专业模型、输入、基线和窗口，不改选版本。'),
+ 'prepare_prediction_inputs':('准备本轮固定输入',Empty,'按已核验原资料准备当前模型输入，原始缺值不补零，不训练。'),
+ 'execute_prediction':('调用专业模型执行工具',Empty,'将当前明确授权的固定预测委托交给专业模型服务；返回实际执行回执，提交不等于完成。'),
+ 'read_prediction_receipt':('读取本轮专业模型回执',Empty,'只读本轮模型工具真正返回的回执，不改读其他模型的历史结果。'),
  'inspect_context':('确认当前范围',Empty,'读取锁定的来源、UTC业务日、观察截止及研究模式，先执行此工具。'),
  'source_quality':('检查资料质量',Empty,'核对当前真实原件的缺值、负值及来源范围，不修改原值。'),
  'model_readiness':('检查模型可调用性',Empty,'分开历史保存结果与可加载权重；无权重不宣称重新推理。'),
@@ -38,6 +46,7 @@ CATALOG={
  'quantity_price_facts':('计算量价重点',Empty,'确定性计算峰谷同点关系、修订幅度及价差方向，不猜天气因果。'),
  'compare_updates':('比较基线与修订',CompareArgs,'只在共同小时比较基线、修订及同目标实际；不混日前价与实时价的误差。'),
  'assess_risk':('计算数值风险依据',Empty,'按固定预测核对同模型历史误差、负价时段和样本范围；历史误差不是预测置信保证。保存方案只读原风险快照，不替换归档依据。'),
+ 'model_intervals':('核对原模型分位区间',IntervalArgs,'读取同模块同小时已保存的原模型区间。当前模型缺区间不能套用其他模型；original_timesfm3仅为明确标记的独立原资产研究对照，不作为当前方案区间。'),
  'search_documents':('检索项目原文',SearchArgs,'在当前来源绑定且有权的原文中做全文与语义检索，不访问外网。项目要求不是官方市场规则。'),
  'check_rules':('核对规则依据',Empty,'检查当前市场已绑定的官方执行依据及金额缺项；不默认费用或比例。'),
  'read_plan':('读取固定方案',Empty,'只读取用户选中的方案及人工差量，未选择则明确缺项，不自动选另一个对象。'),
@@ -52,10 +61,14 @@ def definitions(skill):
 
 class Tools:
     def __init__(self,path,scope,access):
-        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None
+        from .knowledge_core import require_role
+        require_role(access,'reader')
+        if 'internal' not in access.visibilities or 'research' not in access.environments or not ({'*','energy_project',scope.get('source_id')} & set(access.scopes)):
+            raise PermissionError('当前身份无权在此来源范围调用内部研究工具')
+        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None;self.interval_assets={}
         if scope.get('review_id') and not scope.get('plan_id'):raise ValueError('复盘核查必须同时选择原归档方案')
         with opened(path) as c:
-            self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,scope)
+            self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,{k:v for k,v in scope.items() if k!='prediction_request'})
             self.ctx['context_key']=scope['context_key'];self.src=source(c,scope['source_id'])
             if scope.get('plan_id'):
                 p=plan_detail(c,scope['plan_id'])
@@ -64,13 +77,6 @@ class Tools:
                 self.plan=p
                 self.review=next((r for r in p['reviews'] if r['id']==scope.get('review_id')),None) if scope.get('review_id') else p['reviews'][0] if p['reviews'] else None
                 if scope.get('review_id') and not self.review:raise ValueError('所选复盘不属于当前归档方案，未改用最新记录')
-                # Explain the saved object with its own runs, never latest forecasts.
-                for point in self.ctx['points']:
-                    point['predictions']={k:None for k in MODULES}
-                    for module,rid in p['runs'].items():
-                        if not rid:continue
-                        row=c.execute('SELECT * FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,point['start'])).fetchone()
-                        if row:point['predictions'][module]={'value':row['predicted'],'raw':row['raw_prediction'],'baseline':row['baseline_value'],'correction':row['correction']}
             frozen=self.plan['runs'] if self.plan else scope.get('_forecast_runs')
             if frozen is not None:
                 for module,rid in frozen.items():
@@ -78,18 +84,39 @@ class Tools:
                         r=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
                         if not r or (r['source_id'],r['day'],r['mode'],r['module'])!=(scope['source_id'],scope['day'],scope['mode'],module):raise ValueError('固定预测引用与任务范围不一致')
                         if module in ('pv_update','price_update') and r['baseline_id']!=frozen.get('pv_day' if module=='pv_update' else 'price_day'):raise ValueError('固定修订与原基线版本不匹配')
+                        if scope['mode']=='strict':
+                            from .energy_prediction_qualification import qualified_run
+                            if not qualified_run(c,r,scope['cutoff']):raise ValueError('固定模型记录的实际输入或产生时点未通过当前决策截止，不能绕过核验进入智能体')
                 for point in self.ctx['points']:
                     point['predictions']={k:None for k in MODULES}
                     for module,rid in frozen.items():
                         if not rid:continue
                         row=c.execute('SELECT * FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,point['start'])).fetchone()
                         if row:point['predictions'][module]={'value':row['predicted'],'raw':row['raw_prediction'],'baseline':row['baseline_value'],'correction':row['correction']}
-                for coverage in self.ctx['coverage']:coverage['run_id']=frozen.get(coverage['key'])
+                for coverage in self.ctx['coverage']:
+                    coverage['run_id']=frozen.get(coverage['key'])
+                    coverage['count']=sum(p['predictions'][coverage['key']] is not None for p in self.ctx['points'])
             self.ctx['purpose']=p['purpose'] if self.plan else scope['purpose']
         self.selected=scope.get('selected_start') or self.ctx['points'][12]['start']
         from .energy_time_policy import restrict_stage
         restrict_stage(self.ctx,self.ctx['purpose'])
         if self.selected not in {p['start'] for p in self.ctx['points']}:raise ValueError('选中小时不属于当前业务日')
+
+    def inspect_prediction(self):
+        from .energy_business_agent import prediction_tool
+        return prediction_tool(self,'inspect_prediction')
+
+    def prepare_prediction_inputs(self):
+        from .energy_business_agent import prediction_tool
+        return prediction_tool(self,'prepare_prediction_inputs')
+
+    def execute_prediction(self):
+        from .energy_business_agent import prediction_tool
+        return prediction_tool(self,'execute_prediction')
+
+    def read_prediction_receipt(self):
+        from .energy_business_agent import prediction_tool
+        return prediction_tool(self,'read_prediction_receipt')
 
     def fact(self,key,name,value=None,unit='',text='',start=None,kind='tool_fact',**extra):
         identity=[self.ctx['context_key'],self.scope.get('plan_id'),key]
@@ -122,6 +149,32 @@ class Tools:
         # Full run references stay in persisted evidence; the model receives a
         # bounded numeric summary rather than hundreds of internal references.
         return [{k:v for k,v in f.items() if k!='run_refs'} for f in facts]
+
+    def model_intervals(self,module,hour=None,family='registered_supervised'):
+        from .energy_time_policy import stage_modules
+        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('当前业务阶段不能借用日内任务的区间')
+        if self.plan and family=='original_timesfm3':
+            return [self.fact('interval-unbound:'+module,'该方案未绑定共享模型区间',text='不能把另一模型或新查到的原资产区间贴到当前固定方案；独立预测研究可另作对照。',kind='gap')]
+        from . import energy_model_services as services
+        point=self.choose_hours([hour])[0] if hour is not None else next(p for p in self.ctx['points'] if p['start']==self.selected)
+        request={k:self.ctx[k] for k in ('source_id','day','cutoff','mode','context_key')}
+        if self.scope.get('bundle_id'):request['bundle_id']=self.scope['bundle_id']
+        request.update(module=module,family=family,selected_start=point['start'])
+        if family=='original_timesfm3':
+            if family not in self.interval_assets:
+                registered=services.catalog(self.path,self.ctx['source_id'],access=self.access)['shared_family']
+                if not registered.get('asset_version'):return [self.fact('interval-asset-missing:'+module,'原共享模型区间资产未核验',text=registered['reason'],kind='gap')]
+                self.interval_assets[family]=registered['asset_version']
+            request['asset_version']=self.interval_assets[family]
+        elif self.scope.get('_forecast_runs',{}).get(module):request['run_id']=self.scope['_forecast_runs'][module]
+        report=services.read_results(self.path,request,self.access)
+        saved=next((p for p in report.get('points',[]) if p['start']==point['start']),None)
+        interval=(saved or {}).get('display_interval') or {}
+        if not interval.get('available'):
+            return [self.fact('interval-missing:'+module,'当前所选模型没有可用原分位区间',text=report.get('reason') or interval.get('reason') or '没有标明目标及分位水平的保存区间，不以历史误差或其他模型补齐。',kind='gap')]
+        label=('原共享模型独立对照 · ' if family=='original_timesfm3' else '当前模型 · ')+interval['target']
+        return [self.fact('interval:'+family+':'+str(request.get('asset_version','fixed-run'))+':'+module+':'+point['start']+':'+key,label+' · '+name,interval[key],MODULES[module]['unit'],
+            text='读取原保存分位，未执行新推理，不保证未来覆盖；'+('独立模型对照，不是当前监督变体或方案的区间。' if family=='original_timesfm3' else '仅限此固定运行。'),start=point['start'],kind='model_interval',asset_version=request.get('asset_version')) for key,name in [('q10','10%分位'),('q50','50%分位'),('q90','90%分位')]]
 
     def choose_hours(self,hours):
         if any(type(h) is not int or not 0<=h<=23 for h in hours):raise ValueError('小时必须为UTC零至二十三时')

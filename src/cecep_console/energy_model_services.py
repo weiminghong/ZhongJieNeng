@@ -25,11 +25,13 @@ FAMILIES=('registered_supervised','original_timesfm3')
 RECOVERY='unified_model_recovery/unified_task_registry.json'
 
 
-def _access(access=None, actor=None, write=False):
+def _access(access=None, actor=None, write=False, *, source_id=None):
     a=access or Access(principal=actor or 'intranet',environments=('research',))
     require_role(a,'editor' if write else 'reader')
     if 'internal' not in a.visibilities:raise PermissionError('模型输入与方案包含内部研究资料，当前身份无权读取')
     if actor is not None and a.principal!=actor:raise PermissionError('任务身份必须与当前登录身份一致')
+    if source_id is not None and (not isinstance(source_id,str) or not ({'*','energy_project',source_id} & set(a.scopes))):
+        raise PermissionError('当前身份无权访问此来源的模型、输入或执行回执')
     return a
 
 
@@ -158,14 +160,19 @@ def _input_assets(s,model):
     return {'can_prepare':cached or pure,'reason':'可按原缓存或已核验纯函数尝试重建；逐日缺项在准备结果中保留' if cached or pure else '所选模型尚无经过核验的输入缓存或纯处理工序'}
 
 
-def _validate_snapshots(model, snapshots, cutoff, mode):
+def _validate_snapshots(model, snapshots, cutoff, mode, *, c=None):
     from .energy_runtime import validate_features
     for s in snapshots:
         prov=json.loads(s['provenance_json'])
+        if not isinstance(prov,dict):raise ValueError('输入快照来源证据结构无效，不能按已核验输入执行')
         entry={'source_id':s['source_id'],'module':s['module'],'start_at':s['start_at'],'end_at':s['end_at'],'cutoff_at':s['cutoff_at'],'mode':s['mode'],'feature_names':json.loads(s['feature_names_json']),'values':json.loads(s['values_json']),'availability':json.loads(s['availability_json']),'provenance':prov}
         if digest(entry)!=s['content_hash']:raise ValueError('输入快照内容校验失败，不能按已验证输入执行')
         if prov.get('model_id')!=model['id']:raise ValueError('输入快照没有绑定所选模型版本')
-    return validate_features(model,snapshots,cutoff,mode)
+    result=validate_features(model,snapshots,cutoff,mode)
+    if mode=="strict":
+        from .energy_feature_provenance import validate_values
+        validate_values(c,model,snapshots,cutoff)
+    return result
 
 
 def _window(body, scope, model, baseline):
@@ -216,6 +223,7 @@ def _dispatch_ready():
 def inspect(path, body, access=None):
     _access(access)
     _body(body)
+    _access(access,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         if body.get('family')=='original_timesfm3':return _shared_inspect(c,body)
         scope,ctx,s,m,run,baseline=_selection(c,body,require_model=False)
@@ -229,7 +237,7 @@ def inspect(path, body, access=None):
         dependency=MODULES[m['module']]['dependencies'][0] if MODULES[m['module']]['dependencies'] else None
         if m['manifest'].get('output',{}).get('addback_baseline')!=dependency:reasons.append('模型声明的基线依赖与当前任务合同不一致')
         if scope['mode']=='strict' and not m['manifest'].get('strict_pit_supported'):reasons.append('所选模型尚无严格可得时点证明')
-        try:_validate_snapshots(m,selected,scope['cutoff'],scope['mode']);input_ready=True
+        try:_validate_snapshots(m,selected,scope['cutoff'],scope['mode'],c=c);input_ready=True
         except ValueError as exc:input_ready=False;input_problem=str(exc)
         if not input_ready:reasons.append(input_problem)
         if window['operation']!='reconstruction' and len(selected)!=window['points']:reasons.append('真实未来窗口输入不完整，未支持小时保持原日前基线')
@@ -283,7 +291,7 @@ def _shared_checkpoint(s,reg):
 
 
 def catalog(path,source_id,*,page=0,query='',access=None):
-    _access(access)
+    _access(access,source_id=source_id)
     if not isinstance(query,str) or len(query)>120:raise ValueError('搜索内容过长')
     with opened(path) as c:
         s=source(c,source_id)
@@ -320,6 +328,7 @@ def read_results(path,body,access=None):
     _body(body)
     measure=body.get('measure','adopted')
     if measure not in ('adopted','correction') or measure=='correction' and not body.get('module','').endswith('update'):raise ValueError('原始修正量仅适用于日内修订任务')
+    _access(access,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         if body.get('family')=='original_timesfm3':return _shared_results(c,body)
         scope,ctx,selected_source,model,run,baseline=_selection(c,body,require_model=False)
@@ -338,7 +347,7 @@ def read_results(path,body,access=None):
                 snapshot=c.execute('SELECT * FROM energy_feature_snapshot WHERE id=?',(oid,)).fetchone()
                 if not snapshot:raise ValueError('该运行的原输入快照缺项，不能替换成最新输入')
                 snapshots.append(dict(snapshot))
-            _validate_snapshots(model,snapshots,run['cutoff_at'],'strict')
+            _validate_snapshots(model,snapshots,run['cutoff_at'],'strict',c=c)
         raw={p['start']:p for p in ctx['points']}
         for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=? ORDER BY start_at',(run['id'],)) if run else []:
             if scope.get('selected_start') and r['start_at']!=scope['selected_start']:continue
@@ -385,9 +394,14 @@ def _shared_results(c,body):
             raw_quantiles={'q10':number('q10_raw'),'q50':number('q50_raw'),'q90':number('q90_raw')}
             if all(x is not None for x in raw_quantiles.values()) and not raw_quantiles['q10']<=raw_quantiles['q50']<=raw_quantiles['q90']:raise ValueError('共享保存的原始分位次序无效，不能展示为有效区间')
             adopted_quantiles={k:finite(v+base[start]) if v is not None else None for k,v in raw_quantiles.items()} if derived else None
+            from .energy_intervals import shared_interval
+            interval=shared_interval(body['module'],raw_quantiles,baseline=oldbase if body['module']=='pv_update' else base.get(start) if body['module']=='price_update' else None,measure=measure)
             points.append({'start':start,'end':raw[start]['end'],'value':correction if measure=='correction' else value,'value_origin':'derived_reference' if derived and measure=='adopted' else 'recorded_asset','adopted_value':value,'adopted_origin':'derived_reference' if derived else 'recorded_asset' if value is not None else 'missing','raw_prediction':correction,'baseline':oldbase if body['module']=='pv_update' else base.get(start) if body['module']=='price_update' else None,'correction':correction if body['module'].endswith('update') else None,'raw_quantiles':raw_quantiles,'adopted_quantiles':adopted_quantiles,'quantile_note':'原目标分位与加回分位分别保留；加回仅为固定基线的研究派生，不作校准置信保证','actual':_actual(raw[start],body['module'],measure,oldbase,s['metadata']),'actual_visible':raw[start]['actual_visible'],'unit':MODULES[body['module']]['unit']})
+            points[-1]['display_interval']=interval
+    from .energy_intervals import matched_interval_metrics
+    interval_metrics=matched_interval_metrics(points)
     combined=body['module']=='price_update' and bool(base)
-    return {'scope':scope,'asset_version':version,'measure':measure,'state':'available' if points else 'missing','origin':'derived_reference' if combined else 'recorded_asset','raw_origin':'recorded_asset','adopted_origin':'derived_reference' if combined else 'recorded_asset' if body['module']!='price_update' else 'missing','family':'original_timesfm3','points':points,'new_inference':False,'baseline_id':baseline['id'] if combined else None,'adopted_source':'当前固定日前模型基线加回原共享模型价差，属于明确的组合研究参考，不是原TimesFM完整实时价保存结果' if combined else '原共享模型保存目标','baseline_note':'功率修订采用原K10保存基线；价格修订未明确绑定日前模型时只展示原始价差，不替换为实际日前价','plan_binding_available':False,'reason':'原结果读取或显式组合研究计算；未执行新推理，未冒充已登记运行'}
+    return {'interval_metrics':interval_metrics,'scope':scope,'asset_version':version,'measure':measure,'state':'available' if points else 'missing','origin':'derived_reference' if combined else 'recorded_asset','raw_origin':'recorded_asset','adopted_origin':'derived_reference' if combined else 'recorded_asset' if body['module']!='price_update' else 'missing','family':'original_timesfm3','points':points,'new_inference':False,'baseline_id':baseline['id'] if combined else None,'adopted_source':'当前固定日前模型基线加回原共享模型价差，属于明确的组合研究参考，不是原TimesFM完整实时价保存结果' if combined else '原共享模型保存目标','baseline_note':'功率修订采用原K10保存基线；价格修订未明确绑定日前模型时只展示原始价差，不替换为实际日前价','plan_binding_available':False,'reason':'原结果读取或显式组合研究计算；未执行新推理，未冒充已登记运行'}
 
 
 def compare(path,body,access=None):
@@ -396,6 +410,7 @@ def compare(path,body,access=None):
     measure=body.get('measure','adopted')
     if measure not in ('adopted','correction'):raise ValueError('请选择采用值或原始修正量目标')
     if measure=='correction' and not body.get('module','').endswith('update'):raise ValueError('日前任务没有原始日内修正量目标')
+    _access(access,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         scope,ctx,selected_source,model,run,baseline=_selection(c,{k:v for k,v in body.items() if k!='measure'},require_model=False)
         if not model or not run:return {'scope':scope,'state':'missing','count':0,'model_mae':None,'baseline_mae':None,'change':None,'points':[],'reason':'数据已存在，当前版本缺模型运行及共同样本，不从父来源复制比较结果'}
@@ -422,6 +437,7 @@ def read_inputs(path,body,access=None):
     if body.get('family')=='original_timesfm3':
         report=inspect(path,body,access)
         return {'scope':report['scope'],'state':'metadata_only','kind':'原探索输入合同','feature_count':report['model']['feature_count'],'snapshots':[],'original_frozen_snapshot':False,'reason':'原50点探索输入不代表当前目标日的执行输入；SDK入口与历史数据保留，不虚构任意日期输入'}
+    _access(access,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         scope,_,s,model,run,baseline=_selection(c,body,require_model=False)
         if not model:return {'scope':scope,'state':'missing','kind':'unprepared','snapshots':[],'original_frozen_snapshot':False,'reason':'原数据可查看，当前版本还没有经过核验的模型输入；不得沿用父来源缓存'}
@@ -454,7 +470,7 @@ def read_inputs(path,body,access=None):
         for r in snapshots:
             provenance=json.loads(r['provenance_json'])
             if provenance.get('model_id')!=model['id'] or provenance.get('baseline_run_id')!=(run['baseline_id'] if used_ids and run else baseline['id'] if baseline else None):raise ValueError('输入快照与模型或基线引用不一致')
-            _validate_snapshots(model,[r],run['cutoff_at'] if used_ids and run else scope['cutoff'],scope['mode'])
+            _validate_snapshots(model,[r],run['cutoff_at'] if used_ids and run else scope['cutoff'],scope['mode'],c=c)
             names=json.loads(r['feature_names_json']);values=json.loads(r['values_json'])
             features=[]
             for i,(k,v) in enumerate(zip(names,values)):
@@ -467,6 +483,7 @@ def read_inputs(path,body,access=None):
 def prepare(path,body,actor,key,access=None):
     actor=require_actor(actor);_access(access,actor,True)
     request={'action':'model_service_prepare','body':body}
+    _access(access,actor,True,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         prior=command_result(c,key,actor,request)
         if prior:return prior
@@ -491,6 +508,7 @@ def validate_delegate(path,delegate,*,access=None):
     if not isinstance(delegate,dict) or set(delegate)!={'protocol','request','selection','snapshots','model_contract_hash','source_hash','window'} or delegate['protocol']!=PROTOCOL:raise ValueError('固定执行委托结构或协议版本不正确')
     request=delegate['request']
     _body(request)
+    _access(access,source_id=request['source_id'])
     if not isinstance(request.get('bundle_id'),str) or not request['bundle_id'] or not isinstance(request.get('model_id'),str) or not request['model_id']:raise ValueError('固定执行委托须明确结果范围与模型版本，不能依赖动态最新引用')
     if not isinstance(delegate['snapshots'],list) or not delegate['snapshots'] or len(delegate['snapshots'])>24:raise ValueError('固定执行委托须明确当前窗口的输入快照')
     if request.get('family','registered_supervised')!='registered_supervised':raise ValueError('共享模型SDK调用尚未接入此原生监督执行器，不能借另一变体代替')
@@ -515,7 +533,7 @@ def validate_delegate(path,delegate,*,access=None):
             snapshots.append(r)
         snapshots.sort(key=lambda r:r['start_at'])
         if window['operation']!='reconstruction' and len(snapshots)!=window['points']:raise ValueError('未来窗口缺完整输入；未支持小时保持原基线')
-        matrix=_validate_snapshots(model,snapshots,scope['cutoff'],scope['mode'])
+        matrix=_validate_snapshots(model,snapshots,scope['cutoff'],scope['mode'],c=c)
         if scope['mode']=='strict' and not model['manifest'].get('strict_pit_supported'):raise ValueError('模型严格时点资格尚未核验')
         return {'scope':scope,'source':s,'model':model,'baseline':baseline,'snapshots':snapshots,'matrix':matrix,'window':window}
 
@@ -523,6 +541,7 @@ def validate_delegate(path,delegate,*,access=None):
 def request_execution(path,body,actor,key,access=None):
     actor=require_actor(actor);access=_access(access,actor,True)
     request={'action':'model_service_execute','body':body}
+    _access(access,actor,True,source_id=body.get('source_id') if isinstance(body,dict) else None)
     with opened(path) as c:
         prior=command_result(c,key,actor,request)
         if prior:return prior
@@ -558,7 +577,7 @@ def get_receipt(path,receipt_id,actor,access=None):
     with opened(path) as c:
         row=c.execute("SELECT * FROM energy_request WHERE json_extract(result_json,'$.receipt_id')=?",(receipt_id,)).fetchone()
         if not row or row['actor']!=actor:raise PermissionError('此模型服务回执不属于当前登录身份')
-        result=json.loads(row['result_json']);jid=result.get('job_id')
+        result=json.loads(row['result_json']);_access(access,actor,source_id=result.get('scope',{}).get('source_id'));jid=result.get('job_id')
         if jid:
             job=c.execute('SELECT * FROM energy_job WHERE id=?',(jid,)).fetchone()
             if not job or job['actor']!=actor:raise PermissionError('实际任务与回执身份不一致')

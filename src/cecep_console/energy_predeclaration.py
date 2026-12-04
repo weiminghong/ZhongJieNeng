@@ -95,7 +95,7 @@ def _inputs(c, source, model, baseline, point, cutoff, snapshots):
                 raise ValueError("输入快照区间或决策截止不一致")
             if provenance.get("source_hash") != source["content_hash"] or provenance.get("baseline_run_id") != (baseline["id"] if baseline else None):
                 raise ValueError("输入快照与来源内容或固定日前基线不一致")
-            models._validate_snapshots(model, [snapshot], cutoff, "strict")
+            models._validate_snapshots(model, [snapshot], cutoff, "strict",c=c)
             if provenance.get("publication_verified") is not True:
                 raise ValueError("原输入没有已保存的发布时间核验记录")
             valid = True

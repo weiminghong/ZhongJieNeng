@@ -26,7 +26,7 @@ def qualified_run(c, run, cutoff):
             if provenance.get('source_hash')!=content or provenance.get('baseline_run_id')!=run['baseline_id']:return False
             snapshots.append(dict(row))
         from .energy_model_services import _validate_snapshots
-        _validate_snapshots(model,snapshots,run['cutoff_at'],'strict')
+        _validate_snapshots(model,snapshots,run['cutoff_at'],'strict',c=c)
         predicted={(p['start_at'],p['end_at']) for p in c.execute('SELECT start_at,end_at FROM energy_prediction WHERE run_id=?',(run['id'],))}
         supported={(s['start_at'],s['end_at']) for s in snapshots}
         if not predicted or not predicted.issubset(supported):return False

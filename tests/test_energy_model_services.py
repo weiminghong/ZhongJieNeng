@@ -23,6 +23,13 @@ from cecep_console.knowledge_core import Access
 
 
 class ModelServiceTests(unittest.TestCase):
+    def test_source_permission_applies_to_read_prepare_and_saved_receipt(self):
+        body=self.frozen();restricted=Access(principal=self.actor,scopes=('another-source',))
+        for operation in (service.inspect,service.read_results,service.read_inputs,service.compare):
+            with self.subTest(operation=operation.__name__),self.assertRaises(PermissionError):operation(self.f.db,body,restricted)
+        with self.assertRaises(PermissionError):service.catalog(self.f.db,self.f.sid,access=restricted)
+        saved=service.request_execution(self.f.db,body,self.actor,'scope-blocked-fixture',self.access)
+        with self.assertRaises(PermissionError):service.get_receipt(self.f.db,saved['receipt_id'],self.actor,restricted)
     def setUp(self):
         self.f=fixtures.EnergySnapshots();self.f.setUp();self.actor='test:model-service';self.access=Access(principal=self.actor)
         self.env=patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'software-test-policy':{'principal':self.actor,'roles':['reader','editor'],'visibilities':['internal'],'environments':['research'],'scopes':['energy_project']}})});self.env.start()
@@ -243,6 +250,10 @@ class ModelServiceTests(unittest.TestCase):
         combined=service.read_results(self.f.db,{**body,'baseline_id':base,'measure':'adopted'},self.access)
         self.assertEqual(combined['origin'],'derived_reference');self.assertEqual(combined['raw_origin'],'recorded_asset');self.assertEqual([p['value'] for p in combined['points']],[11,12,13])
         self.assertEqual(combined['points'][0]['raw_quantiles']['q50'],2);self.assertEqual(combined['points'][0]['adopted_quantiles']['q50'],11)
+        self.assertEqual(raw['points'][0]['display_interval']['target'],'实时减日前价差')
+        self.assertEqual(combined['points'][0]['display_interval']['q50'],11)
+        self.assertFalse(combined['points'][0]['display_interval']['baseline_uncertainty_included'])
+        self.assertFalse(combined['interval_metrics']['coverage_guaranteed'])
         inspected=service.inspect(self.f.db,body,self.access);self.assertTrue(inspected['license_guard_preserved']);self.assertEqual(inspected['historical']['points'],3)
         blocked=service.request_execution(self.f.db,body,self.actor,'shared-model-blocked',self.access);self.assertEqual(blocked['state'],'blocked');self.assertIsNone(blocked['delegation']['selection']['model_id'])
         reg['tasks'][0]['label']='软件登记发生新版本';(folder/'unified_task_registry.json').write_text(encoded(reg),encoding='utf-8')

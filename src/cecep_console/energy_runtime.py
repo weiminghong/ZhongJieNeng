@@ -45,6 +45,8 @@ def validate_features(model, snapshots, cutoff, mode):
 
 def enqueue(path, body, actor, key):
     require_actor(actor)
+    if body.get('mode')=='strict':
+        raise ValueError('严格预测须通过固定模型、基线与输入的模型服务提交，不能使用旧的最新模型执行入口')
     if body.get("module") not in MODULES:
         raise ValueError("请选择原型的四个模型模块之一")
     with opened(path, write=True) as c:
@@ -198,10 +200,19 @@ def run_one(path):
             return True
         if b.get('kind')=='bound_model_inference':
             from .energy_model_services import run_bound_job
-            return run_bound_job(path,job,lease)
+            handled=run_bound_job(path,job,lease)
+            if handled:
+                from .energy_business_agent import after_model_job
+                try:after_model_job(path,job['id'])
+                except Exception as exc:
+                    reason=str(exc)[:180] if isinstance(exc,(ValueError,PermissionError)) else '结果研判接续未完成，请核对固定范围与权限'
+                    with opened(path,write=True) as c:action(c,job['actor'],'prediction_analysis_pending',job['id'],{'message':'模型结果已保留，结果研判未接续','reason':reason})
+            return handled
         if b.get('kind')=='agent':
             from .energy_agent import execute
-            answer=execute(path,b['run_id'],task_access(job['actor'],'reader'))
+            with opened(path) as c: agent_skill=c.execute('SELECT skill FROM energy_agent_run WHERE id=?',(b['run_id'],)).fetchone()
+            role='editor' if agent_skill and agent_skill['skill']=='prediction_execution' else 'reader'
+            answer=execute(path,b['run_id'],task_access(job['actor'],role))
             with opened(path,write=True) as c:
                 owner=c.execute('SELECT state,lease_until FROM energy_job WHERE id=?',(job['id'],)).fetchone()
                 if owner['state']=='running' and owner['lease_until']==lease:
@@ -219,6 +230,8 @@ def run_one(path):
             return True
         with opened(path) as c:
             ms = [m for m in models(c, b["source_id"]) if m["module"] == b["module"]]
+            if b.get('mode')=='strict':
+                raise ValueError('旧任务未绑定完整模型执行合同，严格预测须重新按固定版本服务提交')
             if not ms or ms[-1]["status"] != "callable_verified":
                 raise ValueError("原工程未保存可加载权重；未执行新推理，历史保存结果仍可查看")
             m = ms[-1]

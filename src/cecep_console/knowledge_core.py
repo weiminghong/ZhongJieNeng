@@ -113,37 +113,9 @@ def parse_original(filename, raw):
         for i, (start, end, part) in enumerate(_segments(text), 1):
             paragraph(part, dict(paragraph=i, char_start=start, char_end=end))
         parser, media = "utf8-paragraph-v1", "text/plain"
-    elif suffix == ".docx":
-        try:
-            from docx import Document
-            from docx.oxml.ns import qn
-            from docx.table import Table
-            from docx.text.paragraph import Paragraph
-        except ImportError:
-            raise ValueError("服务器尚未安装Word解析组件") from None
-        try:
-            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-                files = archive.infolist()
-                if len(files)>2000 or sum(v.file_size for v in files)>40*1024**2 or any("vbaproject" in v.filename.lower() for v in files):
-                    raise ValueError("Word文件展开大小或内容不符合上传限制")
-            doc = Document(io.BytesIO(raw))
-            pi = ti = 0
-            for element in doc.element.body:
-                if element.tag == qn("w:p"):
-                    pi += 1
-                    p = Paragraph(element, doc)
-                    paragraph(p.text, dict(paragraph=pi, style=p.style.name))
-                elif element.tag == qn("w:tbl"):
-                    ti += 1
-                    table = Table(element, doc)
-                    rows = [[cell.text for cell in row.cells] for row in table.rows]
-                    text = "\n".join("\t".join(row) for row in rows)
-                    if text.strip():
-                        clauses.append(dict(text=text, heading=f"表格{ti}", anchor=dict(table=ti, rows=rows, header=rows[0] if rows else []), kind="table"))
-        except (zipfile.BadZipFile, KeyError, OSError):
-            raise ValueError("Word原件无法解析，请检查文件") from None
-        parser, media = "python-docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        notice += " Word页码未推测，使用段落和表格定位；跨页表头与合并单元格需核验。"
+    elif suffix in {".docx", ".pptx"}:
+        from .energy_document_extraction import extract_original, as_knowledge
+        return as_knowledge(extract_original(filename, raw))
     elif suffix == ".pdf":
         try:
             from pypdf import PdfReader, apply_configuration
@@ -170,7 +142,7 @@ def parse_original(filename, raw):
         parser, media = "pypdf", "application/pdf"
         notice += " 仅使用服务器已有离线识别器处理无文本页；原页、识别方式及置信度随条款保留。全文识别不等于内容已审核，公式、印章与版面仍须人工核验。"
     else:
-        raise ValueError("仅支持UTF-8文本、Word docx和PDF原件")
+        raise ValueError("仅支持UTF-8文本、Word docx、PowerPoint pptx和PDF原件")
     if sum(len(v["text"]) for v in clauses)>1_000_000 or len(clauses)>5000:
         raise ValueError("提取文本超过一百万字符或五千条款限制")
     status = "needs_ocr" if needs_ocr else "ready" if clauses else "needs_ocr" if suffix==".pdf" else "failed"
@@ -542,7 +514,7 @@ def _eligible_versions(store, access, scope, environment):
 
 
 def search(store, question, access=None, *, region=None, market=None, business_date=None, knowledge_at=None,
-           knowledge_cutoff=None, environment=None, principal=None, limit=10):
+           knowledge_cutoff=None, environment=None, principal=None, limit=10, version_ids=None):
     access = access or principal or Access()
     require_role(access,"reader")
     question=question.strip()
@@ -553,6 +525,9 @@ def search(store, question, access=None, *, region=None, market=None, business_d
         date.fromisoformat(business_date)
     scope=dict(region=region,market=market,business_date=business_date,knowledge_at=knowledge_at)
     versions=_eligible_versions(store,access,scope,environment)
+    if version_ids is not None:
+        requested = set(version_ids)
+        versions = {key: value for key, value in versions.items() if key in requested}
     semantic=dict(embedding_config(),indexed_chunks=0,eligible_chunks=0)
     trace=dict(protocol="knowledge_retrieval_v2", question=question, filters=dict(scope,environment=environment),
                authorized_scope_checked=True, eligible_versions=len(versions), eligible_chunks=0, considered_chunks=0,

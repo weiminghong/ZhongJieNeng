@@ -8,6 +8,13 @@ from tests.test_energy_predeclaration import PreDeclarationFixture
 
 
 class PredictionQualificationTests(PreDeclarationFixture,unittest.TestCase):
+    def test_agent_fixed_reference_cannot_restore_unqualified_numbers(self):
+        from cecep_console.energy_agent_tools import Tools
+        body,_,baseline,run=self.strict_fixture(wrong_hash=True)
+        scope={**body,'purpose':'intraday','selected_start':'2025-01-01T00:00:00+00:00',
+            '_forecast_runs':{'pv_day':None,'pv_update':None,'price_day':baseline,'price_update':run}}
+        with self.assertRaisesRegex(ValueError,'不能绕过核验'):Tools(self.f.db,scope,self.access)
+
     def test_valid_saved_inputs_can_be_consumed_without_fixed_false_switch(self):
         body,_,_,_=self.strict_fixture()
         with opened(self.f.db) as c:

@@ -48,13 +48,12 @@ class PreDeclarationFixture:
         provenance = {"source_hash": source["content_hash"], "model_id": model, "baseline_run_id": baseline, "publication_verified": True,
                       "software_fixture_only": True, "input_evidence": evidence or [{"feature": name, "kind": "calendar"}]}
         if name=='hour':
-            provenance['time_evidence']=[{'feature':name,'role':'calendar','target_start':start,'target_end':end,'deterministic_calendar':True}]
-        if name=='hour':
             provenance['time_evidence']=[{'feature':name,'role':'calendar','deterministic_calendar':True,
                 'target_start':start,'target_end':end}]
-        entry = {"source_id": source_id or self.f.sid, "module": "price_update" if baseline else "price_day", "start_at": start, "end_at": end, "cutoff_at": cutoff, "mode": "strict", "feature_names": [name], "values": [0.0], "availability": [available or cutoff], "provenance": provenance}
+        feature_value=float(datetime.fromisoformat(start).hour) if name=="hour" else 0.0
+        entry = {"source_id": source_id or self.f.sid, "module": "price_update" if baseline else "price_day", "start_at": start, "end_at": end, "cutoff_at": cutoff, "mode": "strict", "feature_names": [name], "values": [feature_value], "availability": [available or cutoff], "provenance": provenance}
         oid = ident("test_snapshot")
-        c.execute("INSERT INTO energy_feature_snapshot VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (oid, cutoff, entry["source_id"], entry["module"], start, end, cutoff, "strict", encoded([name]), encoded([0.0]), encoded(entry["availability"]), encoded(provenance), "wrong-" + oid if wrong_hash else digest(entry)))
+        c.execute("INSERT INTO energy_feature_snapshot VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (oid, cutoff, entry["source_id"], entry["module"], start, end, cutoff, "strict", encoded([name]), encoded([feature_value]), encoded(entry["availability"]), encoded(provenance), "wrong-" + oid if wrong_hash else digest(entry)))
         return oid
 
     def strict_fixture(self, *, horizon=1, feature="hour", evidence=None, available=None, wrong_hash=False, future_baseline=False, baseline_snapshots=True, duplicate=False):

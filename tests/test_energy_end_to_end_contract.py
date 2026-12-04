@@ -61,7 +61,14 @@ class AuthenticatedWorkflowTests(unittest.TestCase):
     def create(self, ctx, *, purpose="intraday"):
         queued = self.post("/api/v1/energy/plans", {**self.scope(ctx), "purpose": purpose,
             "reason": "显式隔离验收，固定同一业务范围", "analysis": "tools_only"})
-        self.assertTrue(run_one(self.f.db))
+        # Earlier automatic review analyses may legitimately be ahead in the
+        # queue. Drive the selected job to its terminal state without treating a
+        # different completed job as this report's success.
+        with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):
+            for _ in range(20):
+                task = self.get("/api/v1/energy/tasks/" + queued["job_id"])
+                if task['state'] in ('succeeded','failed'):break
+                self.assertTrue(run_one(self.f.db))
         task = self.get("/api/v1/energy/tasks/" + queued["job_id"])
         self.assertEqual(task["state"], "succeeded", task)
         self.assertEqual(task["scope"]["day"], ctx["day"])
@@ -103,6 +110,14 @@ class AuthenticatedWorkflowTests(unittest.TestCase):
         current = self.get("/api/v1/energy/plans/" + result["plan_id"])
         self.assertEqual(current["points"], manual["points"])
         self.assertFalse(current["analysis"]["manual_revision"])
+        valuation=self.post('/api/v1/energy/plans/'+current['id']+'/research-values',{
+            **request_scope,'candidate':'adopted','starts':[model_point['start']],
+            'power_is_interval_average':True,'include_gross':False,'reason':'显式软件区间平均功率估算'})
+        self.assertEqual(valuation['estimated_energy_mwh'],model_point['pv']+1)
+        self.assertIsNone(valuation['net_revenue']);self.assertFalse(valuation['formal_settlement'])
+        self.assertEqual(self.get('/api/v1/energy/plans/'+current['id']+'/research-values')['total'],1)
+        self.assertTrue(current['research_comparison']['pairs'])
+        self.assertTrue(all(pair['targets']['pv']['count']==0 for pair in current['research_comparison']['pairs']))
         self.post("/api/v1/energy/plans/" + current["id"] + "/archive", {
             **request_scope, "confirmed": True, "reason": "仅隔离软件验收归档，不是企业经营批准",
         })
@@ -116,6 +131,11 @@ class AuthenticatedWorkflowTests(unittest.TestCase):
         })
         before = self.get("/api/v1/energy/plans/" + current["id"])["reviews"][0]
         self.assertEqual(before["metrics"]["pv"]["count"], 11)
+        self.assertEqual(before['research_comparison']['review_id'],early['review_id'])
+        technical=next(p for p in before['research_comparison']['pairs'] if p['key']=='updated_adopted')
+        self.assertEqual(technical['targets']['pv']['count'],11)
+        selected_pair=next(p for p in technical['targets']['pv']['points'] if p['start']==model_point['start'])
+        self.assertEqual(selected_pair['right']-selected_pair['left'],1)
         late = self.post("/api/v1/energy/plans/" + current["id"] + "/review", {
             **request_scope, "observed_until": "2025-01-02T00:00:00Z",
         })

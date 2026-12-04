@@ -48,6 +48,10 @@ def plan_detail(c, pid):
     for use in p["experience_uses"]:
         use["current_lifecycle"]=case_state(c,use["experience_id"])
     p["comparison"] = candidate_summary(p["points"])
+    from .energy_research_comparison import compare as research_compare
+    p['research_comparison']=research_compare(p)
+    for review in p['reviews']:
+        review['research_comparison']=research_compare(p,review)
     p["money"] = {"available": False, "missing": ["可交易主体与权益", "适用核算规则及费用", "合同、计量和账单"]}
     return p
 

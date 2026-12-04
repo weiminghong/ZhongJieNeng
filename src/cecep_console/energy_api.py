@@ -47,6 +47,19 @@ def report_access(request):
 def create_app(db_path=None, *, start_worker=True):
     path = Path(db_path or location())
 
+    def scoped_access(request,source_id):
+        access=report_access(request)
+        if not isinstance(source_id,str) or not source_id:raise ValueError('请选择完整且有效的来源范围')
+        if not ({'*','energy_project',source_id} & set(access.scopes)):
+            raise PermissionError('当前身份无权访问此来源的内部研究记录')
+        return access
+
+    def plan_access(request,pid):
+        report_access(request)
+        with opened(path) as c:row=c.execute('SELECT source_id FROM energy_plan WHERE id=?',(pid,)).fetchone()
+        if not row:raise ValueError('所选方案不存在')
+        return scoped_access(request,row['source_id'])
+
     @asynccontextmanager
     async def lifespan(app):
         from .storage import Store
@@ -78,6 +91,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_comparisons(app,path,report_access,actor)
     attach_rules(app,path,report_access,actor)
     attach_model_services(app,path,report_access,actor)
+    from .energy_business_agent_api import attach as attach_business_agent
+    attach_business_agent(app,path,report_access,actor)
     from .energy_ingest_api import attach as attach_ingest
     from .energy_predeclaration_api import attach as attach_predeclaration
     from .energy_business_clock_api import attach as attach_clock
@@ -88,6 +103,14 @@ def create_app(db_path=None, *, start_worker=True):
     attach_scheduler(app,path,report_access,actor)
     from .energy_analysis_workspace_api import attach as attach_analysis_workspace
     attach_analysis_workspace(app,path,report_access,actor)
+    from .energy_weather_services_api import attach as attach_weather_services
+    from .energy_native_grid_api import attach as attach_native_grid
+    attach_weather_services(app,path,report_access,actor)
+    attach_native_grid(app,path,report_access,actor)
+    from .energy_factor_evidence_api import attach as attach_factor_evidence
+    attach_factor_evidence(app,path,report_access,actor)
+    from .energy_quality_navigation_api import attach as attach_quality_navigation
+    attach_quality_navigation(app,path,report_access,actor)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -129,15 +152,22 @@ def create_app(db_path=None, *, start_worker=True):
             return views.catalog(c)
 
     @app.get("/api/v1/energy/context")
-    def context(source_id: str, day: str, cutoff: str, mode: str = "reconstruction"):
+    def context(source_id: str, day: str, cutoff: str, request:Request, mode: str = "reconstruction"):
         with opened(path) as c:
-            return views.context(c, source_id, day, cutoff, mode)
+            result=views.context(c, source_id, day, cutoff, mode)
+        access=access_from_request(request)
+        if 'internal' not in access.visibilities or not ({'*','energy_project',source_id} & set(access.scopes)):
+            result['plans']=[]
+        return result
 
     @app.get("/api/v1/energy/decision-context")
-    def decision_context(source_id: str, day: str, cutoff: str, purpose: str):
+    def decision_context(source_id: str, day: str, cutoff: str, purpose: str,request:Request):
         from .energy_time_policy import restrict_stage
         with opened(path) as c:
             result=restrict_stage(views.context(c,source_id,day,cutoff,"strict"),purpose)
+        access=access_from_request(request)
+        if 'internal' not in access.visibilities or not ({'*','energy_project',source_id} & set(access.scopes)):
+            result['plans']=[]
         result["usage"]="decision"
         result["purpose"]=purpose
         result["qualification"]={"eligible":any(x["count"] for x in result["coverage"]),"reason":"仅返回通过事前资格的字段与结果；原件浏览走独立入口"}
@@ -145,6 +175,7 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.post("/api/v1/energy/bundles")
     def freeze_results(b: Command, request: Request):
+        scoped_access(request,b.payload.get('source_id'))
         from .energy_context import freeze
         return freeze(path, b.payload, actor(request), b.key)
 
@@ -153,6 +184,9 @@ def create_app(db_path=None, *, start_worker=True):
         actor(request, False)
         from .energy_context import bundle_context
         with opened(path) as c:
+            row=c.execute('SELECT source_id FROM energy_bundle WHERE id=?',(bid,)).fetchone()
+            if not row:raise ValueError('固定结果不存在')
+            scoped_access(request,row['source_id'])
             return bundle_context(c, bid)
 
     @app.get("/api/v1/energy/raw")
@@ -185,27 +219,40 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.get("/api/v1/energy/plans/{pid}")
     def plan(pid: str,request:Request):
-        report_access(request)
+        plan_access(request,pid)
         with opened(path) as c:
             return workflow.plan_detail(c, pid)
 
     @app.get("/api/v1/energy/plans/{pid}/graph")
     def graph(pid:str,request:Request):
-        report_access(request)
+        plan_access(request,pid)
         from .energy_graph import adjacency
         with opened(path) as c:
             return adjacency(c,pid)
 
     @app.get('/api/v1/energy/plans/{pid}/risk-actions')
     def adopted_risk_actions(pid:str,request:Request,page:int=Query(0,ge=0)):
-        report_access(request)
+        plan_access(request,pid)
         from .energy_plan_risk import actions
         return actions(path,pid,page)
+
+    @app.get('/api/v1/energy/plans/{pid}/research-values')
+    def research_values(pid:str,request:Request,page:int=Query(0,ge=0)):
+        plan_access(request,pid)
+        from .energy_research_valuation import listing
+        return listing(path,pid,page)
+
+    @app.post('/api/v1/energy/plans/{pid}/research-values')
+    def research_value_save(pid:str,b:Command,request:Request):
+        principal=actor(request);access=plan_access(request,pid)
+        from .energy_research_valuation import save
+        try:return save(path,pid,b.payload,principal,b.key,access)
+        except ValueError as exc:raise HTTPException(422,str(exc)) from None
 
     @app.post('/api/v1/energy/plans/{pid}/risk-actions')
     def adopted_risk_handle(pid:str,b:Command,request:Request):
         current_actor=actor(request)
-        current_access=report_access(request)
+        current_access=plan_access(request,pid)
         from .energy_plan_risk import handle
         try:
             return handle(path,pid,b.payload,current_actor,b.key,current_access)
@@ -238,7 +285,7 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.get('/api/v1/energy/plans/{pid}/agent')
     def plan_agent_result(pid:str,request:Request):
-        access=report_access(request)
+        access=plan_access(request,pid)
         with opened(path) as c:p=workflow.plan_detail(c,pid)
         rid=p['analysis'].get('agent',{}).get('run_id')
         if not rid:return {'status':'not_recorded','message':'该历史方案没有原生工具调用记录，不按新智能体任务补写轨迹'}
@@ -247,7 +294,7 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.post("/api/v1/energy/plans")
     def create_plan(b: Command, request: Request):
-        report_access(request)
+        scoped_access(request,b.payload.get('source_id'))
         from .energy_runtime import enqueue_report
         return enqueue_report(path, b.payload, actor(request), b.key)
 
@@ -268,18 +315,26 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.post('/api/v1/energy/plans/{pid}/reassess')
     def reassess_plan(pid:str,b:Command,request:Request):
-        report_access(request)
+        plan_access(request,pid)
         from .energy_reassessment import enqueue
         return enqueue(path,pid,b.payload,actor(request),b.key)
 
     @app.post("/api/v1/energy/plans/{pid}/{kind}")
     def mutate(pid: str, kind: str, b: Command, request: Request):
-        report_access(request)
-        return workflow.mutate(path, kind, pid, b.payload, actor(request), b.key)
+        plan_access(request,pid)
+        who=actor(request)
+        result=workflow.mutate(path, kind, pid, b.payload, who, b.key)
+        if kind=='review' and result.get('review_id'):
+            from .energy_business_agent import enqueue_review
+            result={**result,'analysis_task':enqueue_review(path,result['review_id'],who,report_access(request))}
+        return result
 
     @app.post("/api/v1/energy/reviews/{rid}/confirm")
     def confirm(rid: str, b: Command, request: Request):
         report_access(request)
+        with opened(path) as c:r=c.execute('SELECT plan_id FROM energy_review WHERE id=?',(rid,)).fetchone()
+        if not r:raise ValueError('所选复盘不存在')
+        plan_access(request,r['plan_id'])
         return workflow.mutate(path, "confirm_review", rid, b.payload, actor(request), b.key)
 
     @app.get("/api/v1/energy/readiness")

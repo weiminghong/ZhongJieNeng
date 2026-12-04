@@ -13,6 +13,13 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_revoked_source_scope_cannot_reuse_completed_task_or_read_report(self):
+        rid=agent.start(self.f.db,self.body,self.actor,'scoped-task-result',self.access)
+        self.execute(rid)
+        restricted=Access(principal=self.actor,scopes=('another-source',))
+        with self.assertRaises(PermissionError):agent.start(self.f.db,self.body,self.actor,'scoped-task-result',restricted)
+        with self.assertRaises(PermissionError):agent.execute(self.f.db,rid,restricted)
+        with self.assertRaises(PermissionError):agent.get_result(self.f.db,rid,self.actor,restricted,report=True)
     def test_nonzero_manual_delta_cannot_be_described_as_unchanged(self):
         facts=[{'id':'manual-difference','name':'人工功率相对原模型差量','kind':'manual_delta','value':1,'unit':'MW','start':None,'text':'显式软件差量'}]
         item={'title':'核对采用值','text':'人工采用值需要独立复核。','evidence':['manual-difference']}
@@ -69,6 +76,29 @@ class AgentTests(unittest.TestCase):
         with patch('cecep_console.energy_agent.provider_open',side_effect=AssertionError('completed run must not call model again')):self.assertEqual(agent.execute(self.f.db,rid,self.access),r)
         with opened(self.f.db) as c:
             self.assertEqual(c.execute("select count(*) from energy_run where origin='inference'").fetchone()[0],0);self.assertEqual(c.execute('select count(*) from energy_archive').fetchone()[0],0)
+
+    def test_optional_calls_do_not_consume_required_check_budget(self):
+        rid=agent.start(self.f.db,self.body,self.actor,'test-reserved-budget',self.access)
+        original_provider=self.provider
+        def provider(request,timeout):
+            body=json.loads(request.data)
+            if any(m['role']=='tool' for m in body['messages']):return original_provider(request,timeout)
+            optional=[('inspect_context',{})]+[('model_readiness',{}) for _ in range(9)]
+            required=[('read_forecasts',{'module':'pv_update'}),('read_forecasts',{'module':'price_update'}),
+                ('quantity_price_facts',{}),('search_documents',{'question':'量价研究'}),('assess_risk',{})]
+            calls=[{'id':'budget-'+str(i),'type':'function','function':{'name':n,'arguments':encoded(a)}} for i,(n,a) in enumerate(optional+required)]
+            class Response:
+                def __enter__(self):return self
+                def __exit__(self,*args):pass
+                def read(self,*args):return encoded({'choices':[{'message':{'role':'assistant','content':None,'tool_calls':calls},'finish_reason':'tool_calls'}]}).encode()
+            self.requests.append(body);return Response()
+        self.requests=[]
+        with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings(enabled=True,base_url='https://example.invalid/v1',api_key='software-test-only',model='qwen-test')),patch('cecep_console.energy_agent.provider_open',side_effect=provider):
+            result=agent.execute(self.f.db,rid,self.access)
+        self.assertEqual(result['status'],'succeeded')
+        self.assertLessEqual(result['agent']['native_tool_calls'],12)
+        view=agent.get_result(self.f.db,rid,self.actor,self.access)
+        self.assertTrue(any(s['name']=='计算数值风险依据' for s in view['steps']))
 
     def test_tool_scope_time_and_write_denial(self):
         body=self.f.scope('2025-01-01');body={k:body[k] for k in ('source_id','day','cutoff','mode','context_key','purpose')};body.update(self.body,cutoff=body['cutoff'])
