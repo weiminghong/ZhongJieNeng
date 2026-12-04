@@ -11,12 +11,12 @@ const ctx={source_id:'fixture',source_name:'显式历史软件夹具',day:'2025-
 const warnings=[{key:'legacy',rule:'lower_power_higher_price',start:point.start,end:point.end,name:'旧记录事后条件',text:'不应变成当前提醒',state:'attention',transition:'new',requires_human:true}];
 assert.equal(m.isHistoricalRecord(ctx),true);assert.deepEqual(m.currentRecordWarnings(ctx,warnings),[]);
 const history=m.renderHome(ctx,warnings),detail=m.renderDetail(ctx,warnings);
-assert.match(history,/历史预测与实绩记录/);assert.doesNotMatch(history,/本轮风险与缺项统计|待核对 1|旧记录事后条件|查看风险依据与处理|本时段风险判断|暂无风险记录/);
+assert.match(history,/日前出力预测/);assert.doesNotMatch(history,/本轮风险与缺项统计|待核对|旧记录事后条件|查看风险依据与处理|本时段风险判断|暂无风险记录/);
 assert.match(detail,/data-record-kind="history"/);assert.match(detail,/90\.00/);assert.match(detail,/80\.00/);assert.doesNotMatch(detail,/本轮参考/);assert.doesNotMatch(detail,/本时段关注|当前条件已触发|不应变成当前提醒/);
 const simulation={...ctx,simulation:{id:'explicit_ui_fixture',round:1,historical_outputs_used:false}};
 assert.equal(m.isHistoricalRecord(simulation),false);assert.equal(m.currentRecordWarnings(simulation,warnings),warnings);
 assert.match(m.renderDetail(simulation,warnings),/本时段风险判断/);
 assert.match(m.renderDetail(simulation,warnings),/旧记录事后条件/);
-assert.match(m.renderHome(simulation,warnings),/本轮风险与缺项统计/);
+assert.match(m.renderHome(simulation,warnings),/类风险需关注/);
 assert.deepEqual(ctx.points,[point]);
 console.log('通过：历史只回看预测与实绩，不将旧偏差／未归档记录当当前风险待办；本轮仿真风险单独呈现。');

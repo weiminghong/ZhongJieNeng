@@ -6,7 +6,7 @@ export function inputNameParts(name: string): {name: string; detail: string} {
 }
 
 export function inputRecordName(kind?: InputRecordKind): string {
-  return kind === 'current' ? '本轮输入' : kind === 'history' ? '历史预测输入' : '模型输入';
+  return kind === 'history' ? '历史预测依据' : '预测依据';
 }
 
 export function inputDialogTitle(selection: {start: string; recordKind?: InputRecordKind}): string {

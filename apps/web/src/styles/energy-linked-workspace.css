@@ -1,4 +1,12 @@
 .energy-linked-workspace{display:contents;min-width:0;background:var(--ce-color-surface)}
+.energy-plan-purpose{margin:0 0 1rem;font-size:.8125rem;line-height:1.75;color:var(--ce-color-on-surface-variant)}
+.energy-analysis-toolbar>.energy-tabs{flex-wrap:wrap;min-width:0}
+.energy-basis-time-nav{display:flex;gap:.5rem;flex-wrap:wrap}
+.energy-basis-time-nav button{min-height:2.75rem;font-size:.8125rem}
+.energy-forecast-basis>.energy-section-header{align-items:start;gap:1rem;flex-wrap:wrap}
+.energy-forecast-basis>.energy-section-header p{margin:.375rem 0 0;line-height:1.7;font-size:.8125rem}
+.energy-forecast-basis .energy-input-columns{min-height:0;align-items:start}
+.energy-forecast-basis .energy-input-modal{max-height:none;padding:0}
 .energy-forecast-grid:has(>.energy-linked-workspace){grid-template-rows:auto auto auto;align-items:start}
 .energy-forecast-grid>.energy-linked-workspace>.energy-linked-charts{grid-column:1;grid-row:1}
 .energy-forecast-grid:has(>.energy-linked-workspace)>.energy-detail{grid-column:2;grid-row:1}

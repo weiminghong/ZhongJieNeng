@@ -1,5 +1,5 @@
 import {businessText} from './presentation';
-import {useEffect, useState} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {fmt, useResource} from './api';
 import EnergyDialog from './EnergyDialog';
 import EnergyInputWindow from './EnergyInputWindow';
@@ -13,7 +13,7 @@ const moduleNames: Record<Module, string> = {
   pv_day: '日前出力', pv_update: '日内出力修正', price_day: '日前电价', price_update: '日内价差',
 };
 
-export default function EnergyInputDialog({selection: requestedSelection, close}: {selection: InputSelection; close: () => void}) {
+export default function EnergyInputDialog({selection: requestedSelection, close, inline=false, actions}: {selection: InputSelection; close: () => void; inline?:boolean; actions?:ReactNode}) {
   const [selection] = useState(() => captureInputSelection(requestedSelection));
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('全部');
@@ -42,7 +42,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close}
     if (retained < 0) setIndex(nextItems[0]?.index ?? null);
   };
 
-  return <EnergyDialog wide title={inputDialogTitle(selection)} close={close}>
+  const content=<>
     <div className="energy-input-modal">
       <p className="energy-input-model-name">{moduleNames[selection.module]}{selection.roundLabel ? ' · ' + selection.roundLabel : inputs?.input_cutoff ? ' · 输入截至 ' + inputs.input_cutoff.slice(5, 16).replace('T', ' ') + ' UTC' : ''}{inputs ? ' · ' + inputs.feature_count + '项输入' : ''}{inputs?.original_snapshot === false ? ' · 历史重建' : inputs?.original_snapshot === true ? ' · 保存输入' : ''}</p>
       {!selection.runId ? <p className="energy-empty">该时段没有对应的预测记录，无法查看输入。</p> : <>
@@ -75,7 +75,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close}
               : <EnergyInputWindow input={detail.data?.window?.item.index === selectedIndex ? detail.data : {...inputs, window: null}} sourceId={selection.sourceId} simulationId={selection.simulationId}/>)}
         </div>}
       </>}
-      <footer><button onClick={close}>返回预测</button></footer>
     </div>
-  </EnergyDialog>;
+  </>;
+  return inline?<section className="energy-section energy-forecast-basis" aria-label="当前时段预测依据"><header className="energy-section-header"><div><h2>{inputDialogTitle(selection)}</h2><p className="energy-muted">用于该次预测的数据及来源。选择一项可查看原值、时间窗口和处理方法。</p></div>{actions}</header>{content}</section>:<EnergyDialog wide title={inputDialogTitle(selection)} close={close}>{content}</EnergyDialog>;
 }

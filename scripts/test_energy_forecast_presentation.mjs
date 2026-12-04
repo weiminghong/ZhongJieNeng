@@ -28,7 +28,8 @@ const ctx={source_id:'private_source',source_name:'显式软件夹具',day:'2025
 const detail=m.renderDetail(ctx,'price_update');
 assert.match(detail,/预测价差/);assert.match(detail,/10\.00/);assert.match(detail,/data-record-kind="history"/);assert.match(detail,/历史修订/);assert.match(detail,/60\.00/);
 assert.doesNotMatch(detail,/原始数据分组|private_source|rt_minus_da_lmp/);
-assert.equal((detail.match(/data-detail-entry="inputs"/g)||[]).length,1);
+assert.equal((detail.match(/data-detail-entry="inputs"/g)||[]).length,0);
+assert.doesNotMatch(detail,/本轮输入|待核对/);
 assert.doesNotMatch(detail,/查看关联基础数据|关联基础数据/);
 const advice=m.renderAdvice({purpose:'intraday',points:[{...point,baseline_pv:100,updated_pv:100,baseline_price:50,updated_price:60,spread:10}],evidence:[],analysis:{mode:'deterministic_tools_only',status:'provider_failed',manual_revision:true,material_excluded:true,recommendations:[]}});
 assert.equal((advice.match(/按本版采用值重新研判/g)||[]).length,1);

@@ -17,9 +17,9 @@ export default function EnergySimulationClock({ctx,canControl,changed}:{ctx:ECon
    if(identity.current===expected){setConfirm(false);changed();}
   }catch(e){if(identity.current===expected)setError((e as Error).message);}finally{if(identity.current===expected)setBusy(false);}
  }
- return <div className="energy-simulation-clock"><span role="status">第{sim.round}轮 · {running==='queued'?'正在处理当前时点':running==='blocked'?'预测条件缺项':running==='failed'?'本次处理未完成':running==='ended_incomplete'?'本轮结束，部分预测未完成':running==='ended'?'本轮已结束':sim.paused?'已暂停':'逐时推进'}</span>
-  {canControl&&<>{['failed','blocked'].includes(running)&&<button disabled={busy} onClick={()=>void act('retry')}>重试本时点</button>}{!confirm&&<button disabled={busy} onClick={()=>setConfirm(true)}>启用新预测计划</button>}</>}
-  {confirm&&<div className="energy-simulation-confirm"><span>重新从日前截止开始计算，保留本轮所有记录。</span><button disabled={busy} onClick={()=>void act('start')}>确认开始新一轮</button><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button></div>}
+ return <div className="energy-simulation-clock" aria-label="预测运行操作"><span role="status">{running==='queued'?'正在计算预测':running==='blocked'?'预测资料缺项':running==='failed'?'预测未完成':running==='ended_incomplete'?'当天模拟已结束，部分预测未完成':running==='ended'?'当天模拟已结束':sim.paused?'模拟已暂停':'模拟正在逐时运行'}</span>
+  {canControl&&<>{['failed','blocked'].includes(running)&&<button disabled={busy} onClick={()=>void act('retry')}>重试失败的预测</button>}{!confirm&&<button disabled={busy} onClick={()=>setConfirm(true)}>重新模拟这一天</button>}</>}
+  {confirm&&<div className="energy-simulation-confirm"><p>重新计算{ctx.day}的日前预测和日内修正。已有预测、人工修改与已归档方案继续保留，不会自动替换采用值。</p><button disabled={busy} onClick={()=>void act('start')}>确认重新模拟</button><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button></div>}
   {error&&<span role="alert">{error}</span>}
  </div>;
 }

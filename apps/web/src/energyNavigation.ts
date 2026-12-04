@@ -1,7 +1,7 @@
 import type {Module,Mode} from './energyTypes';
 
 export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence';
-export type ForecastView='curves'|'data'|'risk'|'history'|'models';
+export type ForecastView='curves'|'basis'|'data'|'risk'|'history'|'models';
 const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence'];
 const modules:Module[]=['pv_day','pv_update','price_day','price_update'];
 export function validDay(value:string){
@@ -36,7 +36,7 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  const source=p.get('source')||'',plan=p.get('plan')||'',bundle=p.get('bundle')||'',review=p.get('review')||'';
  if([source,plan,bundle,review].some(x=>x.length>200||x&&!/^[\w-]+$/.test(x)))problem='链接对象无效，未自动切换到其他记录。';
  if(review&&!plan)problem='复盘链接缺少对应方案，未自动选择其他记录。';
- const view=p.get('analysis'),analysis:ForecastView=view==='data'||view==='risk'||view==='history'||view==='models'?view:'curves';
+ const view=p.get('analysis'),analysis:ForecastView=view==='basis'||view==='data'||view==='risk'||view==='history'||view==='models'?view:'curves';
  return {page,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
 }
 export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView;measure?:'level'|'spread'}){

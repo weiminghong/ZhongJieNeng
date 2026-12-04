@@ -4,7 +4,7 @@ import {fmt} from './api';
 import type {EContext, Module} from './energyTypes';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {linkedValues, numberValue} from './energyLinkedPresentation';
-import {inputRecordName, type InputRecordKind} from './energyInputPresentation';
+import type {InputRecordKind} from './energyInputPresentation';
 import {marketLocalLabel, utcRange} from './energyTimePresentation';
 import {currentRecordWarnings, isHistoricalRecord} from './energyRecordScope';
 import {businessText} from './presentation';
@@ -20,7 +20,7 @@ function Comparison({name, unit, baseline, value, change, actual, intraday, hist
   </section>;
 }
 
-export default function EnergySelectedMetrics({ctx, start, module, kind, warnings, loading, error, openInputs, openRisk, children}: Props) {
+export default function EnergySelectedMetrics({ctx, start, module, warnings, loading, error, openRisk, children}: Props) {
   const point = ctx.points.find(item => item.start === start);
   const intraday = module.endsWith('update'), historical = isHistoricalRecord(ctx);
   const power = point ? linkedValues(point, 'power') : null, price = point ? linkedValues(point, 'price') : null;
@@ -42,7 +42,7 @@ export default function EnergySelectedMetrics({ctx, start, module, kind, warning
     <Comparison name="电价" unit="美元/MWh" intraday={intraday} historical={historical} baseline={price?.baseline ?? null} value={pricePrediction?.value ?? null} change={price?.correction ?? null} actual={shownActual(actual('price'))}/>
     {intraday && <section className="energy-slot-spread" aria-label="所选时段价差"><table className="energy-slot-comparison"><thead><tr><th>预测价差</th><th>实际价差</th></tr></thead><tbody><tr><td>{signed(spread?.updated)}</td><td>{shownActual(spread?.actual ?? null)}</td></tr></tbody></table><small>美元/MWh</small></section>}
     {!historical && <section className="energy-slot-risk" aria-label="本时段风险判断">{error ? <p role="alert">{businessText(error)}</p> : loading ? <p role="status">正在核对风险…</p> : names.length ? <><span><TriangleAlert size={14}/>{names[0]}</span>{names.length > 1 && <small>另{names.length - 1}项</small>}</> : null}</section>}
-    <footer className="energy-detail-actions"><button aria-label={inputRecordName(kind) + '与来源'} data-detail-entry="inputs" onClick={openInputs}>{inputRecordName(kind)}</button>{!historical && openRisk && (current.length > 0 || error) && <button onClick={openRisk}>核对风险{current.length ? ' · ' + current.length + '项' : ''}</button>}</footer>
+    {!historical && openRisk && (current.length > 0 || error) && <footer className="energy-detail-actions"><button onClick={openRisk}>查看风险{current.length ? ' · ' + current.length + '项' : ''}</button></footer>}
     {children}
   </aside>;
 }
