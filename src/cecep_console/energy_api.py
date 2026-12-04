@@ -86,6 +86,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_predeclaration(app,path,report_access,actor)
     attach_clock(app,path,report_access,actor)
     attach_scheduler(app,path,report_access,actor)
+    from .energy_analysis_workspace_api import attach as attach_analysis_workspace
+    attach_analysis_workspace(app,path,report_access,actor)
 
     @app.middleware("http")
     async def private_responses(request, call_next):

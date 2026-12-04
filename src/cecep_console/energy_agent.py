@@ -48,7 +48,9 @@ def validate_answer(value,facts,scope):
         pattern=r'(?:当前|人工)?(?:'+ '|'.join(subjects)+r')(?:均|都)?与(?:原模型|模型)(?:参考|结果|原值)?(?:完全|基本)?(?:一致|相同)'
         for text in content:
             for match in re.finditer(pattern,text):
-                if not any(word in text[max(0,match.start()-8):match.start()] for word in ('并非','不是','不能说','不代表','不得称')):
+                prefix=text[max(0,match.start()-18):match.start()]
+                denial=r'(?:并非|不是|不代表|并不意味着|(?:不能|不得|不应|不可|禁止|避免)(?:认为|认定|声称|称|说|表述|表示|描述|宣称|断言)(?:为|成)?)$'
+                if not re.search(denial,prefix):
                     raise ValueError('当前采用值存在非零人工差量，不能声称与原模型一致；请按差量事实重新解释')
     return original
 

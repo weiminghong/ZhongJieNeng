@@ -21,6 +21,19 @@ class AgentTests(unittest.TestCase):
         report['summary']='当前人工采用值存在修改，需按新值复核。'
         self.assertEqual(agent.validate_answer(report,facts,{})['summary'],report['summary'])
 
+    def test_warning_against_false_equality_is_not_an_equality_claim(self):
+        facts=[{'id':'manual-difference','name':'人工功率差量','kind':'manual_delta','value':1,'unit':'MW','start':None,'text':'显式软件差量'}]
+        item={'title':'区分人工和模型','text':'当前人工采用值存在非零差量。','evidence':['manual-difference']}
+        report={'summary':'当前人工采用值存在修改。','recommendations':[item],'risks':[dict(item)],'counterview':[dict(item)]}
+        for warning in ('不得表述为采用值与原模型一致。','不能说人工采用值与原模型相同。','并非当前采用功率与模型参考完全一致。'):
+            with self.subTest(warning=warning):
+                report['recommendations'][0]['text']=warning
+                self.assertEqual(agent.validate_answer(report,facts,{})['recommendations'][0]['text'],warning)
+        for claim in ('不得忽略差量；当前采用值与原模型一致。','不是原始数据缺失，当前采用功率与模型参考完全一致。'):
+            with self.subTest(claim=claim):
+                report['recommendations'][0]['text']=claim
+                with self.assertRaisesRegex(ValueError,'非零人工差量'):agent.validate_answer(report,facts,{})
+
     def setUp(self):
         self.f=fixtures.EnergyFlow();self.f.setUp();self.actor='test:agent-owner';self.access=Access(principal=self.actor)
         self.body={k:self.f.body[k] for k in ('source_id','day','cutoff','mode','context_key','purpose')};self.body.update(skill='plan_research',question='核对量价关系并给出有依据的建议')
