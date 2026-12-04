@@ -38,6 +38,10 @@ class LastDaySimulationTests(unittest.TestCase):
         with patch('cecep_console.energy_simulation.now', return_value='2099-01-01T00:00:00+00:00'):
             return simulation.tick(self.f.db)
 
+    def test_default_cadence_is_one_hour_not_accelerated_whole_day(self):
+        result=simulation.start(self.f.db,{'source_id':self.f.sid},self.f.actor,'normal-hourly-cadence')
+        with opened(self.f.db) as c:self.assertEqual(simulation.get_session(c,result['session_id'])['step_seconds'],3600)
+
     def test_new_round_does_not_reuse_historical_day_predictions(self):
         result = self.begin()
         with opened(self.f.db) as c:

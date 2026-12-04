@@ -48,6 +48,10 @@ class SimulationViewTests(unittest.TestCase):
                 registered = client.post('/api/v1/auth/register', json={'username':'isolated_simulation_reader','display_name':'隔离仿真核验','password':'unit-only-simulation-password','confirm_password':'unit-only-simulation-password'})
                 self.assertEqual(registered.status_code, 200)
                 sid = self.result['session_id']
+                with opened(self.f.db) as c:before=c.execute('SELECT count(*) FROM energy_job').fetchone()[0]
+                browse=client.post(route,json={'key':'browse-does-not-start','payload':{'source_id':self.f.sid}})
+                self.assertEqual(browse.status_code,409)
+                with opened(self.f.db) as c:self.assertEqual(c.execute('SELECT count(*) FROM energy_job').fetchone()[0],before)
                 current = client.get('/api/v1/energy/simulations/'+sid+'/context')
                 self.assertEqual(current.status_code, 200)
                 self.assertEqual(current.json()['day'], '2025-01-02')

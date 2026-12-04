@@ -40,7 +40,10 @@ def attach(app, path, read_access, write_actor):
     @app.post('/api/v1/energy/simulations/start')
     def start(command:Command, request:Request):
         scoped(request, command.payload.get('source_id'), True)
-        return simulation.start(path, command.payload, write_actor(request), command.key)
+        if command.payload.get('confirmed') is not True:
+            raise ValueError('请明确启用预测计划；浏览页面不会自动开始业务计算')
+        body={k:v for k,v in command.payload.items() if k!='confirmed'}
+        return simulation.start(path, body, write_actor(request), command.key)
 
     @app.get('/api/v1/energy/simulations/{sid}/context')
     def context(sid:str, request:Request):

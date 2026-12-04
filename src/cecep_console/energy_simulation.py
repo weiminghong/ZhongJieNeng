@@ -117,7 +117,7 @@ def start(path, body, actor, key):
     if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds'} or not isinstance(body.get('source_id'), str):
         raise ValueError('仿真只接受既有来源和明确的新轮次操作，不接受模型输出或任意截止')
     if 'restart' in body and type(body['restart']) is not bool: raise ValueError('新轮次选项格式不正确')
-    seconds = body.get('step_seconds', 10)
+    seconds = body.get('step_seconds', 3600)
     if type(seconds) is not int or not 1 <= seconds <= 3600: raise ValueError('模拟时钟推进间隔必须为一至三千六百秒')
     payload = {'operation': PROTOCOL, 'body': body}
     with opened(path, write=True) as c:
