@@ -9,9 +9,9 @@ import {linkedValues, type LinkedMeasure} from './energyLinkedPresentation';
 import {isHistoricalRecord,currentRecordWarnings} from './energyRecordScope';
 import './styles/energy-linked-workspace.css';
 
-type Props = {hourlyDetails?:boolean;ctx: EContext; module: Module; selected: string; choose: (start: string) => void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
+type Props = {hourlyDetails?:boolean;ctx: EContext; module: Module; selected: string; choose: (start: string) => void; onWarning?:(start:string)=>void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
 
-export default function EnergyLinkedForecast({ctx, module, selected, choose, warnings:providedWarnings = [], priceMeasure, onPriceViewChange,hourlyDetails=false}: Props) {
+export default function EnergyLinkedForecast({ctx, module, selected, choose, onWarning, warnings:providedWarnings = [], priceMeasure, onPriceViewChange,hourlyDetails=false}: Props) {
   const historical=isHistoricalRecord(ctx),warnings=currentRecordWarnings(ctx,providedWarnings);
   const intraday = module.endsWith('update');
   const initialMeasure = (): LinkedMeasure => module === 'price_update' ? 'spread' : module.startsWith('pv') ? 'power' : 'price';
@@ -53,13 +53,13 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, war
       <section className="energy-linked-chart" aria-label="功率联动图">
         <header><h2>光伏出力</h2><span>MW</span></header>
         {ctx.simulation&&!hasValues(series('power'))?missing(intraday?'pv_update':'pv_day'):<EnergyLine label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={series('power')}
-          onPoint={index => ctx.points[index] && choose(ctx.points[index].start)}
+          onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} onWarning={onWarning ? index => ctx.points[index] && onWarning(ctx.points[index].start) : undefined}
           warnings={warningMarkers(markers, warnings, 'pv', index => {const row = reading(ctx.points[index], 'power'); return intraday ? row.updated : row.baseline;})}/>}
       </section>
       <section className="energy-linked-chart" aria-label="价格联动图">
         <header><h2>{priceView === 'spread' ? '日前—实时价差' : '电价'}</h2>{intraday&&!hourlyDetails&&<nav className="energy-linked-price-view" aria-label="价格图内容">{(['price','spread'] as const).map(next=><button key={next} aria-pressed={priceView===next} onClick={()=>{setPriceView(next);onPriceViewChange?.(next==='spread'?'spread':'level');}}>{next==='price'?'价格':'价差'}</button>)}</nav>}<span>美元/MWh</span></header>
         {ctx.simulation&&!hasValues(series(priceView))?missing(intraday?'price_update':'price_day'):<EnergyLine label={priceView === 'spread' ? '预测价差与已到实际' : '电价预测与已到实际'} height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="美元/MWh" lines={series(priceView)}
-          onPoint={index => ctx.points[index] && choose(ctx.points[index].start)}
+          onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} onWarning={onWarning ? index => ctx.points[index] && onWarning(ctx.points[index].start) : undefined}
           warnings={warningMarkers(markers, warnings, 'price', index => {const row = reading(ctx.points[index], priceView); return intraday ? row.updated : row.baseline;})}/>}
       </section>
     </div>

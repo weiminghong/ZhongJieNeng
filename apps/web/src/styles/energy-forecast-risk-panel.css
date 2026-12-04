@@ -1,0 +1,27 @@
+.energy-forecast-grid>.energy-dual-forecast>.energy-linked-charts{align-self:start;grid-template-rows:auto auto}
+.energy-detail.energy-forecast-risk-panel{min-width:0;align-content:start}
+.energy-risk-back{display:flex;align-items:center;gap:.25rem;min-height:2.25rem;border:0;background:transparent;color:var(--ce-color-primary);padding:0;margin:0 0 .375rem;font-size:.8125rem}
+.energy-risk-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.375rem;padding:.75rem 0}
+.energy-risk-choices button{min-height:2.75rem;padding:.375rem .5rem;font-size:.75rem;line-height:1.6;overflow-wrap:anywhere;background:var(--ce-color-surface);color:var(--ce-color-on-surface);border:1px solid var(--ce-color-outline)}
+.energy-risk-choices button[aria-pressed=true]{border-color:var(--ce-color-primary);background:var(--ce-color-primary-container);color:var(--ce-color-primary)}
+.energy-risk-search{width:100%;min-height:2.75rem;margin-top:.75rem;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface);color:var(--ce-color-on-surface);padding:.5rem;font-size:.875rem}
+.energy-risk-pager{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.75rem;color:var(--ce-color-on-surface-variant);margin:0 0 .5rem}
+.energy-risk-pager button{display:flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:.375rem}
+.energy-risk-condition{padding-top:.75rem;min-width:0}
+.energy-risk-condition h3{display:flex;align-items:flex-start;gap:.375rem;font-size:.9375rem;line-height:1.6;margin:0 0 .375rem}
+.energy-risk-condition h3 svg{flex-shrink:0;margin-top:.25rem;color:var(--ce-color-warning)}
+.energy-risk-condition h4{font-size:.75rem;font-weight:500;color:var(--ce-color-on-surface-variant);margin:.75rem 0 .25rem}
+.energy-risk-state{font-size:.75rem;color:var(--ce-color-warning)}
+.energy-risk-state.is-resolved{color:var(--ce-color-success)}
+.energy-risk-description{font-size:.8125rem;line-height:1.8;margin:.625rem 0;overflow-wrap:anywhere}
+.energy-risk-values{margin:0;padding:.5rem 0;border-block:1px solid var(--ce-color-outline)}
+.energy-risk-values>div{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;padding:.25rem 0}
+.energy-risk-values dt{font-size:.75rem;color:var(--ce-color-on-surface-variant)}
+.energy-risk-values dd{font-size:.875rem;margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.energy-risk-values small{font-size:.6875rem;color:var(--ce-color-on-surface-variant)}
+.energy-risk-coverage,.energy-risk-clear{font-size:.75rem;line-height:1.7;color:var(--ce-color-on-surface-variant);margin:.625rem 0 0;overflow-wrap:anywhere}
+.energy-risk-footer{margin-top:auto;padding-top:1rem;display:grid;gap:.5rem}
+.energy-risk-footer button{min-height:2.75rem;font-size:.8125rem}
+.energy-risk-footer small{font-size:.75rem;line-height:1.7;color:var(--ce-color-on-surface-variant)}
+@media(max-width:850px){.energy-risk-footer{margin-top:.5rem}.energy-risk-condition{padding-top:.5rem}}
+.energy-home-risk-status{margin:0 0 .75rem;font-size:.75rem;line-height:1.7;color:var(--ce-color-warning)}
