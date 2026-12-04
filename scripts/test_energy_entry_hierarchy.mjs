@@ -14,7 +14,7 @@ const home=m.home(ctx);assert.doesNotMatch(home,/待核对|待复盘|无方案�
 assert.doesNotMatch(m.detail(ctx),/<button|本轮输入|data-detail-entry/);
 const warning={key:'warning',rule:'lower_power_higher_price',start,end:point.end,name:'出力下调且价格上行',text:'软件夹具条件',state:'attention',transition:'new',requires_human:true};
 assert.match(m.home(ctx,[warning]),/1类风险需关注/);assert.doesNotMatch(m.home({...ctx,simulation:undefined},[warning]),/类风险需关注/);
-const operations=m.models(ctx,true);assert.match(operations,/重新模拟这一天/);assert.doesNotMatch(operations,/启用新预测计划|确认归档/);assert.doesNotMatch(m.models(ctx,false),/重新模拟这一天/);
+const operations=m.models(ctx,true);assert.doesNotMatch(operations,/启用新预测计划|重新模拟这一天|确认归档/);assert.match(m.models({...ctx,simulation:{...ctx.simulation,state:'failed'}},true),/重试本次预测/);assert.doesNotMatch(m.models({...ctx,simulation:{...ctx.simulation,state:'failed'}},false),/重试本次预测/);
 const basis=m.basis(ctx);assert.match(basis,/aria-label="当前时段预测依据"/);assert.match(basis,/20:00时段/);assert.doesNotMatch(basis,/role="dialog"|aria-modal|确认归档|本轮输入/);
 assert.equal(m.simulationPhaseLabel(ctx.simulation),'模拟已结束');assert.equal(m.simulationPhaseLabel({...ctx.simulation,state:'blocked'}),'预测资料缺项');assert.equal(m.simulationPhaseLabel(undefined),'历史回看');
 assert.equal(m.readEnergyNavigation('?page=intraday&day=2025-12-31&task=pv_update&analysis=basis&hour=20').analysis,'basis');
