@@ -17,6 +17,6 @@ const simulation={...ctx,simulation:{id:'explicit_ui_fixture',round:1,historical
 assert.equal(m.isHistoricalRecord(simulation),false);assert.equal(m.currentRecordWarnings(simulation,warnings),warnings);
 assert.match(m.renderDetail(simulation,warnings),/本时段风险判断/);
 assert.match(m.renderDetail(simulation,warnings),/旧记录事后条件/);
-assert.match(m.renderHome(simulation,warnings),/类风险需关注/);
+assert.doesNotMatch(m.renderHome(simulation,warnings),/类风险需关注|类预测资料缺项|energy-home-risk-status/);assert.match(m.renderHome(simulation,warnings),/查看风险/);
 assert.deepEqual(ctx.points,[point]);
 console.log('通过：历史只回看预测与实绩，不将旧偏差／未归档记录当当前风险待办；本轮仿真风险单独呈现。');
