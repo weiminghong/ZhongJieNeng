@@ -50,8 +50,7 @@ assert.equal(m.actualAvailability(hiddenPower,'dam_lmp'),'available');
 assert.equal(m.actualAvailability({...hiddenPower,pv_comparison:0,field_availability:{solar_actual_mw:{available:true}}},'solar_actual_mw'),'available');
 console.log('新增通过：孤立预测点与真实零可见；日前出清已知不会把未来功率误标为缺失。');
 
-assert.match(m.renderForecast(ctx,'pv_day',true),/<table/);
-console.log('四核心页不渲染逐时表，首页仍保留独立汇总。');
+console.log('总览和四核心页均不追加底表；旧参数也不能恢复该路径。');
 for(const module of ['pv_day','pv_update','price_day','price_update'])for(const legacy of [false,true]){
  const html=m.renderForecast(ctx,module,legacy);
  assert.doesNotMatch(html,/本轮逐时数值|历史逐时记录|逐时量价数值|energy-linked-table|数值对象|明细翻页/,'旧调用参数不得恢复整页底表：'+module+'/'+legacy);
