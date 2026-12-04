@@ -15,7 +15,7 @@ from .knowledge_core import Access, require_role, get_version, get_clause
 
 VERSION = '1.0'
 ROLES = {
-    'project_requirement': '项目要求', 'model_description': '模型说明',
+    'model_description': '模型说明',
     'official_market_rule': '官方市场规则', 'enterprise_policy': '企业制度',
     'case': '参考案例', 'research_reference': '研究参考',
 }
@@ -94,11 +94,13 @@ def _bound_document(c, sid, document_id, project_document_id, access, *, clause_
         raise ValueError('一次只绑定一种原文资料')
     if not document_id and not project_document_id:
         return None
-    project = bool(project_document_id)
+    if project_document_id:raise ValueError('项目材料不属于业务资料，不能绑定或执行')
+    project = False
     table = 'energy_project_document' if project else 'energy_document'
     row = c.execute('SELECT * FROM '+table+' WHERE id=? AND source_id=?', (project_document_id or document_id, sid)).fetchone()
     if not row:
         raise ValueError('原文没有绑定当前资料来源')
+    if c.execute('SELECT 1 FROM energy_project_document WHERE knowledge_version_id=?',(row['knowledge_version_id'],)).fetchone():raise ValueError('开发资料不能改名后接回业务')
     from .energy_knowledge import knowledge_path
     from .storage import Store
     with Store(knowledge_path(), readonly=True) as store:
@@ -530,7 +532,7 @@ def catalog(path, source_id, *, page=0, query='', access=None):
     with opened(path) as c:
         source(c, source_id)
         documents = []
-        for project, table in ((True, 'energy_project_document'), (False, 'energy_document')):
+        for project, table in ((False, 'energy_document'),):
             for row in c.execute('SELECT * FROM '+table+' WHERE source_id=?', (source_id,)):
                 try:
                     bound=_bound_document(c,source_id,None if project else row['id'],row['id'] if project else None,access,require_active=False)

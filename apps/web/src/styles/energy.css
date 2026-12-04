@@ -21,7 +21,6 @@
 
 .energy-weather-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:17px}.energy-weather-grid>section{min-width:0}.energy-weather-grid h3{font-size:12px;margin:0 0 5px 5px}@media(max-width:600px){.energy-weather-grid{grid-template-columns:1fr;padding:13px}}
 
-.energy-project-documents{padding:18px 22px;border-top:1px solid var(--ce-color-outline)}.energy-project-documents>form{display:flex;gap:10px;margin:12px 0 16px}.energy-project-documents>form input{flex:1;min-width:0}.energy-document-link{display:block;padding:11px 0;color:var(--ce-color-primary);font-size:12px;border-bottom:1px solid var(--ce-color-outline);overflow-wrap:anywhere}.energy-document-link small{display:block;margin-top:3px;color:var(--ce-color-on-surface-variant)}
 
 .energy-candidates{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.energy-guidance>.energy-analysis-tabs{margin:5px 0 12px}.energy-guidance>div>h4{display:none}.energy-guidance article{margin:9px 0;padding-block:1px}.energy-guidance article p{font-size:11px}.energy-guidance .energy-fact-chips{margin:5px 0}.energy-guidance .energy-fact-chips button{min-height:23px;font-size:10px}.energy-guidance>p{margin-bottom:7px}
 

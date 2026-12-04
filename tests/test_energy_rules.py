@@ -45,12 +45,12 @@ class RulesTests(unittest.TestCase):
         self.assertFalse(result['report']['declaration']['performed']);self.assertEqual(result['report']['participation']['state'],'unknown')
 
     def test_short_chinese_query_matches_continuous_authorized_text(self):
-        self.material(text='已有光伏功率预测与电价预测用于量价研究，输入与实绩分别保存。')
-        body={**self.scope,'question':'光伏 功率 电价','roles':['project_requirement']}
+        self.material(official=True,text='已有光伏功率预测与电价预测用于量价研究，输入与实绩分别保存。')
+        body={**self.scope,'question':'光伏 功率 电价','roles':['official_market_rule']}
         result=rules.search_knowledge(self.f.db,body,self.access)
         self.assertTrue(result['facts']);self.assertTrue(result['role_filter_applied_before_ranking'])
-        self.assertTrue(all(f['role']=='project_requirement' for f in result['facts']))
-        self.assertEqual(rules.search_knowledge(self.f.db,{**body,'roles':['official_market_rule']},self.access)['facts'],[])
+        self.assertTrue(all(f['role']=='official_market_rule' for f in result['facts']))
+        with self.assertRaises(ValueError):rules.search_knowledge(self.f.db,{**body,'roles':['project_requirement']},self.access)
 
     def test_parameters_empty_start_block_only_calculation(self):
         report=rules.preview(self.f.db,{**self.scope,'program':'power_to_energy'},self.access)
@@ -102,8 +102,8 @@ class RulesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'项目材料'):
             rules.classify_knowledge(self.f.db,{'source_id':self.f.sid,'project_document_id':oid,'role':'official_market_rule','reason':'不能通过分类冒充官方'},self.actor,'bad-role',self.access)
         with self.assertRaises(ValueError):self.rule(kind='official_rule',project_document_id=oid)
-        good=rules.classify_knowledge(self.f.db,{'source_id':self.f.sid,'project_document_id':oid,'role':'project_requirement','reason':'保持原件项目要求角色'},self.actor,'correct-role',self.access)
-        self.assertEqual(good['role'],'project_requirement')
+        with self.assertRaises(ValueError):rules.classify_knowledge(self.f.db,{'source_id':self.f.sid,'project_document_id':oid,'role':'project_requirement','reason':'开发材料禁止进入业务分类'},self.actor,'forbidden-role',self.access)
+
 
     def test_official_document_other_market_and_missing_qualification(self):
         oid,_,clause=self.material(official=True,market='浙江')
@@ -117,19 +117,19 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(report['participation']['state'],'unknown');self.assertEqual(report['applicability']['state'],'missing_conditions')
 
     def test_role_filter_is_applied_before_ranking_and_scope(self):
-        self.material(text='项目要求：光伏量价方案与复盘说明。')
-        found=rules.search_knowledge(self.f.db,{**self.scope,'question':'光伏量价方案','roles':['project_requirement']},self.access)
+        self.material(official=True,text='显式业务资料夹具：光伏量价方案与复盘说明。')
+        found=rules.search_knowledge(self.f.db,{**self.scope,'question':'光伏量价方案','roles':['official_market_rule']},self.access)
         self.assertTrue(found['role_filter_applied_before_ranking']);self.assertTrue(found['facts'])
-        empty=rules.search_knowledge(self.f.db,{**self.scope,'question':'光伏量价方案','roles':['official_market_rule']},self.access)
+        empty=rules.search_knowledge(self.f.db,{**self.scope,'question':'光伏量价方案','roles':['research_reference']},self.access)
         self.assertEqual(empty['facts'],[])
 
     def test_withdrawn_document_does_not_clear_other_checks(self):
-        oid,vid,_=self.material()
+        oid,vid,_=self.material(official=True)
         with Store(self.f.root/'knowledge.sqlite3') as store:publish(store,vid,'withdraw',self.actor,'测试撤回资料','withdraw-test-doc',self.access,confirmed=True)
         listing=rules.catalog(self.f.db,self.f.sid,access=self.access)
         self.assertEqual(len(listing['programs']),5);self.assertFalse(listing['documents'][0]['usable']);self.assertIn('撤回',listing['documents'][0]['state'])
         self.assertEqual(rules.preview(self.f.db,self.scope,self.access)['execution']['state'],'succeeded')
-        with self.assertRaises(ValueError):rules.classify_knowledge(self.f.db,{'source_id':self.f.sid,'project_document_id':oid,'role':'project_requirement','reason':'撤回资料不可新增采用'},self.actor,'withdrawn-role',self.access)
+        with self.assertRaises(ValueError):rules.classify_knowledge(self.f.db,{'source_id':self.f.sid,'document_id':oid,'role':'official_market_rule','reason':'撤回资料不可新增采用'},self.actor,'withdrawn-role',self.access)
 
     def test_withdrawal_impacts_only_actual_plan_use_and_preserves_archive(self):
         rid=self.rule();pid=self.f.plan();unused=self.f.plan(key='unrelated-plan')
@@ -220,7 +220,7 @@ class RulesTests(unittest.TestCase):
         with self.assertRaises(ValueError):rules.preview(self.f.db,{**self.scope,'day':'2025-01-02'},self.access)
 
     def test_document_permission_filters_rule_catalog_and_saved_receipt(self):
-        oid,_,_=self.material();rid=self.rule(project_document_id=oid)
+        oid,_,_=self.material(official=True);rid=self.rule(document_id=oid)
         receipt=rules.execute(self.f.db,{**self.scope,'rule_id':rid},self.actor,'private-receipt',self.access)
         restricted=Access(principal='different-scope',scopes=('another_project',))
         listing=rules.catalog(self.f.db,self.f.sid,access=restricted)

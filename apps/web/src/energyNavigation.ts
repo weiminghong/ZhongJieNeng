@@ -1,8 +1,8 @@
 import type {Module,Mode} from './energyTypes';
 
-export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence'|'settings';
+export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence';
 export type ForecastView='curves'|'data'|'risk'|'history'|'models';
-const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence','settings'];
+const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence'];
 const modules:Module[]=['pv_day','pv_update','price_day','price_update'];
 export function validDay(value:string){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
@@ -18,7 +18,7 @@ export function cutoffControl(value:string){
 export const cutoffInstant=(value:string)=>value?(value.length===16?value+':00':value)+'+00:00':'';
 export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  const p=new URLSearchParams(search);let problem='';
- const rawPage=p.get('page'),page=pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
+ const rawPage=p.get('page')==='settings'?'home':p.get('page'),page=pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
  if(rawPage&&!pages.includes(rawPage as EnergyPage))problem='链接页面不存在，请重新选择业务页面。';
  const day=p.get('day')||'';
  if(day&&!validDay(day))problem='链接业务日期无效，请重新选择资料范围内的日期。';

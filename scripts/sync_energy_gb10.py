@@ -78,8 +78,7 @@ c.close();print(json.dumps(result))""".replace('PREFIX',repr(prefix))
         receipt['main_backup']=python("from pathlib import Path;import sqlite3,json;d=Path('runtime/backups/before-caiso-"+head[:12]+".sqlite3');d.parent.mkdir(exist_ok=True);assert not d.exists();s=sqlite3.connect('runtime/data/cecep.sqlite3');t=sqlite3.connect(d);s.backup(t);t.close();s.close();print(json.dumps({'path':str(d),'bytes':d.stat().st_size}))")
         env='CECEP_ENERGY_DB_PATH='+REMOTE+'/runtime/data/energy.sqlite3 CECEP_ENERGY_KNOWLEDGE_DB_PATH='+REMOTE+'/runtime/data/energy_knowledge.sqlite3 '
         receipt['source_import']=run('cd '+REMOTE+' && '+env+'PYTHONPATH=src .venv/bin/python -m cecep_console.energy_imports runtime/assets/caiso_original_20261203/handoff.json',120)
-        embedding='CECEP_KNOWLEDGE_EMBED_BACKEND=fastembed CECEP_KNOWLEDGE_EMBED_MODEL=BAAI/bge-small-zh-v1.5 CECEP_KNOWLEDGE_EMBED_CACHE='+REMOTE+'/runtime/cache/fastembed CECEP_KNOWLEDGE_EMBED_PATH='+REMOTE+'/runtime/cache/fastembed/models--Qdrant--bge-small-zh-v1.5/snapshots/46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59 '
-        receipt['project_material_import']=run('cd '+REMOTE+' && '+env+embedding+'PYTHONPATH=src OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TMPDIR='+REMOTE+'/runtime/tmp XDG_CACHE_HOME='+REMOTE+'/runtime/cache .venv/bin/python -m cecep_console.energy_knowledge runtime/assets/caiso_original_20261203/project_documents/retrieval_manifest.json',240)
+        receipt['development_material_exclusion']=json.loads(python("from cecep_console.energy_knowledge import withdraw_requirement_materials;import json;print(json.dumps(withdraw_requirement_materials(),ensure_ascii=False))"))
         receipt['dist']=json.loads(python("""from pathlib import Path
 import hashlib,json
 root=Path('/home/priv/ZhongJieNeng').resolve();staging=Path(STAGING).resolve();assert staging.is_relative_to(root/'apps/web')

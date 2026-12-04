@@ -34,6 +34,7 @@ def _document(c, sid, oid):
     row = c.execute("SELECT * FROM energy_document WHERE id=? AND source_id=?", (oid, sid)).fetchone()
     if not row:
         raise ValueError("策略依据未绑定当前来源，不能引用另一来源的资料")
+    if c.execute('SELECT 1 FROM energy_project_document WHERE knowledge_version_id=?',(row['knowledge_version_id'],)).fetchone():raise ValueError('开发资料不能作为业务策略依据')
     return {**dict(row), "applicability": json.loads(row["applicability_json"])}
 
 
@@ -78,9 +79,7 @@ def _validated(c, body):
         raise ValueError("请区分程序合同、资料依据、固定方案与研究假设")
     document = _document(c, sid, body.get("document_id"))
     if body.get("project_document_id"):
-        p = c.execute("SELECT * FROM energy_project_document WHERE id=? AND source_id=?", (body["project_document_id"], sid)).fetchone()
-        if not p:
-            raise ValueError("项目原文未绑定当前来源")
+        raise ValueError("开发项目书不能作为业务策略依据；企业策略须使用企业制度")
     if basis["kind"] == "document" and not document and not body.get("project_document_id"):
         raise ValueError("资料依据须绑定已保存的原文版本")
     if origin == "enterprise":
@@ -167,6 +166,7 @@ def _get(c, oid):
     row = c.execute("SELECT * FROM energy_strategy_version WHERE id=?", (oid,)).fetchone()
     if not row:
         raise ValueError("此策略版本不存在")
+    if row['project_document_id']:raise ValueError('采用规则引用了已排除的开发资料')
     s = dict(row)
     for key in ("definition", "parameters", "basis"):
         s[key] = json.loads(s.pop(key+"_json"))
@@ -186,7 +186,7 @@ def list_strategies(path, source_id, purpose=None, page=0, query=""):
     query = str(query).strip()[:120]
     with opened(path) as c:
         source(c, source_id)
-        where, args = "source_id=?", [source_id]
+        where, args = "source_id=? AND project_document_id IS NULL", [source_id]
         if purpose:
             where += " AND purpose=?"; args.append(purpose)
         if query:

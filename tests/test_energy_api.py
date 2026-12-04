@@ -41,14 +41,13 @@ class EnergyAPITests(unittest.TestCase):
         r=self.client.post('/api/v1/energy/plans',json={'key':'missing-fields','payload':{'reason':'测试缺项请求','purpose':'intraday'}})
         self.assertEqual(r.status_code,409);self.assertIn('完整',r.json()['error'])
 
-    def test_project_material_rag_is_scoped_and_historical(self):
-        self.login();root=self.f.root
-        raw='光伏功率预测与日前电价预测配对，用于量价研究方案。人工核对后另存版本。';p=root/'given.txt';p.write_text(raw,encoding='utf-8');sha=hashlib.sha256(p.read_bytes()).hexdigest()
-        manifest=root/'project_manifest.json';manifest.write_text(json.dumps([{'name':'用户提供项目要求.txt','path':str(p),'sha256':sha,'bytes':p.stat().st_size,'text_file':str(p),'text_sha256':sha,'official_market_rule':False}]),encoding='utf-8')
-        import_project_documents(manifest,self.f.db,root/'knowledge.sqlite3')
-        r=retrieve(self.f.db,self.f.sid,'光伏功率预测',mode='reconstruction',cutoff=self.f.body['cutoff']);self.assertTrue(r['facts']);self.assertTrue(all(not x['official_market_rule'] for x in r['facts']))
-        strict=retrieve(self.f.db,self.f.sid,'光伏功率预测',mode='strict',cutoff=self.f.body['cutoff']);self.assertEqual(strict['facts'],[])
-        original=self.client.get('/api/v1/energy/documents/'+r['documents'][0]['id']+'/original');self.assertEqual(original.content,p.read_bytes())
+    def test_development_material_business_import_and_download_are_removed(self):
+        self.login()
+        with self.assertRaisesRegex(ValueError,'禁止导入业务知识库'):
+            import_project_documents(self.f.root/'never-read.json',self.f.db,self.f.root/'knowledge.sqlite3')
+        r=retrieve(self.f.db,self.f.sid,'项目书',mode='reconstruction',cutoff=self.f.body['cutoff'])
+        self.assertEqual(r['facts'],[]);self.assertEqual(r['documents'],[])
+        self.assertEqual(self.client.get('/api/v1/energy/documents/retired-project/original').status_code,410)
 
     def test_agent_queue_and_owner_permissions(self):
         from cecep_console.model_settings import ModelSettings

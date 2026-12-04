@@ -8,6 +8,7 @@ from .energy_contracts import MODULES, finite, hours, instant, require_actor
 from .energy_store import opened, now, ident, digest, encoded, action, command_result, remember, source
 from .energy_views import context, run_points
 from .energy_guidance import analyze
+from .energy_business_materials import contains,business_facts,inactive_analysis,require_business_facts,NOTICE
 
 
 def reason(value):
@@ -36,6 +37,8 @@ def plan_detail(c, pid):
     for col in ("runs", "analysis", "points", "evidence", "adoption"):
         raw = p.pop(col+"_json")
         p[col] = json.loads(raw) if raw else None
+    if contains(p['evidence']):
+        p['evidence']=business_facts(p['evidence']);p['analysis']=inactive_analysis(p['analysis']);p['reason']=NOTICE
     p["archive"] = dict(a) if (a := c.execute("SELECT * FROM energy_archive WHERE plan_id=?", (pid,)).fetchone()) else None
     p["reviews"] = [{**dict(r), "metrics": json.loads(r["metrics_json"]), "samples": json.loads(r["samples_json"])} for r in c.execute("SELECT * FROM energy_review WHERE plan_id=? ORDER BY rowid DESC", (pid,))]
     for r in p["reviews"]:
@@ -103,6 +106,10 @@ def evidence_for(ctx, points, uses):
 def experience_choices(c, ctx):
     result = []
     for e in c.execute("SELECT * FROM energy_experience ORDER BY rowid DESC LIMIT 80"):
+        parent=c.execute('SELECT p.evidence_json FROM energy_review r JOIN energy_plan p ON p.id=r.plan_id WHERE r.id=?',(e['review_id'],)).fetchone()
+        if parent and contains(json.loads(parent['evidence_json'])):
+            result.append({'experience_id':e['id'],'text':'该案例的原分析已停用，不带入当前业务','decision':'excluded','reason':'源方案引用了已排除的开发资料','known_at':e['known_at'],'kind':e['kind'],'purpose':None,'lifecycle':None})
+            continue
         scope = json.loads(e["scope_json"])
         match = scope.get("source_id") == ctx["source_id"]
         purpose_match=scope.get("purpose")==ctx.get("purpose")
@@ -183,6 +190,8 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
             scope.update(purpose=body['purpose'],skill='plan_research',question=why)
             rid=energy_agent.start(path,scope,actor,'plan-agent:'+key,agent_access)
             result=energy_agent.execute(path,rid,agent_access)
+        require_business_facts(result.get('evidence'))
+        if result.get('analysis',{}).get('material_excluded'):raise ValueError(NOTICE)
         analysis=result['analysis']
         facts=list({f['id']:f for f in facts+result['evidence']}.values())
     else:
@@ -309,6 +318,7 @@ def archive(c, pid, body, actor):
         raise ValueError("请明确确认归档当前版本")
     if p["archive"]:
         raise ValueError("当前版本已归档")
+    if p["analysis"].get("material_excluded"):raise ValueError(NOTICE)
     if p['mode']=='strict' and (p['analysis'].get('manual_revision') or p['analysis'].get('reference_digest')!=digest(p['points'])):
         raise ValueError('当前采用值尚无匹配的新分析，不能归档为已核对事前方案')
     if not any(x["pv"] is not None or x["price"] is not None for x in p["points"]):

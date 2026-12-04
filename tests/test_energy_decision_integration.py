@@ -28,9 +28,9 @@ class DecisionIntegrationTests(unittest.TestCase):
             for step in ('submit','approve','publish'):
                 publish(store,vid,step,self.actor,'显式夹具技术核验，不是企业业务确认','decision-doc-'+step,self.access,confirmed=True)
             clause=store.db.execute('SELECT clause_id FROM knowledge_clause WHERE version_id=?',(vid,)).fetchone()[0]
-        oid=ident('project_document')
+        oid=ident('business_document')
         with opened(self.f.db,write=True) as c:
-            c.execute('INSERT INTO energy_project_document VALUES(?,?,?,?,?)',(oid,self.f.sid,vid,metadata['title'],encoded({'role':'project_requirement','official_market_rule':False})))
+            c.execute('INSERT INTO energy_document VALUES(?,?,?,?,?,?,?)',(oid,self.f.sid,vid,'model_contract','CAISO',None,encoded({'software_fixture':True})))
         return oid,clause
 
     def stored_plan(self,pid):
@@ -47,7 +47,7 @@ class DecisionIntegrationTests(unittest.TestCase):
         original_bytes=self.stored_plan(original);p=self.f.details(original);point=p['points'][2]
         scope={k:body[k] for k in ('source_id','day','cutoff','mode','context_key')}
         scope.update(plan_id=original,bundle_id=p['bundle_id'])
-        rule_body={'source_id':self.f.sid,'name':'显式原区间研究电量程序','kind':'technical_check','program':'power_to_energy','project_document_id':document,
+        rule_body={'source_id':self.f.sid,'name':'显式原区间研究电量程序','kind':'technical_check','program':'power_to_energy','document_id':document,
                    'definition':{'market':'CAISO','stage':'intraday','purpose':'核对固定原区间的研究估算电量','reason':'软件夹具原文支持已登记公式，不能当作官方市场核算','clause_id':clause}}
         rule=rules.register_rule(self.f.db,rule_body,self.actor,'integration-rule',self.access)['rule_id']
         self.assertEqual(rules.register_rule(self.f.db,rule_body,self.actor,'integration-rule',self.access)['rule_id'],rule)
@@ -58,7 +58,7 @@ class DecisionIntegrationTests(unittest.TestCase):
         binding=rules.bind_to_plan(self.f.db,receipt['receipt_id'],original,self.actor,'integration-bind','显式采用此同点研究计算回执',self.access)
         self.assertEqual(rules.bind_to_plan(self.f.db,receipt['receipt_id'],original,self.actor,'integration-bind','显式采用此同点研究计算回执',self.access),binding)
         saved_receipt=rules.get_receipt(self.f.db,receipt['receipt_id'],self.access)
-        strategy_body={'source_id':self.f.sid,'name':'显式固定参考研究候选','origin':'research_reference','purpose':'intraday','program':'identity_reference','parameters':{},'project_document_id':document,
+        strategy_body={'source_id':self.f.sid,'name':'显式固定参考研究候选','origin':'research_reference','purpose':'intraday','program':'identity_reference','parameters':{},'document_id':document,
                        'definition':{'objective':'按原文要求保留固定参考作软件比较','decision_variables':['pv','price'],'triggers':['固定相同来源与原始小时'],'constraints':['不冒充企业A或最优交易'],'missing':['企业原预测和原策略未提供'],'next_actions':['人工核对后另存研究版本']},
                        'basis':{'kind':'document','description':'软件夹具原文要求保留固定参考，并非正式经营策略','section':clause}}
         strategy=strategies.register_strategy(self.f.db,strategy_body,self.actor,'integration-strategy')['strategy_id']

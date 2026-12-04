@@ -47,7 +47,7 @@ CATALOG={
  'compare_updates':('比较基线与修订',CompareArgs,'只在共同小时比较基线、修订及同目标实际；不混日前价与实时价的误差。'),
  'assess_risk':('计算数值风险依据',Empty,'按固定预测核对同模型历史误差、负价时段和样本范围；历史误差不是预测置信保证。保存方案只读原风险快照，不替换归档依据。'),
  'model_intervals':('核对原模型分位区间',IntervalArgs,'读取同模块同小时已保存的原模型区间。当前模型缺区间不能套用其他模型；original_timesfm3仅为明确标记的独立原资产研究对照，不作为当前方案区间。'),
- 'search_documents':('检索项目原文',SearchArgs,'在当前来源绑定且有权的原文中做全文与语义检索，不访问外网。项目要求不是官方市场规则。'),
+ 'search_documents':('检索业务原文',SearchArgs,'在当前来源绑定且有权的原文中做全文与语义检索，不访问外网。不检索或引用项目书、申报书及开发演示材料。'),
  'check_rules':('核对规则依据',Empty,'检查当前市场已绑定的官方执行依据及金额缺项；不默认费用或比例。'),
  'read_plan':('读取固定方案',Empty,'只读取用户选中的方案及人工差量，未选择则明确缺项，不自动选另一个对象。'),
  'read_review':('读取实绩复盘',Empty,'读取所选固定方案的真实已存复盘，不代替用户归档或确认。'),
@@ -126,7 +126,8 @@ class Tools:
 
     def original_facts(self,items):
         result=[]
-        for f in items:
+        from .energy_business_materials import business_facts
+        for f in business_facts(items):
             # Keep the exact origin IDs where a stored document or case is referenced.
             self.facts[f['id']]=f;result.append(f)
         return result

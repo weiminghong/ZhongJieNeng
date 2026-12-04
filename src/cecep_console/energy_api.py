@@ -370,23 +370,11 @@ def create_app(db_path=None, *, start_worker=True):
     def knowledge(source_id: str, request: Request, question: str = "光伏 功率 电价 价差 智能体 方案", mode: str = "reconstruction", cutoff: str | None = None):
         from .energy_knowledge import retrieve
         result = retrieve(path, source_id, question, mode=mode, cutoff=cutoff, access=access_from_request(request))
-        return {**result, "message": "项目资料用于当前要求与架构参考；尚无适用的CAISO官方核算规则，正式金额标缺"}
+        return {**result, "message": "仅检索已绑定的业务原文；当前缺项不影响已有量价研究"}
 
     @app.get("/api/v1/energy/documents/{oid}/original")
     def original(oid: str, request: Request):
-        from .energy_knowledge import knowledge_path
-        from .energy_imports import checked_file
-        from .storage import Store
-        from .knowledge_core import get_version
-        with opened(path) as c:
-            row = c.execute("SELECT * FROM energy_project_document WHERE id=?", (oid,)).fetchone()
-            if not row:
-                raise ValueError("原文未绑定当前项目")
-            metadata = json.loads(row["metadata_json"])
-        with Store(knowledge_path(), readonly=True) as store:
-            get_version(store, row["knowledge_version_id"], access_from_request(request), require_published=True)
-        original = checked_file(Path(metadata["path"]).parent, Path(metadata["path"]).name, metadata["sha256"])
-        return FileResponse(original, filename=metadata["name"], headers={"Cache-Control": "no-store"})
+        raise HTTPException(410, '开发资料已从业务系统移除')
 
     @app.get("/api/{retired:path}")
     @app.post("/api/{retired:path}")
