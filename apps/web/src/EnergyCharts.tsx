@@ -26,7 +26,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
    },
    itemStyle:{color:color(lineRole(l))},
    lineStyle:{color:color(lineRole(l)),width:l.style==='model'||l.style==='human'?2:1.5,type:l.style==='reference'?'dotted':l.style==='actual'?'dashed':'solid'},
-   emphasis:{focus:'series',lineStyle:{width:2.5}},
+   emphasis:{focus:'none',lineStyle:{width:2.5}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:color('on-surface-variant'),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:color('on-surface-variant'),fontSize:10,position:'insideEndTop' as const}}]:[])]}:undefined,
   })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:15,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>{const w=plotted[p.dataIndex];return tooltipText(labels[w.index])+' UTC<br/>'+tooltipText(w.text.split(/\r?\n/)[0])+'<br/>'+w.count+'个时段 · 点击定位查看依据';}},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'triangle':w.state==='missing'?'emptyCircle':'diamond',itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
  } as EChartsOption)}/></div></div>;
