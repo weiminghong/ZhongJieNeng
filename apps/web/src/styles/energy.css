@@ -56,3 +56,40 @@
 .energy-detail .energy-feature-number{font-size:21px;margin:8px 0}
 .energy-detail .energy-input-window>h3{font-size:12px;line-height:1.6}
 .energy-detail :focus-visible{outline:2px solid var(--ce-color-primary);outline-offset:2px}
+
+/* Shared hour: result, source values, reconstructed inputs, then evidence. */
+.energy-forecast-grid{grid-template-columns:minmax(0,1fr) 320px;align-items:stretch;height:clamp(568px,calc(100dvh - 245px),690px)}
+.energy-forecast-grid>.energy-section{display:flex;flex-direction:column;min-height:0;height:100%}
+.energy-forecast-grid>.energy-section>.energy-chart{flex:1;min-height:0}
+.energy-detail-stack{display:flex;flex-direction:column;padding:12px 16px;min-height:0}
+.energy-detail-stack>.energy-detail-heading{padding-bottom:6px}
+.energy-detail-stack .energy-point-result{padding-bottom:8px}
+.energy-detail-stack .energy-detail-values{padding-top:6px}
+.energy-detail-stack .energy-detail-values dd{font-size:20px}
+.energy-detail-sections{display:flex;flex-direction:column;justify-content:space-between;flex:1;gap:8px}
+.energy-detail-block{padding-top:7px;border-top:1px solid var(--ce-color-outline);min-width:0}
+.energy-detail-block>header,.energy-detail-reading>header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:27px}
+.energy-detail-block h3,.energy-detail-reading h3{font-size:13px;margin:0;line-height:1.5}
+.energy-detail-block h3 small{font-size:11px;font-weight:400;margin-left:4px;color:var(--ce-color-on-surface-variant)}
+.energy-detail-block>header select{font-size:12px;max-width:142px;width:auto;min-height:30px;padding:3px 7px}
+.energy-detail-block .energy-text-button,.energy-detail-reading .energy-text-button{font-size:11px;min-height:24px}
+.energy-detail-block .energy-detail-raw>div{padding:5px 0;min-height:28px;align-items:center}
+.energy-detail-block .energy-detail-raw dt{font-size:12px}
+.energy-detail-block .energy-detail-raw dd{font-size:12px}
+.energy-detail-block>footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;color:var(--ce-color-on-surface-variant);font-size:10px}
+.energy-input-preview{display:grid}
+.energy-input-preview>button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;white-space:normal;border:0;border-radius:0;border-bottom:1px solid var(--ce-color-outline);padding:5px 0;min-height:28px;background:transparent;font-size:12px;line-height:1.5}
+.energy-input-preview>button:hover{background:var(--ce-color-surface-container)}
+.energy-input-preview b{font-size:12px;font-weight:500;text-align:right;white-space:nowrap}
+.energy-input-preview small{font-size:10px;color:var(--ce-color-on-surface-variant)}
+.energy-detail-caption{font-size:10px;color:var(--ce-color-on-surface-variant);margin:4px 0 0}
+.energy-detail-basis dl{margin:6px 0 0;font-size:11px}
+.energy-detail-basis dl>div{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;padding:1px 0}
+.energy-detail-basis dt{color:var(--ce-color-on-surface-variant)}
+.energy-detail-basis dd{margin:0;line-height:1.6}
+.energy-detail-reading{border-top:1px solid var(--ce-color-outline);padding-top:10px}
+.energy-detail-stack.is-reading-detail{align-self:start}
+@media(min-width:1600px){.energy-forecast-grid{grid-template-columns:minmax(0,1fr) 344px}}
+@media(max-width:1150px){.energy-forecast-grid{grid-template-columns:minmax(0,1fr) 300px;gap:12px}}
+.energy-forecast-grid:has(.is-reading-detail){height:auto;min-height:568px;align-items:start}.energy-forecast-grid:has(.is-reading-detail)>.energy-section{height:568px}
+@media(max-width:850px){.energy-forecast-grid,.energy-forecast-grid:has(.is-reading-detail){grid-template-columns:minmax(0,1fr);min-height:0;height:auto}.energy-forecast-grid>.energy-section,.energy-forecast-grid:has(.is-reading-detail)>.energy-section{height:auto}.energy-forecast-grid>.energy-section>.energy-chart{flex:none;min-height:310px}.energy-detail-stack{padding:16px}.energy-detail-sections{gap:16px}}
