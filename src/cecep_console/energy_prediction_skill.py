@@ -24,6 +24,8 @@ class NativeInvocation:
     result:list|None=field(default=None,init=False)
 
     def validate(self,tools):
+        from .energy_core_call_contract import require_core_route
+        require_core_route(self.model)
         from .energy_runtime import task_access
         from .energy_simulation import _lease,get_session,get_state
         granted=task_access(self.job['actor'])

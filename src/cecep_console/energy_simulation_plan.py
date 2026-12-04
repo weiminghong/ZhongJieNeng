@@ -22,6 +22,8 @@ def make_plan_input(ctx, purpose):
     if not isinstance(ctx, dict) or purpose not in ("day_ahead", "intraday", "counterfactual"):
         raise ValueError("请选择日前准备、日内调整或明确的反事实研究用途")
     sim = ctx.get("simulation")
+    if ctx.get('execution_contract',{}).get('qualified') is False:
+        raise ValueError('本轮模型调用与原四任务合同不一致，不能将已隔离的研究变体用于新方案；旧方案原记录保留。')
     if not isinstance(sim, dict) or not isinstance(sim.get("id"), str) or not sim["id"] or sim.get("historical_outputs_used") is not False:
         raise ValueError("方案须使用当前仿真轮次，不能以原D日保存曲线替代本轮预测")
     if any(not isinstance(ctx.get(k), str) or not ctx[k] for k in ("source_id", "day", "cutoff", "context_key")):
