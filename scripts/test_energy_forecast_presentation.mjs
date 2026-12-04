@@ -26,7 +26,7 @@ assert.equal(m.forecastReading(zero,'price_update').current,0);
 assert.deepEqual(point,before);
 const ctx={source_id:'private_source',source_name:'显式软件夹具',day:'2025-12-31',cutoff:'2026-01-01T00:00:00Z',mode:'reconstruction',points:[point],coverage:[],plans:[]};
 const detail=m.renderDetail(ctx,'price_update');
-assert.match(detail,/预测价差/);assert.match(detail,/10\.00/);assert.match(detail,/原模型加回价格/);assert.match(detail,/60\.00/);
+assert.match(detail,/预测价差/);assert.match(detail,/10\.00/);assert.match(detail,/实时价格参考/);assert.match(detail,/60\.00/);
 assert.doesNotMatch(detail,/原始数据分组|private_source|rt_minus_da_lmp/);
 assert.equal((detail.match(/data-detail-entry="inputs"/g)||[]).length,0);
 assert.doesNotMatch(detail,/本轮输入|待核对/);
