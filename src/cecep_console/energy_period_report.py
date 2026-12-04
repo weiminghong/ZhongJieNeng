@@ -1,0 +1,285 @@
+"""Period review reports reference immutable samples, independently of plan editing."""
+from datetime import datetime,timedelta,date,timezone
+from pathlib import Path
+import calendar,hashlib,json,math,threading
+from .energy_store import opened,connect,encoded,digest,ident,now,source,action
+from .energy_contracts import instant
+from .knowledge_core import require_role
+
+SECTIONS={'prediction':'预测与修正','adoption':'方案与人工调整','risk':'风险与处置','settlement':'金额与结算','improvement':'问题与改进','experience':'可留存经验'}
+STAGES=['汇总记录','计算效果','核对处置','形成报告']
+
+def initialize(path):
+    sql=Path(__file__).with_name('review_report_sql').joinpath('001_reports.sql').read_text(encoding='utf-8');sha=hashlib.sha256(sql.encode()).hexdigest()
+    c=connect(path)
+    try:
+        table=c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_report_migration'").fetchone()
+        if table:
+            rows=list(c.execute('SELECT * FROM energy_report_migration'))
+            if len(rows)!=1 or rows[0]['version']!=1 or rows[0]['checksum']!=sha:raise ValueError('复盘报告结构版本不一致，请核对完整发布包')
+        else:c.executescript("BEGIN IMMEDIATE;\n"+sql+"\nINSERT INTO energy_report_migration VALUES(1,'"+sha+"');COMMIT;")
+    finally:c.close()
+
+def bounds(period,selected):
+    try:d=date.fromisoformat(selected)
+    except (ValueError,TypeError):raise ValueError('请选择有效复盘日期') from None
+    if period=='day':a,b=d,d+timedelta(days=1)
+    elif period=='week':a=d-timedelta(days=d.weekday());b=a+timedelta(days=7)
+    elif period=='month':a=d.replace(day=1);b=a+timedelta(days=calendar.monthrange(a.year,a.month)[1])
+    else:raise ValueError('请选择日、周或月复盘')
+    return a.isoformat()+'T00:00:00+00:00',b.isoformat()+'T00:00:00+00:00'
+
+def authorize(access,sid,write=False):
+    require_role(access,'editor' if write else 'reader')
+    if 'internal' not in access.visibilities or not ({'*','energy_project',sid}&set(access.scopes)):raise PermissionError('当前身份无权访问此来源的复盘报告')
+
+def normalize(c,body):
+    if not isinstance(body,dict) or set(body)-{'source_id','period','date','observed_until','mode','simulation_id'}:raise ValueError('复盘请求含无效字段')
+    if not isinstance(body.get('source_id'),str) or not body['source_id'].strip():raise ValueError('请选择明确的数据来源')
+    src=source(c,body.get('source_id'));a,b=bounds(body.get('period'),body.get('date'));observed=instant(body.get('observed_until'))
+    if observed<=a or observed>b:raise ValueError('观察截止须位于所选期间内')
+    mode=body.get('mode','reconstruction')
+    if mode not in ('reconstruction','strict'):raise ValueError('复盘模式不正确')
+    sid=body.get('simulation_id')
+    if sid:
+        from .energy_simulation import get_session,get_state
+        session,state=get_session(c,sid),get_state(c,sid)
+        if session['source_id']!=src['id'] or observed>state['business_time']:raise ValueError('观察截止越过本轮模拟时钟或来源不一致')
+        if not a[:10]<=session['day']<b[:10]:raise ValueError('所选期间不包含本轮业务日')
+    return {'source_id':src['id'],'period':body['period'],'period_start':a,'period_end':b,'observed_until':observed,'mode':mode,'simulation_id':sid}
+
+def enqueue(path,body,actor,key,access):
+    with opened(path,write=True) as c:
+        scope=normalize(c,body);authorize(access,scope['source_id'],True)
+        if actor!=access.principal:raise PermissionError('复盘操作身份不一致')
+        old=c.execute('SELECT * FROM energy_period_report_job WHERE request_key=?',(key,)).fetchone()
+        if old:
+            if old['actor']!=actor or json.loads(old['payload_json'])!=scope:raise ValueError('该操作标记已用于其他复盘范围')
+            return {'job_id':old['id']}
+        job=ident('period_report_job');stamp=now()
+        c.execute("INSERT INTO energy_period_report_job VALUES(?,?,?,?,?,?,'pending',0,NULL,NULL,NULL)",(job,stamp,actor,scope['source_id'],key,encoded(scope)))
+        c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job,stamp,'pending','复盘范围已保存'))
+        return {'job_id':job}
+
+def collect(c,scope):
+    effective=None
+    if scope['simulation_id']:
+        from .energy_simulation_effects import adoption_map
+        effective=adoption_map(c,scope['simulation_id'])
+    rows=c.execute('SELECT r.*,p.source_id,p.day,p.mode,p.version,p.analysis_json,p.points_json FROM energy_review r JOIN energy_plan p ON p.id=r.plan_id JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? AND r.observed_until<=? ORDER BY r.observed_until DESC,r.rowid DESC',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10],scope['observed_until'])).fetchall()
+    per_plan={}
+    for row in rows:
+        if row['plan_id'] in per_plan:continue
+        analysis=json.loads(row['analysis_json'])
+        if analysis.get('material_excluded'):continue
+        bound=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_bundle_bound' AND object_id=(SELECT bundle_id FROM energy_plan WHERE id=?) ORDER BY id LIMIT 1",(row['plan_id'],)).fetchone()
+        if scope['simulation_id']:
+            if not bound or json.loads(bound['detail']).get('session_id')!=scope['simulation_id']:continue
+        elif bound:continue
+        per_plan[row['plan_id']]=dict(row)
+    choices={}
+    for row in per_plan.values():
+        for sample in json.loads(row['samples_json']):
+            start,end=sample['start'],sample['end']
+            if start<scope['period_start'] or end>scope['observed_until']:continue
+            if effective is not None and (not effective.get(start) or effective[start]['plan_id']!=row['plan_id']):continue
+            choices.setdefault(start,[]).append({'sample':sample,'plan_id':row['plan_id'],'review_id':row['id'],'version':row['version'],'observed_until':row['observed_until']})
+    selected=[];excluded=[]
+    for start,items in sorted(choices.items()):
+        if len(items)!=1:excluded.append({'start':start,'reason':'存在多份归档研究方案，缺逐时生效映射，未自动取末版'});continue
+        sample=items[0]['sample']
+        paired=any(all(isinstance(sample.get(k),(int,float)) and not isinstance(sample.get(k),bool) and math.isfinite(sample[k]) for k in pair) for pair in [('model_pv','pv_actual'),('baseline_price','day_price_actual'),('model_price','price_actual'),('spread','spread_actual')])
+        if not paired:excluded.append({'start':start,'reason':'本小时没有独立实际与预测的有效配对'});continue
+        selected.append(items[0])
+    if not selected:raise ValueError('当前范围没有可唯一配对的已保存复盘；请先生成阶段数值复盘，或核对逐时采用记录')
+    return selected,excluded,per_plan
+
+def prepare_snapshots(path,scope,actor):
+    """Generate numerical observation snapshots through the existing workflow."""
+    from .energy_workflow import review
+    with opened(path) as c:
+        candidates=[dict(r) for r in c.execute('SELECT p.* FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<?',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10]))]
+    failures=[]
+    for plan in candidates:
+        with opened(path) as c:
+            bound=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_bundle_bound' AND object_id=? ORDER BY id LIMIT 1",(plan['bundle_id'],)).fetchone()
+        if scope['simulation_id']:
+            if not bound or json.loads(bound['detail']).get('session_id')!=scope['simulation_id']:continue
+        elif bound:continue
+        end=bounds('day',plan['day'])[1];observed=min(scope['observed_until'],end)
+        if observed<=bounds('day',plan['day'])[0]:continue
+        body={'source_id':plan['source_id'],'day':plan['day'],'cutoff':plan['cutoff_at'],'mode':plan['mode'],'observed_until':observed}
+        try:
+            with opened(path,write=True) as c:review(c,plan['id'],body,actor)
+        except ValueError as exc:failures.append({'plan_id':plan['id'],'reason':str(exc)})
+    return failures
+
+def _stats(samples,left,right,actual):
+    rows=[s for s in samples if all(isinstance(s.get(k),(int,float)) and not isinstance(s.get(k),bool) and math.isfinite(s[k]) for k in [left,right,actual])]
+    if not rows:return {'count':0,'before_mae':None,'after_mae':None,'change':None}
+    before=sum(abs(s[left]-s[actual]) for s in rows)/len(rows);after=sum(abs(s[right]-s[actual]) for s in rows)/len(rows)
+    return {'count':len(rows),'before_mae':before,'after_mae':after,'change':after-before}
+
+def calculate(c,scope,selected,excluded,plans):
+    samples=[r['sample'] for r in selected];metrics={}
+    for key,left,right,actual,unit in [('power_revision','baseline_pv','updated_pv','pv_actual','MW'),('power_adoption','model_pv','pv','pv_actual','MW'),('price_revision','baseline_price','updated_price','rt_price_actual','美元/MWh'),('price_adoption','model_price','price','price_actual','美元/MWh'),('day_price','baseline_price','baseline_price','day_price_actual','美元/MWh'),('spread','spread','spread','spread_actual','美元/MWh')]:metrics[key]={**_stats(samples,left,right,actual),'unit':unit}
+    manual=[r for r in selected if r['sample'].get('manual')]
+    ids={r['plan_id'] for r in selected};risks={};handled=set();handling={}
+    for pid in ids:
+        report=json.loads(plans[pid]['analysis_json']).get('adopted_risk') or {}
+        for w in report.get('warnings',[]):
+            if any(r['plan_id']==pid and r['sample']['start']==w.get('start') for r in selected):risks[(pid,w['key'])]=w
+        for row in c.execute("SELECT at,detail FROM energy_action WHERE kind='adopted_plan_risk_handled_v1' AND object_id=? ORDER BY id",(pid,)):
+            item=json.loads(row['detail']);key=(pid,item.get('risk_key'));handled.add(key)
+            from .energy_plan_risk import ACTION_STATES
+            handling[key]={'at':row['at'],'state_name':ACTION_STATES.get(item.get('state'),'已记录意见'),'reason':item.get('reason')}
+    count=len(selected);expected=int((datetime.fromisoformat(scope['period_end'])-datetime.fromisoformat(scope['period_start'])).total_seconds()/3600)
+    def number(v,unit=''):return '缺共同样本' if v is None else f'{v:.2f} {unit}'.strip()
+    pv=metrics['power_revision'];adopt=metrics['power_adoption'];pending=len(set(risks)-handled)
+    sections=[{'key':'prediction','name':'预测与修正','rows':[{'label':'功率修正','text':number(pv['before_mae'],'MW')+' → '+number(pv['after_mae'],'MW')},{'label':'共同样本','text':str(pv['count'])+'小时'},{'label':'其他目标','text':'日前价格、实时参考、直接价差分别核对'}]},
+      {'key':'adoption','name':'方案与人工调整','rows':[{'label':'采用范围','text':str(len(ids))+'份归档对象 · '+str(len(manual))+'个有人工调整时段'},{'label':'人工效果','text':number(adopt['change'],'MW')+'（平均绝对误差变化）'},{'label':'口径','text':'逐时生效采用记录' if scope['simulation_id'] else '唯一归档研究对象；不代表正式执行履历'}]},
+      {'key':'risk','name':'风险与处置','rows':[{'label':'风险记录','text':str(len(risks))+'项同点触发'},{'label':'处理记录','text':str(len(set(risks)&handled))+'项已记录，'+str(pending)+'项未登记处理'},{'label':'边界','text':'记录意见不等于解除风险'}]},
+      {'key':'settlement','name':'金额与结算','rows':[{'label':'正式资料','text':'计量、费用、权益及账单未绑定本报告'},{'label':'正式净额','text':'—'},{'label':'研究估算','text':'按固定方案单独查看，不累计多轮预测金额'}]},
+      {'key':'improvement','name':'问题与改进','rows':[{'label':'未计入小时','text':str(expected-count)+'个期间小时未计入'},{'label':'排除时段','text':str(len(excluded))+'个小时排除，原因以原记录为准'},{'label':'建议','text':'核对退化时段和缺失依据后登记改进事项'}]},
+      {'key':'experience','name':'可留存经验','rows':[{'label':'范围','text':str(count)+'个已配对小时'},{'label':'状态','text':'待人工选择与确认'},{'label':'使用','text':'记录适用条件，不自动采用或训练'}]}]
+    risk_records=[{'start':w.get('start'),'end':w.get('end'),'name':w['name'],'text':w['text'],'handling':handling.get(key)} for key,w in sorted(risks.items(),key=lambda item:(item[1].get('start') or '',item[1]['name'],item[0]))]
+    return {'sections':sections,'metrics':metrics,'covered_hours':count,'expected_hours':expected,'excluded':excluded,'risk_count':len(risks),'pending_risks':pending,'risk_records':risk_records,'manual_hours':len(manual),'formal_net':None,'scope':scope,'summary':'已汇总固定复盘样本，请核对模型修正、人工采用和未闭环事项。'}
+
+def _stage(path,job,lease,stage,message):
+    with opened(path,write=True) as c:
+        changed=c.execute("UPDATE energy_period_report_job SET stage=? WHERE id=? AND state='running' AND lease_until=?",(stage,job['id'],lease)).rowcount
+        if not changed:raise ValueError('报告任务执行权已变化')
+        c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,?,?,?)',(job['id'],now(),stage,'running',message))
+
+def run_one(path):
+    from .energy_runtime import task_access
+    with opened(path,write=True) as c:
+        row=c.execute("SELECT * FROM energy_period_report_job WHERE state='pending' OR (state='running' AND lease_until<?) ORDER BY rowid LIMIT 1",(now(),)).fetchone()
+        if not row:return False
+        job=dict(row);lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
+        c.execute("UPDATE energy_period_report_job SET state='running',lease_until=? WHERE id=?",(lease,job['id']))
+    try:
+        scope=json.loads(job['payload_json']);authorize(task_access(job['actor']),scope['source_id'],True)
+        _stage(path,job,lease,0,'正在固定原复盘样本')
+        prepare_snapshots(path,scope,job['actor'])
+        with opened(path) as c:selected,excluded,plans=collect(c,scope)
+        _stage(path,job,lease,1,'正在计算同目标共同样本')
+        with opened(path) as c:body=calculate(c,scope,selected,excluded,plans)
+        _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
+        labels={'power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
+        facts=[{'id':'report-'+k,'kind':'relationship','name':labels[k],'text':encoded(v),'value':None,'unit':v['unit'],'start':None} for k,v in body['metrics'].items()]
+        facts.append({'id':'report-scope','kind':'scope','name':'本期复盘范围','text':encoded({'coverage':body['covered_hours'],'risks':body['risk_count'],'pending':body['pending_risks'],'money':'正式金额缺依据'}),'value':None,'unit':'','start':None})
+        _stage(path,job,lease,3,'正在形成有依据的报告结论')
+        from .energy_guidance import analyze
+        analysis=analyze(facts,{'purpose':'period_review','instruction':'复盘固定样本；输出发现、待核对问题和行动建议。没有依据不归因；正式金额缺项不阻断数值复盘。','scope':scope})
+        body['analysis']=analysis;body['facts']=facts
+        if analysis.get('status')=='succeeded':body['summary']=analysis['summary']
+        body['sections'][4]['agent_items']=analysis.get('recommendations',[])
+        body['sections'][5]['agent_items']=analysis.get('counterview',[])
+        authorize(task_access(job['actor']),scope['source_id'],True)
+        with opened(path,write=True) as c:
+            owner=c.execute('SELECT state,lease_until FROM energy_period_report_job WHERE id=?',(job['id'],)).fetchone()
+            if owner['state']!='running' or owner['lease_until']!=lease:raise ValueError('报告执行权已变化，结果未写入其他任务')
+            scope_hash=digest({k:v for k,v in scope.items() if k!='observed_until'});parent=c.execute('SELECT id,revision FROM energy_period_report WHERE scope_hash=? ORDER BY rowid DESC LIMIT 1',(scope_hash,)).fetchone();rid=ident('period_report');version=parent['revision']+1 if parent else 1
+            body['input_refs']=[{k:r[k] for k in ('plan_id','review_id','version','observed_until')} for r in selected]
+            content=digest(body);input_hash=digest(selected)
+            c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
+            for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
+            c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
+            c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,4,?,?)',(job['id'],now(),'succeeded','数值报告已保存；文字分析状态单独标明'))
+    except Exception as exc:
+        message=str(exc) if isinstance(exc,(ValueError,PermissionError)) else '复盘生成未完成，请核对原样本与服务状态后重试'
+        with opened(path,write=True) as c:
+            c.execute("UPDATE energy_period_report_job SET state='failed',error=?,lease_until=NULL WHERE id=? AND lease_until=?",(message,job['id'],lease))
+            c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job['id'],now(),'failed',message))
+    return True
+
+def worker(path,stop):
+    while not stop.is_set():
+        try:active=run_one(path)
+        except Exception:active=False
+        stop.wait(1 if active else 3)
+
+def detail(c,rid):
+    row=c.execute('SELECT * FROM energy_period_report WHERE id=?',(rid,)).fetchone()
+    if not row:raise ValueError('复盘报告不存在')
+    d=dict(row);d['body']=json.loads(d.pop('body_json'));a=c.execute('SELECT * FROM energy_period_report_archive WHERE report_id=?',(rid,)).fetchone();d['archive']=dict(a) if a else None
+    d['lessons']=[dict(r) for r in c.execute('SELECT * FROM energy_period_report_lesson WHERE report_id=?',(rid,))]
+    return d
+
+def report_evidence(c,report):
+    """Resolve only immutable hours included in this report, never a latest review."""
+    issues=[];selected=[];points=[]
+    if digest(report['body'])!=report['content_hash']:
+        return {'status':'unavailable','points':[],'issues':[{'start':None,'reason':'报告内容与原保存版本不一致'}]}
+    inputs=c.execute('SELECT * FROM energy_period_report_input WHERE report_id=? ORDER BY start_at',(report['id'],)).fetchall()
+    snapshots={}
+    for item in inputs:
+        if item['review_id'] not in snapshots:
+            row=c.execute('SELECT r.plan_id,r.observed_until,r.samples_json,p.source_id,p.mode,p.version,p.purpose FROM energy_review r JOIN energy_plan p ON p.id=r.plan_id WHERE r.id=?',(item['review_id'],)).fetchone()
+            snapshots[item['review_id']]=dict(row) if row else None
+        snapshot=snapshots[item['review_id']]
+        if not snapshot or snapshot['plan_id']!=item['plan_id'] or snapshot['source_id']!=report['source_id'] or snapshot['mode']!=report['mode']:
+            issues.append({'start':item['start_at'],'reason':'原方案与固定复盘的关联无法核验'});continue
+        candidates=[s for s in json.loads(snapshot['samples_json']) if s['start']==item['start_at']]
+        if len(candidates)!=1 or candidates[0]['end']!=item['end_at'] or digest(candidates[0])!=item['sample_hash']:
+            issues.append({'start':item['start_at'],'reason':'该时段的固定实际与预测样本无法核验'});continue
+        if not report['period_start']<=item['start_at']<item['end_at']<=report['observed_until'] or snapshot['observed_until']>report['observed_until']:
+            issues.append({'start':item['start_at'],'reason':'样本超出报告原观察范围'});continue
+        sample=candidates[0]
+        selected.append({'sample':sample,'plan_id':item['plan_id'],'review_id':item['review_id'],'version':snapshot['version'],'observed_until':snapshot['observed_until']})
+        points.append({**sample,'plan_ref':item['plan_id'],'plan_version':snapshot['version'],'purpose':snapshot['purpose']})
+    if len(inputs)!=report['body']['covered_hours'] or digest(selected)!=report['input_hash']:
+        issues.append({'start':None,'reason':'原报告共同样本未能完整核验，未使用其他记录补齐'})
+    if issues:return {'status':'unavailable','points':[],'issues':issues}
+    contexts=[]
+    from .energy_business_materials import contains,business_facts,inactive_analysis,NOTICE
+    for pid in sorted({item['plan_id'] for item in inputs}):
+        row=c.execute('SELECT p.*,a.created_at AS archived_at,a.reason AS archive_reason,a.snapshot_hash FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.id=?',(pid,)).fetchone()
+        if not row:continue
+        original={k:json.loads(row[k+'_json']) for k in ('points','runs','evidence','analysis')}
+        why=row['reason']
+        if contains(original['evidence']):
+            original['evidence']=business_facts(original['evidence']);original['analysis']=inactive_analysis(original['analysis']);why=NOTICE
+        if digest(original)!=row['snapshot_hash']:
+            contexts.append({'plan_ref':pid,'version':row['version'],'status':'unavailable'});continue
+        analysis=original['analysis']
+        contexts.append({'plan_ref':pid,'version':row['version'],'status':'verified','purpose':row['purpose'],'mode':row['mode'],
+            'created_at':row['created_at'],'cutoff_at':row['cutoff_at'],'reason':why,'archived_at':row['archived_at'],'archive_reason':row['archive_reason'],
+            'analysis':{k:analysis.get(k) for k in ('mode','status','intent','summary','manual_revision','recommendations','risks','counterview')},
+            'evidence':original['evidence']})
+    return {'status':'verified','points':points,'plans':contexts,'issues':[]}
+
+
+def confirm(path,rid,body,actor,key,access):
+    if set(body)!={'confirmed','opinion','content_hash'} or body.get('confirmed') is not True or not isinstance(body.get('opinion'),str) or len(body['opinion'].strip())<3:raise ValueError('请填写复核意见并明确确认归档')
+    with opened(path,write=True) as c:
+        report=detail(c,rid);authorize(access,report['source_id'],True)
+        if actor!=access.principal:raise PermissionError('复核身份不一致')
+        if body['content_hash']!=report['content_hash']:raise ValueError('所选报告版本已变化')
+        if digest(report['body'])!=report['content_hash']:raise ValueError('报告内容校验不一致，未确认归档')
+        if report['body']['analysis'].get('status')=='provider_failed':raise ValueError('文字分析未完成，请生成完成版本后归档')
+        old=c.execute('SELECT * FROM energy_period_report_archive WHERE request_key=?',(key,)).fetchone()
+        if old:
+            if old['report_id']!=rid or old['actor']!=actor or old['opinion']!=body['opinion'].strip():raise ValueError('确认标记已用于其他操作')
+            return {'report_id':rid,'archived':True}
+        if report['archive']:raise ValueError('此报告已归档，只能追加新报告版本')
+        c.execute('INSERT INTO energy_period_report_archive VALUES(?,?,?,?,?,?)',(rid,now(),actor,body['opinion'].strip(),report['content_hash'],key));action(c,actor,'period_review_archived',rid,{'content_hash':report['content_hash']})
+        return {'report_id':rid,'archived':True}
+
+def keep_lesson(path,rid,body,actor,key,access):
+    if set(body)!={'section_key','conclusion','conditions','reason','confirmed'} or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
+    if body.get('section_key') not in SECTIONS or body.get('conclusion') not in ('supported','counterexample','uncertain'):raise ValueError('请选择有效报告模块及结论类型')
+    if any(not isinstance(body.get(k),str) or len(body[k].strip())<3 for k in ('conditions','reason')):raise ValueError('请填写适用条件与确认理由')
+    with opened(path,write=True) as c:
+        report=detail(c,rid);authorize(access,report['source_id'],True)
+        if actor!=access.principal:raise PermissionError('确认身份不一致')
+        if not report['archive']:raise ValueError('报告须先人工复核归档，再选择留存结论')
+        old=c.execute('SELECT * FROM energy_period_report_lesson WHERE request_key=?',(key,)).fetchone()
+        if old:
+            if old['report_id']!=rid or old['actor']!=actor or any(old[k]!=body[k].strip() for k in ('section_key','conclusion','conditions','reason')):raise ValueError('操作标记已用于其他结论')
+            return {'saved':True}
+        if c.execute('SELECT 1 FROM energy_period_report_lesson WHERE report_id=? AND section_key=?',(rid,body['section_key'])).fetchone():raise ValueError('此模块已留存结论，请保留原确认记录')
+        c.execute('INSERT INTO energy_period_report_lesson VALUES(?,?,?,?,?,?,?,?,?)',(ident('report_lesson'),rid,body['section_key'],now(),actor,body['conclusion'],body['conditions'].strip(),body['reason'].strip(),key))
+        action(c,actor,'period_review_lesson_confirmed',rid,{'section_key':body['section_key'],'conclusion':body['conclusion'],'automatically_applied':False})
+        return {'saved':True}
