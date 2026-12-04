@@ -120,6 +120,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_quality_navigation(app,path,report_access,actor)
     from .energy_simulation_api import attach as attach_simulation
     attach_simulation(app,path,report_access,actor)
+    from .energy_daily_review_api import attach as attach_daily_review
+    attach_daily_review(app,path,report_access,actor)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
