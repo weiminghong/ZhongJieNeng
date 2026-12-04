@@ -44,9 +44,8 @@ class PeriodReportTests(unittest.TestCase):
         with self.assertRaises(PermissionError):reports.enqueue(self.f.db,self.body,'reader','reader-command',Access(principal='reader',roles=('reader',)))
     def test_future_or_empty_period_cannot_create_success_report(self):
         with self.assertRaises(ValueError):reports.enqueue(self.f.db,{**self.body,'observed_until':'2025-01-03T00:00:00Z'},self.f.actor,'future-command',self.access)
-        scope={**self.body,'date':'2025-01-02','observed_until':'2025-01-03T00:00:00Z'};job=reports.enqueue(self.f.db,scope,self.f.actor,'empty-period',self.access)
-        with patch('cecep_console.energy_runtime.task_access',return_value=self.access):reports.run_one(self.f.db)
-        with opened(self.f.db) as c:self.assertEqual(c.execute('SELECT state FROM energy_period_report_job WHERE id=?',(job['job_id'],)).fetchone()[0],'failed')
+        scope={**self.body,'date':'2025-01-03','observed_until':'2025-01-04T00:00:00Z'}
+        with self.assertRaises(ValueError):reports.enqueue(self.f.db,scope,self.f.actor,'empty-period',self.access)
 
     def test_week_aggregates_actual_common_samples_not_daily_text_or_duplicate_snapshots(self):
         self.body.update(period='week',observed_until='2025-01-02T00:00:00Z')

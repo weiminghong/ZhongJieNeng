@@ -149,7 +149,7 @@
  .energy-period-report .epr-point-details dl > div { grid-template-columns:84px minmax(0,1fr); gap:8px; }
 }
 .energy-dialog .epr-evidence-dialog { border:0; padding:0; }
-/* Report chapters follow the questions in the review, while evidence keeps its own state. */
+/* Evidence keeps its own selection and pagination while report chapters change. */
 .energy-period-report .epr-report-origin { margin:10px 0 16px; font-size:12px; color:var(--ce-color-on-surface-variant); }
 .energy-period-report .epr-chapter-tabs { display:flex; border-bottom:1px solid var(--ce-color-outline); gap:20px; flex-wrap:wrap; }
 .energy-period-report .epr-chapter-tabs > button { display:inline-flex; align-items:center; gap:8px; border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; color:var(--ce-color-on-surface-variant); min-height:44px; padding:10px 0; font-size:14px; }
@@ -278,6 +278,33 @@
 .energy-period-report .epr-experience-list article > button { align-self:center; }
 .energy-period-report .epr-experience-list h4 { font-size:16px; line-height:1.5; }
 .energy-period-report .epr-experience-list p { color:var(--ce-color-on-surface-variant); }
+.energy-period-report .epr-summary-layout { display:grid; grid-template-columns:minmax(0,2.4fr) minmax(250px,1fr); gap:28px; align-items:start; padding-top:8px; }
+.energy-period-report .epr-summary-layout > * { min-width:0; }
+.energy-period-report .epr-summary-layout .epr-experience-list article { grid-template-columns:minmax(0,1fr) 68px; gap:8px 14px; padding:20px 0; }
+.energy-period-report .epr-summary-layout .epr-experience-category { grid-column:1; justify-self:start; padding:2px 8px; border-radius:4px; color:var(--ce-color-primary); background:var(--ce-color-success-container); }
+.energy-period-report .epr-summary-layout article > div { grid-column:1; }
+.energy-period-report .epr-summary-layout article > button { grid-column:2; grid-row:1/3; }
+.energy-period-report .epr-summary-aside { border-left:1px solid var(--ce-color-outline); padding-left:24px; }
+.energy-period-report .epr-summary-aside > section + section { border-top:1px solid var(--ce-color-outline); margin-top:20px; padding-top:18px; }
+.energy-period-report .epr-summary-aside h3 { font-size:15px; margin:0 0 6px; }
+.energy-period-report .epr-aside-caption { color:var(--ce-color-on-surface-variant); font-size:12px; margin:0 0 10px; }
+.energy-period-report .epr-summary-aside ul { padding:0; margin:0; list-style:none; }
+.energy-period-report .epr-summary-aside li { padding:9px 0; }
+.energy-period-report .epr-summary-aside li b { font-size:13px; font-weight:500; }
+.energy-period-report .epr-summary-aside li p { font-size:14px; line-height:1.65; color:var(--ce-color-on-surface-variant); margin:4px 0 0; }
+.energy-period-report .epr-summary-aside dl { margin:10px 0 0; font-size:13px; }
+.energy-period-report .epr-summary-aside dl > div { display:grid; grid-template-columns:78px minmax(0,1fr); gap:10px; padding:7px 0; }
+.energy-period-report .epr-summary-aside dt { color:var(--ce-color-on-surface-variant); }
+.energy-period-report .epr-summary-aside dd { margin:0; overflow-wrap:anywhere; }
+.energy-period-report .epr-toolbar-date .energy-time-context { padding:0; min-height:0; border:0; background:transparent; }
+.energy-period-report .epr-toolbar-date .energy-time-day { gap:8px; }
+.energy-period-report .epr-toolbar-date input { min-height:36px; padding:5px 8px; width:150px; flex-basis:150px; }
+.energy-period-report .epr-original-record { border-top:1px solid var(--ce-color-outline); padding-top:12px; }
+@media (max-width:1100px) {
+ .energy-period-report .epr-summary-layout { grid-template-columns:minmax(0,1fr); gap:20px; }
+ .energy-period-report .epr-summary-aside { border:0; padding:18px 0 0; border-top:1px solid var(--ce-color-outline); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+ .energy-period-report .epr-summary-aside > section + section { margin:0; padding:0; border:0; }
+}
 @media (max-width:760px) {
  .energy-period-report { padding:14px; }
  .energy-period-report .epr-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
@@ -287,6 +314,14 @@
  .energy-period-report .epr-toolbar .epr-period { grid-column:1/-1; width:max-content; }
  .energy-period-report .epr-toolbar .epr-period button { min-height:40px; }
  .energy-period-report .epr-toolbar-record, .energy-period-report .epr-toolbar-cutoff { grid-column:1/-1; }
+ .energy-period-report .epr-toolbar-date { grid-column:1/-1; grid-row:1; }
+ .energy-period-report .epr-toolbar-date .energy-time-day { width:100%; justify-content:space-between; }
+ .energy-period-report .epr-toolbar-date input { min-height:44px; }
+ .energy-period-report .epr-toolbar-date ~ .epr-toolbar-actions { grid-column:2; grid-row:2; }
+ .energy-period-report .epr-toolbar-date ~ .epr-period { grid-column:1; grid-row:2; }
+ .energy-period-report .epr-toolbar-date ~ .epr-period button { min-width:36px; padding-inline:6px; }
+ .energy-period-report .epr-summary-aside { grid-template-columns:minmax(0,1fr); gap:20px; }
+ .energy-period-report .epr-summary-aside > section + section { border-top:1px solid var(--ce-color-outline); padding-top:16px; }
  .energy-period-report .epr-reader-footer { align-items:flex-start; gap:14px; }
  .energy-period-report .epr-reader-footer .epr-review-footer { flex-basis:100%; }
  .energy-period-report .epr-reader-footer .epr-chapter-pagination { margin-left:auto; }
