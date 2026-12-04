@@ -60,4 +60,3 @@ for(const scope of [ctx,{...ctx,simulation:{id:'explicit-software-cycle',day:ctx
   }
 }
 console.log('首页四种任务和四核心入口在历史／当前轮次均不含逐时表或开关，曲线与同点详情保留。');
-
