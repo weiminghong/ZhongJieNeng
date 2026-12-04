@@ -17,6 +17,12 @@
   --ce-color-error-container: #fee4e2;
   --ce-color-data: #6d7e74;
   --ce-color-scrim: #173a2e66;
+  --ce-color-chart-model: #176447;
+  --ce-color-chart-actual: #42657d;
+  --ce-color-chart-baseline: #7d868d;
+  --ce-color-chart-human: #8c622f;
+  --ce-color-chart-residual: #8c622f;
+  --ce-color-chart-grid: #e4e8e5;
 }
 [data-theme="high-contrast-light"] {
   --ce-color-background: #e9eeea;
@@ -36,4 +42,10 @@
   --ce-color-error-container: #ffdedb;
   --ce-color-data: #445d50;
   --ce-color-scrim: #09231888;
+  --ce-color-chart-model: #0a4c30;
+  --ce-color-chart-actual: #244962;
+  --ce-color-chart-baseline: #505b64;
+  --ce-color-chart-human: #754b18;
+  --ce-color-chart-residual: #754b18;
+  --ce-color-chart-grid: #a4b2aa;
 }

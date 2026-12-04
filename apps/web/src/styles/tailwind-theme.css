@@ -19,4 +19,10 @@
   --color-error-container: var(--ce-color-error-container);
   --color-data: var(--ce-color-data);
   --color-scrim: var(--ce-color-scrim);
+  --color-chart-model: var(--ce-color-chart-model);
+  --color-chart-actual: var(--ce-color-chart-actual);
+  --color-chart-baseline: var(--ce-color-chart-baseline);
+  --color-chart-human: var(--ce-color-chart-human);
+  --color-chart-residual: var(--ce-color-chart-residual);
+  --color-chart-grid: var(--ce-color-chart-grid);
 }
