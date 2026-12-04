@@ -1,4 +1,5 @@
 import EnergyDisclosure from './EnergyDisclosure';
+import EnergyPlanWorkbench from './EnergyPlanWorkbench';
 import EnergyPlanBusiness from './EnergyPlanBusiness';
 import EnergyReviewBusiness from './EnergyReviewBusiness.tsx';
 import EnergySavedValuation from './EnergySavedValuation';
@@ -30,7 +31,7 @@ export function EvidencePanel({facts,selected,onPoint,variant='plan'}:{facts:Evi
  return <section className="energy-evidence-browser">{variant==='plan'&&<nav className="energy-tabs" aria-label="依据分类">{[['point','当前时段'],['relationship','量价与风险'],['background','背景'],['documents','原文资料'],['manual','人工修改'],['experience','经验'],['gap','缺项'],['all','全部']].map(([k,n])=><button key={k} aria-current={kind===k?'page':undefined} onClick={()=>{setKind(k);setPage(0);}}>{n}</button>)}</nav>}<div className="energy-evidence-grid"><div className="energy-evidence-tree"><div className="energy-evidence-root">{variant==='documents'?'原文检索 · 本次命中':'当前方案 · 固定证据'}</div>{items.slice(current*5,current*5+5).map(f=><button key={f.id} className="energy-evidence-branch" aria-pressed={detail?.id===f.id} onClick={()=>{setChosen(f.id);if(f.start)onPoint(f.start);}}><span>{f.name}</span><b>{f.value!==null?fmt(f.value):'查看'}</b></button>)}{!items.length&&<p className="energy-empty">此分类没有绑定依据。</p>}<Pages page={current} pages={pages} set={setPage} total={items.length}/></div><article className="energy-evidence-reading">{detail?<><span className="energy-eyebrow">所选依据</span><h3>{detail.name}</h3>{detail.value!==null&&<strong className="energy-feature-number">{fmt(detail.value)} <small>{detail.unit}</small></strong>}{detail.source_location&&<span className="energy-status">{detail.source_location}</span>}<p>{detail.text}</p>{detail.use&&<p className="energy-muted">{detail.use}</p>}{detail.document_id&&<a className="button" href={'/api/v1/energy/documents/'+encodeURIComponent(detail.document_id)+'/original'} target="_blank" rel="noreferrer">查看用户提供的原件</a>}{detail.start&&<button onClick={()=>onPoint(detail.start!)}>定位 {detail.start.slice(11,16)} 时段</button>}</>:<p className="energy-empty">选择左侧依据查看内容</p>}</article></div></section>;
 }
 
-export default function EnergyPlan({ctx,planId,setPlanId,selected,choose,revision,changed,view,openPrediction,initialReviewId,onReviewSelected,initialChart='pv',onChartSelected}:{ctx:EContext;planId:string;setPlanId:(p:string)=>void;selected:string;choose:(s:string)=>void;revision:number;changed:()=>void;view:'plan'|'review'|'evidence';openPrediction?:(module:Module,start:string)=>void;initialReviewId?:string;onReviewSelected?:(id:string)=>void;initialChart?:'pv'|'price';onChartSelected?:(value:'pv'|'price')=>void}){
+function ExistingEnergyPlan({ctx,planId,setPlanId,selected,choose,revision,changed,view,openPrediction,initialReviewId,onReviewSelected,initialChart='pv',onChartSelected}:{ctx:EContext;planId:string;setPlanId:(p:string)=>void;selected:string;choose:(s:string)=>void;revision:number;changed:()=>void;view:'plan'|'review'|'evidence';openPrediction?:(module:Module,start:string)=>void;initialReviewId?:string;onReviewSelected?:(id:string)=>void;initialChart?:'pv'|'price';onChartSelected?:(value:'pv'|'price')=>void}){
  const res=useResource<EPlan>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId):null,revision,ctx.simulation?2000:0);
  const [chart,setChart]=useState<'pv'|'price'>(initialChart),[pv,setPv]=useState(''),[price,setPrice]=useState(''),[why,setWhy]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[tab,setTab]=useState('curves'),[page,setPage]=useState(0),[intent,setIntent]=useState(''),[reviewText,setReviewText]=useState(''),[reviewKind,setReviewKind]=useState('uncertain'),[dirtyPv,setDirtyPv]=useState(false),[dirtyPrice,setDirtyPrice]=useState(false),[analysisView,setAnalysisView]=useState<'advice'|'risk'>('advice'),[reviewId,setReviewId]=useState(initialReviewId||''),[observedUntil,setObservedUntil]=useState('');
  const [editingArchived,setEditingArchived]=useState(false);
@@ -129,4 +130,8 @@ export default function EnergyPlan({ctx,planId,setPlanId,selected,choose,revisio
   {tab==='evidence'&&<EvidencePanel facts={p.evidence} selected={selected} onPoint={choose}/>}
  </div>{!['experience','comparison','rules','time','records','settlement'].includes(tab)&&!(tab==='curves'||view==='review'&&tab==='errors')&&editor}</div>}
  </section></>;
+}
+
+export default function EnergyPlan(props:Parameters<typeof ExistingEnergyPlan>[0]){
+ return props.view==='plan'?<EnergyPlanWorkbench {...props}/>:<ExistingEnergyPlan {...props}/>;
 }
