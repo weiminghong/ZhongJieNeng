@@ -16,7 +16,7 @@ export default function EnergyDataExplorer({ctx,start,choose,module,openRaw}:{ct
  const aKey=priceField(part,'da'),rKey=priceField(part,'rt'),a=aKey?valueOf(point,aKey):null,r=rKey?valueOf(point,rKey):null;
  const magnitude=Math.max(1,...priceParts.flatMap(p=>[priceField(p.key,'da'),priceField(p.key,'rt')].map(k=>k?Math.abs(valueOf(point,k)||0):0)));
  return <section className="energy-data-explorer" aria-label="同日同点基础数据">
-  <nav className="energy-data-topics" aria-label="基础数据用途">{topics.filter(t=>allowed.includes(t.key)).map(t=><button key={t.key} aria-current={topic===t.key?'page':undefined} onClick={()=>{setChoice(t.key);window.scrollTo({top:0});}}>{t.name}</button>)}</nav>
+  <nav className="energy-data-topics" aria-label="基础数据用途">{allowed.map(key=>topics.find(t=>t.key===key)!).map(t=><button key={t.key} aria-current={topic===t.key?'page':undefined} onClick={()=>{setChoice(t.key);window.scrollTo({top:0});}}>{t.name}</button>)}</nav>
   <header className="energy-data-purpose"><div><h3>{meta.name}</h3><p>{meta.purpose}{ctx.mode==='strict'&&<strong> · 原始档案浏览，不代表截止前已知</strong>}</p></div><button onClick={()=>openRaw(groupForTopic(topic))}>查看本时段原值</button></header>
   {topic==='weather'?<div className="energy-weather-grid">{[
    {name:'辐射 · 前一小时均值',unit:'W/m²',fields:[['shortwave_radiation','总短波'],['direct_radiation','直射'],['diffuse_radiation','散射']]},

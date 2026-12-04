@@ -26,6 +26,6 @@ export function netLoadReference(p:EContext['points'][number],kind:'actual'|'da'
 }
 export function relatedTopics(module?:Module):DataTopic[]{
  if(!module)return topics.map(t=>t.key);
- return module==='pv_day'?['forecasts','weather']:module==='pv_update'?['forecasts','weather','prices']:module==='price_day'?['load','forecasts','prices','weather']:['prices','load','forecasts'];
+ return module==='pv_day'?['forecasts','load','weather','renewables','prices']:module==='pv_update'?['forecasts','load','weather','prices','renewables']:module==='price_day'?['load','forecasts','prices','weather','renewables']:['prices','load','forecasts','weather','renewables'];
 }
 export function groupForTopic(topic:DataTopic):string{return topic==='load'?'系统负荷':topic==='prices'?'市场价格':topic==='weather'?'气象背景':'光伏与风电';}
