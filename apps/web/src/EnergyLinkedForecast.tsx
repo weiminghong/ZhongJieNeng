@@ -34,7 +34,7 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, war
     const power = quantity === 'power', spread = quantity === 'spread';
     return [
       ...(!spread ? [{name: intraday ? '日前基线' : '日前预测', style: intraday ? 'reference' as const : 'model' as const, tone: intraday ? undefined : power ? 'power' as const : 'price' as const, values: rows.map(row => row.baseline)}] : []),
-      ...(intraday ? [{name: spread ? '预测价差' : '当前参考（未修订处沿用日前）', style: 'model' as const, tone: spread ? 'spread' as const : 'update' as const, values: rows.map(row => row.updated??(spread?null:row.baseline))},...(!spread?[{name:'本轮真实修订点',style:'human' as const,tone:'update' as const,values:rows.map(row=>row.updated)}]:[])] : []),
+      ...(intraday ? [{name: spread ? '预测价差' : power?'修正后预测（未更新处沿用日前）':'实时价格参考（未更新处沿用日前）', style: 'model' as const, tone: spread ? 'spread' as const : 'update' as const, values: rows.map(row => row.updated??(spread?null:row.baseline))},...(!spread?[{name:'本轮真实修订点',style:'human' as const,tone:'update' as const,values:rows.map(row=>row.updated)}]:[])] : []),
       ...(!rows.some(row=>row.baseline!==null)&&quantity!=='spread'&&ctx.display_reference?[{name:'上轮已计算基线（仅参考）',style:'reference' as const,values:ctx.points.map(point=>point.reference_predictions?.[quantity==='power'?'pv_day':'price_day']??null)}]:[]),
       {name: historical?'实际观测':'已揭示实绩', style: 'actual', values: rows.map(row => row.actual)},
     ];
