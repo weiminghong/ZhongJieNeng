@@ -17,7 +17,7 @@
 - `DESIGN.md` 是颜色唯一事实源。仅在服务器运行 `node scripts/generate_design_tokens.mjs` 生成 CSS；组件和图表只读语义 Token，禁止硬编码颜色。生成文件若需入库，回传最小差异由本地提交，再经GitHub同步验证。
 - 前后端使用真实 `/api/v1/*`；失败显示错误、空数据显示空状态，禁止静默 mock、假成功或虚构证据。所有合成输入及演示模型显式标记 `source_mode=synthetic`。未配置 LLM 必须标记 `deterministic_tools_only`；演示模型没有真实训练与生产能力证明。
 - 收益由确定性规则引擎计算；演示 ±5% 免考只作沙盘参考，不声称为真实市场规则。PIT 回放按 `available_at <= cutoff_at`；训练不得使用 serving 宽表。
-- 完成逻辑批次：本地精确 stage 本批文件 → 中文 `[codex]` commit → push GitHub `origin/codex/agent-workbench`并确认提交 → GB10同步同一SHA → 服务器隔离候选执行完整Python测试、相关Harness检查、Token生成与Web build → 按发布授权fast-forward正式工作区、迁移并使用服务器构建产物、只重启`cecep-storage.service` → 服务器HTTP与DB验收。禁止本地运行项目检查、测试、构建或上传本地dist；不得影响8501/8502。仅同步代码不自动授权业务执行。
+- 完成逻辑批次：本地精确 stage 本批文件 → 中文 `[codex]` commit → push GitHub `origin/codex/agent-workbench`并确认提交 → GB10同步同一SHA → 服务器隔离候选按改动范围执行相关测试与必要的检查、构建（不默认强制全量Python测试） → 按发布授权fast-forward正式工作区、迁移并使用服务器构建产物、只重启`cecep-storage.service` → 服务器HTTP与DB验收。禁止本地运行项目检查、测试、构建或上传本地dist；不得影响8501/8502。仅同步代码不自动授权业务执行。
 - 凭据仅从环境或交互秘密输入获取，不进入仓库、日志和验收收据。运行产物置于忽略的 `runtime/`。
 
 - 永久用词规范：所有前端界面文案、代码注释、CSS 类名、API 文案、文档及提交信息，禁止使用车辆操控相关称谓及其英文座舱称谓；统一使用 `智能体助手`、`随行智能体`、`双栏工作区`、`外部演示面板`、`.forecast-workspace`。
