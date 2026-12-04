@@ -52,3 +52,8 @@ console.log('新增通过：孤立预测点与真实零可见；日前出清已�
 
 assert.match(m.renderForecast(ctx,'pv_day',true),/<table/);
 console.log('四核心页不渲染逐时表，首页仍保留独立汇总。');
+for(const module of ['pv_day','pv_update','price_day','price_update'])for(const legacy of [false,true]){
+ const html=m.renderForecast(ctx,module,legacy);
+ assert.doesNotMatch(html,/本轮逐时数值|历史逐时记录|逐时量价数值|energy-linked-table|数值对象|明细翻页/,'旧调用参数不得恢复整页底表：'+module+'/'+legacy);
+ assert.equal((html.match(/class="energy-chart"/g)||[]).length,2);
+}
