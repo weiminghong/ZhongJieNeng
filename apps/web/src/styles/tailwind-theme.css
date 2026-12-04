@@ -25,4 +25,8 @@
   --color-chart-human: var(--ce-color-chart-human);
   --color-chart-residual: var(--ce-color-chart-residual);
   --color-chart-grid: var(--ce-color-chart-grid);
+  --color-chart-power: var(--ce-color-chart-power);
+  --color-chart-price: var(--ce-color-chart-price);
+  --color-chart-update: var(--ce-color-chart-update);
+  --color-chart-spread: var(--ce-color-chart-spread);
 }

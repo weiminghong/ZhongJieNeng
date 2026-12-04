@@ -1,13 +1,13 @@
 /* Generated from DESIGN.md. Do not edit. */
 :root, [data-theme="standard-light"] {
-  --ce-color-background: #f2f5f3;
+  --ce-color-background: #f3f5f7;
   --ce-color-surface: #ffffff;
-  --ce-color-surface-container: #f6f8f6;
-  --ce-color-on-surface: #173a2e;
-  --ce-color-on-surface-variant: #53665d;
-  --ce-color-outline: #d8e1db;
+  --ce-color-surface-container: #f6f7f9;
+  --ce-color-on-surface: #233140;
+  --ce-color-on-surface-variant: #5c6875;
+  --ce-color-outline: #d9e0e7;
   --ce-color-primary: #176447;
-  --ce-color-primary-container: #e7f1e9;
+  --ce-color-primary-container: #edf1f4;
   --ce-color-on-primary: #ffffff;
   --ce-color-success: #13796a;
   --ce-color-success-container: #e0f2ec;
@@ -15,14 +15,18 @@
   --ce-color-warning-container: #fff2d9;
   --ce-color-error: #b42318;
   --ce-color-error-container: #fee4e2;
-  --ce-color-data: #6d7e74;
+  --ce-color-data: #718096;
   --ce-color-scrim: #173a2e66;
-  --ce-color-chart-model: #176447;
-  --ce-color-chart-actual: #42657d;
-  --ce-color-chart-baseline: #7d868d;
-  --ce-color-chart-human: #8c622f;
-  --ce-color-chart-residual: #8c622f;
-  --ce-color-chart-grid: #e4e8e5;
+  --ce-color-chart-model: #356f9e;
+  --ce-color-chart-actual: #596b7b;
+  --ce-color-chart-baseline: #7c8794;
+  --ce-color-chart-human: #865d9d;
+  --ce-color-chart-residual: #9c4852;
+  --ce-color-chart-grid: #e5e9ee;
+  --ce-color-chart-power: #356f9e;
+  --ce-color-chart-price: #a85e22;
+  --ce-color-chart-update: #167d8d;
+  --ce-color-chart-spread: #9c4852;
 }
 [data-theme="high-contrast-light"] {
   --ce-color-background: #e9eeea;
@@ -48,4 +52,8 @@
   --ce-color-chart-human: #754b18;
   --ce-color-chart-residual: #754b18;
   --ce-color-chart-grid: #a4b2aa;
+  --ce-color-chart-power: #8ac3ef;
+  --ce-color-chart-price: #ffc084;
+  --ce-color-chart-update: #75d5df;
+  --ce-color-chart-spread: #efa8b5;
 }

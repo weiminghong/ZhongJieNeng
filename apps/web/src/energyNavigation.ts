@@ -27,6 +27,7 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  const rawCutoff=p.get('cutoff')||'',cutoff=cutoffControl(rawCutoff);
  if(rawCutoff&&!cutoff)problem='链接时间无效，未改用其他观察截止。';
  const rawTask=p.get('task'),module=modules.includes(rawTask as Module)?rawTask as Module:page==='intraday'?'pv_update':'pv_day';
+ const measure:'level'|'spread'=p.get('measure')==='level'?'level':module==='price_update'?'spread':'level';
  if(rawTask&&!modules.includes(rawTask as Module))problem='链接预测任务不存在，请重新选择。';
  const hour=p.get('hour')||'';
  if(hour&&!/^(?:[01]?\d|2[0-3])$/.test(hour))problem='链接小时无效，请重新选择原生时段。';
@@ -34,11 +35,12 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  if([source,plan,bundle,review].some(x=>x.length>200||x&&!/^[\w-]+$/.test(x)))problem='链接对象无效，未自动切换到其他记录。';
  if(review&&!plan)problem='复盘链接缺少对应方案，未自动选择其他记录。';
  const view=p.get('analysis'),analysis:ForecastView=view==='risk'||view==='history'||view==='models'?view:'curves';
- return {page,day,mode,cutoff,module,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
+ return {page,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
 }
-export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView}){
+export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView;measure?:'level'|'spread'}){
  const q=new URLSearchParams({page:value.page,day:value.day,mode:value.mode,task:value.module});
  if(value.source)q.set('source',value.source);
+ if(value.module==='price_update')q.set('measure',value.measure||'spread');
  if(value.cutoff)q.set('cutoff',cutoffInstant(value.cutoff));
  if(value.selected)q.set('hour',value.selected.slice(11,13));
  if(value.plan)q.set('plan',value.plan);

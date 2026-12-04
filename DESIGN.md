@@ -72,6 +72,10 @@
 
 1440×810与1920×1080优先保证核心图表、所选时段与主要操作可见，保持正文可读；长表、完整输入和原文按需查阅，分页独立、详情单层。布局不改变模型、数据口径、规则、权限及归档快照。
 
+## 四项核心预测与中性色工作区（2026-12-04）
+
+以用户指定PPT第5—8页为准：日前出力预测、日内出力修正、日前电价预测、日前—实时价差分析。首页四项结果摘要常驻，当前选中任务采用一张完整主图与同点详情；日前与日内对照在同图表达。左侧按核心预测、方案复盘与辅助资料分工，导航直接进入对应任务。字段组留在内容工具栏，证据跟随当前对象，不另套左侧栏。数据、方案、智能体与复盘用于接续这些结果。主区采用白灰底和深色文字，品牌与主要动作保留绿色；出力蓝、修正青、价格橙、价差暗红，均来自下方语义Token。风险依旧以形状、文字和警告色同时标识，原值与人工采用值分开。
+
 ## 颜色唯一事实源
 
 以下 JSON 是可执行 Token 合同。`scripts/generate_design_tokens.mjs` 从此生成 CSS，不手改生成物。
@@ -79,14 +83,14 @@
 ```json design-tokens
 {
   "standard-light": {
-    "background": "#f2f5f3",
+    "background": "#f3f5f7",
     "surface": "#ffffff",
-    "surface-container": "#f6f8f6",
-    "on-surface": "#173a2e",
-    "on-surface-variant": "#53665d",
-    "outline": "#d8e1db",
+    "surface-container": "#f6f7f9",
+    "on-surface": "#233140",
+    "on-surface-variant": "#5c6875",
+    "outline": "#d9e0e7",
     "primary": "#176447",
-    "primary-container": "#e7f1e9",
+    "primary-container": "#edf1f4",
     "on-primary": "#ffffff",
     "success": "#13796a",
     "success-container": "#e0f2ec",
@@ -94,14 +98,18 @@
     "warning-container": "#fff2d9",
     "error": "#b42318",
     "error-container": "#fee4e2",
-    "data": "#6d7e74",
+    "data": "#718096",
     "scrim": "#173a2e66",
-    "chart-model": "#176447",
-    "chart-actual": "#42657d",
-    "chart-baseline": "#7d868d",
-    "chart-human": "#8c622f",
-    "chart-residual": "#8c622f",
-    "chart-grid": "#e4e8e5"
+    "chart-model": "#356f9e",
+    "chart-actual": "#596b7b",
+    "chart-baseline": "#7c8794",
+    "chart-human": "#865d9d",
+    "chart-residual": "#9c4852",
+    "chart-grid": "#e5e9ee",
+    "chart-power": "#356f9e",
+    "chart-price": "#a85e22",
+    "chart-update": "#167d8d",
+    "chart-spread": "#9c4852"
   },
   "high-contrast-light": {
     "background": "#e9eeea",
@@ -126,7 +134,11 @@
     "chart-baseline": "#505b64",
     "chart-human": "#754b18",
     "chart-residual": "#754b18",
-    "chart-grid": "#a4b2aa"
+    "chart-grid": "#a4b2aa",
+    "chart-power": "#8ac3ef",
+    "chart-price": "#ffc084",
+    "chart-update": "#75d5df",
+    "chart-spread": "#efa8b5"
   }
 }
 ```
