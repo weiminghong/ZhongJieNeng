@@ -28,6 +28,11 @@ def plan_scope(c,plan):
 def guard_plan(c,plan,body,starts=None):
     scope=plan_scope(c,plan)
     if not scope:return None
+    from .energy_core_call_contract import require_core_route
+    from .energy_simulation import get_session
+    for model_id in get_session(c,scope['id'])['model_ids'].values():
+        row=c.execute('SELECT * FROM energy_model WHERE id=?',(model_id,)).fetchone()
+        if row:require_core_route({**dict(row),'manifest':json.loads(row['manifest'])})
     if body.get('expected_simulation_revision')!=scope['current_revision']:
         raise ValueError('模拟业务时钟已变化，请重新核对此方案的可调整时段')
     from .energy_simulation import latest_session
@@ -97,7 +102,8 @@ def project_bundle(c, bundle_id, ctx):
             value=json.loads(job['result_json']) if job['result_json'] else {}
             ctx['simulation'].update(plan_state=job['state'],plan_id=value.get('plan_id'))
     ctx['publication_status'] = '按原生区间逐时揭示的历史数据业务仿真；未知原始发布时间保留未知'
-    return ctx
+    from .energy_core_call_contract import qualify_context
+    return qualify_context(c,session,ctx)
 
 
 def finish_event(path, session, expected_revision):
@@ -132,7 +138,7 @@ def finish_event(path, session, expected_revision):
         # their own fixed bundle even if the next source hour arrives meanwhile.
         meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose)
         jid=state.get('report_job_id')
-        if meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day'):
+        if meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
             key='simulation-advice:'+digest([session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
             jid=saved['id'] if saved else ident('job')
             if not saved:

@@ -1,0 +1,101 @@
+"""Freeze saved forecasts and qualified observations without requiring a plan."""
+import json
+import math
+from datetime import date, timedelta
+
+from .energy_contracts import MODULES, instant, hours
+from .energy_store import source, now
+from .energy_observations import observation_values
+
+
+def number(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+
+def capture(c, scope, captured_at=None):
+    captured_at = captured_at or now()
+    original = source(c, scope['source_id'])
+    session = None
+    if scope.get('simulation_id'):
+        from .energy_simulation import get_session
+        session = get_session(c, scope['simulation_id'])
+    coverage = c.execute('SELECT min(start_at),max(end_at) FROM energy_interval WHERE source_id=?', (scope['source_id'],)).fetchone()
+    if not coverage[0]:
+        raise ValueError('当前来源尚无资料，请先核对导入记录')
+    first, last = max(scope['period_start'], coverage[0]), min(scope['period_end'], coverage[1])
+    if first >= last:
+        raise ValueError('请选择资料覆盖范围内的日期')
+    days, day_cursor = [], date.fromisoformat(first[:10])
+    while day_cursor.isoformat() < last[:10] or day_cursor.isoformat() == last[:10] and last[11:16] != '00:00':
+        if day_cursor.isoformat() < scope['observed_until'][:10] or scope['observed_until'][11:16] != '00:00' and day_cursor.isoformat() == scope['observed_until'][:10]:
+            days.append(day_cursor.isoformat())
+        day_cursor += timedelta(days=1)
+    points, references = [], []
+    for day in days:
+        if session and day != session['day']:
+            continue
+        runs = {}
+        for row in c.execute('SELECT * FROM energy_run WHERE source_id=? AND day=? AND mode=? ORDER BY rowid DESC', (scope['source_id'], day, scope['mode'])):
+            run = dict(row)
+            if run['module'] not in MODULES or run['module'] in runs or instant(run['created_at']) > instant(captured_at):
+                continue
+            inputs = json.loads(run['input_json'])
+            if session:
+                if run['origin'] != 'inference' or inputs.get('session_id') != session['id']:
+                    continue
+                if run['model_id'] != session['model_ids'].get(run['module']):
+                    continue
+                if inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(run['cutoff_at']) > scope['observed_until']:
+                    continue
+                if not inputs.get('simulated_available_at') or instant(inputs['simulated_available_at']) > scope['observed_until']:
+                    continue
+            elif inputs.get('session_id'):
+                continue
+            if scope['mode'] == 'strict':
+                from .energy_prediction_qualification import qualified_run
+                if not qualified_run(c, run, scope['observed_until']):
+                    continue
+            runs[run['module']] = run
+        for update, baseline in (('pv_update', 'pv_day'), ('price_update', 'price_day')):
+            if update in runs and (baseline not in runs or runs[update]['baseline_id'] != runs[baseline]['id']):
+                del runs[update]
+        predicted = {m: {r['start_at']: dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (run['id'],))} for m, run in runs.items()}
+        references.extend({k: run[k] for k in ('id', 'source_id', 'model_id', 'module', 'day', 'mode', 'origin', 'baseline_id', 'cutoff_at', 'input_hash')} for run in runs.values())
+        records = {r['start_at']: r for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at', (scope['source_id'], day))}
+        for hour in hours(day):
+            start, end = hour['start'], hour['end']
+            if start < first or start >= last:
+                continue
+            raw = records.get(start)
+            values = json.loads(raw['values_json']) if raw else {}
+            if session and raw:
+                from .energy_simulation_time import disclose
+                values = disclose(raw, scope['observed_until'], session['policy'])['values']
+            elif scope['mode'] == 'strict' and raw:
+                from .energy_time_policy import qualify_field
+                timing = json.loads(raw['availability_json'])
+                retained = {f['key']: values.get(f['key']) for f in original['metadata']['fields'] if f.get('role') in ('timestamp', 'identity', 'location')}
+                values = {f['key']: qualify_field(values.get(f['key']), f, timing.get(f['key']), target_start=raw['start_at'], target_end=raw['end_at'], cutoff=scope['observed_until'])['value'] for f in original['metadata']['fields']}
+                values.update(retained)
+            actuals = observation_values(original['metadata'], values)['values'] if raw and end <= scope['observed_until'] else {}
+            def value(module, key='predicted'):
+                return number(predicted.get(module, {}).get(start, {}).get(key))
+            power = number(actuals.get('solar_actual_mw'))
+            point = {'start': start, 'end': end, 'purpose': 'intraday', 'sample_kind': 'forecast', 'missing_source_record': raw is None,
+                'baseline_pv': value('pv_day'), 'updated_pv': value('pv_update'),
+                'baseline_price': value('price_day'), 'updated_price': value('price_update'), 'spread': value('price_update', 'correction'),
+                'model_pv': value('pv_update') if value('pv_update') is not None else value('pv_day'),
+                'model_price': value('price_update') if value('price_update') is not None else value('price_day'),
+                'pv': None, 'price': None, 'manual': {}, 'plan_version': None,
+                'pv_actual': max(0, power) if power is not None else None, 'raw_pv_actual': power,
+                'day_price_actual': number(actuals.get('dam_lmp')), 'rt_price_actual': number(actuals.get('rt_lmp')),
+                'spread_actual': number(actuals.get('rt_minus_da_lmp')), 'price_actual': None,
+                'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}
+            points.append(point)
+    return {'protocol': 'saved_forecast_observation_v1', 'source_id': scope['source_id'], 'captured_at': captured_at,
+            'observed_until': scope['observed_until'], 'mode': scope['mode'], 'runs': references, 'points': points}
+
+
+def paired_hours(points):
+    fields = (('baseline_pv', 'pv_actual'), ('updated_pv', 'pv_actual'), ('baseline_price', 'day_price_actual'), ('updated_price', 'rt_price_actual'), ('spread', 'spread_actual'))
+    return sum(any(number(p.get(left)) is not None and number(p.get(right)) is not None for left, right in fields) for p in points)

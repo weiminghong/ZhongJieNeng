@@ -37,6 +37,9 @@ def normalize(c,body):
     if not isinstance(body,dict) or set(body)-{'source_id','period','date','observed_until','mode','simulation_id'}:raise ValueError('复盘请求含无效字段')
     if not isinstance(body.get('source_id'),str) or not body['source_id'].strip():raise ValueError('请选择明确的数据来源')
     src=source(c,body.get('source_id'));a,b=bounds(body.get('period'),body.get('date'));observed=instant(body.get('observed_until'))
+    coverage=c.execute('SELECT min(start_at),max(end_at) FROM energy_interval WHERE source_id=?',(src['id'],)).fetchone()
+    last_day=(datetime.fromisoformat(coverage[1])-timedelta(microseconds=1)).date().isoformat() if coverage[1] else ''
+    if not coverage[0] or not coverage[0][:10]<=body['date']<=last_day:raise ValueError('请选择资料覆盖范围内的日期')
     if observed<=a or observed>b:raise ValueError('观察截止须位于所选期间内')
     mode=body.get('mode','reconstruction')
     if mode not in ('reconstruction','strict'):raise ValueError('复盘模式不正确')
@@ -54,14 +57,17 @@ def enqueue(path,body,actor,key,access):
         if actor!=access.principal:raise PermissionError('复盘操作身份不一致')
         old=c.execute('SELECT * FROM energy_period_report_job WHERE request_key=?',(key,)).fetchone()
         if old:
-            if old['actor']!=actor or json.loads(old['payload_json'])!=scope:raise ValueError('该操作标记已用于其他复盘范围')
+            prior=json.loads(old['payload_json']);prior.pop('_forecast_snapshot',None)
+            if old['actor']!=actor or prior!=scope:raise ValueError('该操作标记已用于其他复盘范围')
             return {'job_id':old['id']}
+        from .energy_period_forecasts import capture
+        scope['_forecast_snapshot']=capture(c,scope)
         job=ident('period_report_job');stamp=now()
         c.execute("INSERT INTO energy_period_report_job VALUES(?,?,?,?,?,?,'pending',0,NULL,NULL,NULL)",(job,stamp,actor,scope['source_id'],key,encoded(scope)))
         c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job,stamp,'pending','复盘范围已保存'))
         return {'job_id':job}
 
-def collect(c,scope):
+def collect(c,scope,*,allow_empty=False):
     effective=None
     if scope['simulation_id']:
         from .energy_simulation_effects import adoption_map
@@ -91,7 +97,7 @@ def collect(c,scope):
         paired=any(all(isinstance(sample.get(k),(int,float)) and not isinstance(sample.get(k),bool) and math.isfinite(sample[k]) for k in pair) for pair in [('model_pv','pv_actual'),('baseline_price','day_price_actual'),('model_price','price_actual'),('spread','spread_actual')])
         if not paired:excluded.append({'start':start,'reason':'本小时没有独立实际与预测的有效配对'});continue
         selected.append(items[0])
-    if not selected:raise ValueError('当前范围没有可唯一配对的已保存复盘；请先生成阶段数值复盘，或核对逐时采用记录')
+    if not selected and not allow_empty:raise ValueError('当前范围没有可唯一配对的方案采用记录')
     return selected,excluded,per_plan
 
 def prepare_snapshots(path,scope,actor):
@@ -120,7 +126,7 @@ def _stats(samples,left,right,actual):
     before=sum(abs(s[left]-s[actual]) for s in rows)/len(rows);after=sum(abs(s[right]-s[actual]) for s in rows)/len(rows)
     return {'count':len(rows),'before_mae':before,'after_mae':after,'change':after-before}
 
-def calculate(c,scope,selected,excluded,plans):
+def calculate(c,scope,selected,excluded,plans,forecasts=None):
     samples=[r['sample'] for r in selected];metrics={}
     for key,left,right,actual,unit in [('power_revision','baseline_pv','updated_pv','pv_actual','MW'),('power_adoption','model_pv','pv','pv_actual','MW'),('price_revision','baseline_price','updated_price','rt_price_actual','美元/MWh'),('price_adoption','model_price','price','price_actual','美元/MWh'),('day_price','baseline_price','baseline_price','day_price_actual','美元/MWh'),('spread','spread','spread','spread_actual','美元/MWh')]:metrics[key]={**_stats(samples,left,right,actual),'unit':unit}
     manual=[r for r in selected if r['sample'].get('manual')]
@@ -143,7 +149,23 @@ def calculate(c,scope,selected,excluded,plans):
       {'key':'improvement','name':'问题与改进','rows':[{'label':'未计入小时','text':str(expected-count)+'个期间小时未计入'},{'label':'排除时段','text':str(len(excluded))+'个小时排除，原因以原记录为准'},{'label':'建议','text':'核对退化时段和缺失依据后登记改进事项'}]},
       {'key':'experience','name':'可留存经验','rows':[{'label':'范围','text':str(count)+'个已配对小时'},{'label':'状态','text':'待人工选择与确认'},{'label':'使用','text':'记录适用条件，不自动采用或训练'}]}]
     risk_records=[{'start':w.get('start'),'end':w.get('end'),'name':w['name'],'text':w['text'],'handling':handling.get(key)} for key,w in sorted(risks.items(),key=lambda item:(item[1].get('start') or '',item[1]['name'],item[0]))]
-    return {'sections':sections,'metrics':metrics,'covered_hours':count,'expected_hours':expected,'excluded':excluded,'risk_count':len(risks),'pending_risks':pending,'risk_records':risk_records,'manual_hours':len(manual),'formal_net':None,'scope':scope,'summary':'已汇总固定复盘样本，请核对模型修正、人工采用和未闭环事项。'}
+    result={'sections':sections,'metrics':metrics,'covered_hours':count,'expected_hours':expected,'excluded':excluded,'risk_count':len(risks),'pending_risks':pending,'risk_records':risk_records,'manual_hours':len(manual),'formal_net':None,'scope':scope,'summary':'已汇总固定复盘样本，请核对模型修正、人工采用和未闭环事项。'}
+    if forecasts is not None:
+        from .energy_period_forecasts import paired_hours,number
+        raw=forecasts['points'];paired=paired_hours(raw)
+        for key,left,right,actual,unit in [('power_day','baseline_pv','baseline_pv','pv_actual','MW'),('power_revision','baseline_pv','updated_pv','pv_actual','MW'),('price_revision','baseline_price','updated_price','rt_price_actual','美元/MWh'),('day_price','baseline_price','baseline_price','day_price_actual','美元/MWh'),('spread','spread','spread','spread_actual','美元/MWh')]:
+            metrics[key]={**_stats(raw,left,right,actual),'unit':unit}
+        result.update(protocol='forecast_and_optional_adoption_v2',forecast_snapshot=forecasts,adoption_hours=count,
+            covered_hours=paired or count,scope_kind='forecast_with_adoption' if selected and paired else 'forecast_only' if paired else 'adoption_only' if selected else 'quality_only',
+            prediction_hours=sum(any(number(p.get(k)) is not None for k in ('baseline_pv','updated_pv','baseline_price','updated_price')) for p in raw),
+            actual_hours=sum(any(number(p.get(k)) is not None for k in ('pv_actual','day_price_actual','rt_price_actual')) for p in raw),
+            summary='已按保存预测与实际观测形成复盘，方案采用和人工处置作为可选补充。')
+        sections[0]['rows']=[{'label':'复盘输入','text':'已保存模型预测与合格实际，不要求先建方案'},{'label':'共同样本','text':str(paired)+'小时'}]
+        if not selected:
+            sections[1]['rows']=[{'label':'方案记录','text':'本报告未使用方案采用记录；预测复盘已独立完成'}]
+        sections[4]['rows'][0]={'label':'未配对小时','text':str(expected-result['covered_hours'])+'个期间小时尚无合格预测与实际配对'}
+        sections[5]['rows'][0]={'label':'范围','text':str(result['covered_hours'])+'个已配对小时'}
+    return result
 
 def _stage(path,job,lease,stage,message):
     with opened(path,write=True) as c:
@@ -159,19 +181,22 @@ def run_one(path):
         job=dict(row);lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
         c.execute("UPDATE energy_period_report_job SET state='running',lease_until=? WHERE id=?",(lease,job['id']))
     try:
-        scope=json.loads(job['payload_json']);authorize(task_access(job['actor']),scope['source_id'],True)
+        scope=json.loads(job['payload_json']);forecasts=scope.pop('_forecast_snapshot',None);authorize(task_access(job['actor']),scope['source_id'],True)
+        if forecasts is None:
+            from .energy_period_forecasts import capture
+            with opened(path) as c:forecasts=capture(c,scope,job['created_at'])
         _stage(path,job,lease,0,'正在固定原复盘样本')
         prepare_snapshots(path,scope,job['actor'])
-        with opened(path) as c:selected,excluded,plans=collect(c,scope)
+        with opened(path) as c:selected,excluded,plans=collect(c,scope,allow_empty=True)
         _stage(path,job,lease,1,'正在计算同目标共同样本')
-        with opened(path) as c:body=calculate(c,scope,selected,excluded,plans)
+        with opened(path) as c:body=calculate(c,scope,selected,excluded,plans,forecasts)
         _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
-        labels={'power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
+        labels={'power_day':'日前功率独立误差','power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
         facts=[{'id':'report-'+k,'kind':'relationship','name':labels[k],'text':encoded(v),'value':None,'unit':v['unit'],'start':None} for k,v in body['metrics'].items()]
         facts.append({'id':'report-scope','kind':'scope','name':'本期复盘范围','text':encoded({'coverage':body['covered_hours'],'risks':body['risk_count'],'pending':body['pending_risks'],'money':'正式金额缺依据'}),'value':None,'unit':'','start':None})
         _stage(path,job,lease,3,'正在形成有依据的报告结论')
         from .energy_guidance import analyze
-        analysis=analyze(facts,{'purpose':'period_review','instruction':'复盘固定样本；输出发现、待核对问题和行动建议。没有依据不归因；正式金额缺项不阻断数值复盘。','scope':scope})
+        analysis=analyze(facts,{'purpose':'period_review','instruction':'直接总结本期交易研判经验，按出力校正、价格与价差、人工干预、数据质量组织发现、适用条件及改进动作。只引用已保存样本；没有天气、限电等对应证据不归因。方案采用是可选补充，缺项不阻断其他分项；误差改善不当作收益改善。','scope':scope})
         body['analysis']=analysis;body['facts']=facts
         if analysis.get('status')=='succeeded':body['summary']=analysis['summary']
         body['sections'][4]['agent_items']=analysis.get('recommendations',[])
@@ -182,7 +207,7 @@ def run_one(path):
             if owner['state']!='running' or owner['lease_until']!=lease:raise ValueError('报告执行权已变化，结果未写入其他任务')
             scope_hash=digest({k:v for k,v in scope.items() if k!='observed_until'});parent=c.execute('SELECT id,revision FROM energy_period_report WHERE scope_hash=? ORDER BY rowid DESC LIMIT 1',(scope_hash,)).fetchone();rid=ident('period_report');version=parent['revision']+1 if parent else 1
             body['input_refs']=[{k:r[k] for k in ('plan_id','review_id','version','observed_until')} for r in selected]
-            content=digest(body);input_hash=digest(selected)
+            content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected})
             c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
             for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
             c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
@@ -229,7 +254,12 @@ def report_evidence(c,report):
         sample=candidates[0]
         selected.append({'sample':sample,'plan_id':item['plan_id'],'review_id':item['review_id'],'version':snapshot['version'],'observed_until':snapshot['observed_until']})
         points.append({**sample,'plan_ref':item['plan_id'],'plan_version':snapshot['version'],'purpose':snapshot['purpose']})
-    if len(inputs)!=report['body']['covered_hours'] or digest(selected)!=report['input_hash']:
+    forecasts=report['body'].get('forecast_snapshot')
+    expected_count=report['body'].get('adoption_hours',report['body']['covered_hours'])
+    expected_hash=digest({'forecasts':forecasts,'adoptions':selected}) if forecasts is not None else digest(selected)
+    if forecasts is not None and (forecasts['source_id']!=report['source_id'] or forecasts['observed_until']!=report['observed_until']):
+        issues.append({'start':None,'reason':'预测快照与本报告来源或观察范围不一致'})
+    if len(inputs)!=expected_count or expected_hash!=report['input_hash']:
         issues.append({'start':None,'reason':'原报告共同样本未能完整核验，未使用其他记录补齐'})
     if issues:return {'status':'unavailable','points':[],'issues':issues}
     contexts=[]
@@ -248,7 +278,7 @@ def report_evidence(c,report):
             'created_at':row['created_at'],'cutoff_at':row['cutoff_at'],'reason':why,'archived_at':row['archived_at'],'archive_reason':row['archive_reason'],
             'analysis':{k:analysis.get(k) for k in ('mode','status','intent','summary','manual_revision','recommendations','risks','counterview')},
             'evidence':original['evidence']})
-    return {'status':'verified','points':points,'plans':contexts,'issues':[]}
+    return {'status':'verified','points':points,'forecasts':forecasts['points'] if forecasts is not None else None,'plans':contexts,'issues':[]}
 
 
 def confirm(path,rid,body,actor,key,access):

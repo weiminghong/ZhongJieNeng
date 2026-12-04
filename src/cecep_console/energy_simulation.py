@@ -254,6 +254,13 @@ def run_step(path, job, lease):
                 outcomes[module] = {'state': 'blocked', 'reasons': ['本轮没有绑定此项原模型']}; continue
             model = {**dict(model_row), 'manifest': json.loads(model_row['manifest'])}
             if (model['source_id'], model['module']) != (session['source_id'], module): raise ValueError('固定模型跨来源或任务')
+            from .energy_core_call_contract import route_issue
+            issue=route_issue(model)
+            if issue:
+                outcomes[module]={'state':'blocked','reasons':[issue['reason']], 'input_qualified':False,
+                                  'input_issues':[{'feature':'original_task_contract','name':issue['name'],'reason':issue['reason'],'blocking':True}],
+                                  'input_issue_count':1,'execution_contract':issue}
+                continue
             selected = targets if module.endswith('day') else [r for r in targets if r['start_at'] == at]
             reasons = []
             baseline_id = runs.get('pv_day' if module == 'pv_update' else 'price_day') if module.endswith('update') else None
@@ -327,7 +334,7 @@ def run_step(path, job, lease):
         current = get_state(c, session['id'])
         if current['revision'] != request['revision']: raise ValueError('仿真事件已切换，未把回执贴到另一轮次')
         counts = {m: c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?', (rid,)).fetchone()[0] for m, rid in runs.items()}
-        complete = all(counts.get(m) == len(targets) for m in ORDER)
+        complete = all(counts.get(m) == len(targets) and outcomes.get(m,{}).get('state')=='succeeded' for m in ORDER)
         calls = c.execute("SELECT count(*) FROM energy_run WHERE origin='inference' AND json_extract(input_json,'$.session_id')=?", (session['id'],)).fetchone()[0]
         final = {**current, 'revision': current['revision']+1, 'runs': runs, 'modules': outcomes,
                  'state': ('ended' if complete else 'ended_incomplete') if request['phase'] == 'review' else 'ready' if all(outcomes.get(m, {}).get('state') == 'succeeded' for m in active) else 'blocked',
@@ -352,7 +359,8 @@ def current_context(c, session_id):
         fixed = bundle_context(c, state['bundle_id'])
         fixed['simulation'].update(current_state=state['state'], pending_business_time=state['business_time'] if state['state']=='queued' else None)
         fixed['simulation']['wall_clock']=wall_metadata(session,now())
-        return _live_wall_context(c,session,state,fixed)
+        from .energy_core_call_contract import qualify_context
+        return qualify_context(c,session,_live_wall_context(c,session,state,fixed))
     if state['state'] == 'queued':
         job = c.execute('SELECT state,error FROM energy_job WHERE id=?', (state['job_id'],)).fetchone()
         if job and job['state'] == 'failed': state.update(state='failed', error=job['error'])
@@ -385,7 +393,8 @@ def current_context(c, session_id):
                            'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],
                            'prediction_complete': state['prediction_complete'], 'historical_outputs_used': False,'wall_clock':wall_metadata(session,now())},
                publication_status='模拟揭示合同；原真实发布时间不补造')
-    return _live_wall_context(c,session,state,ctx)
+    from .energy_core_call_contract import qualify_context
+    return qualify_context(c,session,_live_wall_context(c,session,state,ctx))
 
 
 def _live_wall_context(c,session,state,ctx):

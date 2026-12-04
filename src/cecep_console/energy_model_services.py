@@ -104,8 +104,10 @@ def _environment(framework):
 
 def _artifact(c,s,model):
     if model['manifest'].get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
-        from .energy_original_forecaster import artifact
-        return artifact(c, s, model)
+        from .energy_core_call_contract import route_issue
+        problem=route_issue(model)
+        return {'ready':False,'checks':[{'name':'四核心原调用合同','state':'blocked','reason':problem['reason']}],
+                'reason':problem['reason'],'research_variant':True,'weights_missing_asserted':False}
     m=model['manifest'];a=m.get('native_artifact');checks=[]
     def check(name,ok,reason):checks.append({'name':name,'state':'ready' if ok else 'blocked','reason':reason});return ok
     if not check('冻结权重登记',model['status']=='callable_verified' and isinstance(a,dict),'只核对当前所选版本；保存预测与新推理分开'):
