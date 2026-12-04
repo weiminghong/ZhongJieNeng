@@ -37,7 +37,7 @@ export default function EnergyWorkspace({account,logout}:{account:Account;logout
  const selectionRequest=useRef<AbortController|null>(null);
  const [completedPlan,setCompletedPlan]=useState<{id:string;day:string}|null>(null);
  const [riskFocus,setRiskFocus]=useState(0);
- const [reviewMode,setReviewMode]=useState<'daily'|'single'>(initial.current.review||initial.current.plan?'single':'daily');
+ const [reviewMode]=useState<'daily'|'single'>(initial.current.review||initial.current.plan?'single':'daily');
  const s=sourceId?catalog.data?.sources.find(x=>x.id===sourceId):catalog.data?.sources[0];
  useEffect(()=>{if(restoring||scopeProblem||!catalog.data?.default_source)return;if(!sourceId)setSourceId(catalog.data.default_source);const chosen=sourceId?catalog.data.sources.find(x=>x.id===sourceId):catalog.data.sources[0];if(!chosen)return;const d=day||chosen.end;if(!validDay(d))return;if(!day)setDay(d);setCutoff(old=>old||datasetDayEnd(d));},[catalog.data,sourceId,day,restoring,scopeProblem]);
  useEffect(()=>{if(catalog.data&&sourceId&&!catalog.data.sources.some(x=>x.id===sourceId))setScopeProblem('链接来源版本不存在，未改用其他数据。');},[catalog.data,sourceId]);
