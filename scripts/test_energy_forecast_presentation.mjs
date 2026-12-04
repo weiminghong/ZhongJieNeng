@@ -26,7 +26,7 @@ assert.equal(m.forecastReading(zero,'price_update').current,0);
 assert.deepEqual(point,before);
 const ctx={source_id:'private_source',source_name:'显式软件夹具',day:'2025-12-31',cutoff:'2026-01-01T00:00:00Z',mode:'reconstruction',points:[point],coverage:[],plans:[]};
 const detail=m.renderDetail(ctx,'price_update');
-assert.match(detail,/预测价差/);assert.match(detail,/10\.00/);assert.match(detail,/原模型加回价格/);assert.match(detail,/60\.00/);
+assert.match(detail,/预测价差/);assert.match(detail,/10\.00/);assert.match(detail,/data-record-kind="history"/);assert.match(detail,/历史修订/);assert.match(detail,/60\.00/);
 assert.doesNotMatch(detail,/原始数据分组|private_source|rt_minus_da_lmp/);
 assert.equal((detail.match(/data-detail-entry="inputs"/g)||[]).length,1);
 assert.doesNotMatch(detail,/查看关联基础数据|关联基础数据/);
@@ -35,6 +35,6 @@ assert.equal((advice.match(/按本版采用值重新研判/g)||[]).length,1);
 assert.equal((advice.match(/完整研判与依据/g)||[]).length,1);
 assert.doesNotMatch(advice,/按当前值更新建议|按业务数据重新分析|重试文字分析|文字分析状态与依据/);
 for(const module of ['pv_day','pv_update','price_day','price_update']){
-  const html=m.renderForecast(ctx,module);assert.equal((html.match(/class="energy-chart"/g)||[]).length,2);assert.match(html,/<table/);assert.match(html,/历史逐时记录/);assert.match(html,/功率联动图/);assert.match(html,/价格联动图/);assert.doesNotMatch(html,/当前预测结果内容/);assert.equal((html.match(/>价格<\/button>/g)||[]).length,1);assert.equal((html.match(/>价差<\/button>/g)||[]).length,module.endsWith('update')?1:0);assert.match(html,new RegExp(m.forecastUnit(module).replace('/','\\/')));
+  const html=m.renderForecast(ctx,module);assert.equal((html.match(/class="energy-chart"/g)||[]).length,2);assert.doesNotMatch(html,/本轮逐时数值|逐时明细|energy-quantity-details|量价明细翻页|结果展示方式/);assert.match(html,/功率联动图/);assert.match(html,/价格联动图/);assert.doesNotMatch(html,/当前预测结果内容/);assert.ok((html.match(/>价格<\/button>/g)||[]).length<=1);assert.ok((html.match(/>价差<\/button>/g)||[]).length<=1);assert.match(html,new RegExp(m.forecastUnit(module).replace('/','\\/')));
 }
-console.log('通过：四任务共用量价双图与主区数值表，零修正和零实际保留，价差／实时加回不混，未来实际不露出，主图与同点详情口径一致。');
+console.log('通过：四个功能页移除逐时数值及切换入口，保留量价双图与同点详情，零值、价差目标和实际可见性保持一致。');

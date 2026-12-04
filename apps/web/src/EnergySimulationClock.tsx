@@ -18,7 +18,7 @@ export default function EnergySimulationClock({ctx,canControl,changed}:{ctx:ECon
   }catch(e){if(identity.current===expected)setError((e as Error).message);}finally{if(identity.current===expected)setBusy(false);}
  }
  return <div className="energy-simulation-clock"><span role="status">第{sim.round}轮 · {running==='queued'?'正在处理当前时点':running==='blocked'?'预测条件缺项':running==='failed'?'本次处理未完成':running==='ended_incomplete'?'本轮结束，部分预测未完成':running==='ended'?'本轮已结束':sim.paused?'已暂停':'逐时推进'}</span>
-  {canControl&&<>{['failed','blocked'].includes(running)&&<button disabled={busy} onClick={()=>void act('retry')}>重试本时点</button>}<button disabled={busy} onClick={()=>setConfirm(v=>!v)}>启用新预测计划</button></>}
+  {canControl&&<>{['failed','blocked'].includes(running)&&<button disabled={busy} onClick={()=>void act('retry')}>重试本时点</button>}{!confirm&&<button disabled={busy} onClick={()=>setConfirm(true)}>启用新预测计划</button>}</>}
   {confirm&&<div className="energy-simulation-confirm"><span>重新从日前截止开始计算，保留本轮所有记录。</span><button disabled={busy} onClick={()=>void act('start')}>确认开始新一轮</button><button disabled={busy} onClick={()=>setConfirm(false)}>取消</button></div>}
   {error&&<span role="alert">{error}</span>}
  </div>;

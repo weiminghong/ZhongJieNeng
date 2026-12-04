@@ -63,7 +63,10 @@ class ForecastRiskTests(unittest.TestCase):
             secret='isolated-warning-test-password'
             self.assertEqual(client.post('/api/v1/auth/register',json={'username':'risk_chart_qa','display_name':'隔离图中风险验收','password':secret,'confirm_password':secret}).status_code,200)
             got=client.get('/api/v1/energy/forecast-warnings',params=query)
-            self.assertEqual(got.status_code,200,got.text);self.assertEqual(got.json(),self.report())
+            self.assertEqual(got.status_code,200,got.text)
+            self.assertEqual(got.json()['context_key'],self.report()['context_key'])
+            self.assertEqual(got.json()['record_kind'],'history')
+            self.assertFalse(got.json()['active']);self.assertEqual(got.json()['warnings'],[])
             self.assertEqual(client.get('/api/v1/energy/forecast-warnings',params={**query,'purpose':'unknown'}).status_code,409)
 
 

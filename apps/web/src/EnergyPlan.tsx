@@ -15,7 +15,7 @@ import EnergyProjectMetrics from './EnergyProjectMetrics';
 import EnergyReviewDiagnosis from './EnergyReviewDiagnosis';
 import EnergyRuleChecks from './EnergyRuleChecks';
 import EnergyAdoptedRisk from './EnergyAdoptedRisk';
-import EnergyBusinessClock from './EnergyBusinessClock';
+import EnergyPlanTimeRecords from './EnergyPlanTimeRecords';
 import EnergyPointWarnings from './EnergyPointWarnings';
 import EnergyPlanSummary from './EnergyPlanSummary';
 import {warningMarkers} from './energyWarnings';
@@ -89,7 +89,7 @@ export default function EnergyPlan({ctx,planId,setPlanId,selected,choose,revisio
  const priorReview=p.reviews.find(x=>Date.parse(x.observed_until)===Date.parse(reviewCutoff)&&x.metrics.protocol==='separate_targets_v1'&&x.metrics.project_metrics);
  const planWarnings=[...(p.analysis.adopted_risk?.warnings||[]),...(p.analysis.adopted_risk?.resolved||[])];
  const summary=<header className="energy-plan-heading"><div><h2>{view==='review'?'固定方案复盘':view==='evidence'?'方案依据':'量价研究方案'} <small>第{p.version}版 · {historicalPlan?'历史记录':p.archive?'已归档':'待核对'}</small></h2><span className="energy-muted">{p.day} · {p.purpose==='day_ahead'?'日前量价':'日内修订'} · {p.mode==='reconstruction'?'历史研究':'严格核验'}</span></div><div className="energy-plan-selection">{planOptions.length>1?<BusinessSelect aria-label="选择保存方案" value={p.id} onChange={e=>setPlanId(e.target.value)}>{planOptions.map(x=><option key={x.id} value={x.id}>第{x.version}版 · {x.purpose==='day_ahead'?'日前':'日内'} · {utcLabel(x.created_at)} UTC · {'archived_at' in x?x.archived_at?'已归档':'待核对':p.archive?'已归档':'待核对'}</option>)}</BusinessSelect>:<span className="energy-muted">保存于 {utcLabel(p.created_at)} UTC</span>}{view==='plan'&&!historicalPlan&&!p.archive&&intent!=='archive'&&<button className="primary-button" disabled={!liveMatches||busy||!!analysisJob||dirtyPv||dirtyPrice||!p.points.some(x=>x.pv!==null||x.price!==null)} onClick={()=>{setIntent('archive');setWhy('');}}>确认归档</button>}</div></header>;
- const versions=<EnergyRecordTimeScope cutoff={p.cutoff_at} start={p.coverage_start} end={p.coverage_end}>{tab==='time'?<span className="energy-muted">正在核对时段资格</span>:<button className="energy-text-button" onClick={()=>setTab('time')}>可调整时段</button>}</EnergyRecordTimeScope>;
+ const versions=<EnergyRecordTimeScope cutoff={p.cutoff_at} start={p.coverage_start} end={p.coverage_end}>{tab==='time'?<span className="energy-muted">正在核对时段资格</span>:<button className="energy-text-button" onClick={()=>setTab('time')}>{historicalPlan?'时间记录':'目标时段'}</button>}</EnergyRecordTimeScope>;
  const recordTabs=view==='plan'?[['guidance','完整建议与风险'],['rules','规则核验'],...(p.analysis.agent?[['process','研判过程']]:[]),['changes','人工差量'],['details','小时明细']]:[['targets','分目标统计'],['details','小时明细'],['evidence','固定依据']];
  const recordKeys=recordTabs.map(([key])=>key);
  const contentTabs=view==='plan'?[['curves','采用与审核'],['overview','主建议与备选'],['comparison','候选对照'],['evidence','对应依据'],['records','详细记录']]:[['curves','对照曲线'],['errors','误差分析'],['comparison','方案对照'],['experience','经验与改进'],['settlement','结算核对'],['records','详细记录']];
@@ -119,7 +119,7 @@ export default function EnergyPlan({ctx,planId,setPlanId,selected,choose,revisio
   {view==='review'&&tab==='settlement'&&<EnergyReviewBusiness plan={p} review={r||null} selected={selected} choose={choose} view="settlement" valuation={<EnergySavedValuation plan={p} selected={selected} choose={choose}/>}/>}
   {tab==='comparison'&&<EnergyTechnicalComparison plan={p} review={view==='review'?r:null} selected={selected} choose={choose}/>}
   {tab==='rules'&&liveMatches&&<EnergyRuleChecks ctx={ctx} planId={p.id} selected={selected} choose={choose} stage={view==='review'?'review':p.purpose} revision={revision} changed={changed} archived={!!p.archive}/>}
-  {tab==='time'&&<><button className="energy-text-button" onClick={()=>setTab('curves')}>返回当前结果</button><EnergyBusinessClock plan={p} selected={selected} changed={changed}/></>}
+  {tab==='time'&&<><button className="energy-text-button" onClick={()=>setTab('curves')}>返回当前结果</button><EnergyPlanTimeRecords plan={p} selected={selected} changed={changed}/></>}
   {tab==='process'&&<PlanAgentTrace planId={p.id}/>}
   {tab==='changes'&&<div className="energy-change-list">{p.points.filter(x=>Object.keys(x.manual).length).map(x=><button key={x.start} onClick={()=>choose(x.start)}><b>{x.start.slice(11,16)}</b>{Object.entries(x.manual).map(([k,m])=><span key={k}>{k==='pv'?'功率':'价格'} {fmt(m.original)} → {fmt(m.value)} <strong>{m.delta>0?'+':''}{fmt(m.delta)}</strong><small>{m.reason}</small></span>)}</button>)}{!p.points.some(x=>Object.keys(x.manual).length)&&<p className="energy-empty">此版本没有人工修改。</p>}</div>}
   {view==='review'&&tab==='errors'&&(r?<EnergyReviewBusiness plan={p} review={r} selected={selected} choose={choose} view="review" diagnosis={<><EnergyReviewDiagnosis key={r.id} reviewId={r.id} choose={choose}/>{reviewConfirmation}</>}/>:<p className="energy-empty">先选择并保存有效的实绩配对范围。</p>)}
