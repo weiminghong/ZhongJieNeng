@@ -1,19 +1,31 @@
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 
 export type ChartWarning={index:number;value:number|null;state:'attention'|'missing'|'resolved';text:string;count:number};
-type Point={start:string;pv?:number|null;price?:number|null;manual?:Record<string,unknown>};
-export function warningMarkers(points:Point[],warnings:AdoptedWarning[],quantity:'pv'|'price',value:(index:number)=>number|null):ChartWarning[]{
- const groups=new Map<number,AdoptedWarning[]>();
- for(const warning of warnings){
-  const index=points.findIndex(p=>p.start===warning.start);if(index<0)continue;
-  const rule=warning.rule||'';
-  if((rule==='clearing_anchor_missing'||rule==='negative_price')&&quantity!=='price')continue;
-  if(rule==='adopted_value_changed'&&!points[index].manual?.[quantity])continue;
-  if(rule==='missing_reference'&&points[index][quantity]!==null&&points[index][quantity]!==undefined)continue;
-  if(warning.quantity&&warning.quantity!==quantity)continue;
-  groups.set(index,[...(groups.get(index)||[]),warning]);
+type Point={start:string;end?:string;pv?:number|null;price?:number|null;manual?:Record<string,unknown>};
+export type WarningGroup={key:string;name:string;state:ChartWarning['state'];indices:number[];text:string;coverage:string};
+export function warningGroups(points:Point[],warnings:AdoptedWarning[],quantity?:'pv'|'price'):WarningGroup[]{
+ const groups=new Map<string,{warning:AdoptedWarning;indices:number[]}>();
+ for(const w of warnings){
+  const i=points.findIndex(p=>p.start===w.start);if(i<0)continue;
+  if(quantity){
+   if((w.rule==='clearing_anchor_missing'||w.rule==='negative_price')&&quantity!=='price')continue;
+   if(w.rule==='adopted_value_changed'&&!points[i].manual?.[quantity])continue;
+   if(w.rule==='missing_reference'&&points[i][quantity]!==null&&points[i][quantity]!==undefined)continue;
+   if(w.quantity&&w.quantity!==quantity)continue;
+  }
+  const state=w.transition==='resolved'?'resolved':w.state,key=[w.rule||w.name,state,w.quantity||''].join(':');
+  const g=groups.get(key)||{warning:w,indices:[]};if(!g.indices.includes(i))g.indices.push(i);groups.set(key,g);
  }
- return [...groups].sort((a,b)=>a[0]-b[0]).map(([index,items])=>({index,value:value(index),count:items.length,
-  state:items.some(w=>w.transition!=='resolved'&&w.state==='attention')?'attention':items.some(w=>w.transition!=='resolved')?'missing':'resolved',
-  text:items.map(w=>(w.transition==='resolved'?'已解除：':w.state==='missing'?'资料缺项：':'警告：')+w.name+'。'+(w.resolution||w.text)).join('\n')}));
+ return [...groups].map(([key,{warning:w,indices}])=>{
+  indices.sort((a,b)=>a-b);const chunks:number[][]=[];
+  for(const i of indices){const last=chunks[chunks.length-1];if(last&&last[last.length-1]===i-1)last.push(i);else chunks.push([i]);}
+  const ranges=chunks.map(c=>{const first=points[c[0]],last=points[c[c.length-1]],end=last.end||warnings.find(w=>w.start===last.start)?.end;return first.start.slice(11,16)+'—'+(end?(end.slice(0,10)>last.start.slice(0,10)?'24:00':end.slice(11,16)):last.start.slice(11,16));});
+  return {key,name:w.name,state:w.transition==='resolved'?'resolved':w.state,indices,text:w.resolution||w.text,coverage:indices.length===points.length?'全部'+indices.length+'个时段':ranges.join('、')+' · '+indices.length+'个时段'};
+ });
+}
+export function warningMarkers(points:Point[],warnings:AdoptedWarning[],quantity:'pv'|'price',value:(index:number)=>number|null):ChartWarning[]{
+ return warningGroups(points,warnings,quantity).filter(g=>g.state==='attention').map(g=>{
+  const index=g.indices.reduce((a,b)=>Math.abs(value(a)??0)>=Math.abs(value(b)??0)?a:b);
+  return {index,value:value(index),count:g.indices.length,state:g.state,text:g.name+'\n'+g.coverage+'\n'+g.text};
+ });
 }
