@@ -225,7 +225,7 @@ function ReportScope({ctx,relatedEvidence,dateControl}:{ctx:EContext;relatedEvid
  const report=useResource<Report>(rid?'/api/v1/energy/period-reports/'+encodeURIComponent(rid):null,revision);
  const history=useResource<{items:{id:string;period:string;period_start:string;observed_until:string;revision:number;confirmed_at:string|null}[];total:number;page_size:number}>(dialog==='history'?'/api/v1/energy/period-reports?'+new URLSearchParams({source_id:ctx.source_id,page:String(historyPage)}):null,revision);
  useEffect(()=>{if(task.data?.state==='succeeded'&&task.data.report_id){setRid(task.data.report_id);sessionStorage.setItem(scopeKey+':selected',task.data.report_id);sessionStorage.removeItem(scopeKey);setJob('');setOpinion('');setConfirmed(false);}else if(task.data?.state==='failed'){setProblem(task.data.message||'报告生成未完成');sessionStorage.removeItem(scopeKey);setJob('');}},[task.data]);
- const current=ctx.simulation?.current_business_time||ctx.simulation?.business_time||ctx.cutoff;
+ const current=ctx.simulation?.current_business_time||ctx.simulation?.business_time||endOfPeriod(ctx.day,period);
  const observed=new Date(Math.min(Date.parse(current),Date.parse(endOfPeriod(ctx.day,period)))).toISOString();
  const pending=busy||!!job,p=report.data;
  const sameObservation=!!p&&period===p.period&&Date.parse(observed)===Date.parse(p.observed_until);

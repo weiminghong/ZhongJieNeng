@@ -330,3 +330,8 @@
  .energy-period-report .epr-experience-list article > div { grid-column:1/-1; grid-row:2; }
  .energy-period-report .epr-experience-list article > button { grid-column:2; grid-row:1; }
 }
+@media (max-width:600px) {
+ .energy-period-report .epr-toolbar-date ~ .epr-period { grid-column:1/-1; grid-row:2; }
+ .energy-period-report .epr-toolbar-date ~ .epr-toolbar-actions { grid-column:1/-1; grid-row:3; margin-left:0; justify-content:flex-end; }
+ .energy-period-report .epr-toolbar-date ~ .epr-toolbar-cutoff { grid-column:1/-1; grid-row:4; white-space:normal; }
+}
