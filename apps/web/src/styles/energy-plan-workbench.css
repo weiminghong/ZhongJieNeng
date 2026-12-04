@@ -7,7 +7,7 @@
 .plan-workbench-header h2 small{font-size:12px;font-weight:400;margin-left:12px;color:var(--ce-color-on-surface-variant)}
 .plan-workbench-header-actions{display:flex;align-items:center;gap:14px;min-width:0}
 .plan-workbench-header-actions>select,.plan-workbench-header-actions>.bounded-picker{width:250px;max-width:100%}
-.plan-workbench-header-actions>.energy-text-button{flex-shrink:0}
+.plan-workbench-header-actions>button{flex-shrink:0;white-space:nowrap}
 .plan-workbench-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:6px}
 .plan-workbench-curves{padding:12px 16px;min-width:0}
 .plan-workbench-curve{min-width:0}
@@ -28,8 +28,8 @@
 .plan-workbench-side{min-width:0;padding:14px 16px;border-left:1px solid var(--ce-color-outline);background:var(--ce-color-surface-container);border-radius:0 6px 6px 0}
 .plan-workbench-parameters{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--ce-color-outline)}
 .plan-workbench-parameters dl{display:grid;gap:5px;font-size:12px;line-height:20px}
-.plan-workbench-parameters dl>div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px}
-.plan-workbench-parameters dt{color:var(--ce-color-on-surface-variant)}
+.plan-workbench-parameters dl>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
+.plan-workbench-parameters dt{color:var(--ce-color-on-surface-variant);white-space:nowrap}
 .plan-workbench-parameters dd{margin:0;overflow-wrap:anywhere}
 .plan-workbench-agent>header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .plan-workbench-agent h3{font-size:14px}

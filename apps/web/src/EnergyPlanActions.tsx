@@ -1,12 +1,9 @@
-import {useState} from 'react';
 import {fmt} from './api';
 import EnergyDialog from './EnergyDialog';
 import {editChanges,slot,type PlanEdit,type WorkbenchPlan,type WorkbenchPoint} from './energyPlanWorkbenchState';
 
 function ReferenceInput({label,value,original,power=false,disabled,change}:{label:string;value:string;original:number|null;power?:boolean;disabled:boolean;change:(value:string)=>void}){
- const [focused,setFocused]=useState(false);
- const display=!focused&&value.trim()!==''&&Number.isFinite(Number(value))?Number(value).toFixed(2):value;
- return <label><span>{power?'功率 · MW':'价格 · 美元/MWh'}<small>模型 {fmt(original)}</small></span><input aria-label={label} type="number" min={power?0:undefined} step="any" value={display} disabled={disabled} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>change(e.target.value)}/></label>;
+ return <label><span>{power?'功率 · MW':'价格 · 美元/MWh'}<small>模型 {fmt(original)}</small></span><input aria-label={label} type="number" min={power?0:undefined} step="any" value={value} disabled={disabled} onChange={e=>change(e.target.value)}/></label>;
 }
 
 export function PlanEditDialog({plan,point,edit,allowed,locked,saving,fork,error,change,reset,save,startFork,close}:{plan:WorkbenchPlan;point:WorkbenchPoint;edit:PlanEdit;allowed:boolean;locked:boolean;saving:boolean;fork:boolean;error:string;change:(value:Partial<PlanEdit>)=>void;reset:()=>void;save:()=>void;startFork?:()=>void;close:()=>void}){
