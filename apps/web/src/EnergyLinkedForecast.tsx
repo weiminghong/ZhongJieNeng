@@ -37,7 +37,7 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, war
     const power = quantity === 'power', spread = quantity === 'spread';
     return [
       ...(!spread ? [{name: intraday ? '日前基线' : '日前预测', style: intraday ? 'reference' as const : 'model' as const, tone: intraday ? undefined : power ? 'power' as const : 'price' as const, values: rows.map(row => row.baseline)}] : []),
-      ...(intraday ? [{name: spread ? '预测价差' : power ? '日内参考' : '加回价格参考', style: 'model' as const, tone: spread ? 'spread' as const : 'update' as const, values: rows.map(row => row.updated)}] : []),
+      ...(intraday ? [{name: spread ? '预测价差' : power ? '修正后预测' : '实时价格参考', style: 'model' as const, tone: spread ? 'spread' as const : 'update' as const, values: rows.map(row => row.updated)}] : []),
       {name: historical?'实际观测':'已揭示实绩', style: 'actual', values: rows.map(row => row.actual)},
     ];
   };

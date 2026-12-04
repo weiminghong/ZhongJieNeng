@@ -14,7 +14,7 @@ const signed = (value: number | null | undefined) => (value !== null && value !=
 
 function Comparison({name, unit, baseline, value, change, actual, intraday, historical}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean}) {
   return <section className="energy-slot-metric" aria-label={'所选时段' + name}><header><h3>{name}</h3><span>{unit}</span></header>
-    <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{intraday ? historical?'历史修订':'本轮参考' : '日前预测'}</th>{intraday && <th>变化</th>}</tr></thead>
+    <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{intraday ? historical?'历史修订':'日内预测' : '日前预测'}</th>{intraday && <th>变化</th>}</tr></thead>
       <tbody><tr>{intraday && <td>{fmt(baseline)}</td>}<td className="energy-slot-adopted">{fmt(value)}</td>{intraday && <td>{signed(change)}</td>}</tr></tbody></table>
     <p className="energy-slot-actual"><span>实际</span><strong>{actual}</strong></p>
   </section>;
