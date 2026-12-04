@@ -72,6 +72,7 @@ const server=http.createServer(async(req,res)=>{try{
  assert.equal(await page.getByLabel('统一业务上下文').getByRole('button').count(),0);assert.equal(await page.locator('.energy-time-market').count(),0);assert.equal(await page.getByRole('button',{name:/待核对|本轮输入|启用新预测计划/}).count(),0);
  await page.screenshot({path:path.join(out,'01-overview.png')});receipt.checks.push('首页只保留日期、模拟进度和量价结果，不显示草稿待办或工程输入入口');
     const noHourlyTable=async()=>{
+      assert.equal(await page.locator('.energy-home-risk-status').count(),0,'图表上方不得恢复重复风险小字');
       assert.equal(await page.getByLabel('逐时量价数值',{exact:true}).count(),0,'总览底部重新出现了逐时量价数值');
       assert.equal(await page.getByRole('heading',{name:/^(本轮逐时数值|历史逐时记录)$/}).count(),0);
       assert.equal(await page.locator('.energy-home-flow .energy-linked-table').count(),0);
