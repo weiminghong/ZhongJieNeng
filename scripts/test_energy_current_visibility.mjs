@@ -1,0 +1,23 @@
+// Server-only rendering checks for current predictions and disclosed observations.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),modules=process.env.CECEP_WEB_NODE_MODULES||path.join(root,'apps/web/node_modules');
+if(process.platform!=='linux')throw new Error('请在服务器候选执行');
+const out=path.join(root,'runtime/current-visibility');mkdirSync(out,{recursive:true});
+require(path.join(modules,'esbuild')).buildSync({stdin:{contents:`export {linkedForecastLines} from './EnergyLinkedForecast';export {homeSeries,homePoint,homeSelectedReading} from './energyHomeOverview';import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import Metrics from './EnergySelectedMetrics';import Time from './EnergyTimeContext';export const metrics=(ctx:any)=>renderToStaticMarkup(<Metrics ctx={ctx} start={ctx.points[2].start} module="price_update" kind="current" warnings={[]} loading={false} error="" openInputs={()=>{}}/>);export const clock=(ctx:any)=>renderToStaticMarkup(<Time day={ctx.day} changeDay={()=>{}} cutoff={ctx.cutoff} wallClock={ctx.simulation.wall_clock}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:path.join(out,'readers.cjs'),bundle:true,platform:'node',format:'cjs',jsx:'automatic',loader:{'.css':'empty'},nodePaths:[modules],logLevel:'silent'});
+const m=require(path.join(out,'readers.cjs'));
+const points=[6,7,8,9].map((h,i)=>({start:`2025-12-31T${String(h).padStart(2,'0')}:00:00Z`,end:`2025-12-31T${String(h+1).padStart(2,'0')}:00:00Z`,hour:`${String(h).padStart(2,'0')}:00`,source_row:i,actual_visible:true,pv_comparison:i===1?0:i<2?80:999,values:{solar_da_forecast_mw:100},observation_values:{dam_lmp:20,rt_lmp:i===1?0:i<2?25:999,rt_minus_da_lmp:i===1?-20:i<2?5:979},field_availability:{solar_actual_mw:{available:true},rt_lmp:{available:true},dam_lmp:{available:true}},predictions:{pv_day:{value:100,raw:100,baseline:null,correction:null},price_day:{value:18,raw:18,baseline:null,correction:null},pv_update:i===2?{value:90,raw:-10,baseline:100,correction:-10}:null,price_update:i===2?{value:23,raw:5,baseline:18,correction:5}:null}}));
+const ctx={source_id:'explicit-software-fixture',source_name:'隔离夹具',day:'2025-12-31',cutoff:'2025-12-31T08:00:00Z',mode:'reconstruction',points,coverage:[],plans:[],simulation:{id:'explicit-current',wall_clock:{beijing_now:'2026-12-05T08:10:00+08:00',source_batch:'2025-12-31T08:00:00Z',source_now:'2025-12-31T08:10:00Z',cycle_day:'2026-12-05',is_current_cycle:true}}};
+const before=structuredClone(ctx),power=m.linkedForecastLines(ctx,true,'power'),price=m.linkedForecastLines(ctx,true,'price');
+assert.deepEqual(power.find(l=>l.name==='实际出力').values,[80,0,null,null]);assert.deepEqual(power.find(l=>l.name==='修正后预测').values,[null,null,90,null]);
+assert.deepEqual(price.find(l=>l.name==='实时实际价').values,[25,0,null,null]);assert.deepEqual(price.find(l=>l.name==='日前出清价').values,[20,20,20,20]);
+assert.deepEqual(price.find(l=>l.name==='实时价格预测').values,[null,null,23,null]);
+const homePower=m.homeSeries(ctx,'power'),homePrice=m.homeSeries(ctx,'price',true,true);assert.deepEqual(homePower.find(l=>l.name==='已揭示实绩').values,[80,0,null,null]);assert.deepEqual(homePrice.find(l=>l.name==='实时实际').values,[25,0,null,null]);
+const selected=m.homeSelectedReading(m.homePoint(ctx,points[2].start),'price_update','level');assert.equal(selected.value,23);assert.equal(selected.actual,null);
+const text=m.metrics(ctx);assert.match(text,/北京时间（回放）/);assert.match(text,/本小时尚未结束/);assert.match(text,/最近已知实时价/);assert.match(text,/07:00—08:00 北京时间（回放）/);assert.doesNotMatch(text,/沿用日前/);
+const clock=m.clock(ctx);assert.match(clock,/运行时间 · 北京时间/);assert.doesNotMatch(clock,/2026-01-01|实绩截至/);assert.deepEqual(ctx,before);
+const missing=structuredClone(ctx);missing.points.forEach(p=>{p.predictions.pv_update=null;p.predictions.price_update=null;});assert.ok(m.linkedForecastLines(missing,true,'power').every(l=>l.name!=='修正后预测'));assert.ok(m.linkedForecastLines(missing,true,'price').every(l=>l.name!=='实时价格预测'));
+console.log('通过：北京时间08点前已知实际可比较，08点后实际被遮蔽；只画已生成预测，缺修订不沿用基线，日前出清与最近已知实时价独立。');

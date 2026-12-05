@@ -30,6 +30,5 @@ export default function EnergyHomeCharts({ctx,selected,choose,intraday,priceMeas
  return <section className="home-chart-surface" aria-label="量价同步核对"><header className="home-section-heading"><div><h2>量价时序</h2><p>两张图共用所选小时，分别保留单位与数值范围。</p></div><span>点击曲线定位同一小时</span></header>
   <div className="home-chart-columns energy-linked-charts"><section aria-label="功率联动图" className="home-chart-pane"><header><h3>光伏出力 <small>MW</small></h3><label className="home-source-check"><input type="checkbox" checked={sourceVisible} onChange={e=>setSourceVisible(e.target.checked)}/>源预报参考</label></header><Plot ctx={ctx} selected={selected} choose={choose} kind="power" sourceVisible={sourceVisible}/></section>
    <section aria-label="价格联动图" className="home-chart-pane"><header><h3>{priceMeasure==='spread'?'日内价差':intraday?'实时价格参考':'日前电价'} <small>美元/MWh</small></h3><nav aria-label="价格图内容">{(['level','spread'] as const).map(view=><button type="button" key={view} aria-pressed={priceMeasure===view} onClick={()=>setPriceMeasure(view)}>{view==='level'?(intraday?'实时价':'电价'):'价差'}</button>)}</nav></header><Plot ctx={ctx} selected={selected} choose={choose} kind={priceMeasure==='spread'?'spread':'price'} intraday={intraday}/></section></div>
-  <p className="home-chart-caption">横轴为原始 UTC 小时。源预报、保存预测与已揭示实绩分别呈现，空白不补零。</p>
  </section>;
 }
