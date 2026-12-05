@@ -20,7 +20,7 @@ function option(ctx:EContext,lines:HomeLine[],selected:string,unit:string):EChar
 
 function Plot({ctx,selected,choose,kind,sourceVisible}:{ctx:EContext;selected:string;choose:(start:string)=>void;kind:'power'|'price'|'spread';sourceVisible?:boolean}){
  const lines=homeSeries(ctx,kind,sourceVisible),unit=kind==='power'?'MW':'美元/MWh',hasData=lines.some(l=>l.values.some(v=>v!==null));
- return <><div className="home-plot-legend">{lines.map(l=><span key={l.name}><i className={l.dash??'solid'} style={{backgroundColor:l.dash==='dashed'?'transparent':color(l.tone),borderColor:color(l.tone)}}/>{l.name}</span>)}</div>
+ return <><div className="home-plot-legend">{lines.map(l=><span key={l.name}><i className={l.dash??'solid'} style={{backgroundColor:l.dash==='dashed'?'transparent':'var(--ce-color-'+l.tone+')',borderColor:'var(--ce-color-'+l.tone+')'}}/>{l.name}</span>)}</div>
   {hasData?<div className="energy-chart"><Chart theme="standard-light" label={kind==='power'?'出力参考与已揭示实绩':kind==='spread'?'日内价差与同目标实际':'日前电价与出清实际'} option={()=>option(ctx,lines,selected,unit)} onPoint={i=>{const p=ctx.points[i];if(p)choose(p.start);}}/></div>:<div className="home-plot-empty" role="status">此范围暂无可绘制数值，缺项保留为空。</div>}
  </>;
 }
