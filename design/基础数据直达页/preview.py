@@ -36,7 +36,7 @@ def main():
                 if not 0<=(end-start).days<31:raise ValueError('请查看1至31天的范围；可切换月份查看更早的历史。')
                 with sqlite3.connect('file:'+str(database)+'?mode=ro',uri=True) as connection:
                     connection.row_factory=sqlite3.Row
-                    source=connection.execute("SELECT id FROM energy_source WHERE json_extract(meta,'$.profile')='caiso_np15' ORDER BY rowid LIMIT 1").fetchone()
+                    source=connection.execute('SELECT id FROM energy_source WHERE content_hash=? ORDER BY rowid LIMIT 1',('a530a363c9870051a08d11d3f5baad6f0927a48a3f4bcbcb35af9f8b3d02ee58',)).fetchone()
                     if not source:raise ValueError('没有已登记的CAISO来源资料')
                     sid=source['id'];bounds=connection.execute('SELECT min(start_at),max(start_at) FROM energy_interval WHERE source_id=?',(sid,)).fetchone()
                     rows=connection.execute('SELECT start_at,end_at,values_json FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)>=? AND substr(start_at,1,10)<=? ORDER BY start_at',(sid,start.isoformat(),end.isoformat())).fetchall()
