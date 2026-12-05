@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {useResource} from './api';
 import EnergyDetail from './EnergyPointDetail';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
@@ -22,14 +23,15 @@ export default function EnergyLinkedHome(props: Props) {
   const {ctx, activeModule, selected, choose, selectTask, navigate,priceMeasure} = props;
   const [riskFocus,setRiskFocus] = useState(0);
   const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings);
-  const activeCoverage=ctx.coverage.find(c=>c.key===activeModule);
+  const peerPath=ctx.history_view?null:ctx.day_ahead_baseline?'/api/v1/energy/context?'+new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode}):null;
+  const peer=useResource<EContext>(peerPath,ctx.context_key,5000);
+  const peerReady=peer.data?.source_id===ctx.source_id&&peer.data.day===ctx.day&&peer.data.mode===ctx.mode;
   const currentPlan=ctx.plans.find(plan=>plan.id===ctx.simulation?.plan_id)||ctx.plans.find(plan=>plan.purpose===(intraday?'intraday':'day_ahead'));
   return <section className="energy-home-flow" aria-label="当日预测与业务接续">
     <header className="energy-home-flow-toolbar"><nav className="energy-home-core-tabs" aria-label="四项核心功能">{definitions.map(definition=>{
-      const coverage=ctx.coverage.find(item=>item.key===definition.module);
-      return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><span>{coverage?coverage.count+'/'+coverage.expected+'小时':'暂无结果'}</span></button>;
+      const coverage=(ctx.day_ahead_baseline&&definition.module.endsWith('update')?(peerReady?peer.data?.coverage:undefined):ctx.coverage)?.find(item=>item.key===definition.module);
+      return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><span>{coverage?coverage.count+'/'+coverage.expected+'小时':peer.error?'覆盖读取失败':'读取中…'}</span></button>;
     })}</nav></header>
-    {activeCoverage?.count===0&&<p className="energy-home-result-gap">{ctx.history_view||!ctx.simulation?'该日未保存这项预测结果，已有实绩和其他保存结果仍可查看。':'本轮新预测暂不可用，可切换历史回看查看已保存结果。'}</p>}
     <div className="energy-forecast-grid energy-linked-home-grid"><EnergyLinkedForecast ctx={ctx} module={activeModule} selected={selected} choose={choose} warnings={warnings} onWarning={start=>{choose(start);setRiskFocus(value=>value+1);}} priceMeasure={priceMeasure} onPriceViewChange={view=>selectTask(activeModule,view)}/><EnergyDetail linked compact key={ctx.source_id+ctx.day+activeModule} ctx={ctx} module={activeModule} measure={priceMeasure} start={selected} choose={choose} warnings={warnings} riskFocus={riskFocus} openRelated={()=>navigate('data')} openPlan={currentPlan?()=>props.openPlan(currentPlan.id):undefined}/></div>
   </section>;
 }

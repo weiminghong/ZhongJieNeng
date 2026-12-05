@@ -1,4 +1,4 @@
-"""Disposable synthetic DB serving the actual product API. No model or LLM stub."""
+"""Synthetic DB and explicit saved-advice UI fixture; no real model/LLM calls."""
 from pathlib import Path
 import json,os,sys,tempfile
 from unittest.mock import patch
@@ -9,7 +9,7 @@ sys.path[:0]=[str(ROOT),str(ROOT/'src')]
 tempfile.tempdir=str(AREA)
 from tests import test_energy_workflow as fixture
 from cecep_console.energy_imports import import_original
-from cecep_console.energy_store import opened,encoded,action
+from cecep_console.energy_store import opened,encoded,action,ident,now
 def synthetic_import(path,db):
     handoff=json.loads(Path(path).read_text(encoding='utf-8'))
     handoff['datasets'][0]['source_mode']='synthetic'
@@ -26,6 +26,8 @@ from cecep_console.energy_simulation import start,get_state,STATE
 from cecep_console.energy_simulation_effects import BINDING
 from cecep_console.energy_workflow import create_plan,plan_detail
 plans={}
+def failed_report(*args,**kwargs):
+    return {'mode':'llm_assisted','status':'provider_failed','summary':'显式软件夹具：已达到本次研判步骤上限，结论尚未完整通过校验','recommendations':[],'risks':[],'counterview':[]}
 for purpose,cutoff in [('day_ahead','2025-01-01T12:00:00Z'),('intraday','2025-01-02T13:00:00Z')]:
     from cecep_console.energy_views import context
     with opened(f.db) as c:ctx=context(c,f.sid,'2025-01-02',cutoff,'reconstruction')
@@ -33,11 +35,24 @@ for purpose,cutoff in [('day_ahead','2025-01-01T12:00:00Z'),('intraday','2025-01
     body.update(purpose=purpose,reason='显式软件夹具；数值来自合成CSV保存输出，不是实际模型或大模型结果。')
     if os.environ.get('CECEP_PLAN_OFFICE_FIXTURE')=='1':
         from tests.test_energy_plan_checks import software_report
-        with patch('cecep_console.energy_workflow.analyze',side_effect=software_report):
+        report=failed_report if purpose=='intraday' else software_report
+        with patch('cecep_console.energy_workflow.analyze',side_effect=report):
             pid=create_plan(f.db,body,f.actor,'synthetic-'+purpose,llm=False)['plan_id']
     else:
         pid=create_plan(f.db,body,f.actor,'synthetic-'+purpose,llm=False)['plan_id']
     plans[purpose]=pid
+    if os.environ.get('CECEP_PLAN_OFFICE_FIXTURE')=='1' and purpose=='intraday':
+        with opened(f.db,write=True) as c:
+            previous=pid
+            for version in (2,3):
+                row=dict(c.execute('SELECT * FROM energy_plan WHERE id=?',(previous,)).fetchone())
+                analysis=json.loads(row['analysis_json']);analysis.update(software_report())
+                row.update(id=ident('plan'),version=version,created_at=now(),parent_id=previous,analysis_json=encoded(analysis))
+                c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in row)+')',tuple(row.values()))
+                previous=row['id']
+            plans['intraday_latest']=previous
+        with patch('cecep_console.energy_workflow.analyze',side_effect=failed_report):
+            plans['failed_latest']=create_plan(f.db,body,f.actor,'synthetic-failed-latest',llm=False)['plan_id']
 session=start(f.db,{'source_id':f.sid,'step_seconds':3600},f.actor,'explicit-synthetic-simulation')['session_id']
 with opened(f.db,write=True) as c:
     state=get_state(c,session)
