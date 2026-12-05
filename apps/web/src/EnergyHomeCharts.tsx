@@ -10,7 +10,7 @@ function option(ctx:EContext,lines:HomeLine[],selected:string,unit:string):EChar
  return {...baseOption(),animation:false,legend:{show:false},grid:{left:54,right:20,top:16,bottom:32},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',valueFormatter:(v:unknown)=>typeof v==='number'?fmt(v)+' '+unit:'缺项'},
   xAxis:{type:'category',data:ctx.points.map(p=>homeClock(p.start)),boundaryGap:false,axisLine:{lineStyle:{color:color('outline')}},axisTick:{show:false},axisLabel:{fontSize:12,color:color('on-surface-variant'),interval:Math.max(0,Math.floor(ctx.points.length/5)-1),showMaxLabel:true}},
-  yAxis:{type:'value',min:all.length?Math.min(0,...all):0,max:all.length?Math.max(0,...all)||1:1,splitNumber:4,axisLabel:{fontSize:12,color:color('on-surface-variant')},splitLine:{lineStyle:{color:color('chart-grid'),width:.7}}},
+  yAxis:{type:'value',min:all.length?Math.min(0,...all):0,max:all.length?Math.max(0,...all)||1:1,splitNumber:4,axisLabel:{fontSize:12,color:color('on-surface-variant'),formatter:(v:number)=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})},splitLine:{lineStyle:{color:color('chart-grid'),width:.7}}},
   series:lines.map((line,i):LineSeriesOption=>({name:line.name,type:'line',data:line.values,connectNulls:false,showSymbol:line.values.some((v,j)=>v!==null&&line.values[j-1]==null&&line.values[j+1]==null),symbolSize:6,symbol:'circle',lineStyle:{width:line.dash==='dotted'?1.5:2.3,type:line.dash??'solid'},itemStyle:{color:color(line.tone)},
    ...(index>=0&&line.values[index]!==null?{markPoint:{silent:true,symbol:'circle',symbolSize:8,label:{show:false},itemStyle:{color:color('surface'),borderColor:color(line.tone),borderWidth:2},data:[{name:line.name,coord:[index,line.values[index]!]}]}}:{}),
    ...(i===0&&future>=0&&future<ctx.points.length-1?{markArea:{silent:true,itemStyle:{color:color('surface-container')},label:{show:true,position:'insideTopRight',fontSize:11,color:color('on-surface-variant')},data:[[{name:'未结束区间',xAxis:future},{xAxis:ctx.points.length-1}]]}}:{}),
@@ -19,7 +19,7 @@ function option(ctx:EContext,lines:HomeLine[],selected:string,unit:string):EChar
 }
 
 function Plot({ctx,selected,choose,kind,sourceVisible,intraday=false}:{ctx:EContext;selected:string;choose:(start:string)=>void;kind:'power'|'price'|'spread';sourceVisible?:boolean;intraday?:boolean}){
- const lines=homeSeries(ctx,kind,sourceVisible,intraday),unit=kind==='power'?'MW':'美元/MWh',hasData=lines.some(l=>l.values.some(v=>v!==null));
+ const lines=homeSeries(ctx,kind,sourceVisible,intraday).filter(line=>line.values.some(v=>v!==null)),unit=kind==='power'?'MW':'美元/MWh',hasData=lines.some(l=>l.values.some(v=>v!==null));
  return <><div className="home-plot-legend">{lines.map(l=><span key={l.name}><i className={l.dash??'solid'} style={{backgroundColor:l.dash==='dashed'?'transparent':'var(--ce-color-'+l.tone+')',borderColor:'var(--ce-color-'+l.tone+')'}}/>{l.name}</span>)}</div>
   {hasData?<div className="energy-chart"><Chart theme="standard-light" label={kind==='power'?'出力参考与已揭示实绩':kind==='spread'?'日内价差与同目标实际':intraday?'实时价格参考与同目标实际':'日前电价与出清实际'} option={()=>option(ctx,lines,selected,unit)} onPoint={i=>{const p=ctx.points[i];if(p)choose(p.start);}}/></div>:<div className="home-plot-empty" role="status">此范围暂无可绘制数值，缺项保留为空。</div>}
  </>;
