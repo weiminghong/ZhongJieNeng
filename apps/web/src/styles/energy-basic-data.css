@@ -13,7 +13,7 @@
 .energy-basic-layout{display:flex;flex-direction:column;flex:1;min-height:0}
 .energy-basic-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:16px;flex:1;min-height:0;padding:16px 18px 12px}
 .energy-basic-plots.single{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.energy-basic-plot{display:flex;flex-direction:column;min-width:0;min-height:0}
+.energy-basic-plot{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
 .energy-basic-plot h3{display:flex;flex-shrink:0;align-items:center;justify-content:space-between;gap:10px;font-size:14px;margin:0 0 6px}
 .energy-basic-plot small{font-size:12px;color:var(--ce-color-on-surface-variant)}
 .energy-basic-plot>.chart,.energy-basic-plots.single .chart{height:0;min-height:0;flex:1}
@@ -30,3 +30,5 @@
 @media(max-width:1250px){.energy-basic-point{grid-template-columns:180px minmax(0,1fr)}.energy-basic-point:not(.compact) dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}}
 @media(max-width:1100px){.energy-basic-data{height:auto;min-height:0}.energy-basic-plots{grid-template-rows:repeat(2,230px)}.energy-basic-plots.single{grid-template-rows:420px}.energy-basic-plot>.chart{min-height:160px}.energy-basic-point{padding:12px 14px}}
 @media(max-width:760px){.energy-app[data-page=data] .energy-main .energy-content{padding:14px 12px 20px}.energy-basic-toolbar{gap:12px}.energy-basic-range>span:first-child{width:100%}.energy-basic-toolbar nav button{padding:7px 9px}.energy-basic-panel>header{padding:12px 14px;align-items:flex-start;flex-direction:column}.energy-basic-plots{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:240px;padding:14px;gap:18px}.energy-basic-plots.single{grid-template-rows:320px}.energy-basic-point{display:block;padding:14px}.energy-basic-point dl,.energy-basic-point:not(.compact) dl{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;gap:12px 16px}.energy-basic-panel>footer{padding:10px 14px}}
+
+.energy-basic-plot h3.energy-basic-single-unit{position:absolute;top:0;right:0;margin:0;z-index:1}
