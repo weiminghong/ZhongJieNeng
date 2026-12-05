@@ -41,6 +41,7 @@
   "time_controls": {
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
     "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},
+    "apps/web/src/EnergyBasicData.tsx": {"date": {"count": 2, "role": "独立基础数据历史范围起止"}},
     "apps/web/src/EnergyBusinessClock.tsx": {"datetime-local": {"count": 1, "role": "服务端核验后的业务时钟推进"}},
     "apps/web/src/EnergyModelOperations.tsx": {"datetime-local": {"count": 2, "role": "模型目标窗口起止"}},
     "apps/web/src/EnergyExperienceManager.tsx": {"date": {"count": 2, "role": "经验适用起止日期"}}
