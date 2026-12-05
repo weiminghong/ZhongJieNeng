@@ -34,3 +34,5 @@
 .energy-basic-plot h3.energy-basic-single-unit{position:absolute;top:0;right:0;margin:0;z-index:1}
 
 .energy-basic-chart-legend{display:flex;flex-shrink:0;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin-bottom:8px;padding-inline:24px 84px;font-size:12px;line-height:18px}.energy-basic-chart-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.energy-basic-chart-legend i{display:inline-block;width:14px;border-top:2px solid currentColor}.energy-basic-chart-legend i[data-actual=true]{border-top-style:dashed}
+
+.energy-basic-plots:not(.single) .energy-basic-chart-legend{padding-inline:0}
