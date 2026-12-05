@@ -6,7 +6,7 @@ import type {EContext} from './energyTypes';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {homeClock,homeTasks,homeCoverage} from './energyHomeOverview';
 
-const stamp=(v:string)=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'时间待核对';
+const stamp=(v:string)=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'时间未提供';
 export default function EnergyHomeRecords({ctx,warnings,choose,openPlan}:{ctx:EContext;warnings:AdoptedWarning[];choose:(start:string)=>void;openPlan:(id:string,view?:'plan'|'review')=>void}){
  const [dialog,setDialog]=useState<'risk'|'conditions'|null>(null),[riskPage,setRiskPage]=useState(0),[planPage,setPlanPage]=useState(0),[search,setSearch]=useState('');
  useEffect(()=>{setDialog(null);setRiskPage(0);setPlanPage(0);setSearch('');},[ctx.source_id,ctx.day,ctx.simulation?.id]);
