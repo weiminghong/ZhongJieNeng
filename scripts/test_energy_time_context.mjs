@@ -33,12 +33,16 @@ try{
   for(const page of ['home','data','day','intraday','plan','review','evidence']){
     globalThis.location={search:'?'+new URLSearchParams({page,day:'2025-12-31',task:page==='intraday'?'pv_update':'pv_day'})};
     const rendered=m.renderWorkspace();
-    assert.equal((rendered.match(/class="energy-context energy-time-context"/g)||[]).length,1,page+'统一时间区');
-    assert.equal((rendered.match(/type="date"/g)||[]).length,1,page+'唯一业务日期');
+    assert.equal((rendered.match(/class="energy-context energy-time-context"/g)||[]).length,page==='data'?0:1,page+'时间职责');
+    assert.equal((rendered.match(/type="date"/g)||[]).length,page==='data'?2:1,page+'日期数量');
+    if(page==='data'){
+      assert.match(rendered,/基础数据图表/);assert.match(rendered,/历史范围开始日期/);assert.match(rendered,/历史范围结束日期/);
+      assert.doesNotMatch(rendered,/CAISO|NP15|原值记录|质量与来源|上一页|下一页|开始模拟预测/);
+    }
     assert.doesNotMatch(rendered,/aria-label="前一天"|aria-label="后一天"|private_fixture/);
   }
 }finally{
   if(previous.location===undefined)delete globalThis.location;else globalThis.location=previous.location;
   if(previous.sessionStorage===undefined)delete globalThis.sessionStorage;else globalThis.sessionStorage=previous.sessionStorage;
 }
-console.log('通过：七页共用一个业务日入口，固定截止/覆盖与复盘观察分开，跨日与秒精度保留，市场夏令时偏移可辨。');
+console.log('通过：预测与记录保留原业务日，基础数据独立选择历史范围；跨日、秒精度和市场夏令时保留。');
