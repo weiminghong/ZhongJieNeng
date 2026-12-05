@@ -16,9 +16,10 @@ export default function EnergyPlanChecks({plan,data,error,disabled,scope,actorNa
  const alive=useRef(true),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),origin=useRef<HTMLButtonElement|null>(null),attempt=useRef<{body:string;key:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{setSelected('');setState('');setNote('');setFailure('');},[data?.digest]);
+ useEffect(()=>{if(selected){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'center'});}},[selected]);
  const items=data?.items||[],current=Math.min(page,Math.max(0,Math.ceil(items.length/5)-1)),item=items.find(x=>x.key===selected);
  const canSave=!!item&&!!state&&!disabled&&!saving&&!error&&!!data?.ready&&(state!=='verified'||item.evidence_complete)&&(state==='verified'||note.trim().length>=3);
- function open(row:CheckItem,button:HTMLButtonElement){origin.current=button;setSelected(row.key);setState('');setNote('');setFailure('');setMessage('');setEvidencePage(0);requestAnimationFrame(()=>heading.current?.focus());}
+ function open(row:CheckItem,button:HTMLButtonElement){origin.current=button;setSelected(row.key);setState('');setNote('');setFailure('');setMessage('');setEvidencePage(0);}
  function close(){setSelected('');setState('');setNote('');setFailure('');origin.current?.focus();}
  async function save(){
   if(!canSave||working.current||!data||!item)return;
