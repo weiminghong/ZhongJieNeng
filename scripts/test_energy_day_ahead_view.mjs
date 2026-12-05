@@ -26,7 +26,7 @@ import uvicorn
 class Fixture(EnergyFlow):
  def write_csv(self,name,headers,rows):
   if name=='source.csv':rows[25][1]='0';rows[26][2:5]=['-3','-1','2']
-  if name=='pred.csv':rows[26][4]='-2'
+  if name=='pred.csv':rows[26][4]='-2';rows[26][6]='0'
   return super().write_csv(name,headers,rows)
 f=Fixture(methodName='runTest');f.setUp();clock={'at':'2026-12-05T01:37:00+00:00'}
 patched=patch('cecep_console.energy_day_ahead_view.now',side_effect=lambda:clock['at']);patched.start()
