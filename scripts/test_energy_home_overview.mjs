@@ -13,7 +13,7 @@ const before=structuredClone(ctx);
 assert.equal(m.homeReading(point,'pv_day').value,0);assert.equal(m.homeReading(point,'pv_day').actual,0);
 assert.equal(m.homeReading(point,'price_day').value,-4);assert.equal(m.homeReading(point,'price_day').actual,-5);
 assert.equal(m.homeReading(point,'price_update').value,2);assert.equal(m.homeReading(point,'price_update').actual,2);
-assert.equal(m.homeSourcePower(point),88);assert.equal(m.homeSeries(ctx,'power')[0].values[0],0);assert.equal(m.homeSeries(ctx,'power')[2].values[0],88);
+assert.equal(m.homeSelectedReading(point,'price_update','level').value,-2);assert.equal(m.homeSelectedReading(point,'price_update','level').actual,-3);assert.equal(m.homeSeries(ctx,'price',true,true)[2].values[0],-3);assert.equal(m.homeSourcePower(point),88);assert.equal(m.homeSeries(ctx,'power')[0].values[0],0);assert.equal(m.homeSeries(ctx,'power')[2].values[0],88);
 const missing={...point,predictions:{pv_day:null,pv_update:null,price_day:null,price_update:null}};
 assert.equal(m.homeReading(missing,'pv_day').value,null);assert.equal(m.homeSeries({...ctx,points:[missing]},'power')[0].values[0],null,'源预报不补模型值');
 const hidden={...point,actual_visible:false,pv_comparison:null,observation_values:{},field_availability:{solar_actual_mw:{available:false}}};
