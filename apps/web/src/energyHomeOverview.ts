@@ -24,10 +24,11 @@ export function homeSelectedReading(point:EPoint|undefined,module:Module,priceMe
 }
 export function homeCoverage(ctx:EContext,module:Module){
  const item=ctx.coverage.find(c=>c.key===module),expected=item?.expected??ctx.points.length,count=item?.count??0;
- return {count,expected,complete:expected>0&&count>=expected,ratio:expected>0?Math.min(1,Math.max(0,count/expected)):0,reason:item?.reason??''};
+ const unloaded=!!ctx.day_ahead_baseline&&module.endsWith('update');
+ return {count,expected,unloaded,complete:!unloaded&&expected>0&&count>=expected,ratio:expected>0?Math.min(1,Math.max(0,count/expected)):0,reason:item?.reason??''};
 }
 export function homeFacts(ctx:EContext){
- return {complete:homeTasks.filter(t=>homeCoverage(ctx,t.key).complete).length,
+ return {complete:homeTasks.filter(t=>homeCoverage(ctx,t.key).complete).length,loaded:ctx.day_ahead_baseline?2:4,
   elapsed:ctx.points.filter(p=>Number.isFinite(Date.parse(p.end))&&Date.parse(p.end)<=Date.parse(ctx.cutoff)).length,
   total:ctx.points.length,plans:ctx.plans.length,archived:ctx.plans.filter(p=>!!p.archived_at).length};
 }
