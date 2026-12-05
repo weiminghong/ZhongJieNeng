@@ -1,5 +1,13 @@
 # 中节能光伏数据研究工作台设计系统
 
+## 登录与主页面全新视觉（2026-12-05）
+
+用户明确要求「从0设计」，并指定新生成的光伏玻璃画面作为登录页背景，主页面同步更换配色与视觉表面。登录采用完整摄影背景与独立白色表单区；主工作区采用白色导航、雾灰底、深墨绿当前入口和清楚的数据表面。
+
+青柠仅作登录品牌点色，业务图表仍按蓝、青、橙、暗红区分角色。所有颜色由下方既有生产 Token 合同统一生成，不在 CSS 硬编码。背景文件为 `apps/web/public/solar-glass-login.png`，是装饰性的 AI 生成素材，不作场站照片或业务证据。
+
+登录、注册、密码显示与错误提示沿用真实接口；颜色改动不改变预测、采用、实绩或研究金额的含义。
+
 ## Image 2 量价联动定稿（2026-12-04）
 
 用户已选定量价上下图与宽模型输入弹窗。功率、电价共用所选小时，保留各自单位与图例；当前预测、实际和修订差量留在主工作区的分页表格中，继续按现有接口更新。历史输入和来源窗口在宽弹窗中查看，打开时固定原预测记录，不被后台新轮次替换；输入搜索、类别和分页独立，原值在同一弹窗内定位，不叠加弹窗。动态数值不搬进历史输入弹窗。
@@ -49,15 +57,18 @@
 ```json design-tokens
 {
   "standard-light": {
-    "background": "#f3f5f7",
+    "background": "#f2f5f6",
     "surface": "#ffffff",
-    "surface-container": "#f6f7f9",
-    "on-surface": "#233140",
-    "on-surface-variant": "#5c6875",
-    "outline": "#d9e0e7",
-    "primary": "#176447",
-    "primary-container": "#edf1f4",
+    "surface-container": "#f6f8f8",
+    "on-surface": "#14262d",
+    "on-surface-variant": "#62747b",
+    "outline": "#dde6e8",
+    "primary": "#116b5a",
+    "primary-container": "#e8f2ee",
     "on-primary": "#ffffff",
+    "brand-deep": "#102e2e",
+    "brand-accent": "#c8ef83",
+    "on-brand-accent": "#183a2d",
     "success": "#13796a",
     "success-container": "#e0f2ec",
     "warning": "#9a5b08",
@@ -66,16 +77,16 @@
     "error-container": "#fee4e2",
     "data": "#718096",
     "scrim": "#173a2e66",
-    "chart-model": "#356f9e",
-    "chart-actual": "#596b7b",
+    "chart-model": "#377fa1",
+    "chart-actual": "#647782",
     "chart-baseline": "#7c8794",
     "chart-human": "#865d9d",
     "chart-residual": "#9c4852",
     "chart-grid": "#e5e9ee",
-    "chart-power": "#356f9e",
-    "chart-price": "#a85e22",
-    "chart-update": "#167d8d",
-    "chart-spread": "#9c4852"
+    "chart-power": "#377fa1",
+    "chart-price": "#b87532",
+    "chart-update": "#1b8b80",
+    "chart-spread": "#a85662"
   },
   "high-contrast-light": {
     "background": "#e9eeea",
@@ -87,6 +98,9 @@
     "primary": "#0a4c30",
     "primary-container": "#dcece0",
     "on-primary": "#ffffff",
+    "brand-deep": "#0a2525",
+    "brand-accent": "#d5f990",
+    "on-brand-accent": "#0b2b1e",
     "success": "#065b52",
     "success-container": "#d5f2e9",
     "warning": "#854000",
@@ -95,16 +109,16 @@
     "error-container": "#ffdedb",
     "data": "#445d50",
     "scrim": "#09231888",
-    "chart-model": "#0a4c30",
-    "chart-actual": "#244962",
-    "chart-baseline": "#505b64",
+    "chart-model": "#1e5f88",
+    "chart-actual": "#344c5b",
+    "chart-baseline": "#465e66",
     "chart-human": "#754b18",
     "chart-residual": "#754b18",
     "chart-grid": "#a4b2aa",
-    "chart-power": "#8ac3ef",
-    "chart-price": "#ffc084",
-    "chart-update": "#75d5df",
-    "chart-spread": "#efa8b5"
+    "chart-power": "#1e5f88",
+    "chart-price": "#8f4e16",
+    "chart-update": "#0b6c68",
+    "chart-spread": "#8f3340"
   }
 }
 ```

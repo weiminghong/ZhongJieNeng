@@ -26,6 +26,7 @@ import './styles/energy.css';
 import './styles/energy-layout.css';
 import './styles/energy-core-functions.css';
 import './styles/energy-data-presentation.css';
+import './styles/energy-visual-theme.css';
 
 type NavigationItem=[Page,string,typeof Sun,Module?,('level'|'spread')?];
 const navigation:NavigationItem[]=[['home','业务总览',LayoutDashboard],['data','基础数据',Database],['day','日前出力预测',Sun,'pv_day'],['intraday','日内出力修正',Activity,'pv_update'],['day','日前电价预测',ChartNoAxesCombined,'price_day'],['intraday','日前—实时价差',ChartNoAxesCombined,'price_update','spread'],['plan','量价方案',FilePenLine],['review','复盘与经验',ClipboardCheck],['evidence','对应证据',BookOpen]];
