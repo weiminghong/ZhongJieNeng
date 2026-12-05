@@ -70,7 +70,9 @@ def execute_timed_skill(path,job,lease,session,model,prepared,root,references,ca
         for rid in references.values():
             if not rid:continue
             row=c.execute('SELECT input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
-            if not row or json.loads(row['input_json']).get('session_id')!=session['id']:
+            from .energy_intraday_forecaster import fixed_reference
+            full=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
+            if not row or json.loads(row['input_json']).get('session_id')!=session['id'] and not fixed_reference(session,full):
                 raise ValueError('定时预测工具不能借用旧日曲线或另一轮结果')
         existing=c.execute('SELECT id FROM energy_bundle WHERE request_hash=?',(key,)).fetchone();bid=existing['id'] if existing else ident('bundle')
         if not existing:

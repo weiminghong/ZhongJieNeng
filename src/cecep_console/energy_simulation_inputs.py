@@ -30,6 +30,9 @@ def build_matrix(c, source_id, model, targets, cutoff, policy, *, baseline=None)
     if manifest.get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
         from .energy_original_forecaster import prepare
         return prepare(c, source_id, model, targets, cutoff, policy, baseline)
+    if manifest.get('original_multivariate_protocol') == 'original_timesfm3_multivariate_intraday_v1':
+        from .energy_intraday_forecaster import prepare
+        return prepare(c, source_id, model, targets, cutoff, policy, baseline)
     original_spec = manifest.get('preprocessor', {})
     original_dictionary = manifest.get('feature_dictionary', {})
     if not manifest.get('feature_sources') and original_spec.get('script') and original_spec.get('pipeline_hash') and original_spec.get('features_dtype') == 'float32' and original_dictionary.get('path') and original_dictionary.get('sha256'):

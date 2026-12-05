@@ -22,6 +22,8 @@ def _selected(c, sid, day, module, session, mode, policy):
         row = c.execute('SELECT * FROM energy_run WHERE id=?', (rid,)).fetchone() if rid else None
         if row:
             run = dict(row)
+            from .energy_intraday_forecaster import fixed_reference
+            if fixed_reference(session,row):return run, 'saved_research'
             model = c.execute('SELECT manifest FROM energy_model WHERE id=?', (run['model_id'],)).fetchone()
             bound = json.loads(run['input_json'])
             if (run['source_id'], run['day'], run['module']) == (sid, day, module) and run['mode'] == mode and run['origin'] == 'inference' and bound.get('session_id') == session['id'] and instant(run['cutoff_at']) <= policy['day_ahead_cutoff'] and model and not route_issue({'module':module, 'manifest':json.loads(model['manifest'])}) and (mode != 'strict' or qualified_run(c,run,policy['day_ahead_cutoff'])):

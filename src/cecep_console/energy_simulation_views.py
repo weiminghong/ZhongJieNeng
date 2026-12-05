@@ -83,10 +83,8 @@ def _input(c, session_id, module, start, run_id=None):
     base_id=(used_run or {}).get('baseline_id') or state['runs'].get('pv_day' if module=='pv_update' else 'price_day') if module.endswith('update') else None
     baseline=None
     if base_id:
-        base=c.execute('SELECT input_json FROM energy_run WHERE id=?',(base_id,)).fetchone()
-        if not base or json.loads(base['input_json']).get('session_id')!=session_id: raise ValueError('输入基线不属于此轮')
-        baseline={'run_id':base_id,'available_at':json.loads(base['input_json'])['simulated_available_at'],
-                  'values':{r['start_at']:r['predicted'] for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?',(base_id,))}}
+        from .energy_intraday_forecaster import baseline_data
+        baseline=baseline_data(c,session,base_id)
     if snapshot is None:
         prepared = build_matrix(c, session['source_id'], model, [target], cutoff, session['policy'],baseline=baseline)
         snapshot = prepared['snapshots'][0] if prepared['snapshots'] else {'values': [], 'feature_names': [], 'evidence': []}
@@ -98,6 +96,11 @@ def input_detail(c, session_id, module, start, run_id=None, index=None):
     session,model,snapshot,cutoff,baseline,used_run=_input(c,session_id,module,start,run_id)
     target=next(r for r in _targets(c,session) if r['start_at']==start)
     rules = model['manifest'].get('feature_sources') or {}
+    if model['manifest'].get('original_multivariate_protocol') and snapshot.get('native_input'):
+        from .energy_intraday_forecaster import input_detail as multivariate_detail
+        result=multivariate_detail(model,snapshot,start,cutoff,index)
+        result.update(simulation_id=session_id,run_id=used_run['id'] if used_run else None)
+        return result
     if model['manifest'].get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1' and snapshot and snapshot.get('values'):
         from .energy_original_forecaster import input_detail as original_detail
         result=original_detail(c, model, snapshot, start, cutoff, index)

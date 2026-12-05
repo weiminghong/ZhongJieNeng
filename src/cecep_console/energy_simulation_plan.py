@@ -24,7 +24,7 @@ def make_plan_input(ctx, purpose):
     sim = ctx.get("simulation")
     if ctx.get('execution_contract',{}).get('qualified') is False:
         raise ValueError('本轮模型调用与原四任务合同不一致，不能将已隔离的研究变体用于新方案；旧方案原记录保留。')
-    if not isinstance(sim, dict) or not isinstance(sim.get("id"), str) or not sim["id"] or sim.get("historical_outputs_used") is not False:
+    if not isinstance(sim, dict) or not isinstance(sim.get("id"), str) or not sim["id"] or (sim.get("historical_outputs_used") is not False and not (sim.get('fixed_day_ahead_references') is True and sim.get('historical_intraday_outputs_used') is False)):
         raise ValueError("方案须使用当前仿真轮次，不能以原D日保存曲线替代本轮预测")
     if any(not isinstance(ctx.get(k), str) or not ctx[k] for k in ("source_id", "day", "cutoff", "context_key")):
         raise ValueError("本轮来源、目标日、信息截止和固定版本不完整")

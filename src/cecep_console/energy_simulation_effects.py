@@ -64,6 +64,7 @@ def project_bundle(c, bundle_id, ctx):
     from .energy_simulation import get_session, get_state, paused
     from .energy_simulation_time import disclose
     session = get_session(c, bound['session_id'])
+    from .energy_intraday_forecaster import reference_metadata
     if (ctx['source_id'],ctx['day'],ctx['cutoff']) != (session['source_id'],session['day'],bound['cutoff']):
         raise ValueError('本轮固定结果的来源、日期或信息截止不一致')
     rows = {r['start_at']:dict(r) for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=?', (ctx['source_id'],ctx['day']))}
@@ -78,9 +79,9 @@ def project_bundle(c, bundle_id, ctx):
         run = c.execute('SELECT created_at FROM energy_run WHERE id=?',(coverage.get('run_id'),)).fetchone()
         outcome=bound.get('model_results',{}).get(coverage['key'],{})
         coverage['prediction_generated_at'] = run['created_at'] if run else None
-        coverage['status'] = '本轮真实模型预测' if run else '本轮此项尚未完成'
+        coverage['status'] = '已固定日前基线（历史研究）' if coverage['key'] in session.get('fixed_day_ahead_runs',{}) else '本轮真实模型预测' if run else '本轮此项尚未完成'
         coverage['reason']='；'.join(outcome.get('reasons',[])) or ('本轮输入与模型回执已固定' if run else '此项尚未完成本轮真实模型调用')
-        coverage['callable']=outcome.get('state')=='succeeded'
+        coverage['callable']=outcome.get('state')=='succeeded' and coverage['key'] not in session.get('fixed_day_ahead_runs',{})
     state=get_state(c,session['id'])
     if state['state']=='queued':
         job=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
@@ -88,7 +89,7 @@ def project_bundle(c, bundle_id, ctx):
     ctx['simulation'] = {**bound, 'id':session['id'], 'round':session['round'], 'business_time':ctx['cutoff'],
                          'current_business_time':state['business_time'],'current_revision':state['revision'],
                          'current_state':state['state'],'paused':paused(c,session['id']),
-                         'historical_outputs_used':False, 'policy_hash':session['policy']['policy_hash']}
+                         **reference_metadata(session), 'policy_hash':session['policy']['policy_hash']}
     valid={r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.session_id')=?",(BINDING,session['id']))}
     ctx['plans']=[p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?',(p['id'],)).fetchone()['bundle_id'] in valid]
     from .energy_wallclock import metadata as wall_metadata
