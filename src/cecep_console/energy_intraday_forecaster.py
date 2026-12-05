@@ -329,7 +329,8 @@ def input_detail(model,snapshot,start,cutoff,index=None):
             match=re.search(r'_(lag|roll|diff)_(\d+)h',name)
             if match:label+=' · '+{'lag':'前','roll':'前','diff':'相差'}[match[1]]+match[2]+'小时'+('标准差' if name.endswith('_std') else '均值' if name.endswith('_mean') else '')
         value=snapshot['values'][i];past=name in native['past_names']
-        items.append({'index':i,'name':label,'group':'历史协变量' if past else '本时点已知输入','unit':'MW' if model['module']=='pv_update' else '美元/MWh' if 'lmp' in name else '原生单位','value':value,'display_value':'历史序列' if past else None,'transform':{'kind':'historical_sequence' if past else 'direct'}})
+        unit='W/m²' if name=='shortwave_radiation' else '无量纲' if name in ('hour','hour_cos','hour_sin') else 'MW' if model['module']=='pv_update' or '_mw' in name else '美元/MWh' if 'lmp' in name else '原生单位'
+        items.append({'index':i,'name':label,'group':'历史协变量' if past else '本时点已知输入','unit':unit,'value':value,'display_value':'历史序列' if past else None,'transform':{'kind':'historical_sequence' if past else 'direct'}})
     result={'name':model['name'],'start':start,'feature_count':len(names),'items':items,'groups':list(dict.fromkeys(i['group'] for i in items)),
             'status':'本轮原多变量模型实际使用输入','input_kind':'original_multivariate','input_summary':'原模型多变量滚动输入','input_count_label':str(len(names))+'项协变量 · 1小时未来窗口',
             'input_notice':'所有已选特征均保留。未揭示的未来信息只使用历史侧序列；缺测处理限定在过去数据，原值不覆盖。','window':None,'dependencies':model['manifest']['model_dependencies']}

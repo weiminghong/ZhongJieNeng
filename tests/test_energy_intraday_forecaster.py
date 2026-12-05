@@ -79,6 +79,11 @@ class IntradayContractTests(unittest.TestCase):
         self.assertEqual(len(out['items']),18);self.assertEqual(out['window']['sample_count'],3)
         self.assertEqual(out['window']['points'][-1]['start'],'2025-01-01T02:00:00+00:00')
         self.assertEqual(out['items'][0]['display_value'],'历史序列')
+        self.assertEqual(out['items'][-1]['unit'],'无量纲')
+        pv_names=rolling.FEATURES['pv_update']
+        pv_snapshot={**snapshot,'feature_names':pv_names,'values':[None]*10,'native_input':{'past_names':pv_names,'future_names':[],'past_only':[[1,2,3] for _ in pv_names],'past_future':[]}}
+        pv=rolling.input_detail({'name':'软件输入','module':'pv_update','manifest':{'model_dependencies':['pv_day']}},pv_snapshot,snapshot['start'] if 'start' in snapshot else '2025-01-01T03:00:00+00:00','2025-01-01T03:00:00+00:00')
+        self.assertEqual(pv['items'][5]['unit'],'W/m²');self.assertEqual(pv['items'][0]['unit'],'MW')
 
 
 if __name__=='__main__':unittest.main()
