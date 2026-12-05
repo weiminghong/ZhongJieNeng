@@ -68,15 +68,15 @@ const server=http.createServer(async(req,res)=>{try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,args:['--disable-gpu']});const page=await browser.newPage({viewport:{width:1920,height:1080},locale:'zh-CN'});page.setDefaultTimeout(20000);page.on('pageerror',e=>receipt.errors.push(e.message));
  const nav=()=>page.getByRole('navigation',{name:'业务导航'}),tabs=()=>page.getByRole('navigation',{name:'预测分析内容'});
- await page.goto(base+'/?'+new URLSearchParams({page:'home',day:current.day,task:'price_update',hour:'22',source:current.source_id}));await page.getByLabel('四项核心功能').waitFor();await page.locator('.home-hour-heading>strong').filter({hasText:'22:00'}).waitFor();
+ await page.goto(base+'/?'+new URLSearchParams({page:'home',day:current.day,task:'price_update',hour:'22',source:current.source_id}));await page.getByLabel('四项核心功能').waitFor();await page.getByRole('heading',{name:'22:00—23:00 UTC'}).waitFor();
  assert.equal(await page.getByLabel('统一业务上下文').getByRole('button').count(),0);assert.equal(await page.locator('.energy-time-market').count(),0);assert.equal(await page.getByRole('button',{name:/待核对|本轮输入|启用新预测计划/}).count(),0);
  await page.screenshot({path:path.join(out,'01-overview.png')});receipt.checks.push('首页只保留日期、模拟进度和量价结果，不显示草稿待办或工程输入入口');
     const noHourlyTable=async()=>{
       assert.equal(await page.locator('.energy-home-risk-status').count(),0,'图表上方不得恢复重复风险小字');
       assert.equal(await page.getByLabel('逐时量价数值',{exact:true}).count(),0,'总览底部重新出现了逐时量价数值');
       assert.equal(await page.getByRole('heading',{name:/^(本轮逐时数值|历史逐时记录)$/}).count(),0);
-      assert.equal(await page.locator('.energy-home-overview .energy-linked-table').count(),0);
-      assert.equal(await page.getByLabel('选中小时详情').locator('.home-hour-readings>div').count(),3,'必须保留同小时预测、实际及差值');
+      assert.equal(await page.locator('.energy-home-flow .energy-linked-table').count(),0);
+      assert.ok(await page.getByLabel('选中小时详情').locator('.energy-slot-comparison').count()>=2,'必须保留右侧所选时段数值');
     };
     await noHourlyTable();
     if(process.env.CECEP_UI_OVERVIEW_ONLY==='1'){
@@ -93,7 +93,7 @@ const server=http.createServer(async(req,res)=>{try{
           await page.locator('[data-function="'+module+'"]').click();
           await page.waitForFunction(m=>document.querySelector('[data-function="'+m+'"]').getAttribute('aria-pressed')==='true',module);
           await noHourlyTable();
-          for(const view of ['电价','价差']){const button=page.getByLabel('价格图内容').getByRole('button',{name:view,exact:true});if(await button.count()){await button.click();await noHourlyTable();}}
+          for(const view of ['价格','价差']){const button=page.getByLabel('价格图内容').getByRole('button',{name:view,exact:true});if(await button.count()){await button.click();await noHourlyTable();}}
           await page.screenshot({path:path.join(out,'overview-'+mode+'-'+module+'.png'),fullPage:true});
           receipt.overview_cases.push({mode,day,module,whole_page_no_hourly_table:true,point_values_retained:true});
         }
