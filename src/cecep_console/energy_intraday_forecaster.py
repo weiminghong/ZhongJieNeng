@@ -252,9 +252,17 @@ def register(path,sid,actor):
             for r in c.execute('SELECT start_at,end_at FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at',(sid,day)).fetchall():
                 value=values.get(instant(r['start_at']))
                 if value is not None:c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)',(pv_run,r['start_at'],r['end_at'],value,None,None,value,None,None))
-        price=c.execute("SELECT id,model_id FROM energy_run WHERE source_id=? AND day=? AND module='price_day' AND origin='recorded' AND mode='reconstruction' ORDER BY rowid LIMIT 1",(sid,day)).fetchone()
+        price=c.execute("SELECT * FROM energy_run WHERE source_id=? AND day=? AND module='price_day' AND origin='recorded' AND mode='reconstruction' ORDER BY rowid LIMIT 1",(sid,day)).fetchone()
         if not price:raise ValueError('当前目标日缺已保存日前价格，不制造基线')
-        refs={'pv_day':pv_run,'price_day':price['id']};model_ids={}
+        price_key='fixed-da-price-reference:'+digest([sid,day,price['id'],PROTOCOL])
+        prior_price=c.execute('SELECT id FROM energy_run WHERE request_key=?',(price_key,)).fetchone()
+        price_run=prior_price['id'] if prior_price else ident('run')
+        if not prior_price:
+            proof={'fixed_saved_reference':True,'original_reference_run_id':price['id'],'original_cutoff_at':price['cutoff_at'],
+                   'simulated_reference_available_at':policy['day_ahead_cutoff'],'original_publication_verified':False}
+            c.execute('INSERT INTO energy_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(price_run,now(),sid,price['model_id'],'price_day',day,policy['day_ahead_cutoff'],'reconstruction','recorded',None,digest(proof),encoded(proof),encoded(['固定原保存价格参考；模拟可用时点，不证明原发布时点']),price_key))
+            c.execute('INSERT INTO energy_prediction SELECT ?,start_at,end_at,raw_prediction,baseline_value,correction,predicted,lower_value,upper_value FROM energy_prediction WHERE run_id=?',(price_run,price['id']))
+        refs={'pv_day':pv_run,'price_day':price_run};model_ids={}
         for module in FEATURES:
             manifest={'original_multivariate_protocol':PROTOCOL,'feature_names':FEATURES[module],'feature_count':len(FEATURES[module]),'feature_dtype':'float32',
                       'output_target':TARGETS[module],'source_hash':src['content_hash'],'native_artifact':previous['native_artifact'],'native_python':previous['native_python'],
