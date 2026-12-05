@@ -126,6 +126,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_daily_review(app,path,report_access,actor)
     from .energy_source_history_api import attach as attach_source_history
     attach_source_history(app,path,scoped_access)
+    from .energy_plan_checks_api import attach as attach_plan_checks
+    attach_plan_checks(app,path,plan_access,actor,Command)
 
     @app.middleware("http")
     async def private_responses(request, call_next):

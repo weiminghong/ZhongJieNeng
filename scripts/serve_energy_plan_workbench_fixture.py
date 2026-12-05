@@ -31,7 +31,12 @@ for purpose,cutoff in [('day_ahead','2025-01-01T12:00:00Z'),('intraday','2025-01
     with opened(f.db) as c:ctx=context(c,f.sid,'2025-01-02',cutoff,'reconstruction')
     body={k:ctx[k] for k in ['source_id','day','cutoff','mode','context_key']}
     body.update(purpose=purpose,reason='显式软件夹具；数值来自合成CSV保存输出，不是实际模型或大模型结果。')
-    pid=create_plan(f.db,body,f.actor,'synthetic-'+purpose,llm=False)['plan_id']
+    if os.environ.get('CECEP_PLAN_OFFICE_FIXTURE')=='1':
+        from tests.test_energy_plan_checks import software_report
+        with patch('cecep_console.energy_workflow.analyze',side_effect=software_report):
+            pid=create_plan(f.db,body,f.actor,'synthetic-'+purpose,llm=False)['plan_id']
+    else:
+        pid=create_plan(f.db,body,f.actor,'synthetic-'+purpose,llm=False)['plan_id']
     plans[purpose]=pid
 session=start(f.db,{'source_id':f.sid,'step_seconds':3600},f.actor,'explicit-synthetic-simulation')['session_id']
 with opened(f.db,write=True) as c:

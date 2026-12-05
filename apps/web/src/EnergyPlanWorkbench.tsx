@@ -1,31 +1,31 @@
 import {useEffect,useRef,useState} from 'react';
 import {operationKey,request,useResource} from './api';
+import {businessText} from './presentation';
 import BusinessSelect from './BusinessSelect';
-import EnergyPlanBoard,{EnergyPlanCurves} from './EnergyPlanBoard';
-import EnergyPlanAgent from './EnergyPlanAgent';
 import EnergyPlanDetails from './EnergyPlanDetails';
-import {PlanEditDialog,PlanApprovalDialog} from './EnergyPlanActions';
-import {analysisReady,currentWindow,editChanges,fullTime,sameScope,slot,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanEdit,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
+import EnergyPlanChecks,{type PlanChecks} from './EnergyPlanChecks';
+import EnergyPlanReferences from './EnergyPlanReferences';
+import {analysisReady,currentWindow,fullTime,sameScope,slot,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
 import './styles/energy-plan-workbench.css';
+import './styles/energy-plan-office.css';
 
 export default function EnergyPlanWorkbench(props:PlanWorkbenchProps){
- const {ctx,planId,setPlanId,selected,choose,revision,changed,openPrediction}=props;
- const identity=[planId,ctx.source_id,ctx.day,ctx.cutoff,ctx.mode,ctx.bundle_id||''].join('|');
- return <PlanPanel key={identity} {...{ctx,planId,setPlanId,selected,choose,revision,changed,openPrediction}}/>;
+ const identity=[props.planId,props.ctx.source_id,props.ctx.day,props.ctx.cutoff,props.ctx.mode,props.ctx.bundle_id||''].join('|');
+ return <PlanPanel key={identity} {...props}/>;
 }
 
 function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPrediction}:PlanWorkbenchProps){
- const [localRevision,setLocalRevision]=useState(0);
+ const [localRevision,setLocalRevision]=useState(0),[historyPage,setHistoryPage]=useState(0);
  const resource=useResource<WorkbenchPlan>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId):null,revision+':'+localRevision,ctx.simulation?2000:0);
- const [edit,setEdit]=useState<PlanEdit>({pv:'',price:'',reason:''}),[note,setNote]=useState(''),[checked,setChecked]=useState(false);
- const [busy,setBusy]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[detail,setDetail]=useState<PlanDetail>(null),[fork,setFork]=useState(false);
- const [action,setAction]=useState<'edit'|'approval'|null>(null);
+ const checks=useResource<PlanChecks>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId)+'/checks?page='+historyPage:null,revision+':'+localRevision,ctx.simulation?2000:0);
+ const account=useResource<{user:{display_name:string}|null}>('/api/v1/auth/session');
+ const [note,setNote]=useState(''),[checking,setChecking]=useState(false);
+ const [busy,setBusy]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[detail,setDetail]=useState<PlanDetail>(null),[references,setReferences]=useState(false);
  const [job,setJob]=useState(()=>sessionStorage.getItem('cecep-reassessment:'+planId)||'');
  const attempt=useRef<{body:string;key:string}|null>(null),alive=useRef(true),working=useRef(false),delivered=useRef('');
  const task=useResource<PlanTask>(job?'/api/v1/energy/tasks/'+encodeURIComponent(job):null,0,1400);
  const plan=resource.data,point=plan?.points.find(p=>p.start===selected)||plan?.points[0];
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
- useEffect(()=>{if(point){setEdit({pv:point.pv===null?'':String(point.pv),price:point.price===null?'':String(point.price),reason:''});setChecked(false);}},[plan?.id,point?.start,point?.pv,point?.price]);
  useEffect(()=>{
   if(!job||!task.data||!plan)return;
   if(task.data.state==='failed'){setError(task.data.message);return;}
@@ -40,51 +40,55 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
  },[task.data?.state,task.data?.plan_id,job,plan?.id]);
  if(!planId)return <section className="energy-empty-page"><h2>请选择一份方案</h2><p>先从当前量价预测打开本轮固定结果。</p></section>;
  if(resource.error&&!plan)return <p className="energy-error" role="alert">{resource.error}</p>;
- if(!plan)return <section className="plan-workbench-loading" aria-busy="true"><h2>正在读取固定方案…</h2><p>核对保存预测、人工参考与版本记录。</p></section>;
+ if(!plan)return <section className="plan-workbench-loading" aria-busy="true"><h2>正在读取固定方案…</h2></section>;
  if(!point)return <section className="energy-empty-page"><h2>本版没有可显示时段</h2><p>请核对绑定预测及覆盖范围。</p></section>;
  const matches=sameScope(plan,ctx),historical=!currentWindow(plan);
  const latest=plan.version>=Math.max(plan.version,...plan.versions.map(v=>v.version));
- const past=timeBlocked(plan,point),editingAllowed=matches&&!historical&&latest&&!past&&(!plan.archive||fork);
- const changes=editChanges(point,edit),activeTask=!!job&&(!task.data||['pending','running'].includes(task.data.state));
- const locked=!!busy||activeTask,ready=analysisReady(plan);
- const reset=()=>{setEdit({pv:point.pv===null?'':String(point.pv),price:point.price===null?'':String(point.price),reason:''});setError('');};
- const payloadScope={source_id:plan.source_id,day:plan.day,cutoff:plan.cutoff_at,mode:plan.mode,...(plan.simulation?{expected_simulation_revision:plan.simulation.current_revision}:{})};
- const status=historical?'历史记录':plan.archive?'已确认归档':plan.analysis.manual_revision?'修改后待研判':ready?'待人工审核':'建议未完成';
- const future=plan.points.filter(p=>!timeBlocked(plan,p));
- const canArchive=matches&&!historical&&latest&&!plan.archive&&ready&&!!future.length&&!changes.dirty&&!locked&&checked&&note.trim().length>=3;
- function changeEdit(value:Partial<PlanEdit>){setEdit(e=>({...e,...value}));setChecked(false);}
- async function command(kind:'revise'|'archive'|'reassess'){
+ const activeTask=!!job&&(!task.data||['pending','running'].includes(task.data.state));
+ const locked=!!busy||activeTask||checking,ready=analysisReady(plan);
+ const editable=matches&&!historical&&latest&&!plan.archive&&!resource.error;
+ const scope={source_id:plan.source_id,day:plan.day,cutoff:plan.cutoff_at,mode:plan.mode,...(plan.simulation?{expected_simulation_revision:plan.simulation.current_revision}:{})};
+ const report=checks.data?.plan_id===plan.id?checks.data:null;
+ const canArchive=editable&&ready&&!!plan.points.filter(p=>!timeBlocked(plan,p)).length&&!locked&&!!report?.all_passed&&!checks.error&&note.trim().length>=3;
+ const status=plan.archive?'已确认归档':historical?'历史记录':!ready?'研判未完成':report?.all_passed?'逐条校验已通过':'待逐条校验';
+ const refresh=()=>{setLocalRevision(n=>n+1);changed();};
+ async function command(kind:'archive'|'reassess'){
   if(working.current||!plan||!point)return;
-  if(kind==='revise'&&(!editingAllowed||!changes.valid||!changes.dirty||edit.reason.trim().length<3))return;
-  if(kind==='archive'&&!canArchive)return;
-  if(kind==='reassess'&&(historical||plan.archive||!matches||!latest||changes.dirty||activeTask))return;
-  const payload={...payloadScope,...(kind==='revise'?{reason:edit.reason.trim(),changes:[{start:point.start,...(changes.pv?{pv:Number(edit.pv)}:{}),...(changes.price?{price:Number(edit.price)}:{})}]}:kind==='archive'?{reason:note.trim(),confirmed:true}:{selected_start:point.start,reason:'按本版固定采用值重新核对量价关系、风险、备选与引用依据。'})};
+  if(kind==='archive'&&!canArchive||kind==='reassess'&&(!editable||locked))return;
+  const payload={...scope,...(kind==='archive'?{reason:note.trim(),confirmed:true}:{selected_start:point.start,reason:'按本版固定采用值核对量价关系、风险、反例与引用依据。'})};
   const signature=JSON.stringify([kind,plan.id,payload]);if(attempt.current?.body!==signature)attempt.current={body:signature,key:operationKey()};
   working.current=true;setBusy(kind);setError('');setMessage('');
   try{
-   const result=await request<{job_id?:string;plan_id?:string;message?:string}>('/api/v1/energy/plans/'+encodeURIComponent(plan.id)+'/'+kind,{key:attempt.current.key,payload});
+   const result=await request<{job_id?:string;message?:string}>('/api/v1/energy/plans/'+encodeURIComponent(plan.id)+'/'+kind,{key:attempt.current.key,payload});
    if(kind==='reassess'&&result.job_id)sessionStorage.setItem('cecep-reassessment:'+plan.id,result.job_id);
    if(!alive.current)return;
    attempt.current=null;
-   if(kind==='reassess'){if(!result.job_id)throw new Error('未取得研判任务回执，请稍后核对原版本。');setJob(result.job_id);return;}
-   if(result.plan_id&&result.plan_id!==plan.id){setPlanId(result.plan_id);changed();}
-   else{setLocalRevision(n=>n+1);changed();setMessage(result.message||'当前版本已保存。');setChecked(false);setAction(null);}
+   if(kind==='reassess'){if(!result.job_id)throw new Error('未取得研判任务回执，请核对原版本。');setJob(result.job_id);return;}
+   refresh();setMessage(result.message||'当前版本已归档。');setNote('');
   }catch(e){if(alive.current)setError((e as Error).message);}finally{working.current=false;if(alive.current)setBusy('');}
  }
  const choices=ctx.plans.some(p=>p.id===plan.id)?ctx.plans:[plan,...ctx.plans];
- const canOpenApproval=matches&&!historical&&latest&&!plan.archive&&ready&&!!future.length&&!changes.dirty&&!locked;
- const closeAction=()=>{if(locked)return;if(action==='edit')reset();setChecked(false);setAction(null);};
- return <section className="plan-workbench" aria-label="量价方案工作区">
-  <header className="plan-workbench-header"><h2>{plan.purpose==='day_ahead'?'日前量价':'日内调整'} <small>第{plan.version}版 · {status}</small></h2><div className="plan-workbench-header-actions">{choices.length>1&&<BusinessSelect aria-label="选择保存方案" value={plan.id} disabled={locked} onChange={e=>setPlanId(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>第{p.version}版 · {p.purpose==='day_ahead'?'日前':'日内'} · {fullTime(p.created_at).slice(5,16)} UTC · {'archived_at' in p?p.archived_at?'已归档':'待核对':p.archive?'已归档':'待核对'}</option>)}</BusinessSelect>}<button type="button" className="energy-text-button" onClick={()=>setDetail('support')}>依据与记录</button><button type="button" className="primary-button" disabled={!canOpenApproval} onClick={()=>{setError('');setAction('approval');}}>{plan.archive?'已归档':'审核采用'}</button></div></header>
-  {!matches&&<p className="energy-error" role="alert">当前日期或截止与固定方案不同，已暂停操作。<button type="button" onClick={()=>setPlanId(plan.id)}>恢复本版范围</button></p>}
-  {!action&&(error||resource.error||task.error)&&<p className="energy-error" role="alert">{error||resource.error||task.error}</p>}{message&&<p className="energy-success" role="status">{message}</p>}
-  <div className="plan-workbench-grid"><EnergyPlanCurves plan={plan} point={point} choose={choose}/><aside className="plan-workbench-side">
-   <section className="plan-workbench-parameters" aria-label="固定方案参数"><dl><div><dt>方案日期</dt><dd>{plan.day}</dd></div><div><dt>覆盖 · UTC</dt><dd>{slot({start:plan.coverage_start,end:plan.coverage_end})}</dd></div><div><dt>信息截止</dt><dd>{fullTime(plan.cutoff_at)}</dd></div></dl></section>
-   <EnergyPlanAgent plan={plan} task={task.data} submitting={busy==='reassess'} disabled={historical||!!plan.archive||!matches||!latest||locked||changes.dirty} readOnly={historical||!!plan.archive||!matches||!latest} hasUnsaved={changes.dirty} reanalyse={()=>void command('reassess')}/>
-  </aside></div>
-  <EnergyPlanBoard plan={plan} point={point} choose={choose} locked={locked} canAdjust={editingAllowed} adjust={()=>{setError('');setAction('edit');}}/>
-  {action==='edit'&&<PlanEditDialog plan={plan} point={point} edit={edit} allowed={editingAllowed} locked={locked} saving={busy==='revise'} fork={fork} error={error||resource.error||task.error||''} change={changeEdit} reset={reset} save={()=>void command('revise')} close={closeAction} startFork={plan.archive&&plan.simulation&&!historical&&!past&&latest?()=>setFork(true):undefined}/>}
-  {action==='approval'&&<PlanApprovalDialog plan={plan} note={note} checked={checked} locked={locked} canArchive={canArchive} saving={busy==='archive'} error={error||resource.error||task.error||''} changeNote={value=>{setNote(value);setChecked(false);}} changeChecked={setChecked} save={()=>void command('archive')} close={closeAction}/>}
+ const warnings=plan.analysis.adopted_risk?.warnings;
+ const riskNames=[...new Set((warnings||[]).map(w=>businessText(w.name)))];
+ return <section className="plan-workbench plan-office" aria-label="量价方案工作区">
+  <header className="plan-office-heading"><div><h2>{plan.purpose==='day_ahead'?'日前量价方案':'日内调整方案'}</h2><span>第{plan.version}版 · {status}</span></div><div className="plan-office-tools">
+   {choices.length>1&&<BusinessSelect aria-label="选择保存方案" value={plan.id} disabled={locked} onChange={e=>setPlanId(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>第{p.version}版 · {p.purpose==='day_ahead'?'日前':'日内'} · {fullTime(p.created_at).slice(5,16)} UTC · {'archived_at' in p?p.archived_at?'已归档':'待核对':p.archive?'已归档':'待核对'}</option>)}</BusinessSelect>}
+   <button type="button" onClick={()=>setReferences(true)}>量价依据</button><button type="button" onClick={()=>setDetail('support')}>依据与记录</button>
+   {editable&&<button type="button" className="primary-button" disabled={locked} onClick={()=>void command('reassess')}>{busy==='reassess'?'正在提交…':activeTask?'正在研判…':ready?'重新研判':'生成方案建议'}</button>}
+  </div></header>
+  {!matches&&<p className="energy-error" role="alert">当前日期或截止与本方案不同，已暂停操作。<button type="button" onClick={()=>setPlanId(plan.id)}>返回本版范围</button></p>}
+  {(error||resource.error||task.error)&&<p className="energy-error" role="alert">{error||resource.error||task.error}</p>}{message&&<p className="energy-success" role="status">{message}</p>}
+  {(activeTask||busy==='reassess')&&<div className="plan-office-progress" role="status" aria-busy="true"><strong>{task.data?.state==='running'?'正在核对依据并生成建议':'等待研判执行'}</strong><span>{task.data?.message||'正在提交当前固定版本。'}</span></div>}
+  <section className="plan-office-section" aria-label="方案基本信息"><h3>基本信息</h3><dl className="plan-office-scope">
+   <div><dt>方案类型</dt><dd>{plan.purpose==='day_ahead'?'日前量价':'日内调整'}</dd></div><div><dt>业务日期</dt><dd>{plan.day}</dd></div><div><dt>覆盖时段</dt><dd>{slot({start:plan.coverage_start,end:plan.coverage_end})} UTC</dd></div>
+   <div><dt>信息截止</dt><dd>{fullTime(plan.cutoff_at)}</dd></div><div><dt>绑定预测</dt><dd>{Object.values(plan.runs||{}).filter(Boolean).length}项保存结果 · 第{plan.version}版</dd></div><div><dt>适用范围</dt><dd>{plan.simulation?'本轮仿真辅助决策':plan.mode==='strict'?'信息截止前资料研究':'事后量价研究'}</dd></div>
+  </dl></section>
+  <section className="plan-office-section plan-office-summary" aria-label="方案概述"><h3>方案概述</h3><p>{businessText(plan.analysis.summary||'本版尚未保存方案建议。')}</p>{!ready&&<p className="plan-office-muted">{plan.analysis.manual_revision?'采用值已变化，须重新研判。':plan.analysis.mode==='deterministic_tools_only'?'当前仅有工具事实，尚无完成的大模型方案。':'研判尚未完成。'}完成后逐条校验。</p>}</section>
+  <EnergyPlanChecks key={plan.id} plan={plan} data={report} error={checks.error} disabled={!editable||locked} scope={scope} actorName={account.data?.user?.display_name||'姓名未提供'} onBusy={setChecking} saved={refresh} historyPage={historyPage} setHistoryPage={setHistoryPage}/>
+  <section className="plan-office-section plan-office-boundaries" aria-label="风险与资料缺项"><h3>风险与缺项</h3><dl><div><dt>数值风险</dt><dd>{warnings?riskNames.length?riskNames.join('；')+'。共'+warnings.length+'个时段触发记录。':'本版未记录数值风险触发。':'尚未取得本版风险结果，不能视为无风险。'}</dd></div><div><dt>经营分项</dt><dd>{plan.money.missing.length?'待补：'+plan.money.missing.join('、')+'。':'以本版已核验资料为准。'}</dd></div></dl></section>
+  <section className="plan-office-adoption" aria-label="整版人工审核"><div><strong>{plan.archive?'本版已确认采用并归档':report?.all_passed?'全部条目已通过，待整版审核':`逐条校验 ${report?.passed||0}/${report?.total||0} 项通过`}</strong><small>{plan.archive?fullTime(plan.archive.created_at):'确认仅记录方案采用，不自动提交市场。'}</small></div>{!plan.archive&&<><label><span className="plan-workbench-sr-only">整版审核意见</span><input aria-label="整版审核意见" value={note} maxLength={1200} disabled={!editable||locked} placeholder="整版审核意见" onChange={e=>setNote(e.target.value)}/></label><button type="button" className="primary-button" disabled={!canArchive} onClick={()=>void command('archive')}>{busy==='archive'?'正在归档…':'确认采用并归档'}</button></>}</section>
+  <footer className="plan-office-footer"><span>当前操作：{account.data?.user?.display_name||'姓名未提供'}</span><span>创建 {fullTime(plan.versions[0]?.created_at||plan.created_at)}</span><span>本版保存 {fullTime(plan.created_at)}</span></footer>
+  {references&&<EnergyPlanReferences plan={plan} point={point} choose={choose} close={()=>setReferences(false)}/>}
   {detail&&<EnergyPlanDetails key={plan.id+detail} plan={plan} view={detail} point={point} choose={choose} close={()=>setDetail(null)} pickVersion={setPlanId} openPrediction={openPrediction}/>}
  </section>;
 }
