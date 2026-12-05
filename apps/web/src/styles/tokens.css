@@ -1,14 +1,17 @@
 /* Generated from DESIGN.md. Do not edit. */
 :root, [data-theme="standard-light"] {
-  --ce-color-background: #f3f5f7;
+  --ce-color-background: #f2f5f6;
   --ce-color-surface: #ffffff;
-  --ce-color-surface-container: #f6f7f9;
-  --ce-color-on-surface: #233140;
-  --ce-color-on-surface-variant: #5c6875;
-  --ce-color-outline: #d9e0e7;
-  --ce-color-primary: #176447;
-  --ce-color-primary-container: #edf1f4;
+  --ce-color-surface-container: #f6f8f8;
+  --ce-color-on-surface: #14262d;
+  --ce-color-on-surface-variant: #62747b;
+  --ce-color-outline: #dde6e8;
+  --ce-color-primary: #116b5a;
+  --ce-color-primary-container: #e8f2ee;
   --ce-color-on-primary: #ffffff;
+  --ce-color-brand-deep: #102e2e;
+  --ce-color-brand-accent: #c8ef83;
+  --ce-color-on-brand-accent: #183a2d;
   --ce-color-success: #13796a;
   --ce-color-success-container: #e0f2ec;
   --ce-color-warning: #9a5b08;
@@ -17,16 +20,16 @@
   --ce-color-error-container: #fee4e2;
   --ce-color-data: #718096;
   --ce-color-scrim: #173a2e66;
-  --ce-color-chart-model: #356f9e;
-  --ce-color-chart-actual: #596b7b;
+  --ce-color-chart-model: #377fa1;
+  --ce-color-chart-actual: #647782;
   --ce-color-chart-baseline: #7c8794;
   --ce-color-chart-human: #865d9d;
   --ce-color-chart-residual: #9c4852;
   --ce-color-chart-grid: #e5e9ee;
-  --ce-color-chart-power: #356f9e;
-  --ce-color-chart-price: #a85e22;
-  --ce-color-chart-update: #167d8d;
-  --ce-color-chart-spread: #9c4852;
+  --ce-color-chart-power: #377fa1;
+  --ce-color-chart-price: #b87532;
+  --ce-color-chart-update: #1b8b80;
+  --ce-color-chart-spread: #a85662;
 }
 [data-theme="high-contrast-light"] {
   --ce-color-background: #e9eeea;
@@ -38,6 +41,9 @@
   --ce-color-primary: #0a4c30;
   --ce-color-primary-container: #dcece0;
   --ce-color-on-primary: #ffffff;
+  --ce-color-brand-deep: #0a2525;
+  --ce-color-brand-accent: #d5f990;
+  --ce-color-on-brand-accent: #0b2b1e;
   --ce-color-success: #065b52;
   --ce-color-success-container: #d5f2e9;
   --ce-color-warning: #854000;
@@ -46,14 +52,14 @@
   --ce-color-error-container: #ffdedb;
   --ce-color-data: #445d50;
   --ce-color-scrim: #09231888;
-  --ce-color-chart-model: #0a4c30;
-  --ce-color-chart-actual: #244962;
-  --ce-color-chart-baseline: #505b64;
+  --ce-color-chart-model: #1e5f88;
+  --ce-color-chart-actual: #344c5b;
+  --ce-color-chart-baseline: #465e66;
   --ce-color-chart-human: #754b18;
   --ce-color-chart-residual: #754b18;
   --ce-color-chart-grid: #a4b2aa;
-  --ce-color-chart-power: #8ac3ef;
-  --ce-color-chart-price: #ffc084;
-  --ce-color-chart-update: #75d5df;
-  --ce-color-chart-spread: #efa8b5;
+  --ce-color-chart-power: #1e5f88;
+  --ce-color-chart-price: #8f4e16;
+  --ce-color-chart-update: #0b6c68;
+  --ce-color-chart-spread: #8f3340;
 }

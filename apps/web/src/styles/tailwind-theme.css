@@ -11,6 +11,9 @@
   --color-primary: var(--ce-color-primary);
   --color-primary-container: var(--ce-color-primary-container);
   --color-on-primary: var(--ce-color-on-primary);
+  --color-brand-deep: var(--ce-color-brand-deep);
+  --color-brand-accent: var(--ce-color-brand-accent);
+  --color-on-brand-accent: var(--ce-color-on-brand-accent);
   --color-success: var(--ce-color-success);
   --color-success-container: var(--ce-color-success-container);
   --color-warning: var(--ce-color-warning);
