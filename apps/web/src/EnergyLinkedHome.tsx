@@ -29,7 +29,7 @@ export default function EnergyLinkedHome(props: Props) {
       const coverage=ctx.coverage.find(item=>item.key===definition.module);
       return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><span>{coverage?coverage.count+'/'+coverage.expected+'小时':'暂无结果'}</span></button>;
     })}</nav></header>
-    {activeCoverage?.count===0&&<p className="energy-home-result-gap">{ctx.history_view||!ctx.simulation?'该日未保存这项预测结果，已有实绩和其他保存结果仍可查看。':'本轮新预测暂不可用，可切换</p>}
+    {activeCoverage?.count===0&&<p className="energy-home-result-gap">{ctx.history_view||!ctx.simulation?'该日未保存这项预测结果，已有实绩和其他保存结果仍可查看。':'本轮新预测暂不可用，可切换历史回看查看已保存结果。'}</p>}
     <div className="energy-forecast-grid energy-linked-home-grid"><EnergyLinkedForecast ctx={ctx} module={activeModule} selected={selected} choose={choose} warnings={warnings} onWarning={start=>{choose(start);setRiskFocus(value=>value+1);}} priceMeasure={priceMeasure} onPriceViewChange={view=>selectTask(activeModule,view)}/><EnergyDetail linked compact key={ctx.source_id+ctx.day+activeModule} ctx={ctx} module={activeModule} measure={priceMeasure} start={selected} choose={choose} warnings={warnings} riskFocus={riskFocus} openRelated={()=>navigate('data')} openPlan={currentPlan?()=>props.openPlan(currentPlan.id):undefined}/></div>
   </section>;
 }
