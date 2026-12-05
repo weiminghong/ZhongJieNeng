@@ -243,7 +243,7 @@ def register(path,sid,actor):
                            'reason':'原修正任务已保存的监督日前基线；不证明真实事前发布或已恢复监督权重'}
         prior=c.execute('SELECT id FROM energy_model WHERE source_id=? AND module=? AND manifest=?',(sid,'pv_day',encoded(baseline_manifest))).fetchone()
         pv_model=prior['id'] if prior else ident('model')
-        if not prior:c.execute('INSERT INTO energy_model VALUES(?,?,?,?,?,?,?)',(pv_model,now(),'pv_day',sid,'原修正任务所用日前功率基线','historical_results_only',encoded(baseline_manifest)))
+        if not prior:c.execute('INSERT INTO energy_model VALUES(?,?,?,?,?,?,?)',(pv_model,now(),'pv_day',sid,'原修正任务所用日前功率基线','recorded_only',encoded(baseline_manifest)))
         key='original-fixed-da:'+digest([sid,day,BASELINE_SHA]);run=c.execute('SELECT id FROM energy_run WHERE request_key=?',(key,)).fetchone()
         pv_run=run['id'] if run else ident('run')
         if not run:
