@@ -178,6 +178,13 @@ def create_app(db_path=None, *, start_worker=True):
             result['plans']=[]
         return result
 
+    @app.get('/api/v1/energy/day-ahead-context')
+    def day_ahead_context(source_id:str,day:str,cutoff:str,request:Request,mode:str='reconstruction'):
+        scoped_access(request,source_id)
+        from .energy_day_ahead_view import read
+        with opened(path) as c:
+            return read(c,source_id,day,cutoff,mode)
+
     @app.get("/api/v1/energy/decision-context")
     def decision_context(source_id: str, day: str, cutoff: str, purpose: str,request:Request):
         from .energy_time_policy import restrict_stage

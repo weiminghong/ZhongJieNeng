@@ -13,11 +13,11 @@ import {businessText} from './presentation';
 type Props = {ctx: EContext; start: string; module: Module; kind: InputRecordKind; warnings: AdoptedWarning[]; loading: boolean; error: string; openInputs: () => void; openRisk?: () => void; children?: ReactNode};
 const signed = (value: number | null | undefined) => (value !== null && value !== undefined && value > 0 ? '+' : '') + fmt(value);
 
-function Comparison({name, unit, baseline, value, change, actual, intraday, historical,retained=false,currentName}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean;retained?:boolean;currentName?:string}) {
+function Comparison({name, unit, baseline, value, change, actual, intraday, historical,retained=false,currentName,actualName='实际'}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean;retained?:boolean;currentName?:string;actualName?:string}) {
   return <section className="energy-slot-metric" aria-label={'所选时段' + name}><header><h3>{name}</h3><span>{unit}</span></header>
     <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{currentName??(intraday ? retained?'沿用日前':historical?'历史修订':'日内预测' : '日前预测')}</th>{intraday && <th>变化</th>}</tr></thead>
       <tbody><tr>{intraday && <td>{fmt(baseline)}</td>}<td className="energy-slot-adopted">{fmt(value)}</td>{intraday && <td>{signed(change)}</td>}</tr></tbody></table>
-    <p className="energy-slot-actual"><span>实际</span><strong>{actual}</strong></p>
+    <p className="energy-slot-actual"><span>{actualName}</span><strong>{actual}</strong></p>
   </section>;
 }
 
@@ -38,9 +38,9 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
 
   return <aside className={'energy-detail energy-detail-linked energy-detail-concise' + (historical ? ' energy-historical-detail' : '')} aria-label="选中小时详情" data-record-kind={historical?'history':'simulation'}>
     <header className="energy-detail-heading"><h2>{point ? utcRange(point.start, point.end).slice(11) : '时段待核对'} <small>UTC</small></h2><p>{marketLocalLabel(start)}</p></header>
-    <Comparison name="光伏出力" unit="MW" intraday={intraday} historical={historical} baseline={power?.baseline ?? null} retained={intraday&&!powerPrediction} value={powerPrediction?.value??point?.predictions.pv_day?.value??null} change={power?.correction ?? null} actual={shownActual(actual('power'),'solar_actual_mw')}/>
+    <Comparison name="光伏出力" unit="MW" currentName={ctx.day_ahead_baseline?'固定日前预测':undefined} actualName="实际出力" intraday={intraday} historical={historical} baseline={power?.baseline ?? null} retained={intraday&&!powerPrediction} value={powerPrediction?.value??point?.predictions.pv_day?.value??null} change={power?.correction ?? null} actual={shownActual(actual('power'),'solar_actual_mw')}/>
     {intraday && rawCorrection !== null && rawCorrection !== undefined && power?.correction !== null && fmt(rawCorrection) !== fmt(power?.correction) && <p className="energy-slot-original-correction"><span>模型原始修正</span><strong>{signed(rawCorrection)} MW</strong></p>}
-    <Comparison name="电价" unit="美元/MWh" currentName={intraday?(pricePrediction?'实时价格参考':'沿用日前价格'):undefined} intraday={intraday} historical={historical} baseline={price?.baseline ?? null} retained={intraday&&!pricePrediction} value={pricePrediction?.value??point?.predictions.price_day?.value??null} change={price?.correction ?? null} actual={shownActual(actual('price'),intraday?'rt_lmp':'dam_lmp')}/>
+    <Comparison name="电价" unit="美元/MWh" actualName={intraday?'实时实际价':'日前出清价'} currentName={intraday?(pricePrediction?'实时价格参考':'沿用日前价格'):ctx.day_ahead_baseline?'固定日前预测':undefined} intraday={intraday} historical={historical} baseline={price?.baseline ?? null} retained={intraday&&!pricePrediction} value={pricePrediction?.value??point?.predictions.price_day?.value??null} change={price?.correction ?? null} actual={shownActual(actual('price'),intraday?'rt_lmp':'dam_lmp')}/>
     {intraday && <section className="energy-slot-spread" aria-label="所选时段价差"><table className="energy-slot-comparison"><thead><tr><th>预测价差</th><th>实际价差</th></tr></thead><tbody><tr><td>{signed(spread?.updated)}</td><td>{shownActual(spread?.actual??null,'rt_minus_da_lmp')}</td></tr></tbody></table><small>美元/MWh</small></section>}
     {!historical && <section className="energy-slot-risk" aria-label="本时段风险判断">{error ? <p role="alert">{businessText(error)}</p> : loading ? <p role="status">正在核对风险…</p> : names.length ? <><span><TriangleAlert size={14}/>{names[0]}</span>{names.length > 1 && <small>另{names.length - 1}项</small>}</> : null}</section>}
     {!historical && openRisk && (current.length > 0 || error) && <footer className="energy-detail-actions"><button onClick={openRisk}>查看风险{current.length ? ' · ' + current.length + '项' : ''}</button></footer>}
