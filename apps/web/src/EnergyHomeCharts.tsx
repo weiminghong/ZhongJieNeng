@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import type {EChartsOption} from 'echarts';
+import type {EChartsOption,LineSeriesOption} from 'echarts';
 import Chart,{baseOption,color} from './Chart';
 import {fmt} from './api';
 import type {EContext} from './energyTypes';
@@ -11,8 +11,8 @@ function option(ctx:EContext,lines:HomeLine[],selected:string,unit:string):EChar
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',valueFormatter:(v:unknown)=>typeof v==='number'?fmt(v)+' '+unit:'缺项'},
   xAxis:{type:'category',data:ctx.points.map(p=>homeClock(p.start)),boundaryGap:false,axisLine:{lineStyle:{color:color('outline')}},axisTick:{show:false},axisLabel:{fontSize:12,color:color('on-surface-variant'),interval:Math.max(0,Math.floor(ctx.points.length/5)-1),showMaxLabel:true}},
   yAxis:{type:'value',min:all.length?Math.min(0,...all):0,max:all.length?Math.max(0,...all)||1:1,splitNumber:4,axisLabel:{fontSize:12,color:color('on-surface-variant')},splitLine:{lineStyle:{color:color('chart-grid'),width:.7}}},
-  series:lines.map((line,i)=>({name:line.name,type:'line',data:line.values,connectNulls:false,showSymbol:line.values.some((v,j)=>v!==null&&line.values[j-1]==null&&line.values[j+1]==null),symbolSize:6,symbol:'circle',lineStyle:{width:line.dash==='dotted'?1.5:2.3,type:line.dash??'solid'},itemStyle:{color:color(line.tone)},
-   ...(index>=0&&line.values[index]!==null?{markPoint:{silent:true,symbol:'circle',symbolSize:8,label:{show:false},itemStyle:{color:color('surface'),borderColor:color(line.tone),borderWidth:2},data:[{coord:[index,line.values[index]]}]}}:{}),
+  series:lines.map((line,i):LineSeriesOption=>({name:line.name,type:'line',data:line.values,connectNulls:false,showSymbol:line.values.some((v,j)=>v!==null&&line.values[j-1]==null&&line.values[j+1]==null),symbolSize:6,symbol:'circle',lineStyle:{width:line.dash==='dotted'?1.5:2.3,type:line.dash??'solid'},itemStyle:{color:color(line.tone)},
+   ...(index>=0&&line.values[index]!==null?{markPoint:{silent:true,symbol:'circle',symbolSize:8,label:{show:false},itemStyle:{color:color('surface'),borderColor:color(line.tone),borderWidth:2},data:[{name:line.name,coord:[index,line.values[index]!]}]}}:{}),
    ...(i===0&&future>=0&&future<ctx.points.length-1?{markArea:{silent:true,itemStyle:{color:color('surface-container')},label:{show:true,position:'insideTopRight',fontSize:11,color:color('on-surface-variant')},data:[[{name:'未结束区间',xAxis:future},{xAxis:ctx.points.length-1}]]}}:{}),
    ...(i===0?{markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:color('outline'),type:'dashed',width:1},data:[{yAxis:0},...(index>=0?[{xAxis:index,lineStyle:{color:color('primary'),type:'dashed' as const,width:1}}]:[])]}}:{})})),
  };
