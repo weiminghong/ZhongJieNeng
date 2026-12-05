@@ -30,3 +30,5 @@ assert.doesNotMatch(m.render(ctx,'pv_day',point.start,[warning]),/显式当前�
 assert.match(m.render({...ctx,simulation:{id:'software-cycle',round:1,historical_outputs_used:false}},'pv_day',point.start,[warning]),/显式当前风险|查看风险/);
 const blank=m.render({...ctx,points:[],plans:[],coverage:[]},'pv_day','');assert.match(blank,/暂无可绘制数值/);assert.match(blank,/尚无保存方案/);assert.deepEqual(ctx,before);
 console.log('通过：新首页分层结构、同小时四任务、源预报独立、真实零与负价、未揭示不借原值、UTC等价时点、历史风险隔离和全缺项状态。');
+
+const fixed={...ctx,day_ahead_baseline:{name:'原保存固定基线'}};assert.equal(m.homeCoverage(fixed,'pv_update').unloaded,true);assert.equal(m.homeFacts(fixed).loaded,2);assert.match(m.render(fixed,'pv_day',point.start),/切换查看|日内滚动结果/);
