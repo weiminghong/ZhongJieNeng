@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from tests.test_energy_end_to_end_contract import AuthenticatedWorkflowTests as Fixture
+from tests import test_energy_end_to_end_contract as authenticated
 from cecep_console.energy_store import opened
 
 
@@ -19,10 +19,10 @@ def software_report(*args, **kwargs):
 
 
 class PlanItemChecksTests(unittest.TestCase):
-    setUp = Fixture.setUp
-    tearDown = Fixture.tearDown
-    get = Fixture.get
-    post = Fixture.post
+    setUp = authenticated.AuthenticatedWorkflowTests.setUp
+    tearDown = authenticated.AuthenticatedWorkflowTests.tearDown
+    get = authenticated.AuthenticatedWorkflowTests.get
+    post = authenticated.AuthenticatedWorkflowTests.post
 
     def selected(self):
         with patch('cecep_console.energy_workflow.analyze', side_effect=software_report):

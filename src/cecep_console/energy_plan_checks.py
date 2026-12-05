@@ -86,13 +86,10 @@ def save(path, pid, body, actor, key, actor_name):
             raise ValueError('本版研判尚未完成，不能校验为完整方案')
         if body['state'] == 'verified' and not item['evidence_complete']:
             raise ValueError('本条引用依据不完整，不能确认通过')
-        previous = item['review']
-        unchanged = bool(previous and previous['state'] == body['state'] and previous['reason'] == why.strip() and previous['actor_name'] == actor_name)
-        if not unchanged:
-            action(c, actor, ACTION, pid, {'digest': report['digest'], 'item_key': item['key'],
-                'title': item['title'], 'state': body['state'], 'reason': why.strip(),
-                'actor_name': actor_name or '姓名未提供'})
-        result = {'plan_id': pid, 'message': '本条校验记录已保存' if not unchanged else '本条校验内容未变化', 'unchanged': unchanged}
+        action(c, actor, ACTION, pid, {'digest': report['digest'], 'item_key': item['key'],
+            'title': item['title'], 'state': body['state'], 'reason': why.strip(),
+            'actor_name': actor_name or '姓名未提供'})
+        result = {'plan_id': pid, 'message': '本条校验记录已保存'}
         remember(c, key, actor, payload, result)
         return result
 

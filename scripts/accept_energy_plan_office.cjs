@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'..'),{chromium}=require(process.env.CECEP_PLAYWRIGHT_MODULE||root+'/runtime/tools/browser-acceptance/node_modules/playwright');
 const base=process.env.CECEP_PLAN_QA_URL||'http://127.0.0.1:18664',out=process.env.CECEP_PLAN_QA_OUT||root+'/runtime/plan-office-ui';fs.mkdirSync(out,{recursive:true});
-const report={production:false,source_mode:'synthetic',realAPI:true,llmCalls:0,newModelCalls:0,checks:[],screens:[],errors:[],note:'真实产品组件、真实认证和校验API；建议为明确软件夹具，非真实LLM研判、正式人审或正式页面。'};let browser,page;
+const report={sourceSHA:require('child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),production:false,source_mode:'synthetic',realAPI:true,llmCalls:0,newModelCalls:0,checks:[],screens:[],errors:[],note:'真实产品组件、真实认证和校验API；建议为明确软件夹具，非真实LLM研判、正式人审或正式页面。'};let browser,page;
 async function get(url){const r=await page.request.get(base+url);assert.equal(r.status(),200,await r.text());return r.json();}
 async function shot(name){await page.evaluate(()=>{let mark=document.getElementById('plan-qa-label');if(!mark){mark=document.createElement('div');mark.id='plan-qa-label';mark.style.cssText='position:fixed;top:2px;left:240px;max-width:calc(100vw - 244px);z-index:999999;background:white;color:black;font:11px sans-serif;padding:3px 6px;pointer-events:none';document.body.append(mark);}mark.textContent='隔离验证 · synthetic · 非正式页面';});await page.screenshot({path:path.join(out,name+'.png'),fullPage:false});report.screens.push(name+'.png');}
 async function checkRow(index,state='通过',note=''){
