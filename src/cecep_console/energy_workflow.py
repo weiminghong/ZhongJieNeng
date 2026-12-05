@@ -372,6 +372,8 @@ def archive(c, pid, body, actor):
     latest = c.execute("SELECT max(version) FROM energy_plan WHERE family_id=?", (p["family_id"],)).fetchone()[0]
     if latest != p["version"]:
         raise ValueError("此方案已有更新版本，请核对后再归档")
+    from .energy_plan_checks import require_adoption_checks
+    require_adoption_checks(c, pid)
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
