@@ -17,6 +17,11 @@ export function homeReading(point:EPoint|undefined,module:Module){
  const field=module.startsWith('pv')?'solar_actual_mw':module==='price_day'?'dam_lmp':'rt_minus_da_lmp';
  return {value,actual,error:value!==null&&actual!==null?value-actual:null,state:actualAvailability(point,field)};
 }
+export function homeSelectedReading(point:EPoint|undefined,module:Module,priceMeasure:'level'|'spread'){
+ if(module!=='price_update'||priceMeasure==='spread')return homeReading(point,module);
+ const value=numberValue(point?.predictions.price_update?.value),actual=point?.actual_visible?numberValue(point.observation_values?.rt_lmp):null;
+ return {value,actual,error:value!==null&&actual!==null?value-actual:null,state:point?actualAvailability(point,'rt_lmp'):'not_revealed' as const};
+}
 export function homeCoverage(ctx:EContext,module:Module){
  const item=ctx.coverage.find(c=>c.key===module),expected=item?.expected??ctx.points.length,count=item?.count??0;
  return {count,expected,complete:expected>0&&count>=expected,ratio:expected>0?Math.min(1,Math.max(0,count/expected)):0,reason:item?.reason??''};
@@ -30,7 +35,7 @@ export function homeSourcePower(point:EPoint){
  return point.field_availability?.solar_da_forecast_mw?.available===false?null:numberValue(point.values?.solar_da_forecast_mw);
 }
 export type HomeLine={name:string;tone:string;dash?:'solid'|'dashed'|'dotted';values:(number|null)[]};
-export function homeSeries(ctx:EContext,kind:'power'|'price'|'spread',sourceVisible=true):HomeLine[]{
+export function homeSeries(ctx:EContext,kind:'power'|'price'|'spread',sourceVisible=true,intraday=false):HomeLine[]{
  const values=(module:Module)=>ctx.points.map(p=>numberValue(forecastReading(p,module).current));
  const observation=(module:Module)=>ctx.points.map(p=>numberValue(forecastReading(p,module).actual));
  if(kind==='power')return [
@@ -42,6 +47,11 @@ export function homeSeries(ctx:EContext,kind:'power'|'price'|'spread',sourceVisi
  if(kind==='spread')return [
   {name:'预测价差',tone:'chart-spread',values:values('price_update')},
   {name:'实际价差',tone:'chart-actual',dash:'dashed',values:observation('price_update')},
+ ];
+ if(intraday)return [
+  {name:'日前模型参考',tone:'chart-baseline',dash:'dotted',values:values('price_day')},
+  {name:'日内实时参考',tone:'chart-update',values:ctx.points.map(p=>numberValue(p.predictions.price_update?.value))},
+  {name:'实时实际',tone:'chart-actual',dash:'dashed',values:ctx.points.map(p=>p.actual_visible?numberValue(p.observation_values?.rt_lmp):null)},
  ];
  return [
   {name:ctx.day_ahead_baseline?'固定日前预测':'日前预测',tone:'chart-price',values:values('price_day')},
