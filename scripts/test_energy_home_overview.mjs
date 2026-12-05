@@ -22,13 +22,13 @@ assert.equal(m.homeSourcePower({...point,field_availability:{solar_da_forecast_m
 assert.equal(m.homePoint(ctx,'2025-12-31T08:00:00+08:00'),point);assert.equal(m.homePoint(ctx,'2026-01-01T00:00:00Z'),undefined);
 assert.equal(m.homeFacts(ctx).complete,0);assert.equal(m.homeFacts(ctx).elapsed,1);assert.equal(m.homeCoverage(ctx,'pv_day').count,1);
 for(const module of m.homeTasks.map(t=>t.key)){
- const html=m.render(ctx,module,point.start);assert.match(html,/data-home-design="task-overview"/);assert.match(html,/量价时序/);assert.match(html,/同一小时核对/);assert.match(html,/最近方案/);assert.match(html,/四项核心功能/);assert.match(html,/0\.00/);assert.doesNotMatch(html,/private-source-never-display|solar_actual_mw|<table|energy-linked-table|逐时明细|预计收益/);
+ const html=m.render(ctx,module,point.start);assert.match(html,/data-home-design="task-overview"/);assert.match(html,/量价时序/);assert.match(html,/同一小时核对/);assert.match(html,/四项核心功能/);assert.match(html,/0\.00/);assert.doesNotMatch(html,/private-source-never-display|solar_actual_mw|<table|energy-linked-table|逐时明细|预计收益/);
  assert.equal((html.match(/class="energy-chart"/g)||[]).length,2);
 }
 const warning={key:'private-risk',name:'显式当前风险',text:'仅用于软件验证',start:point.start,end:point.end,state:'attention',requires_human:true,transition:'new'};
 assert.doesNotMatch(m.render(ctx,'pv_day',point.start,[warning]),/显式当前风险|查看风险/);
 assert.match(m.render({...ctx,simulation:{id:'software-cycle',round:1,historical_outputs_used:false}},'pv_day',point.start,[warning]),/显式当前风险|查看风险/);
-const blank=m.render({...ctx,points:[],plans:[],coverage:[]},'pv_day','');assert.match(blank,/暂无可绘制数值/);assert.match(blank,/尚无保存方案/);assert.deepEqual(ctx,before);
+const blank=m.render({...ctx,points:[],plans:[],coverage:[]},'pv_day','');assert.match(blank,/暂无可绘制数值/);assert.doesNotMatch(blank,/最近方案|当前关注/);assert.deepEqual(ctx,before);
 console.log('通过：新首页分层结构、同小时四任务、源预报独立、真实零与负价、未揭示不借原值、UTC等价时点、历史风险隔离和全缺项状态。');
 
 const fixed={...ctx,day_ahead_baseline:{name:'原保存固定基线'}};assert.equal(m.homeCoverage(fixed,'pv_update').unloaded,true);assert.equal(m.homeFacts(fixed).loaded,2);assert.match(m.render(fixed,'pv_day',point.start),/切换查看|日内滚动结果/);
