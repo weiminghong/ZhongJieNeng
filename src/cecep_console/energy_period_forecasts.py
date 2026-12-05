@@ -41,13 +41,15 @@ def capture(c, scope, captured_at=None):
                 continue
             inputs = json.loads(run['input_json'])
             if session:
-                if run['origin'] != 'inference' or inputs.get('session_id') != session['id']:
+                from .energy_intraday_forecaster import fixed_reference
+                fixed=fixed_reference(session,run)
+                if not fixed and (run['origin'] != 'inference' or inputs.get('session_id') != session['id']):
                     continue
                 if run['model_id'] != session['model_ids'].get(run['module']):
                     continue
-                if inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(run['cutoff_at']) > scope['observed_until']:
+                if not fixed and (inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(run['cutoff_at']) > scope['observed_until']):
                     continue
-                if not inputs.get('simulated_available_at') or instant(inputs['simulated_available_at']) > scope['observed_until']:
+                if not fixed and (not inputs.get('simulated_available_at') or instant(inputs['simulated_available_at']) > scope['observed_until']):
                     continue
             elif inputs.get('session_id'):
                 continue

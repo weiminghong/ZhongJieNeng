@@ -103,6 +103,9 @@ def _environment(framework):
 
 
 def _artifact(c,s,model):
+    if model['manifest'].get('original_multivariate_protocol') == 'original_timesfm3_multivariate_intraday_v1':
+        from .energy_intraday_forecaster import artifact
+        return artifact(c,s,model)
     if model['manifest'].get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
         from .energy_core_call_contract import route_issue
         problem=route_issue(model)

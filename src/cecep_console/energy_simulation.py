@@ -138,6 +138,8 @@ def start(path, body, actor, key):
         models = {}
         for row in c.execute('SELECT id,module,status FROM energy_model WHERE source_id=? ORDER BY rowid', (src['id'],)):
             if row['module'] not in models or row['status'] == 'callable_verified': models[row['module']] = row['id']
+        from .energy_intraday_forecaster import session_references
+        fixed_day_ahead_runs=session_references(c,models)
         session_id = ident('simulation')
         static = {}
         for field in src['metadata'].get('fields', []):
@@ -150,6 +152,7 @@ def start(path, body, actor, key):
                    'previous_session_id':prior['id'] if prior and prior['source_hash']==src['content_hash'] and prior['day']==day else None,
                    'clock_policy':'accelerated_replay_v1' if accelerated else WALL_POLICY, 'cycle_day':cycle,
                    'round': c.execute("SELECT count(*) FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=?", (SESSION, src['id'])).fetchone()[0]+1}
+        if fixed_day_ahead_runs:session['fixed_day_ahead_runs']=fixed_day_ahead_runs
         targets = _targets(c, session)
         if len(targets) != 24 or any(_time(r['end_at'])-_time(r['start_at']) != timedelta(hours=1) for r in targets):
             raise ValueError('当前仿真合同要求原生UTC二十四小时，不能插值或复制时段适配')
@@ -245,6 +248,13 @@ def run_step(path, job, lease):
         targets = _targets(c, session)
         at, runs, outcomes = request['at'], dict(state['runs']), dict(state['modules'])
     active = ('pv_day', 'price_day') if request['phase'] == 'day_ahead' else ('pv_update', 'price_update') if request['phase'] == 'intraday' else ()
+    if request['phase']=='day_ahead' and session.get('fixed_day_ahead_runs'):
+        from .energy_intraday_forecaster import baseline_data
+        with opened(path) as c:
+            for module,rid in session['fixed_day_ahead_runs'].items():
+                ref=baseline_data(c,session,rid);runs[module]=rid
+                outcomes[module]={'state':'succeeded','run_id':rid,'execution_kind':'fixed_saved_reference','new_inference':False,'input_qualified':False,'reference_points':len(ref['values'])}
+        active=()
     new_calls = 0
     for module in active:
         with opened(path) as c:
@@ -267,10 +277,8 @@ def run_step(path, job, lease):
             if module.endswith('update') and not baseline_id: reasons.append('本轮缺少真实计算的日前基线，未借历史曲线')
             baseline = None
             if baseline_id:
-                base = c.execute('SELECT * FROM energy_run WHERE id=?', (baseline_id,)).fetchone()
-                if not base or base['origin'] != 'inference' or json.loads(base['input_json']).get('session_id') != session['id']: raise ValueError('日前基线不属于本轮真实推理')
-                baseline = {'run_id': baseline_id, 'available_at': json.loads(base['input_json'])['simulated_available_at'],
-                            'values': {r['start_at']: r['predicted'] for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (baseline_id,))}}
+                from .energy_intraday_forecaster import baseline_data
+                baseline = baseline_data(c,session,baseline_id)
             try:
                 prepared = build_matrix(c, session['source_id'], model, selected, at, session['policy'], baseline=baseline)
             except (ValueError, OSError, ImportError) as exc:
@@ -352,6 +360,7 @@ def run_step(path, job, lease):
 def current_context(c, session_id):
     """Only this round's native outputs, and only the currently disclosed data."""
     from .energy_views import context
+    from .energy_intraday_forecaster import reference_metadata
     session, state = get_session(c, session_id), get_state(c, session_id)
     state = dict(state)
     if state.get('bundle_id'):
@@ -380,8 +389,8 @@ def current_context(c, session_id):
                                              'lower':p['lower_value'],'upper':p['upper_value'],'interval_target':'adopted'} if p else None
     for coverage in ctx['coverage']:
         module = coverage['key']; outcome = state['modules'].get(module, {})
-        coverage.update(run_id=state['runs'].get(module), count=len(predictions.get(module, {})), status='本轮真实推理结果' if module in state['runs'] else '本轮尚无新预测',
-                        callable=outcome.get('state') == 'succeeded', reason='；'.join(outcome.get('reasons', [])) or '本轮模型及输入条件正在独立核验')
+        coverage.update(run_id=state['runs'].get(module), count=len(predictions.get(module, {})), status='已固定日前基线（历史研究）' if outcome.get('execution_kind')=='fixed_saved_reference' else '本轮真实推理结果' if module in state['runs'] else '本轮尚无新预测',
+                        callable=outcome.get('state') == 'succeeded' and outcome.get('execution_kind')!='fixed_saved_reference', reason='；'.join(outcome.get('reasons', [])) or '本轮模型及输入条件正在独立核验')
     # Historical plans remain available in the historical view; never present
     # an unrelated saved D-day plan as this session's current adopted version.
     valid_bundles = {r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind='simulation_bundle_bound' AND json_extract(detail,'$.session_id')=?", (session_id,))}
@@ -391,7 +400,7 @@ def current_context(c, session_id):
                            'business_time': state['business_time'], 'phase': state['phase'], 'step_seconds': session['step_seconds'], 'problem': state.get('error'),
                            'actual_processed_at': state.get('processed_at'), 'model_results': state['modules'],
                            'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],
-                           'prediction_complete': state['prediction_complete'], 'historical_outputs_used': False,'wall_clock':wall_metadata(session,now())},
+                           'prediction_complete': state['prediction_complete'], **reference_metadata(session),'wall_clock':wall_metadata(session,now())},
                publication_status='模拟揭示合同；原真实发布时间不补造')
     from .energy_core_call_contract import qualify_context
     return qualify_context(c,session,_live_wall_context(c,session,state,ctx))

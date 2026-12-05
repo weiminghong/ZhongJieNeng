@@ -177,7 +177,7 @@ def report(ctx,purpose,previous=None,points=None):
                          'values':values or {},'clear_condition':clear_condition or '相同固定范围的新结果或采用值经工具重算后，此条件不再成立。',
                          'temporal':'future' if point else 'scope','condition_text':text,'evaluated_at':cutoff,'condition_reference_digest':fingerprint})
         if warnings[-1]['quantity'] is None:warnings[-1].pop('quantity')
-    round_ok=bool(sim.get('id') and sim.get('historical_outputs_used') is False)
+    round_ok=bool(sim.get('id') and (sim.get('historical_outputs_used') is False or sim.get('fixed_day_ahead_references') is True and sim.get('historical_intraday_outputs_used') is False))
     if not round_ok:add(None,'round_not_qualified','本轮结果范围待核验','尚无明确的当前仿真轮次和结果来源，不能拿原D日曲线作本轮预测。',state='missing')
     required=('pv_day','price_day') if purpose=='day_ahead' else tuple(MODULES)
     outcomes=sim.get('model_results') or {}

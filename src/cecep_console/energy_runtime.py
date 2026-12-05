@@ -109,6 +109,9 @@ def task_access(actor,role='editor'):
 
 
 def native_predict(model, root, matrix):
+    if model['manifest'].get('original_multivariate_protocol') == 'original_timesfm3_multivariate_intraday_v1':
+        from .energy_intraday_forecaster import predict
+        return predict(model, root, matrix)
     if model['manifest'].get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
         from .energy_original_forecaster import predict
         return predict(model, root, matrix)

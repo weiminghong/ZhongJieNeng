@@ -20,6 +20,12 @@ ORIGINAL_TASKS = {
 def route_issue(model):
     """Recognize the withdrawn substitution, not estimator file availability."""
     manifest = model.get('manifest') or {}
+    if manifest.get('original_multivariate_protocol'):
+        from .energy_intraday_forecaster import contract_issue
+        reason=contract_issue(model)
+        if not reason:return None
+        module=model['module'];name,count,target,inputs=ORIGINAL_TASKS[module]
+        return {'module':module,'name':name,'code':'original_core_contract_mismatch','expected_target':target,'expected_selected_features':count,'expected_inputs':inputs,'actual_route':manifest['original_multivariate_protocol'],'reason':reason}
     if manifest.get('original_sequence_protocol') != HISTORY_VARIANT:
         return None
     module = model.get('module')
