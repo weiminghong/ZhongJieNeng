@@ -25,7 +25,7 @@ const modes=[{name:'historical',simulation:undefined},{name:'simulation',simulat
 for(const mode of modes)for(const module of ['pv_day','pv_update','price_day','price_update']){
  const html=m.home({...ctx,simulation:mode.simulation},[warning],module);
  assert.doesNotMatch(html,/本轮逐时数值|历史逐时记录|逐时量价数值|energy-linked-table|数值对象|明细翻页/,'总览底部回退：'+mode.name+'/'+module);
- assert.doesNotMatch(html,/类风险需关注|类预测资料缺项|详情在所选时段右栏查看|energy-home-risk-status/);assert.match(html,/data-record-kind=/);assert.match(html,/所选时段光伏出力/);assert.match(html,/所选时段电价/);
+ assert.doesNotMatch(html,/类风险需关注|类预测资料缺项|详情在所选时段右栏查看|energy-home-risk-status/);assert.match(html,/data-record-kind=/);assert.match(html,/同一小时核对/);assert.match(html,/功率联动图/);assert.match(html,/价格联动图/);
 }
 const beijingHeader=m.time({beijing_now:'2026-12-05T01:22:54+08:00',is_current_cycle:true});
 assert.match(beijingHeader,/资料日（UTC）/);assert.match(beijingHeader,/value="2025-12-31"/);assert.match(beijingHeader,/运行时间.*北京时间/);assert.match(beijingHeader,/2026/);assert.match(beijingHeader,/01:22:54/);assert.match(beijingHeader,/energy-time-scope/);assert.doesNotMatch(beijingHeader,/启用.*计划|本轮逐时数值/);
