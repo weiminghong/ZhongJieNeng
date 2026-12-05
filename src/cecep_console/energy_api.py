@@ -187,6 +187,13 @@ def create_app(db_path=None, *, start_worker=True):
         with opened(path) as c:
             return read(c,source_id,day,cutoff,mode)
 
+    @app.get('/api/v1/energy/history-context')
+    def history_context(source_id:str,day:str,cutoff:str,request:Request):
+        scoped_access(request,source_id)
+        from .energy_history_view import read
+        with opened(path) as c:
+            return read(c,source_id,day,cutoff)
+
     @app.get("/api/v1/energy/decision-context")
     def decision_context(source_id: str, day: str, cutoff: str, purpose: str,request:Request):
         from .energy_time_policy import restrict_stage
