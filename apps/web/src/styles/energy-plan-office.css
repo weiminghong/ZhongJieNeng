@@ -73,6 +73,8 @@
 .plan-office-adoption>button{flex-shrink:0}
 .plan-office-footer{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:12px;color:var(--ce-color-on-surface-variant)}
 .plan-office-progress{display:flex;gap:16px;flex-wrap:wrap;padding:10px 16px;border-left:3px solid var(--ce-color-primary);background:var(--ce-color-surface);font-size:13px}
+.plan-office-position{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface-container);font-size:13px;line-height:1.7}
+.plan-office-position>button{flex-shrink:0}
 .plan-office-reference{display:grid;gap:16px;min-width:0;font-size:13px}
 .plan-office-reference .plan-workbench-curves{border:1px solid var(--ce-color-outline)}
 .plan-office-reference .plan-workbench-chart{height:160px}
