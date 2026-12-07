@@ -4,6 +4,8 @@
 
 本轮按用户指定的私有参考仓库 `PRIV-Creation/situational-intelligence`（8d44a7b）借鉴中央地图与两翼面板、统一标题与摘要、三层中性表面和清楚的交互状态。该仓库没有开源许可；仅在用户授权的现有系统内适配视觉关系，不复制私有数据、配置、品牌素材或业务代码。
 
+核查的参考文件为 `apps/web/src/features/overview/OverviewPage.tsx`、`PrototypeTopbar.tsx`、`apps/web/src/design-system/prototype/screen-styles/screen-layout.css`、`apps/web/docs/prototype-visual-system.md` 和 `page-template-guidelines.md`。复用的是布局与组件组织方法，本项目的配色、数据语义、滚动和响应式边界仍以本仓库为准。
+
 登录保持原视觉。登录后的业务界面统一使用 `situational-light` 语义主题：雾灰画布、白色面板与轻灰内层；品牌青绿用于交互，状态与图表角色独立。根部主题覆盖弹窗和图表提示，退出后恢复登录主题。用户明确保留浅色，不搬用参考仓库的深色调色板。中文字体与可读业务密度保持现有系统约定，不照搬参考的固定大屏尺寸。
 
 电厂页采用目录、中央地图、档案三栏，保留实际 Esri 瓦片、署名及区域示意标记。窄屏按原顺序变为单列，不设置桌面最小宽度。四预测、基础数据、方案、提案、纠正与复盘沿现有路由和真实接口，统一标题、控件、状态及面板层级。
