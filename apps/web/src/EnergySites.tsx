@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {map as createMap,popup as createPopup,tileLayer,marker,divIcon,layerGroup,latLngBounds,type Map as PlantMap,type Popup,type Marker} from 'leaflet';
 import {Building2,LocateFixed,MapPinned,ArrowUpRight,Layers,PanelLeftClose,PanelLeftOpen,FileText} from 'lucide-react';
 import {createPortal} from 'react-dom';
@@ -21,7 +21,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
  const [compactMap,setCompactMap]=useState(()=>window.matchMedia('(max-width:760px)').matches),[mobileInformation,setMobileInformation]=useState(false);
  const mobileInformationElement=useRef<HTMLDivElement>(null);
  useEffect(()=>{const query=window.matchMedia('(max-width:760px)'),changed=()=>{setCompactMap(query.matches);setMobileInformation(false);information.current?.remove();};query.addEventListener('change',changed);return()=>query.removeEventListener('change',changed);},[]);
- useEffect(()=>{if(!mobileInformation)return;const frame=requestAnimationFrame(()=>{mobileInformationElement.current?.scrollIntoView({block:'nearest'});mobileInformationElement.current?.querySelector<HTMLButtonElement>('[aria-label="关闭电厂信息"]')?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[mobileInformation]);
+ useLayoutEffect(()=>{if(!mobileInformation)return;mobileInformationElement.current?.querySelector<HTMLButtonElement>('[aria-label="关闭电厂信息"]')?.focus({preventScroll:true});const frame=requestAnimationFrame(()=>mobileInformationElement.current?.scrollIntoView({block:'nearest'}));return()=>cancelAnimationFrame(frame);},[mobileInformation]);
  const information=useRef<Popup|null>(null),activePin=useRef<Marker|null>(null);
  useEffect(()=>{try{localStorage.setItem('energy-site-directory-hidden',String(directoryHidden));}catch{/* The map remains usable without saved preferences. */}const frame=requestAnimationFrame(()=>map.current?.invalidateSize({pan:false}));return()=>cancelAnimationFrame(frame);},[directoryHidden]);
  const element=useRef<HTMLDivElement>(null),map=useRef<PlantMap|null>(null),current=useRef<Site|undefined>(undefined);
