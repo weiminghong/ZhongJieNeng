@@ -26,6 +26,20 @@ def attach(app, path, read_access, write_actor):
     def assets(request: Request, source_id: str):
         read_access(request); return call(ingest.assets, path, source_id)
 
+    @app.get("/api/v1/energy/data/inventory")
+    def inventory(request: Request, source_id: str, day: str, kind: str = 'raw', page: int = Query(0, ge=0)):
+        access = read_access(request)
+        if not ({'*', 'energy_project', source_id} & set(access.scopes)):
+            raise PermissionError('当前身份无权查看此来源的历史管理记录')
+        from .energy_data_management import inventory as read_inventory
+        return call(read_inventory, path, source_id, day, kind, page)
+
+    @app.get("/api/v1/energy/data/integration-status")
+    def integration_status(request: Request):
+        read_access(request)
+        from .energy_data_management import integration_status as read_status
+        return read_status()
+
     @app.post("/api/v1/energy/data/previews")
     def preview(b: Command, request: Request): return call(ingest.preview_asset, path, b.payload, writer(request), b.key)
 
