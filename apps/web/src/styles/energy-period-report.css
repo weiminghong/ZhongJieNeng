@@ -1,12 +1,14 @@
 .energy-period-report {
-  min-width:0; padding:20px 24px; border:1px solid var(--ce-color-outline); border-radius:8px;
+  min-width:0; padding:20px 24px; border:1px solid var(--ce-color-outline); border-radius:12px;
   background:var(--ce-color-surface); color:var(--ce-color-on-surface); font-size:14px; line-height:1.6;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ce-color-brand-deep) 4%, transparent),
+    0 6px 18px -6px color-mix(in srgb, var(--ce-color-brand-deep) 6%, transparent);
 }
 .energy-period-report .epr-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; }
-.energy-period-report .epr-heading h2 { margin:0; font-size:23px; line-height:1.4; letter-spacing:0; }
+.energy-period-report .epr-heading h2 { margin:0; font-size:22px; font-weight:650; line-height:1.4; letter-spacing:0; }
 .energy-period-report .epr-heading p { margin:4px 0 0; font-size:13px; color:var(--ce-color-on-surface-variant); }
 .energy-period-report .epr-heading > button { display:inline-flex; align-items:center; gap:8px; }
-.energy-period-report button { min-height:36px; font:inherit; font-size:13px; border-radius:5px; white-space:normal; }
+.energy-period-report button { min-height:36px; font:inherit; font-size:13px; border-radius:8px; white-space:normal; }
 .energy-period-report :is(button,input,select):focus-visible { outline:2px solid var(--ce-color-primary); outline-offset:3px; }
 .energy-period-report .epr-controls { display:flex; flex-wrap:wrap; align-items:center; gap:16px 24px; padding:12px 0; border-top:1px solid var(--ce-color-outline); border-bottom:1px solid var(--ce-color-outline); }
 .energy-period-report .epr-period { display:flex; align-items:center; gap:12px; flex-shrink:0; }
@@ -253,11 +255,12 @@
 .energy-dialog .epr-lesson legend { font-size:14px; padding:0; margin-bottom:8px; }
 
 /* One compact report bar, with reading navigation at the bottom right. */
-.energy-period-report { padding:16px 20px; }
-.energy-period-report .epr-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; margin-bottom:8px; }
-.energy-period-report .epr-toolbar h2 { margin:0; font-size:18px; line-height:1.4; flex-shrink:0; }
-.energy-period-report .epr-toolbar .epr-period { display:flex; gap:2px; padding:2px; border-radius:5px; background:var(--ce-color-surface-container); }
-.energy-period-report .epr-toolbar .epr-period button { min-width:44px; min-height:32px; padding:4px 8px; font-size:12px; }
+.energy-period-report { padding:20px 24px; }
+.energy-period-report .epr-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; margin-bottom:10px; }
+.energy-period-report .epr-toolbar h2 { margin:0; font-size:19px; font-weight:650; line-height:1.4; flex-shrink:0; }
+.energy-period-report .epr-toolbar .epr-period { display:flex; gap:2px; padding:3px; border-radius:9px; border:1px solid var(--ce-color-outline); background:var(--ce-color-surface-container); }
+.energy-period-report .epr-toolbar .epr-period button { min-width:46px; min-height:30px; padding:4px 10px; font-size:12px; border:0; border-radius:6px; background:transparent; }
+.energy-period-report .epr-toolbar .epr-period button[aria-pressed=true] { background:var(--ce-color-surface); color:var(--ce-color-primary); font-weight:600; box-shadow:0 1px 2px color-mix(in srgb, var(--ce-color-brand-deep) 8%, transparent); }
 .energy-period-report .epr-toolbar-record { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
 .energy-period-report .epr-toolbar-record small { font-size:12px; color:var(--ce-color-on-surface-variant); }
 .energy-period-report .epr-toolbar-cutoff { font-size:12px; color:var(--ce-color-on-surface-variant); white-space:nowrap; }

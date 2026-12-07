@@ -9,9 +9,11 @@ html {
 body {
   margin: 0;
   font-family:
-    "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans CJK SC", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   background: var(--ce-color-background);
   color: var(--ce-color-on-surface);
   font-variant-numeric: tabular-nums;
@@ -39,21 +41,23 @@ button,
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 34px;
+  min-height: 36px;
   border: 1px solid var(--ce-color-outline);
   background: var(--ce-color-surface);
   color: var(--ce-color-on-surface);
-  border-radius: 6px;
-  padding: 6px 11px;
-  font-size: 12px;
+  border-radius: 8px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 button:hover,
 .button:hover {
   background: var(--ce-color-surface-container);
-  border-color: var(--ce-color-data);
+  border-color: color-mix(in srgb, var(--ce-color-on-surface-variant) 42%, var(--ce-color-outline));
 }
 button:disabled {
   opacity: 0.5;
@@ -63,25 +67,35 @@ button.primary-button {
   background: var(--ce-color-primary);
   border-color: var(--ce-color-primary);
   color: var(--ce-color-on-primary);
+  font-weight: 600;
 }
-button.primary-button:hover {
-  filter: brightness(0.95);
+button.primary-button:hover:not(:disabled) {
+  background: var(--ce-color-brand-deep);
+  border-color: var(--ce-color-brand-deep);
 }
 :focus-visible {
   outline: 2px solid var(--ce-color-primary);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 input,
 select,
 textarea {
   border: 1px solid var(--ce-color-outline);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--ce-color-on-surface);
   background: var(--ce-color-surface);
-  padding: 7px 10px;
-  min-height: 34px;
+  padding: 7px 11px;
+  min-height: 36px;
   caret-color: var(--ce-color-primary);
   accent-color: var(--ce-color-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 0;
+  border-color: var(--ce-color-primary);
+  box-shadow: 0 0 0 3px var(--ce-color-primary-container);
 }
 textarea {
   resize: vertical;

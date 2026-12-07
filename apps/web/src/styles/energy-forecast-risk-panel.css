@@ -2,9 +2,35 @@
 .energy-detail.energy-forecast-risk-panel{min-width:0;align-content:start}
 .energy-risk-back{display:flex;align-items:center;gap:.25rem;min-height:2.25rem;border:0;background:transparent;color:var(--ce-color-primary);padding:0;margin:0 0 .375rem;font-size:.8125rem}
 .energy-risk-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.375rem;padding:.75rem 0}
-.energy-risk-choices button{min-height:2.75rem;padding:.375rem .5rem;font-size:.75rem;line-height:1.6;white-space:normal;overflow-wrap:anywhere;background:var(--ce-color-surface);color:var(--ce-color-on-surface);border:1px solid var(--ce-color-outline)}
-.energy-risk-choices button[aria-pressed=true]{border-color:var(--ce-color-primary);background:var(--ce-color-primary-container);color:var(--ce-color-primary)}
-.energy-risk-search{width:100%;min-height:2.75rem;margin-top:.75rem;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface);color:var(--ce-color-on-surface);padding:.5rem;font-size:.875rem}
+.energy-risk-choices button {
+  min-height: 2.75rem;
+  padding: 0.4375rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--ce-color-surface);
+  color: var(--ce-color-on-surface);
+  border: 1px solid var(--ce-color-outline);
+  border-radius: 8px;
+}
+.energy-risk-choices button[aria-pressed="true"] {
+  border-color: var(--ce-color-primary);
+  background: var(--ce-color-primary-container);
+  color: var(--ce-color-primary);
+  font-weight: 600;
+}
+.energy-risk-search {
+  width: 100%;
+  min-height: 2.5rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--ce-color-outline);
+  border-radius: 8px;
+  background: var(--ce-color-surface);
+  color: var(--ce-color-on-surface);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
 .energy-risk-pager{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.75rem;color:var(--ce-color-on-surface-variant);margin:0 0 .5rem}
 .energy-risk-pager button{display:flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:.375rem}
 .energy-risk-condition{padding-top:.75rem;min-width:0}

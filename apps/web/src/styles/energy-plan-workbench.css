@@ -8,7 +8,7 @@
 .plan-workbench-header-actions{display:flex;align-items:center;gap:14px;min-width:0}
 .plan-workbench-header-actions>select,.plan-workbench-header-actions>.bounded-picker{width:250px;max-width:100%}
 .plan-workbench-header-actions>button{flex-shrink:0;white-space:nowrap}
-.plan-workbench-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:6px}
+.plan-workbench-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px color-mix(in srgb,var(--ce-color-brand-deep) 4%,transparent),0 6px 18px -6px color-mix(in srgb,var(--ce-color-brand-deep) 6%,transparent)}
 .plan-workbench-curves{padding:12px 16px;min-width:0}
 .plan-workbench-curve{min-width:0}
 .plan-workbench-curve+section{border-top:1px solid var(--ce-color-outline);padding-top:9px;margin-top:5px}

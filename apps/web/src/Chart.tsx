@@ -55,36 +55,40 @@ export function baseOption(): EChartsOption {
     ],
     textStyle: {
       color: color("on-surface-variant"),
-      fontFamily: "Microsoft YaHei, sans-serif",
-      fontSize: 11,
+      fontFamily: "PingFang SC, Microsoft YaHei UI, Microsoft YaHei, system-ui, sans-serif",
+      fontSize: 12,
     },
     tooltip: {
       trigger: "axis",
       confine: true,
-      axisPointer: { type: "line", lineStyle: { color: color("primary") } },
+      axisPointer: { type: "line", lineStyle: { color: color("primary"), width: 1, type: "dashed" } },
       backgroundColor: color("surface"),
       borderColor: color("outline"),
-      textStyle: { color: color("on-surface") },
+      borderWidth: 1,
+      padding: [10, 12],
+      extraCssText: `border-radius:10px;box-shadow:0 8px 24px -6px ${color("scrim")};`,
+      textStyle: { color: color("on-surface"), fontSize: 12 },
       valueFormatter: (value) => typeof value === "number"
         ? value.toLocaleString("zh-CN", { maximumFractionDigits: 3 })
         : value == null ? "—" : String(value),
     },
-    grid: { left: 56, right: 30, top: 50, bottom: 60 },
+    grid: { left: 56, right: 28, top: 44, bottom: 52 },
     legend: {
       top: 4,
       type: "scroll",
-      textStyle: { color: color("on-surface-variant"), fontSize: 11 },
+      textStyle: { color: color("on-surface-variant"), fontSize: 12 },
     },
     xAxis: {
       type: "category",
       boundaryGap: false,
       axisLine: { lineStyle: { color: color("outline") } },
       axisTick: { show: false },
-      axisLabel: { color: color("on-surface-variant") },
+      axisLabel: { color: color("on-surface-variant"), fontSize: 11 },
     },
     yAxis: {
       type: "value",
-      splitLine: { lineStyle: { color: color("outline"), type: "dashed" } },
+      axisLabel: { color: color("on-surface-variant"), fontSize: 11 },
+      splitLine: { lineStyle: { color: color("chart-grid"), type: "dashed" } },
     },
   };
 }

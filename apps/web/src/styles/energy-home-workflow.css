@@ -1,40 +1,306 @@
-.energy-home-flow{min-width:0}
-.energy-home-attention{margin-bottom:12px;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface)}
-.energy-home-attention>button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:8px 12px;text-align:left;border:0;border-radius:0;color:var(--ce-color-warning);background:transparent;font-size:13px}
-.energy-home-attention>button span{font-size:12px;color:var(--ce-color-on-surface-variant)}
-.energy-home-flow-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.energy-home-core-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex:1;min-width:0;border:1px solid var(--ce-color-outline);border-radius:5px;background:var(--ce-color-surface);overflow:hidden}
-.energy-home-core-tabs>button{display:grid;gap:3px;align-content:center;justify-content:start;min-height:52px;padding:7px 12px;text-align:left;border:0;border-right:1px solid var(--ce-color-outline);border-radius:0;background:transparent;white-space:normal}
-.energy-home-core-tabs>button:last-child{border-right:0}
-.energy-home-core-tabs>button[aria-pressed=true]{background:var(--ce-color-surface-container);box-shadow:inset 0 -2px var(--ce-color-primary)}
-.energy-home-core-tabs strong{font-size:12px;font-weight:600;line-height:1.4}
-.energy-home-core-tabs span{font-size:11px;line-height:1.4;color:var(--ce-color-on-surface-variant);font-variant-numeric:tabular-nums}
-.energy-home-flow-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.energy-home-flow-actions>button{font-size:12px;min-height:44px;padding:8px 10px}
-.energy-home-flow-actions>button:not(.primary-button){background:transparent;border-color:transparent}
-.energy-home-risk-count{font-size:12px;line-height:1.7;color:var(--ce-color-on-surface-variant);padding:0 8px;white-space:nowrap}
-.energy-home-queue-state{font-size:12px;color:var(--ce-color-on-surface-variant);white-space:nowrap}
-.energy-home-risk-detail{padding:12px 15px;margin-bottom:12px;background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:5px}
-.energy-home-risk-detail>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.energy-home-risk-detail h3{font-size:14px;margin:0}
-.energy-home-risk-detail>header>button{font-size:12px;min-height:40px}
-.energy-home-risk-detail>.energy-warning-summary{border:0;padding:8px 0 0;margin:0}
-.energy-home-risk-detail>p{font-size:12px;line-height:1.8}
-.energy-home-result-gap{padding:8px 0;color:var(--ce-color-warning);font-size:12px;line-height:1.8}
-.energy-linked-home-grid.energy-forecast-grid>.energy-primary-forecast>.energy-line-with-warnings>.energy-chart{height:280px!important;min-height:280px}
-.energy-linked-home-grid.energy-forecast-grid>.energy-detail{padding:14px 16px}
-.energy-linked-home-grid .energy-detail-hero{padding:9px 0}
-.energy-linked-home-grid .energy-forecast-equation{padding:6px 0}
-.energy-linked-home-grid .energy-detail-judgement{padding:9px 0 2px}
-.energy-linked-home-grid .energy-detail-judgement p{font-size:12px;line-height:1.65}
-.energy-linked-home-grid .energy-detail-judgement .energy-text-button{min-height:32px}
-.energy-linked-home-grid .energy-detail-related-value{padding:8px 0}
-.energy-linked-home-grid .energy-detail-actions{padding-top:8px!important}
-.energy-historical-record-tag{font-size:12px;line-height:1.7;color:var(--ce-color-on-surface-variant);margin:8px 0}
-.energy-historical-point-note{font-size:12px;line-height:1.8;padding:12px 0;color:var(--ce-color-on-surface-variant)}
-.energy-historical-review{padding:14px 16px}
-.energy-historical-review table{width:100%;border-collapse:collapse;font-size:12px}
-.energy-historical-review td,.energy-historical-review th{padding:10px 8px;text-align:right;border-bottom:1px solid var(--ce-color-outline);font-variant-numeric:tabular-nums}
-.energy-historical-review td:first-child,.energy-historical-review th:first-child{text-align:left}
-@media(max-width:1250px){.energy-home-flow-toolbar{align-items:stretch;flex-direction:column}.energy-home-core-tabs{flex:auto}.energy-home-flow-actions{justify-content:flex-end}.energy-home-core-tabs>button{min-height:52px;padding:6px 10px}.energy-linked-home-grid.energy-forecast-grid>.energy-primary-forecast>.energy-line-with-warnings>.energy-chart{height:255px!important;min-height:255px}}
-@media(max-width:600px){.energy-home-core-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.energy-home-core-tabs>button:nth-child(2){border-right:0}.energy-home-core-tabs>button:nth-child(-n+2){border-bottom:1px solid var(--ce-color-outline)}.energy-home-flow-actions{flex-wrap:wrap;justify-content:space-between;gap:3px}.energy-home-flow-actions>button{font-size:11px;padding:6px}.energy-linked-home-grid.energy-forecast-grid>.energy-primary-forecast>.energy-line-with-warnings>.energy-chart{height:265px!important;min-height:265px}.energy-home-risk-detail{padding:12px}}
+.energy-home-flow {
+  min-width: 0;
+}
+
+.energy-home-attention {
+  margin-bottom: 12px;
+  border: 1px solid var(--ce-color-outline);
+  border-radius: 10px;
+  background: var(--ce-color-surface);
+}
+
+.energy-home-attention > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  text-align: left;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ce-color-warning);
+  background: transparent;
+  font-size: 13px;
+}
+
+.energy-home-attention > button span {
+  font-size: 12px;
+  color: var(--ce-color-on-surface-variant);
+}
+
+.energy-home-flow-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.energy-home-core-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.energy-home-core-tabs > button {
+  display: grid;
+  gap: 5px;
+  align-content: center;
+  justify-content: start;
+  min-height: 66px;
+  padding: 12px 16px;
+  text-align: left;
+  border: 1px solid var(--ce-color-outline);
+  border-radius: 12px;
+  background: var(--ce-color-surface);
+  white-space: normal;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ce-color-brand-deep) 4%, transparent);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.energy-home-core-tabs > button:hover:not([aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--ce-color-primary) 40%, var(--ce-color-outline));
+  background: var(--ce-color-surface-container);
+}
+
+.energy-home-core-tabs > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ce-color-primary-container) 55%, var(--ce-color-surface));
+  border-color: color-mix(in srgb, var(--ce-color-primary) 45%, var(--ce-color-outline));
+  box-shadow: inset 0 3px var(--ce-color-chart-power),
+    0 6px 16px -6px color-mix(in srgb, var(--ce-color-brand-deep) 12%, transparent);
+}
+
+.energy-home-core-tabs > button[data-function="pv_update"][aria-pressed="true"] {
+  box-shadow: inset 0 3px var(--ce-color-chart-update),
+    0 6px 16px -6px color-mix(in srgb, var(--ce-color-brand-deep) 12%, transparent);
+}
+
+.energy-home-core-tabs > button[data-function="price_day"][aria-pressed="true"] {
+  box-shadow: inset 0 3px var(--ce-color-chart-price),
+    0 6px 16px -6px color-mix(in srgb, var(--ce-color-brand-deep) 12%, transparent);
+}
+
+.energy-home-core-tabs > button[data-function="price_update"][aria-pressed="true"] {
+  box-shadow: inset 0 3px var(--ce-color-chart-spread),
+    0 6px 16px -6px color-mix(in srgb, var(--ce-color-brand-deep) 12%, transparent);
+}
+
+.energy-home-core-tabs strong {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ce-color-on-surface);
+}
+
+.energy-home-core-tabs span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ce-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-home-flow-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.energy-home-flow-actions > button {
+  font-size: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+.energy-home-flow-actions > button:not(.primary-button) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.energy-home-risk-count {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ce-color-on-surface-variant);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.energy-home-queue-state {
+  font-size: 12px;
+  color: var(--ce-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+.energy-home-risk-detail {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: var(--ce-color-surface);
+  border: 1px solid var(--ce-color-outline);
+  border-radius: 12px;
+}
+
+.energy-home-risk-detail > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.energy-home-risk-detail h3 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.energy-home-risk-detail > header > button {
+  font-size: 12px;
+  min-height: 36px;
+}
+
+.energy-home-risk-detail > .energy-warning-summary {
+  border: 0;
+  padding: 8px 0 0;
+  margin: 0;
+}
+
+.energy-home-risk-detail > p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.energy-home-result-gap {
+  padding: 8px 0;
+  color: var(--ce-color-warning);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.energy-linked-home-grid.energy-forecast-grid > .energy-primary-forecast > .energy-line-with-warnings > .energy-chart {
+  height: 285px !important;
+  min-height: 285px;
+}
+
+.energy-linked-home-grid.energy-forecast-grid > .energy-detail {
+  padding: 16px;
+}
+
+.energy-linked-home-grid .energy-detail-hero {
+  padding: 10px 0;
+}
+
+.energy-linked-home-grid .energy-forecast-equation {
+  padding: 6px 0;
+}
+
+.energy-linked-home-grid .energy-detail-judgement {
+  padding: 10px 0 2px;
+}
+
+.energy-linked-home-grid .energy-detail-judgement p {
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.energy-linked-home-grid .energy-detail-judgement .energy-text-button {
+  min-height: 32px;
+}
+
+.energy-linked-home-grid .energy-detail-related-value {
+  padding: 8px 0;
+}
+
+.energy-linked-home-grid .energy-detail-actions {
+  padding-top: 8px !important;
+}
+
+.energy-historical-record-tag {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ce-color-on-surface-variant);
+  margin: 8px 0;
+}
+
+.energy-historical-point-note {
+  font-size: 12px;
+  line-height: 1.8;
+  padding: 12px 0;
+  color: var(--ce-color-on-surface-variant);
+}
+
+.energy-historical-review {
+  padding: 14px 16px;
+}
+
+.energy-historical-review table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.energy-historical-review td,
+.energy-historical-review th {
+  padding: 10px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--ce-color-outline);
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-historical-review td:first-child,
+.energy-historical-review th:first-child {
+  text-align: left;
+}
+
+@media (max-width: 1250px) {
+  .energy-home-flow-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .energy-home-core-tabs {
+    flex: auto;
+  }
+  .energy-home-flow-actions {
+    justify-content: flex-end;
+  }
+  .energy-home-core-tabs > button {
+    min-height: 60px;
+    padding: 10px 12px;
+  }
+  .energy-linked-home-grid.energy-forecast-grid > .energy-primary-forecast > .energy-line-with-warnings > .energy-chart {
+    height: 255px !important;
+    min-height: 255px;
+  }
+}
+
+@media (max-width: 600px) {
+  .energy-home-core-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .energy-home-core-tabs > button {
+    min-height: 58px;
+    padding: 10px 12px;
+  }
+  .energy-home-flow-actions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .energy-home-flow-actions > button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .energy-linked-home-grid.energy-forecast-grid > .energy-primary-forecast > .energy-line-with-warnings > .energy-chart {
+    height: 265px !important;
+    min-height: 265px;
+  }
+  .energy-home-risk-detail {
+    padding: 12px;
+  }
+}
