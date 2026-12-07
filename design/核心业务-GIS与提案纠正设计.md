@@ -38,4 +38,4 @@
 - 两份项目申报书、已有技术方案PPT与12月5日会议需求整理。
 - 电站地点依据中节能采购公告：https://www.ebidding.cecep.cn/jyxx/001010/001010001/20250225/c7dae9c5-5db2-41be-aafb-a85999fe5036.html
 - 项目区域参考：https://en-us.topographic-map.com/map-r91pcz/岚山水库/
-- 地图组件与底图：https://leafletjs.com/reference.html 、https://operations.osmfoundation.org/policies/tiles/
+- 地图组件与底图：https://leafletjs.com/reference.html 、https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer
