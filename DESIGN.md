@@ -1,5 +1,13 @@
 # 中节能光伏数据研究工作台设计系统
 
+## 态势工作台统一视觉（2026-12-07）
+
+本轮按用户指定的私有参考仓库 `PRIV-Creation/situational-intelligence`（8d44a7b）借鉴中央地图与两翼面板、统一标题与摘要、三层中性表面和清楚的交互状态。该仓库没有开源许可；仅在用户授权的现有系统内适配视觉关系，不复制私有数据、配置、品牌素材或业务代码。
+
+登录保持原视觉。登录后的业务界面统一使用 `situational-light` 语义主题：雾灰画布、白色面板与轻灰内层；品牌青绿用于交互，状态与图表角色独立。根部主题覆盖弹窗和图表提示，退出后恢复登录主题。用户明确保留浅色，不搬用参考仓库的深色调色板。中文字体与可读业务密度保持现有系统约定，不照搬参考的固定大屏尺寸。
+
+电厂页采用目录、中央地图、档案三栏，保留实际 Esri 瓦片、署名及区域示意标记。窄屏按原顺序变为单列，不设置桌面最小宽度。四预测、基础数据、方案、提案、纠正与复盘沿现有路由和真实接口，统一标题、控件、状态及面板层级。
+
 ## 业务总览重新编排（2026-12-05）
 
 用户确认登录页保留，要求主页面重新设计布局、图表与信息层级。本节替代首页旧的四个小标签、上下等大图和右侧详情版式，不改变其他预测任务页面。
@@ -127,6 +135,38 @@
     "chart-price": "#8f4e16",
     "chart-update": "#0b6c68",
     "chart-spread": "#8f3340"
+  },
+  "situational-light": {
+    "background": "#edf2f5",
+    "surface": "#ffffff",
+    "surface-container": "#f5f8fa",
+    "on-surface": "#24364a",
+    "on-surface-variant": "#65788a",
+    "outline": "#d6e0e8",
+    "primary": "#176f72",
+    "primary-container": "#e8f2f2",
+    "on-primary": "#ffffff",
+    "brand-deep": "#294951",
+    "brand-accent": "#986d21",
+    "on-brand-accent": "#ffffff",
+    "success": "#13796a",
+    "success-container": "#e0f2ec",
+    "warning": "#9a5b08",
+    "warning-container": "#fff2d9",
+    "error": "#b42318",
+    "error-container": "#fee4e2",
+    "data": "#718096",
+    "scrim": "#173a2e66",
+    "chart-model": "#377fa1",
+    "chart-actual": "#647782",
+    "chart-baseline": "#7c8794",
+    "chart-human": "#865d9d",
+    "chart-residual": "#9c4852",
+    "chart-grid": "#e5e9ee",
+    "chart-power": "#377fa1",
+    "chart-price": "#b87532",
+    "chart-update": "#1b8b80",
+    "chart-spread": "#a85662"
   }
 }
 ```
