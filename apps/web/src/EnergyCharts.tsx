@@ -26,10 +26,10 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
  return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onDatum={(index,series)=>{if(series===lines.length&&plotted[index]){chooseWarning(plotted[index].index);return true;}}} option={()=>({
   ...baseOption(),
   legend:{show:false},
-  grid:{left:56,right:22,top:26,bottom:30},
+  grid:{left:52,right:20,top:16,bottom:28},
   tooltip:{...baseOption().tooltip,renderMode:'html',confine:true,enterable:false,transitionDuration:0,extraCssText:`max-width:min(22rem,calc(100% - 16px));box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;border-radius:10px;box-shadow:0 8px 24px -6px ${color('scrim')};`,valueFormatter:(v:unknown)=>v==null?'—':typeof v==='number'?fmt(v)+' '+unit:String(v),axisPointer:{type:'line',lineStyle:{color:color('chart-baseline'),width:1,type:'dashed'}}},
   xAxis:{type:'category',boundaryGap:false,data:labels,axisLine:{lineStyle:{color:color('outline')}},axisTick:{show:false},axisLabel:{hideOverlap:true,showMinLabel:true,showMaxLabel:true,color:color('on-surface-variant'),fontSize:11,margin:10}},
-  yAxis:{type:'value',name:unit,nameTextStyle:{align:'left',color:color('on-surface-variant'),fontSize:11,padding:[0,0,4,0]},axisLabel:{color:color('on-surface-variant'),fontSize:11},axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:color('chart-grid'),type:'dashed',width:1}}},
+  yAxis:{type:'value',splitNumber:4,axisLabel:{hideOverlap:true,color:color('on-surface-variant'),fontSize:11},axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:color('chart-grid'),type:'dashed',width:1}}},
   series:[...lines.map((l,i)=>({
    name:l.name,type:'line',data:l.values,color:color(lineRole(l)),connectNulls:false,showSymbol:true,symbol:l.style==='actual'?'rect':l.style==='reference'?'triangle':l.style==='human'?'diamond':'circle',symbolSize:(_value:unknown,params:{dataIndex:number})=>{
     const at=params.dataIndex;
@@ -40,7 +40,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
    lineStyle:{color:color(lineRole(l)),width:l.style==='model'||l.style==='human'?2.2:1.6,type:l.style==='reference'?'dotted':l.style==='actual'?'dashed':'solid'},
    areaStyle:l.style==='model'?{opacity:0.07}:undefined,
    emphasis:{focus:'none',lineStyle:{width:2.8}},
-   markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('primary'),width:1.2,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:color('on-surface-variant'),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:color('on-surface-variant'),fontSize:11,position:'insideEndTop' as const}}]:[])]}:undefined,
+   markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('primary'),width:1.2,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:color('on-surface-variant'),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:color('on-surface-variant'),fontSize:11,position:'end' as const,distance:4}}]:[])]}:undefined,
   })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:16,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>warningTooltip(plotted[p.dataIndex],labels[plotted[p.dataIndex].index])},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'circle':w.state==='missing'?'emptyCircle':'diamond',label:{show:w.state==='attention',formatter:'i',fontSize:11,fontWeight:'bold',color:color('surface')},itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
  } as EChartsOption)}/></div></div>;
 }

@@ -57,9 +57,9 @@
 }
 
 .energy-app .energy-navigation .energy-navigation-group {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--ce-color-outline) 60%, transparent);
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ce-color-outline) 65%, transparent);
   gap: 4px;
 }
 
@@ -69,7 +69,7 @@
   color: var(--ce-color-on-surface-variant);
   opacity: 1;
   letter-spacing: 0.04em;
-  padding: 4px 12px 4px;
+  padding: 2px 12px 4px;
 }
 
 .energy-app .energy-navigation button {
@@ -102,7 +102,12 @@
 
 .energy-app .energy-navigation button:focus-visible {
   outline: 2px solid var(--ce-color-primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+
+.energy-app .energy-navigation button[aria-current="page"]:focus-visible {
+  outline: 2px solid var(--ce-color-brand-accent);
+  outline-offset: -3px;
 }
 
 .energy-app .energy-navigation-bottom {

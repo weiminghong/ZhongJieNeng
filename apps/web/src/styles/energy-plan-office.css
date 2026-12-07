@@ -67,9 +67,9 @@
 
 .energy-app .energy-content .plan-office .plan-office-tools > select,
 .energy-app .energy-content .plan-office .plan-office-tools > .bounded-picker {
-  width: 260px;
+  width: 310px;
   max-width: 100%;
-  flex: 0 1 260px;
+  flex: 0 1 310px;
   min-height: 36px;
   font-size: 13px;
 }
@@ -485,11 +485,9 @@
   border-radius: 12px;
   padding: 14px 18px;
   background: var(--ce-color-surface);
-  position: sticky;
-  bottom: 12px;
-  z-index: 5;
-  box-shadow: 0 -4px 20px -6px color-mix(in srgb, var(--ce-color-brand-deep) 12%, transparent),
-    0 4px 14px -4px color-mix(in srgb, var(--ce-color-brand-deep) 10%, transparent);
+  position: static;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ce-color-brand-deep) 4%, transparent),
+    0 6px 18px -6px color-mix(in srgb, var(--ce-color-brand-deep) 6%, transparent);
 }
 
 .plan-office-adoption > div {

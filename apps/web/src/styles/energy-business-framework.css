@@ -231,9 +231,9 @@
 .energy-business-flow {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0 0 12px;
-  padding: 6px;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 5px;
   background: var(--ce-color-surface);
   border: 1px solid var(--ce-color-outline);
   border-radius: 12px;
@@ -242,14 +242,15 @@
 
 .energy-business-flow > button {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   justify-items: start;
-  align-content: start;
+  align-items: center;
   text-align: left;
-  gap: 3px;
+  gap: 2px 6px;
   border: 1px solid transparent;
   border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 60px;
+  padding: 6px 9px;
+  min-height: 46px;
   background: transparent;
   white-space: normal;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -265,7 +266,7 @@
   align-items: center;
   font-size: 11px;
   font-weight: 650;
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--ce-color-primary-container);
   color: var(--ce-color-primary);
@@ -279,8 +280,9 @@
 }
 
 .energy-business-flow span {
+  grid-column: 1 / -1;
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--ce-color-on-surface-variant);
 }
 
@@ -314,7 +316,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
 }
 
 .energy-proposal-list,
@@ -468,6 +470,8 @@
 }
 
 .energy-plan-outline article {
+  position: relative;
+  overflow: hidden;
   background: var(--ce-color-surface-container);
   border: 1px solid var(--ce-color-outline);
   border-radius: 10px;
@@ -475,7 +479,19 @@
 }
 
 .energy-plan-outline article:first-child {
-  border-left: 3px solid var(--ce-color-primary);
+  background: color-mix(in srgb, var(--ce-color-primary-container) 35%, var(--ce-color-surface-container));
+  border-color: color-mix(in srgb, var(--ce-color-primary) 35%, var(--ce-color-outline));
+  padding-left: 1.125rem;
+}
+
+.energy-plan-outline article:first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--ce-color-primary);
 }
 
 .energy-plan-outline h4 {

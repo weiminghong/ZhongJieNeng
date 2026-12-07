@@ -203,7 +203,8 @@
 }
 
 .energy-data-sections {
-  margin-bottom: 1rem;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--ce-color-outline);
   flex-wrap: wrap;
 }
 

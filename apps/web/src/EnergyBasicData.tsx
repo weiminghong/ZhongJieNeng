@@ -45,10 +45,10 @@ export default function EnergyBasicData(props:Props){
  const choose=(index:number)=>{if(rows[index])setView(current=>({...current,selected:rows[index].start}))};
  const options=(series:string[],unit:string):EChartsOption=>({
   ...baseOption(),animation:false,color:['chart-model','chart-price','chart-update','chart-human','chart-actual'].map(color),
-  grid:{left:48,right:14,top:12,bottom:36},legend:{show:false},
+  grid:{left:48,right:16,top:14,bottom:36},legend:{show:false},
   tooltip:{...baseOption().tooltip,trigger:'axis',valueFormatter:value=>typeof value==='number'?fmt(value)+' '+unit:'—'},
   xAxis:{type:'category',data:rows.map(row=>timeLabel(row.start)),boundaryGap:false,axisTick:{show:false},axisLine:{lineStyle:{color:color('outline')}},axisLabel:{hideOverlap:true,formatter:value=>String(value).replace(' ','\n'),color:color('on-surface-variant'),fontSize:11}},
-  yAxis:{type:'value',min:series[0]==='cloud_cover'?0:undefined,max:series[0]==='cloud_cover'?100:undefined,scale:view.topic==='prices',splitNumber:3,axisLabel:{fontSize:11,color:color('on-surface-variant')},splitLine:{lineStyle:{color:color('chart-grid'),type:'dashed'}}},
+  yAxis:{type:'value',min:series[0]==='cloud_cover'?0:undefined,max:series[0]==='cloud_cover'?100:undefined,scale:view.topic==='prices',splitNumber:3,axisLabel:{hideOverlap:true,fontSize:11,color:color('on-surface-variant')},splitLine:{lineStyle:{color:color('chart-grid'),type:'dashed'}}},
   series:series.map((key,index)=>({type:'line',name:names[key][0],data:rows.map(row=>row.values[key]??null),connectNulls:false,showSymbol:false,lineStyle:{width:index===0?2.2:1.8,type:key.includes('actual')?'dashed':'solid'},areaStyle:index===0?{opacity:0.06}:undefined,markLine:index===0&&point?{silent:true,symbol:'none',label:{show:false},lineStyle:{color:color('primary'),width:1.2,type:'dashed'},data:[{xAxis:timeLabel(point.start)}]}:undefined})),
  });
  const displayed=(key:string)=>point?.hidden.includes(key)?'尚未揭示':point?.values[key]===null||point?.values[key]===undefined?'—':fmt(point.values[key],2);
