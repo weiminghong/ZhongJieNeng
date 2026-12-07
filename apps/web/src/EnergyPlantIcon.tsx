@@ -1,0 +1,2 @@
+export const plantSymbol='<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="37" cy="10" r="5"/><path d="M8 17h27l6 18H3l5-18Zm-2 9h32M17 17l-3 18m12-18 3 18M15 35l-2 7m15-7 2 7M9 42h25"/></svg>';
+export default function EnergyPlantIcon(){return <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="37" cy="10" r="5"/><path d="M8 17h27l6 18H3l5-18Zm-2 9h32M17 17l-3 18m12-18 3 18M15 35l-2 7m15-7 2 7M9 42h25"/></svg>;}

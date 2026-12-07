@@ -1,4 +1,6 @@
 import {useState} from 'react';
+import EnergyBusinessFlow from './EnergyBusinessFlow';
+import type {EnergyPage} from './energyNavigation';
 import {useResource} from './api';
 import EnergyDetail from './EnergyPointDetail';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
@@ -11,7 +13,7 @@ import './styles/energy-home-workflow.css';
 type Props = {
   ctx: EContext; activeModule: Module; priceMeasure?:'level'|'spread'; selected: string; choose: (start: string) => void;
   selectTask: (module: Module, measure?: 'level' | 'spread') => void;
-  navigate: (page: 'data' | 'day' | 'intraday' | 'plan' | 'review') => void;
+  navigate: (page: EnergyPage) => void;
   openPlan: (id: string, view?: 'plan' | 'review') => void; dayWarnings: AdoptedWarning[]; intradayWarnings: AdoptedWarning[];
 };
 const definitions: {module: Module; name: string}[] = [
@@ -28,7 +30,7 @@ export default function EnergyLinkedHome(props: Props) {
   const peerReady=peer.data?.source_id===ctx.source_id&&peer.data.day===ctx.day&&peer.data.mode===ctx.mode;
   const currentPlan=ctx.plans.find(plan=>plan.id===ctx.simulation?.plan_id)||ctx.plans.find(plan=>plan.purpose===(intraday?'intraday':'day_ahead'));
   return <section className="energy-home-flow" aria-label="当日预测与业务接续">
-    <header className="energy-home-flow-toolbar"><nav className="energy-home-core-tabs" aria-label="四项核心功能">{definitions.map(definition=>{
+    <EnergyBusinessFlow navigate={navigate}/><header className="energy-home-flow-toolbar"><nav className="energy-home-core-tabs" aria-label="四项核心功能">{definitions.map(definition=>{
       const coverage=(ctx.day_ahead_baseline&&definition.module.endsWith('update')?(peerReady?peer.data?.coverage:undefined):ctx.coverage)?.find(item=>item.key===definition.module);
       return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><span>{coverage?coverage.count+'/'+coverage.expected+'小时':peer.error?'覆盖读取失败':'读取中…'}</span></button>;
     })}</nav></header>

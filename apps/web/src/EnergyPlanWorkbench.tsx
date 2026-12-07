@@ -3,6 +3,7 @@ import {operationKey,request,useResource} from './api';
 import {businessText} from './presentation';
 import BusinessSelect from './BusinessSelect';
 import EnergyPlanDetails from './EnergyPlanDetails';
+import EnergyPlanOutline from './EnergyPlanOutline';
 import EnergyPlanChecks,{type PlanChecks} from './EnergyPlanChecks';
 import EnergyPlanReferences from './EnergyPlanReferences';
 import {analysisReady,fullTime,planActions,sameScope,slot,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
@@ -86,7 +87,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
    <div><dt>方案类型</dt><dd>{plan.purpose==='day_ahead'?'日前量价':'日内调整'}</dd></div><div><dt>业务日期</dt><dd>{plan.day}</dd></div><div><dt>覆盖时段</dt><dd>{slot({start:plan.coverage_start,end:plan.coverage_end})} UTC</dd></div>
    <div><dt>信息截止</dt><dd>{fullTime(plan.cutoff_at)}</dd></div><div><dt>绑定预测</dt><dd>{Object.values(plan.runs||{}).filter(Boolean).length}项保存结果 · 第{plan.version}版</dd></div><div><dt>适用范围</dt><dd>{plan.simulation?'本轮仿真辅助决策':plan.mode==='strict'?'信息截止前资料研究':'事后量价研究'}</dd></div>
   </dl></section>
-  <section className="plan-office-section plan-office-summary" aria-label="方案概述"><h3>方案概述</h3><p>{businessText(plan.analysis.summary||'本版尚未保存方案建议。')}</p>{!ready&&<p className="plan-office-muted">{plan.analysis.manual_revision?'采用值已变化，须重新研判。':plan.analysis.mode==='deterministic_tools_only'?'当前仅有工具事实，尚无完成的大模型方案。':'研判尚未完成。'}完成后逐条校验。</p>}</section>
+  <EnergyPlanOutline plan={plan}/>
   <EnergyPlanChecks key={plan.id} plan={plan} data={report} error={checks.error} disabled={!editable||!ready||locked} scope={scope} actorName={account.data?.user?.display_name||'姓名未提供'} onBusy={setChecking} saved={refresh} historyPage={historyPage} setHistoryPage={setHistoryPage}/>
   <section className="plan-office-section plan-office-boundaries" aria-label="风险与资料缺项"><h3>风险与缺项</h3><dl><div><dt>数值风险</dt><dd>{warnings?riskNames.length?riskNames.join('；')+'。共'+warnings.length+'个时段触发记录。':'本版未记录数值风险触发。':'尚未取得本版风险结果，不能视为无风险。'}</dd></div><div><dt>经营分项</dt><dd>{plan.money.missing.length?'待补：'+plan.money.missing.join('、')+'。':'以本版已核验资料为准。'}</dd></div></dl></section>
   <section className="plan-office-adoption" aria-label="整版人工审核"><div><strong>{plan.archive?'本版已确认采用并归档':!editable?'本版只读':!ready?'本版暂无完整审核输出':report?.all_passed?'全部条目已通过，待整版审核':`逐条审核 ${report?.passed||0}/${report?.total||0} 项通过`}</strong><small id="plan-approval-reason">{plan.archive?fullTime(plan.archive.created_at):approvalReason||'确认仅记录方案采用，不自动提交市场。'}</small></div>{!plan.archive&&<>{editable&&ready&&<label><span className="plan-workbench-sr-only">整版审核意见</span><input aria-label="整版审核意见" value={note} maxLength={1200} disabled={locked} placeholder="整版审核意见" onChange={e=>setNote(e.target.value)}/></label>}<button type="button" className="primary-button" disabled={!canArchive} aria-describedby="plan-approval-reason" onClick={()=>void command('archive')}>{busy==='archive'?'正在归档…':'确认采用并归档'}</button></>}</section>

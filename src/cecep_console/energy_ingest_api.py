@@ -40,6 +40,12 @@ def attach(app, path, read_access, write_actor):
         from .energy_data_management import integration_status as read_status
         return read_status()
 
+    @app.get("/api/v1/energy/sites")
+    def sites(request: Request):
+        read_access(request)
+        from .energy_sites import directory
+        return call(directory)
+
     @app.post("/api/v1/energy/data/previews")
     def preview(b: Command, request: Request): return call(ingest.preview_asset, path, b.payload, writer(request), b.key)
 

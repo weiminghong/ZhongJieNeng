@@ -1,8 +1,8 @@
 import type {Module,Mode} from './energyTypes';
 
-export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence';
+export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence'|'sites'|'proposals'|'corrections';
 export type ForecastView='curves'|'basis'|'data'|'risk'|'history'|'models';
-const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence'];
+const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence','sites','proposals','corrections'];
 const modules:Module[]=['pv_day','pv_update','price_day','price_update'];
 export function validDay(value:string){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
