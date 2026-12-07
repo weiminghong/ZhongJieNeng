@@ -42,7 +42,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
  useEffect(()=>{if(site&&map.current)map.current.panTo([site.location.latitude,site.location.longitude]);},[site?.id]);
  useEffect(()=>{const frame=requestAnimationFrame(()=>information.current?.update());return()=>cancelAnimationFrame(frame);},[popupSite]);
  const closeInformation=()=>{information.current?.remove();setMobileInformation(false);activePin.current?.getElement()?.focus({preventScroll:true});};
- const showProfile=(selected:Site)=>{closeInformation();setProfileSite(selected);};
+ const showProfile=(selected:Site)=>{const trigger=document.activeElement as HTMLElement|null,fromProfile=!!trigger?.closest('.energy-site-profile');closeInformation();if(fromProfile)trigger?.focus({preventScroll:true});setProfileSite(selected);};
  const locate=()=>{if(site&&map.current)map.current.setView([site.location.latitude,site.location.longitude],12);};
  return <section className="energy-sites" aria-label="电厂地图与档案">
   <div className="energy-site-summary" aria-label="电厂资产摘要"><div><Building2 size={19}/><span>登记电厂<strong>{sites.length}<small>座</small></strong></span></div><div><EnergyPlantIcon/><span>登记装机<strong>{sites.reduce((sum,s)=>sum+s.capacity_mw,0).toLocaleString('zh-CN')}<small>MW</small></strong></span></div><div><MapPinned size={19}/><span>覆盖地区<strong>{new Set(sites.map(s=>s.region)).size}<small>个地区</small></strong></span></div></div>
