@@ -1,4 +1,5 @@
 /* Reading surfaces, tables and panel controls share one recipe. */
+.energy-app > .energy-main {grid-column: 2;min-width: 0;}
 .energy-app .energy-navigation-toggle {width: 34px;height: 34px;min-height: 34px;flex-shrink: 0;padding: 0;color: var(--ce-color-on-surface-variant);background: var(--ce-color-surface);border: 1px solid var(--ce-color-outline);}
 .energy-app .energy-topbar {gap: 16px;}
 .energy-app[data-nav-collapsed='true'] {--energy-nav: 72px;}
@@ -75,7 +76,8 @@
 @media (max-width: 1100px) {.energy-topbar-context small {display: none;}}
 @media (max-width: 760px) {
  .energy-app .energy-topbar {gap: 8px;padding-inline: 12px;}
- .energy-app .energy-navigation-toggle {width: 30px;height: 32px;min-height: 32px;}
+ .energy-app > .energy-main {grid-column: 2;min-width: 0;}
+.energy-app .energy-navigation-toggle {width: 30px;height: 32px;min-height: 32px;}
  .energy-app .energy-page-identity h1 {font-size: 17px;}
  .energy-app .energy-account {padding-left: 8px;gap: 6px;}
  .energy-app .energy-account > span {max-width: 74px;font-size: 11px;}
@@ -84,6 +86,9 @@
  .energy-app .energy-site-layout[data-directory-hidden='true'] {grid-template-columns: minmax(0,1fr);}
  .energy-app .energy-map-toolbar .energy-directory-toggle {width: 32px;min-height: 36px;}
  .energy-app .energy-map-toolbar > div > svg {display: none;}
+ .energy-app .energy-site-map-stage[data-information-open='true'] {min-height: 540px;}
+ .energy-app .energy-site-map-stage[data-information-open='true'] .energy-map-key {display: none;}
+ .energy-app .energy-site-map-stage[data-information-open='true'] .leaflet-top.leaflet-left {top: auto;bottom: 90px;}
  .energy-app .energy-site-popup .leaflet-popup-content {margin: 14px;max-width: calc(100vw - 126px);}
  .energy-site-information dl > div {grid-template-columns: 58px minmax(0,1fr);gap: 8px;}
  .energy-app .energy-site-information h3 {font-size: 15px;}
