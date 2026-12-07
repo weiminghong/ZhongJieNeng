@@ -24,7 +24,7 @@ export function adoptionOrigin(point:WorkbenchPoint,variable:PlanVariable){
  const change=planChange(point,variable,'adoption');return change.state==='same'?'same' as const:change.state==='missing'?'missing' as const:'unknown' as const;
 }
 export function planSeries(plan:WorkbenchPlan,variable:PlanVariable){
- return [{name:'日前基线',role:'chart-baseline',style:'dotted' as const,values:plan.points.map(p=>finiteValue(p[variable==='pv'?'baseline_pv':'baseline_price']))},{name:'保存模型',role:'chart-model',style:'solid' as const,values:plan.points.map(p=>finiteValue(p[variable==='pv'?'model_pv':'model_price']))},{name:'本版采用',role:'chart-human',style:'solid' as const,values:plan.points.map(p=>finiteValue(p[variable]))}];
+ return [{name:'日前基线',role:'chart-baseline',style:'dotted' as const,values:plan.points.map(p=>finiteValue(p[variable==='pv'?'baseline_pv':'baseline_price']))},{name:'模型参考',role:'chart-model',style:'solid' as const,values:plan.points.map(p=>finiteValue(p[variable==='pv'?'model_pv':'model_price']))},{name:'本版采用',role:'chart-human',style:'solid' as const,values:plan.points.map(p=>finiteValue(p[variable]))}];
 }
 export function linkedOpinionStarts(plan:WorkbenchPlan,ids:readonly string[]|undefined){
  const known=new Set(ids||[]),valid=new Map(plan.points.filter(p=>Number.isFinite(Date.parse(p.start))).map(p=>[Date.parse(p.start),p.start]));return [...new Set(plan.evidence.filter(f=>known.has(f.id)&&!!f.start&&valid.has(Date.parse(f.start))).map(f=>valid.get(Date.parse(f.start!))!))];
