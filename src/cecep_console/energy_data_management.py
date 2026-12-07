@@ -36,7 +36,7 @@ def inventory(path, source_id, day, kind='raw', page=0):
         rows=[]
         if kind=='raw':
             for r in c.execute('SELECT start_at,end_at '+raw_sql+' ORDER BY start_at LIMIT 5 OFFSET ?',(*args,offset)):
-                rows.append(dict(name='原始资料',start=r['start_at'],end=r['end_at'],status='已保存',detail='原值保留，可在原值记录中查看'))
+                rows.append(dict(name='原始资料',start=r['start_at'],end=r['end_at'],status='已保存',detail='原始字段值保留，可定位所选时段查看'))
         elif kind=='prediction':
             for r in c.execute('SELECT id,module,created_at,origin '+run_sql+' ORDER BY rowid LIMIT 5 OFFSET ?',(source_id,day,offset)):
                 n=count('FROM energy_prediction WHERE run_id=?',(r['id'],))
