@@ -1,5 +1,5 @@
 /* One page connects saved trading references with plan-specific improvement work. */
-.energy-app .plan-office-heading {align-items:center;gap:16px;}
+.energy-app .plan-office {gap:12px;}.energy-app .plan-office-heading {align-items:center;gap:16px;}.energy-app .plan-office-heading > div:first-child {display:grid;gap:5px;flex:0 0 280px;}.energy-app .plan-office-heading > div:first-child > span {justify-self:start;}.energy-app .energy-content .plan-office .plan-office-tools > select,.energy-app .energy-content .plan-office .plan-office-tools > .bounded-picker {width:250px;flex:0 1 250px;}.energy-app .plan-office-tools {justify-content:flex-end;}.energy-app .plan-office-tools small {font-size:11px;margin-left:4px;}
 .energy-app .plan-office-heading h2 {font-size:21px;line-height:1.4;}
 .unified-review-progress {display:block;margin-top:5px;font-size:11px;color:var(--ce-color-on-surface-variant);}
 .unified-plan-scope {background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:8px;padding:11px 16px;}
@@ -20,20 +20,20 @@
 .energy-app .plan-focus h3,.energy-app .plan-improvements h3 {font-size:14px;margin:0;font-weight:600;}
 .plan-focus > header > span,.plan-improvements header p {font-size:11px;color:var(--ce-color-on-surface-variant);margin:4px 0 0;}
 .plan-improvements header button {min-height:34px;font-size:12px;padding:6px 10px;white-space:nowrap;}
-.plan-focus-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:10px 4px;}
-.energy-app .plan-focus-picks > button {display:grid;gap:6px;justify-content:start;text-align:left;white-space:normal;border:0;border-right:1px solid var(--ce-color-outline);border-radius:0;background:transparent;padding:3px 12px;min-width:0;}
+.plan-focus-picks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:8px 4px;}
+.energy-app .plan-focus-picks > button {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;justify-content:start;text-align:left;white-space:normal;border:0;border-right:1px solid var(--ce-color-outline);border-radius:0;background:transparent;padding:3px 12px;min-width:0;}
 .energy-app .plan-focus-picks > button:last-child {border-right:0;}
 .energy-app .plan-focus-picks > button[aria-pressed='true'] {color:var(--ce-color-primary);}
 .plan-focus-picks > button > span {font-size:11px;color:var(--ce-color-on-surface-variant);}
 .plan-focus-picks strong {font-size:21px;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums;}
 .plan-focus-picks strong small {font-size:11px;font-weight:400;margin-left:5px;color:var(--ce-color-on-surface-variant);}
-.plan-focus-picks b {font-size:11px;font-weight:400;color:var(--ce-color-on-surface-variant);}
-.plan-selected-slot {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:11px 16px;background:var(--ce-color-surface-container);border-top:1px solid var(--ce-color-outline);}
-.plan-selected-slot dt {font-size:11px;color:var(--ce-color-on-surface-variant);}
-.plan-selected-slot dd {font-size:13px;line-height:1.5;margin:4px 0 0;font-variant-numeric:tabular-nums;}
+.plan-focus-picks b {grid-column:1/-1;font-size:11px;font-weight:400;color:var(--ce-color-on-surface-variant);}
+.plan-selected-slot {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:10px 16px;background:var(--ce-color-surface-container);border-top:1px solid var(--ce-color-outline);}
+.plan-selected-slot > div {display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 8px;}.plan-selected-slot dt {font-size:11px;color:var(--ce-color-on-surface-variant);}
+.plan-selected-slot dd {font-size:13px;line-height:1.5;margin:0;font-variant-numeric:tabular-nums;}
 .plan-selected-slot dd small {font-size:11px;margin-left:5px;color:var(--ce-color-on-surface-variant);}
 .energy-app .unified-plan-main .plan-office-boundaries {box-shadow:none;margin:0;}
-.energy-app .unified-plan-main .plan-office-boundaries h3 {padding:12px 16px;font-size:14px;}
+.energy-app .unified-plan-main .plan-office-boundaries > header {padding:10px 14px;min-height:0;}.energy-app .unified-plan-main .plan-office-boundaries > header h3 {padding:0;font-size:14px;}.energy-app .unified-plan-main .plan-office-boundaries > header button {padding:3px 6px;min-height:28px;font-size:12px;}
 .energy-app .unified-plan-main .plan-office-boundaries dl > div {grid-template-columns:78px minmax(0,1fr);}
 .energy-app .unified-plan-main .plan-office-boundaries dt,.energy-app .unified-plan-main .plan-office-boundaries dd {padding:8px 12px;font-size:12px;line-height:1.65;}
 .energy-app .unified-plan-main .plan-office-boundaries > button {margin:2px 12px 9px;font-size:12px;min-height:30px;}
@@ -67,7 +67,7 @@
 .energy-dialog-footer > .plan-office-adoption > div {min-width:0;}.energy-dialog-footer > .plan-office-adoption strong {font-size:13px;}.energy-dialog-footer > .plan-office-adoption small {font-size:11px;line-height:1.5;}
 @media(max-width:1180px) and (min-width:761px){.unified-plan-grid {grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);}.plan-focus-picks strong small {display:block;margin:3px 0 0;}.energy-app .plan-office-tools {flex-wrap:wrap;justify-content:flex-end;}}
 @media(max-width:760px){
- .energy-app .plan-office-heading h2 {font-size:19px;}.unified-plan-scope {padding:12px;}.unified-plan-scope dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.unified-plan-scope dd {font-size:12px;}
+ .energy-app .plan-office-heading > div:first-child {display:block;flex:auto;width:100%;}.energy-app .plan-office-tools {justify-content:flex-start;}.energy-app .energy-content .plan-office .plan-office-tools > select,.energy-app .energy-content .plan-office .plan-office-tools > .bounded-picker {width:100%;flex:1 1 100%;}.energy-app .plan-office-heading h2 {font-size:19px;}.unified-plan-scope {padding:12px;}.unified-plan-scope dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.unified-plan-scope dd {font-size:12px;}
  .unified-plan-grid {grid-template-columns:minmax(0,1fr);gap:16px;}.energy-app .unified-plan-main .energy-plan-outline > div {grid-template-columns:minmax(0,1fr);}.energy-app .unified-plan-main .energy-plan-outline {padding:14px;}
  .plan-focus-picks {grid-template-columns:minmax(0,1fr);gap:0;padding:0 12px;}.energy-app .plan-focus-picks > button {grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 0;border-right:0;border-bottom:1px solid var(--ce-color-outline);gap:5px 12px;width:100%;}.plan-focus-picks > button > b {grid-column:1/-1;}.plan-focus-picks strong {font-size:20px;}.plan-focus-picks strong small {display:inline;font-size:11px;}
  .plan-selected-slot {grid-template-columns:minmax(0,1fr);gap:10px;padding:12px;}.plan-selected-slot > div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;}.plan-selected-slot dd {margin:0;text-align:right;}
