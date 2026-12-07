@@ -2,6 +2,10 @@
 
 ## 态势工作台统一视觉（2026-12-07）
 
+地图点选直接打开包含装机、地区、市场和接入状态的信息卡；同一电厂重复激活也可重新打开。完整档案使用统一阅读窗，按登记信息、地区与位置、数据接入与业务关联分段，只显示已登记资料。全局导航可收起为图标轨，窄屏可隐藏；电厂目录可独立隐藏并释放地图空间。两者保留各自偏好，恢复入口始终可见，关闭信息窗返回原操作入口。
+
+窗体与表格进一步参考 `PanelShell.tsx`、`screen-styles/detail-dialog.css`、`interaction-controls.css` 的标题、工具、内容槽位与字段阅读结构；统一为本项目浅色语义 Token。弹窗只让正文单独滚动，标题与必要的业务操作固定；表格平铺、表头克制、行距一致，分页留在表格外，不把明细塞进表内折叠区。
+
 本轮按用户指定的私有参考仓库 `PRIV-Creation/situational-intelligence`（8d44a7b）借鉴中央地图与两翼面板、统一标题与摘要、三层中性表面和清楚的交互状态。该仓库没有开源许可；仅在用户授权的现有系统内适配视觉关系，不复制私有数据、配置、品牌素材或业务代码。
 
 核查的参考文件为 `apps/web/src/features/overview/OverviewPage.tsx`、`PrototypeTopbar.tsx`、`apps/web/src/design-system/prototype/screen-styles/screen-layout.css`、`apps/web/docs/prototype-visual-system.md` 和 `page-template-guidelines.md`。复用的是布局与组件组织方法，本项目的配色、数据语义、滚动和响应式边界仍以本仓库为准。

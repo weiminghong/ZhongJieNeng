@@ -1,7 +1,9 @@
 import {businessText} from './presentation';
-import {useEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useId,useRef,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-export default function EnergyDialog({title,close,children,wide=false}:{title:string;close:()=>void;children:ReactNode;wide?:boolean}){
- const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{const before=document.activeElement as HTMLElement|null;ref.current?.showModal();return()=>{ref.current?.close();before?.focus();};},[]);
- return createPortal(<dialog className={'energy-dialog'+(wide?' energy-dialog-wide':'')} ref={ref} aria-label={businessText(title)} onCancel={e=>{e.preventDefault();close();}}><header><h2>{businessText(title)}</h2><button onClick={close} aria-label="关闭弹窗">关闭</button></header><div className="energy-dialog-content">{children}</div></dialog>,document.body);
+import {X} from 'lucide-react';
+export default function EnergyDialog({title,description,close,children,wide=false,footer}:{title:string;description?:string;close:()=>void;children:ReactNode;wide?:boolean;footer?:ReactNode}){
+ const ref=useRef<HTMLDialogElement>(null),closeButton=useRef<HTMLButtonElement>(null),id=useId();
+ useEffect(()=>{const before=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;document.body.style.overflow='hidden';ref.current?.showModal();closeButton.current?.focus();return()=>{ref.current?.close();document.body.style.overflow=overflow;if(before?.isConnected)before.focus({preventScroll:true});};},[]);
+ return createPortal(<dialog className={'energy-dialog'+(wide?' energy-dialog-wide':'')} ref={ref} aria-labelledby={id} aria-describedby={description?id+'-description':undefined} onCancel={e=>{e.preventDefault();close();}}><header><div><h2 id={id}>{businessText(title)}</h2>{description&&<p id={id+'-description'}>{businessText(description)}</p>}</div><button ref={closeButton} type="button" onClick={close} aria-label="关闭弹窗"><X size={17}/><span>关闭</span></button></header><div className="energy-dialog-content">{children}</div>{footer&&<footer className="energy-dialog-footer">{footer}</footer>}</dialog>,document.body);
 }

@@ -17,7 +17,7 @@ export const numeric = numberValue;
 export const marketTime = marketLocalLabel;
 export const moduleName: Record<Module, string> = {pv_day: '日前功率', pv_update: '日内功率修正', price_day: '日前价格', price_update: '日内价差修正'};
 export function Pages({page, pages, set, total}: {page: number; pages: number; set: (page: number) => void; total: number}) {
-  return <nav className="energy-pages" aria-label="明细翻页"><button disabled={!page} onClick={() => set(page - 1)}>上一页</button><span>{page + 1} / {pages} · {total}项</span><button disabled={page + 1 >= pages} onClick={() => set(page + 1)}>下一页</button></nav>;
+  return <nav className="energy-pages" aria-label="明细翻页"><button disabled={!page} onClick={() => set(page - 1)}>上一页</button><span aria-live="polite" aria-atomic="true">第 {page + 1} / {pages} 页 · 共 {total} 项</span><button disabled={page + 1 >= pages} onClick={() => set(page + 1)}>下一页</button></nav>;
 }
 
 type Props = {
