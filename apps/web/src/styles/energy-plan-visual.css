@@ -1,0 +1,44 @@
+.plan-change-workspace {min-width:0;background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:12px;overflow:hidden;}
+.plan-change-workspace > header:first-child {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ce-color-outline);}
+.energy-app .plan-change-workspace > header h3 {font-size:15px;font-weight:600;margin:0;}
+.plan-change-workspace > header > span {font-size:11px;color:var(--ce-color-on-surface-variant);}
+.plan-change-legend {display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 16px 4px;font-size:12px;color:var(--ce-color-on-surface-variant);}
+.plan-change-legend span {display:inline-flex;align-items:center;gap:7px;}.plan-change-legend i {display:inline-block;width:18px;height:0;border-top:2px solid currentColor;}
+.plan-change-legend [data-role='baseline'] {color:var(--ce-color-chart-baseline);}.plan-change-legend [data-role='baseline'] i {border-top-style:dotted;}.plan-change-legend [data-role='model'] {color:var(--ce-color-chart-model);}.plan-change-legend [data-role='adopted'] {color:var(--ce-color-chart-human);}.plan-change-legend [data-role='adopted'] i {position:relative;}.plan-change-legend [data-role='adopted'] i::after {content:'';position:absolute;left:7px;top:-4px;width:6px;height:6px;background:var(--ce-color-chart-human);transform:rotate(45deg);}
+.plan-change-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:4px 8px 0;}
+.plan-change-chart {min-width:0;padding:4px 6px 0;}.plan-change-chart + .plan-change-chart {border-left:1px solid var(--ce-color-outline);}
+.plan-change-chart > header {display:flex;justify-content:space-between;align-items:center;padding:0 6px 4px;}
+.energy-app .plan-change-chart h4 {font-size:13px;font-weight:600;margin:0;}.plan-change-chart > header > span {font-size:11px;color:var(--ce-color-on-surface-variant);}
+.plan-change-canvas {height:148px;min-width:0;}.plan-change-canvas > .chart {height:100%;min-height:0;}
+.plan-change-no-values {min-height:148px;display:grid;align-items:center;text-align:center;padding:16px;font-size:13px;color:var(--ce-color-on-surface-variant);}
+.plan-change-band-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px 6px;border-top:1px solid var(--ce-color-outline);}
+.plan-change-band-heading > strong {font-size:12px;font-weight:500;}
+.plan-change-band-heading > div {display:flex;gap:4px;background:var(--ce-color-surface-container);padding:3px;border-radius:6px;}
+.energy-app .plan-change-band-heading button {min-height:30px;padding:4px 8px;font-size:12px;background:transparent;border:1px solid transparent;border-radius:4px;}
+.energy-app .plan-change-band-heading button[aria-pressed='true'] {background:var(--ce-color-surface);border-color:var(--ce-color-outline);color:var(--ce-color-primary);}
+.plan-change-state-key {display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:4px 16px 8px;font-size:11px;color:var(--ce-color-on-surface-variant);}.plan-change-state-key small {font-size:11px;margin-left:auto;}
+.plan-change-band {display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;padding:0 12px 12px;}
+.energy-app .plan-change-band > button {display:grid;grid-template-columns:minmax(0,1fr);justify-content:center;justify-items:center;gap:1px;width:100%;min-width:0;min-height:54px;padding:4px 0;font-size:12px;line-height:1.25;border:1px solid var(--ce-color-outline);border-radius:5px;background:var(--ce-color-surface);color:var(--ce-color-on-surface-variant);white-space:nowrap;}
+.plan-change-band time {font-size:11px;font-variant-numeric:tabular-nums;}.plan-change-band [data-state='up'],.plan-change-band [data-state='down'] {color:var(--ce-color-primary);font-weight:600;}.plan-change-band [data-state='missing'] {color:var(--ce-color-data);}
+.energy-app .plan-change-band > button[aria-pressed='true'] {border-color:var(--ce-color-primary);background:var(--ce-color-primary-container);color:var(--ce-color-primary);box-shadow:inset 0 -2px var(--ce-color-primary);}
+.energy-app .plan-change-band > button:focus-visible {outline:2px solid var(--ce-color-primary);outline-offset:2px;}
+.plan-selected-change-heading {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 16px;border-top:1px solid var(--ce-color-outline);background:var(--ce-color-surface-container);}
+.energy-app .plan-selected-change-heading h4 {font-size:14px;margin:0;font-variant-numeric:tabular-nums;}.plan-selected-change-heading > span {font-size:11px;color:var(--ce-color-on-surface-variant);}
+.energy-app .plan-selected-change-heading > button {min-height:28px;padding:3px 0;font-size:12px;margin-left:auto;}
+.plan-selected-changes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;}
+.plan-selected-change {padding:12px 16px;min-width:0;}.plan-selected-change + .plan-selected-change {border-left:1px solid var(--ce-color-outline);}
+.energy-app .plan-selected-change h4 {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;margin:0 0 10px;}.plan-selected-change h4 span {font-size:11px;font-weight:400;color:var(--ce-color-on-surface-variant);}
+.plan-selected-change dl {display:grid;gap:10px;margin:0;}.plan-selected-change dt {font-size:11px;color:var(--ce-color-on-surface-variant);}.plan-selected-change dd {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:13px;font-variant-numeric:tabular-nums;margin:4px 0 0;}
+.plan-selected-change dd b {font-size:12px;font-weight:500;}.plan-selected-change dd b[data-state='up'],.plan-selected-change dd b[data-state='down'] {color:var(--ce-color-primary);}.plan-selected-change dd small {font-size:11px;}
+.energy-app .plan-selected-change > p {font-size:12px;line-height:1.7;margin:10px 0 0;overflow-wrap:anywhere;}.energy-app .plan-selected-change > .plan-saved-manual-change {font-size:11px;color:var(--ce-color-on-surface-variant);margin-top:6px;}.energy-app .plan-selected-change > button {font-size:12px;min-height:28px;padding:3px 0;margin-top:6px;}
+.plan-improvement-preview > .plan-opinion-associations {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;}.plan-opinion-associations > span {font-size:11px;color:var(--ce-color-on-surface-variant);}.plan-opinion-associations > button {font-size:12px;white-space:normal;}.plan-opinion-linked-badge {font-size:11px;color:var(--ce-color-primary);}
+.plan-workbench-details article[data-point-selected='true'] {border-left:2px solid var(--ce-color-primary);padding-left:12px;background:var(--ce-color-primary-container);}
+@media(max-width:1400px){.plan-change-band {grid-template-columns:repeat(12,minmax(0,1fr));}}
+@media(max-width:760px){
+ .plan-change-workspace > header:first-child {align-items:flex-start;padding:12px;gap:8px;}.plan-change-workspace > header:first-child > span {max-width:100px;text-align:right;line-height:1.5;}
+ .plan-change-legend {padding:10px 12px 6px;gap:8px 14px;}.plan-change-charts {grid-template-columns:minmax(0,1fr);padding:0 8px;}.plan-change-chart {padding:8px 0 0;}.plan-change-chart + .plan-change-chart {border-left:0;border-top:1px solid var(--ce-color-outline);}.plan-change-canvas {height:164px;}.plan-change-no-values {min-height:164px;}
+ .plan-change-band-heading {padding:12px;gap:8px;}.plan-change-band-heading > div {width:100%;}.energy-app .plan-change-band-heading button {flex:1;min-height:34px;}.plan-change-state-key {padding:0 12px 8px;gap:6px 10px;}.plan-change-state-key small {width:100%;margin:0;}
+ .plan-change-band {grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:0 12px 12px;}.energy-app .plan-change-band > button {min-height:58px;font-size:12px;}
+ .plan-selected-change-heading {padding:12px;gap:6px 10px;}.energy-app .plan-selected-change-heading > button {margin-left:0;}.plan-selected-changes {grid-template-columns:minmax(0,1fr);}.plan-selected-change {padding:12px;}.plan-selected-change + .plan-selected-change {border-left:0;border-top:1px solid var(--ce-color-outline);}
+ .plan-selected-change dd {font-size:13px;}.plan-selected-change h4 span {font-size:11px;}
+}

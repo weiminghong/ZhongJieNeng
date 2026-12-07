@@ -1,7 +1,7 @@
 import type {EPlan,PlanPoint,EContext,Module} from './energyTypes';
 import {utcInstant,utcLabel} from './energyTimePresentation';
 
-export type WorkbenchPoint=PlanPoint&{editable?:boolean;price_anchor?:{business_value?:number|null;name?:string}};
+export type WorkbenchPoint=PlanPoint&{editable?:boolean;price_anchor?:{kind?:string;value?:number|null;business_value?:number|null;automatic_delta?:number|null;name?:string};business_reference?:{pv:number|null;price:number|null;is_manual:false}};
 export type WorkbenchPlan=EPlan&{points:WorkbenchPoint[];simulation?:(NonNullable<EPlan['simulation']>&{wall_clock?:{is_current_cycle?:boolean}})|null;parent_id?:string;runs?:Partial<Record<Module,string|null>>;actor_name?:string;created_by_name?:string;modified_by_name?:string;archive:(EPlan['archive']&{actor_name?:string;reviewer_name?:string})|null};
 export type PlanWorkbenchProps={ctx:EContext;planId:string;setPlanId:(id:string)=>void;selected:string;choose:(start:string)=>void;revision:number;changed:()=>void;openPrediction?:(module:Module,start:string)=>void};
 export type PlanTask={state:string;message:string;plan_id?:string;scope?:{source_id:string;day:string;cutoff:string;mode:string}};
