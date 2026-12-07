@@ -90,5 +90,43 @@ class ExperienceLifecycleTests(unittest.TestCase):
         with opened(self.f.db,write=True) as c:
             with self.assertRaises(sqlite3.IntegrityError):c.execute("UPDATE energy_case_event SET reason='overwrite'")
 
+    def test_plan_filter_is_applied_before_counting_and_paging(self):
+        other=self.f.plan(self.scope,"different-plan-for-opinions")
+        for pid,count in ((self.pid,7),(other,8),(None,1)):
+            for i in range(count):
+                create_improvement(self.f.db,{"source_id":self.f.sid,"plan_id":pid,"category":"workflow","title":f"隔离改进意见{i}","description":"仅作隔离分页与关联核验"},self.f.actor,f"opinion-{pid}-{i}")
+        with opened(self.f.db) as c:
+            first=list_improvements(c,self.f.sid,0,self.pid);second=list_improvements(c,self.f.sid,1,self.pid)
+            self.assertEqual(first['total'],7);self.assertEqual(len(first['items']),5);self.assertEqual(len(second['items']),2)
+            self.assertTrue(all(row['plan_id']==self.pid for row in first['items']+second['items']))
+            self.assertEqual(list_improvements(c,self.f.sid)['total'],16)
+            self.assertEqual(list_improvements(c,self.f.sid,999,self.pid)['page'],1)
+            with self.assertRaises(ValueError):list_improvements(c,self.f.sid,0,'missing-plan')
+
+    def test_structured_opinion_is_append_only_and_round_trips(self):
+        details={'problem':'隔离样本预测与实际存在偏差','hypothesis':'原因尚待核对','recommendation':'核对本版输入与对应实绩','verification':'按相同小时比较原值与修订值','evidence_note':'软件验证记录，不是经营结论','evidence_ids':[]}
+        body={'source_id':self.f.sid,'plan_id':self.pid,'category':'data','title':'核对本版偏差来源','details':details}
+        before=self.f.details(self.pid)
+        created=create_improvement(self.f.db,body,self.f.actor,'structured-opinion')
+        self.assertEqual(create_improvement(self.f.db,body,self.f.actor,'structured-opinion'),created)
+        with opened(self.f.db) as c:
+            saved=improvement_detail(c,created['improvement_id']);self.assertEqual(saved['details'],details);self.assertEqual(saved['plan_id'],self.pid)
+            self.assertEqual(saved['description'],details['problem']+'\n建议：'+details['recommendation'])
+        transition(self.f.db,created['improvement_id'],{'source_id':self.f.sid,'state':'closed','reason':'仅记录人工关闭状态','confirmed':True},self.f.actor,'structured-opinion-close')
+        with opened(self.f.db) as c:
+            saved=improvement_detail(c,created['improvement_id']);self.assertEqual(saved['details'],details);self.assertFalse(saved['closure_is_effectiveness_claim'])
+        self.assertEqual(self.f.details(self.pid)['points'],before['points']);self.assertEqual(self.f.details(self.pid)['archive'],before['archive'])
+        for changes in ({'verification':'短'},{'evidence_ids':['not-from-current-plan']},{'unknown':'无效字段'}):
+            with self.assertRaises(ValueError):create_improvement(self.f.db,{**body,'details':{**details,**changes}},self.f.actor,'reject-'+str(changes))
+        with opened(self.f.db) as c:self.assertEqual(list_improvements(c,self.f.sid,0,self.pid)['total'],1)
+
+    def test_plan_filter_and_creation_reject_cross_source(self):
+        with opened(self.f.db,write=True) as c:
+            row=dict(c.execute('SELECT * FROM energy_source WHERE id=?',(self.f.sid,)).fetchone());row.update(id='isolated-other-source',content_hash='isolated-other-content',meta_hash='isolated-other-meta')
+            c.execute('INSERT INTO energy_source VALUES('+','.join('?' for _ in row)+')',tuple(row.values()))
+        with opened(self.f.db) as c:
+            with self.assertRaises(ValueError):list_improvements(c,'isolated-other-source',0,self.pid)
+        with self.assertRaises(ValueError):create_improvement(self.f.db,{'source_id':'isolated-other-source','plan_id':self.pid,'category':'data','title':'不应跨来源写入','description':'此请求必须回滚'},self.f.actor,'cross-source-opinion')
+
 
 if __name__=="__main__":unittest.main()

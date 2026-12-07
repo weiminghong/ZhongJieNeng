@@ -1,0 +1,6 @@
+import {fmt} from './api';
+import {slot,isNumber,type WorkbenchPlan,type WorkbenchPoint} from './energyPlanWorkbenchState';
+export default function EnergyPlanFocus({plan,point,choose}:{plan:WorkbenchPlan;point:WorkbenchPoint;choose:(start:string)=>void}){
+ const picks=([['pv','出力峰值','MW','max'],['price','低价时段','美元/MWh','min'],['spread','重点价差','美元/MWh','magnitude']] as const).flatMap(([key,name,unit,kind])=>{const values=plan.points.filter(p=>isNumber(p[key]));if(!values.length)return [];const p=values.reduce((a,b)=>kind==='min'?b[key]!<a[key]!?b:a:kind==='magnitude'?Math.abs(b[key]!)>Math.abs(a[key]!)?b:a:b[key]!>a[key]!?b:a);return [{name,unit,value:p[key],point:p}];});
+ return <section className="plan-focus" aria-label="重点量价时段"><header><h3>重点量价时段</h3><span>本版方案参考值</span></header>{picks.length?<div className="plan-focus-picks">{picks.map(p=><button type="button" key={p.name} aria-pressed={p.point.start===point.start} onClick={()=>choose(p.point.start)}><span>{p.name}</span><strong>{fmt(p.value)}<small>{p.unit}</small></strong><b>{slot(p.point)} UTC</b></button>)}</div>:<p>当前没有完整参考值，保留缺项。</p>}<dl className="plan-selected-slot"><div><dt>所选时段</dt><dd>{slot(point)} UTC</dd></div><div><dt>方案功率参考</dt><dd>{fmt(point.pv)}<small>MW</small></dd></div><div><dt>方案价格参考</dt><dd>{fmt(point.price)}<small>美元/MWh</small></dd></div></dl></section>;
+}

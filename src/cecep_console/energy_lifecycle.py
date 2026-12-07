@@ -93,6 +93,7 @@ def _item(c, source_id, category, title, description, actor, *, plan_id=None, re
     if not isinstance(source_id,str) or not source_id:raise ValueError("改进事项必须绑定明确的原资料来源")
     source(c,source_id)
     if not isinstance(category,str) or category not in CATEGORIES:raise ValueError("请选择已登记的改进类别，不接受训练或自动优化指令")
+    if any(value is not None and (not isinstance(value,str) or not value.strip()) for value in (plan_id,review_id)):raise ValueError("方案与复盘关联须为明确的保存记录")
     if review_id:
         review=c.execute("SELECT plan_id FROM energy_review WHERE id=?",(review_id,)).fetchone()
         if not review or plan_id and review["plan_id"]!=plan_id:raise ValueError("复盘与所选方案不一致")
@@ -136,13 +137,30 @@ def case_event(path, case_id, body, actor, key):
 
 def create_improvement(path, body, actor, key):
     actor=require_actor(actor)
-    if set(body)-{"source_id","category","title","description","plan_id","review_id"}:raise ValueError("改进事项含未登记字段")
+    if set(body)-{"source_id","category","title","description","plan_id","review_id","details"}:raise ValueError("改进事项含未登记字段")
     payload={"kind":"create_improvement","body":body}
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
         if prior:return prior
-        oid=_item(c,body.get("source_id"),body.get("category"),body.get("title"),body.get("description"),actor,plan_id=body.get("plan_id"),review_id=body.get("review_id"))
-        action(c,actor,"improvement_proposed",oid,{"source_id":body["source_id"],"category":body["category"],"training_started":False})
+        details=None
+        if "details" in body:
+            value=body["details"]
+            if not isinstance(value,dict) or set(value)-{"problem","hypothesis","recommendation","verification","evidence_note","evidence_ids"}:raise ValueError("改进意见分项含未登记字段")
+            if not isinstance(body.get("plan_id"),str) or not body["plan_id"]:raise ValueError("分项改进意见须关联明确方案")
+            plan=c.execute("SELECT source_id,evidence_json FROM energy_plan WHERE id=?",(body["plan_id"],)).fetchone()
+            if not plan or plan["source_id"]!=body.get("source_id"):raise ValueError("改进事项与原方案来源不一致")
+            details={k:text(value.get(k),label,1200) for k,label in (("problem","发现的问题"),("recommendation","具体建议"),("verification","验证方向"))}
+            for k in ("hypothesis","evidence_note"):
+                item=value.get(k,"")
+                if not isinstance(item,str) or len(item)>1200:raise ValueError("原因假设与依据说明须为允许长度内的文字")
+                details[k]=item.strip()
+            ids=value.get("evidence_ids",[])
+            allowed={f["id"] for f in json.loads(plan["evidence_json"])}
+            if not isinstance(ids,list) or len(ids)>8 or any(not isinstance(i,str) or i not in allowed for i in ids) or len(set(ids))!=len(ids):raise ValueError("引用依据不属于当前方案")
+            details["evidence_ids"]=ids
+        description=details["problem"]+"\n建议："+details["recommendation"] if details else body.get("description")
+        oid=_item(c,body.get("source_id"),body.get("category"),body.get("title"),description,actor,plan_id=body.get("plan_id"),review_id=body.get("review_id"))
+        action(c,actor,"improvement_proposed",oid,{"source_id":body["source_id"],"category":body["category"],"training_started":False,**({"details":details} if details else {})})
         result={"improvement_id":oid,"message":"改进事项已保存待人工处理，没有触发训练或自动修改规则"}
         remember(c,key,actor,payload,result);return result
 
@@ -152,7 +170,9 @@ def improvement_detail(c, oid):
     if not row:raise ValueError("此改进事项不存在")
     events=[{**dict(r),"evidence":json.loads(r["evidence_json"])} for r in c.execute("SELECT * FROM energy_improvement_event WHERE improvement_id=? ORDER BY rowid DESC",(oid,))]
     for event in events:event.pop("evidence_json");event.pop("actor")
-    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"closure_is_effectiveness_claim":False}
+    proposed=c.execute("SELECT detail FROM energy_action WHERE kind='improvement_proposed' AND object_id=? ORDER BY id DESC LIMIT 1",(oid,)).fetchone()
+    details=json.loads(proposed["detail"]).get("details") if proposed else None
+    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"details":details,"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"closure_is_effectiveness_claim":False}
 
 
 def transition(path, oid, body, actor, key):
@@ -173,11 +193,18 @@ def transition(path, oid, body, actor, key):
         remember(c,key,actor,payload,result);return result
 
 
-def list_improvements(c, source_id, page=0):
+def list_improvements(c, source_id, page=0, plan_id=None):
     source(c,source_id)
     if type(page) is not int or page<0:raise ValueError("事项页码无效")
-    total=c.execute("SELECT count(*) FROM energy_improvement WHERE source_id=?",(source_id,)).fetchone()[0]
-    rows=c.execute("SELECT id FROM energy_improvement WHERE source_id=? ORDER BY rowid DESC LIMIT 5 OFFSET ?",(source_id,page*5)).fetchall()
+    where="source_id=?";params=[source_id]
+    if plan_id is not None:
+        if not isinstance(plan_id,str) or not plan_id:raise ValueError("请选择明确的关联方案")
+        plan=c.execute("SELECT source_id FROM energy_plan WHERE id=?",(plan_id,)).fetchone()
+        if not plan or plan["source_id"]!=source_id:raise ValueError("改进意见查询与所选方案来源不一致")
+        where+=" AND plan_id=?";params.append(plan_id)
+    total=c.execute("SELECT count(*) FROM energy_improvement WHERE "+where,params).fetchone()[0]
+    page=min(page,max(0,(total-1)//5))
+    rows=c.execute("SELECT id FROM energy_improvement WHERE "+where+" ORDER BY rowid DESC LIMIT 5 OFFSET ?",(*params,page*5)).fetchall()
     return {"total":total,"page":page,"page_size":5,"items":[improvement_detail(c,r["id"]) for r in rows]}
 
 

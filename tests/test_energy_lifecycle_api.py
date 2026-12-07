@@ -1,4 +1,5 @@
 import os
+import json
 import unittest
 from unittest.mock import patch
 
@@ -40,6 +41,23 @@ class LifecycleAPITests(unittest.TestCase):
         r=self.client.post(path,json={'key':'bad-item-type','payload':body});self.assertEqual(r.status_code,409)
         with opened(self.f.db) as c:self.assertEqual(c.execute('SELECT count(*) FROM energy_improvement').fetchone()[0],0)
         r=self.client.post(path,json={'key':'forged-item-actor','payload':{**body,'category':'workflow','actor':'someone-else'}});self.assertEqual(r.status_code,409)
+
+    def test_plan_filter_and_source_permissions_cover_list_detail_and_writes(self):
+        self.login();path='/api/v1/energy/improvements'
+        details={'problem':'隔离核对当前方案问题','recommendation':'保留原值并核对输入资料','verification':'以后续同点实绩比较','hypothesis':'','evidence_note':'','evidence_ids':[]}
+        body={'source_id':self.f.sid,'plan_id':self.fixture.pid,'category':'data','title':'当前方案改进意见','details':details}
+        response=self.client.post(path,json={'key':'scoped-opinion-create','payload':body});self.assertEqual(response.status_code,200)
+        oid=response.json()['improvement_id'];query={'source_id':self.f.sid,'plan_id':self.fixture.pid}
+        saved=self.client.get(path,params=query);self.assertEqual(saved.status_code,200);self.assertEqual(saved.json()['items'][0]['details'],details)
+        self.assertEqual(self.client.get(path,params={**query,'plan_id':'missing'}).status_code,409)
+        policy={'isolated-scope-token':{'principal':'isolated-scope','scopes':['unrelated-source'],'roles':['reader','editor'],'visibilities':['public','internal']}}
+        with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps(policy)}):
+            headers={'x-knowledge-token':'isolated-scope-token'}
+            self.assertEqual(self.client.get(path,params=query,headers=headers).status_code,403)
+            self.assertEqual(self.client.get(path+'/'+oid,headers=headers).status_code,403)
+            self.assertEqual(self.client.post(path,json={'key':'scoped-opinion-forbidden','payload':body},headers=headers).status_code,403)
+            self.assertEqual(self.client.post(path+'/'+oid+'/events',json={'key':'scoped-state-forbidden','payload':{'source_id':self.f.sid,'state':'active','reason':'不能跨授权来源操作','confirmed':True}},headers=headers).status_code,403)
+        self.assertEqual(self.client.get(path,params=query).json()['total'],1)
 
 
 if __name__=='__main__':unittest.main()

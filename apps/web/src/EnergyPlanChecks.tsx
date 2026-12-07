@@ -9,14 +9,15 @@ type CheckRecord={item_key:string;title:string;state:string;state_name:string;re
 const checkedAt=(value:string)=>fullTime(value).replace(/(\d{2}:\d{2}:\d{2})\.\d+/,'$1');
 type CheckItem={key:string;group:string;title:string;text:string;evidence:Evidence[];evidence_complete:boolean;review:CheckRecord|null};
 export type PlanChecks={plan_id:string;version:number;digest:string;items:CheckItem[];ready:boolean;passed:number;total:number;all_passed:boolean;history:CheckRecord[];history_total:number;history_page:number};
-type Props={plan:WorkbenchPlan;data:PlanChecks|null;error:string;disabled:boolean;scope:Record<string,unknown>;actorName:string;onBusy:(busy:boolean)=>void;saved:()=>void;historyPage:number;setHistoryPage:(page:number)=>void};
+type Props={plan:WorkbenchPlan;data:PlanChecks|null;error:string;disabled:boolean;scope:Record<string,unknown>;actorName:string;onBusy:(busy:boolean)=>void;saved:()=>void;historyPage:number;setHistoryPage:(page:number)=>void;page?:number;onPageChange?:(page:number)=>void};
 
-export default function EnergyPlanChecks({plan,data,error,disabled,scope,actorName,onBusy,saved,historyPage,setHistoryPage}:Props){
- const [page,setPage]=useState(0),[selected,setSelected]=useState(''),[state,setState]=useState(''),[note,setNote]=useState(''),[saving,setSaving]=useState(false),[failure,setFailure]=useState(''),[message,setMessage]=useState(''),[history,setHistory]=useState(false),[evidencePage,setEvidencePage]=useState(0);
+export default function EnergyPlanChecks({plan,data,error,disabled,scope,actorName,onBusy,saved,historyPage,setHistoryPage,page:controlledPage,onPageChange}:Props){
+ const [localPage,setLocalPage]=useState(0),[selected,setSelected]=useState(''),[state,setState]=useState(''),[note,setNote]=useState(''),[saving,setSaving]=useState(false),[failure,setFailure]=useState(''),[message,setMessage]=useState(''),[history,setHistory]=useState(false),[evidencePage,setEvidencePage]=useState(0);
  const alive=useRef(true),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),origin=useRef<HTMLButtonElement|null>(null),attempt=useRef<{body:string;key:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{setSelected('');setState('');setNote('');setFailure('');},[data?.digest]);
  useEffect(()=>{if(selected){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'center'});}},[selected]);
+ const page=controlledPage??localPage,setPage=(value:number)=>{setLocalPage(value);onPageChange?.(value);};
  const items=data?.items||[],current=Math.min(page,Math.max(0,Math.ceil(items.length/5)-1)),item=items.find(x=>x.key===selected);
  const canSave=!!item&&!!state&&!disabled&&!saving&&!error&&!!data?.ready&&(state!=='verified'||item.evidence_complete)&&(state==='verified'||note.trim().length>=3);
  function open(row:CheckItem,button:HTMLButtonElement){origin.current=button;setSelected(row.key);setState('');setNote('');setFailure('');setMessage('');setEvidencePage(0);}

@@ -13,6 +13,11 @@ class Command(BaseModel):
 
 
 def attach(app,path,read_access,write_actor):
+    def improvement_access(request,source_id):
+        access=read_access(request)
+        if not isinstance(source_id,str) or not source_id:raise ValueError("请选择明确的改进意见来源")
+        if not ({"*","energy_project",source_id}&set(access.scopes)):raise PermissionError("当前身份无权访问此来源的改进意见")
+
     @app.get("/api/v1/energy/experiences")
     def experiences(request:Request,source_id:str,page:int=0):
         read_access(request)
@@ -28,19 +33,24 @@ def attach(app,path,read_access,write_actor):
         return lifecycle.case_event(path,oid,b.payload,write_actor(request),b.key)
 
     @app.get("/api/v1/energy/improvements")
-    def improvements(request:Request,source_id:str,page:int=0):
-        read_access(request)
-        with opened(path) as c:return lifecycle.list_improvements(c,source_id,page)
+    def improvements(request:Request,source_id:str,page:int=0,plan_id:str|None=None):
+        improvement_access(request,source_id)
+        with opened(path) as c:return lifecycle.list_improvements(c,source_id,page,plan_id)
 
     @app.get("/api/v1/energy/improvements/{oid}")
     def improvement(oid:str,request:Request):
-        read_access(request)
-        with opened(path) as c:return lifecycle.improvement_detail(c,oid)
+        with opened(path) as c:
+            item=lifecycle.improvement_detail(c,oid)
+            improvement_access(request,item["source_id"])
+            return item
 
     @app.post("/api/v1/energy/improvements")
     def new_improvement(b:Command,request:Request):
+        improvement_access(request,b.payload.get("source_id"))
         return lifecycle.create_improvement(path,b.payload,write_actor(request),b.key)
 
     @app.post("/api/v1/energy/improvements/{oid}/events")
     def improvement_event(oid:str,b:Command,request:Request):
+        with opened(path) as c:item=lifecycle.improvement_detail(c,oid)
+        improvement_access(request,item["source_id"])
         return lifecycle.transition(path,oid,b.payload,write_actor(request),b.key)
