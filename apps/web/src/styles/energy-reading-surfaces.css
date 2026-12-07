@@ -23,9 +23,12 @@
 .energy-app .energy-site-popup .leaflet-popup-tip {background: var(--ce-color-surface);box-shadow: none;}
 .energy-app .energy-site-popup a.leaflet-popup-close-button {top: 8px;right: 8px;width: 28px;height: 28px;line-height: 28px;border-radius: 6px;color: var(--ce-color-on-surface-variant);background: var(--ce-color-surface-container);font-size: 22px;}
 .energy-app .energy-site-popup a.leaflet-popup-close-button:focus-visible {outline: 2px solid var(--ce-color-primary);outline-offset: 2px;}
-.energy-site-information > header {padding: 0 24px 12px 0;border-bottom: 1px solid var(--ce-color-outline);}
+.energy-site-information > header {position: relative;padding: 0 24px 12px 0;border-bottom: 1px solid var(--ce-color-outline);}
 .energy-site-information > header > span {font-size: 11px;color: var(--ce-color-on-surface-variant);}
 .energy-app .energy-site-information h3 {font-size: 16px;line-height: 1.5;margin: 5px 0 0;font-weight: 600;}
+.energy-site-information > header > button {position: absolute;top: 0;right: 0;width: 32px;height: 32px;min-height: 32px;padding: 0;background: var(--ce-color-surface-container);color: var(--ce-color-on-surface-variant);font-size: 22px;border: 1px solid var(--ce-color-outline);}
+.energy-site-mobile-information {padding: 16px;background: var(--ce-color-surface);border-top: 1px solid var(--ce-color-outline);}
+.energy-site-mobile-information .energy-site-information > footer {padding-inline: 0;background: transparent;}
 .energy-site-information dl {margin: 4px 0 12px;}
 .energy-site-information dl > div {display: grid;grid-template-columns: 66px minmax(0,1fr);align-items: baseline;gap: 10px;padding: 8px 0;border-bottom: 1px solid var(--ce-color-outline);font-size: 12px;}
 .energy-site-information dl > div:last-child {border-bottom: 0;}
@@ -86,9 +89,6 @@
  .energy-app .energy-site-layout[data-directory-hidden='true'] {grid-template-columns: minmax(0,1fr);}
  .energy-app .energy-map-toolbar .energy-directory-toggle {width: 32px;min-height: 36px;}
  .energy-app .energy-map-toolbar > div > svg {display: none;}
- .energy-app .energy-site-map-stage[data-information-open='true'] {min-height: 540px;}
- .energy-app .energy-site-map-stage[data-information-open='true'] .energy-map-key {display: none;}
- .energy-app .energy-site-map-stage[data-information-open='true'] .leaflet-top.leaflet-left {top: auto;bottom: 90px;}
  .energy-app .energy-site-popup .leaflet-popup-content {margin: 14px;max-width: calc(100vw - 126px);}
  .energy-site-information dl > div {grid-template-columns: 58px minmax(0,1fr);gap: 8px;}
  .energy-app .energy-site-information h3 {font-size: 15px;}
@@ -107,6 +107,15 @@
  .energy-field-table > div {grid-template-columns: 88px minmax(0,1fr);}
  .energy-field-table dt,.energy-field-table dd {padding: 10px 12px;}
  [data-theme='situational-light'] :is(.energy-app,.energy-dialog) table th,[data-theme='situational-light'] :is(.energy-app,.energy-dialog) table td {padding: 10px 8px;font-size: 12px;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table {display: block;table-layout: auto;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table thead {position: absolute;width: 1px;height: 1px;overflow: hidden;clip-path: inset(50%);white-space: nowrap;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table tbody {display: grid;gap: 12px;padding: 12px 0;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table tbody tr {display: block;border: 1px solid var(--ce-color-outline);border-radius: 8px;overflow: hidden;background: var(--ce-color-surface);}
+ [data-theme='situational-light'] .energy-app :is(.energy-data-management,.energy-proposal-list) table td {display: grid;grid-template-columns: 80px minmax(0,1fr);gap: 4px 12px;padding: 11px 12px;font-size: 12px;min-width: 0;overflow-wrap: anywhere;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table td::before {content: attr(data-label);grid-column: 1;color: var(--ce-color-on-surface-variant);font-weight: 400;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table td > * {grid-column: 2;min-width: 0;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table td > button {justify-self: start;text-align: left;white-space: normal;}
+ .energy-app :is(.energy-data-management,.energy-proposal-list) table td:last-child {border-bottom: 0;}
  .energy-app .energy-pages {padding: 12px 8px;gap: 8px;justify-content: space-between;}
  .energy-app .energy-pages button {min-height: 36px;padding: 6px 9px;}
  [data-theme='situational-light'] .business-selection-dialog .selection-dialog-heading {padding: 16px;}
