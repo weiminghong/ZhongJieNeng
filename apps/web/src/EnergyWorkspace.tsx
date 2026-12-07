@@ -18,6 +18,7 @@ import EnergyPlan from './EnergyPlan';
 import EnergyPeriodReport from './EnergyPeriodReport';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import EnergyLinkedHome from './EnergyLinkedHome';
+import EnergyForecastSummary from './EnergyForecastSummary';
 import EnergyModelOperations from './EnergyModelOperations';
 import EnergySimulationModels from './EnergySimulationModels';
 import EnergyAnalysisEntry from './EnergyAnalysisEntry';
@@ -32,6 +33,7 @@ import './styles/energy-visual-theme.css';
 import './styles/energy-history-view.css';
 import './styles/energy-situational.css';
 import './styles/energy-reading-surfaces.css';
+import './styles/energy-business-pages.css';
 
 type NavigationItem=[Page,string,typeof Sun,Module?,('level'|'spread')?];
 const navigation:NavigationItem[]=[['sites','电厂地图',MapPinned],['home','业务总览',LayoutDashboard],['data','基础数据',Database],['day','日前出力预测',Sun,'pv_day'],['intraday','日内出力修正',Activity,'pv_update'],['day','日前电价预测',ChartNoAxesCombined,'price_day'],['intraday','日前—实时价差',ChartNoAxesCombined,'price_update','spread'],['plan','量价方案',FilePenLine],['proposals','改进提案',Lightbulb],['corrections','执行纠正',Wrench],['review','复盘与经验',ClipboardCheck],['evidence','对应证据',BookOpen]];
@@ -114,7 +116,7 @@ export default function EnergyWorkspace({account,logout}:{account:Account;logout
 
  {(page==='day'||page==='intraday')&&<>
 
-   <div className="energy-analysis-toolbar"><nav className="energy-tabs" aria-label="预测分析内容">{[['curves','量价联动'],['data','关联数据'],['history','历史结果']].map(([key,name])=><button key={key} aria-current={forecastView===key||(key==='curves'&&forecastView==='risk')?'page':undefined} onClick={()=>key==='models'?void showModelExecution():setForecastView(key as ForecastView)}>{name}</button>)}</nav><div className="energy-page-actions">{bundleId?<button onClick={()=>{setBundleId('');setPlanId('');setMessage('已切换到当前保存轮次；原固定结果和方案保持不变。');}}>返回当前预测</button>:null}</div></div>
+   <EnergyForecastSummary ctx={ctx} module={module} selected={current}/><div className="energy-analysis-toolbar"><nav className="energy-tabs" aria-label="预测分析内容">{[['curves','量价联动'],['data','关联数据'],['history','历史结果']].map(([key,name])=><button key={key} aria-current={forecastView===key||(key==='curves'&&forecastView==='risk')?'page':undefined} onClick={()=>key==='models'?void showModelExecution():setForecastView(key as ForecastView)}>{name}</button>)}</nav><div className="energy-page-actions">{bundleId?<button onClick={()=>{setBundleId('');setPlanId('');setMessage('已切换到当前保存轮次；原固定结果和方案保持不变。');}}>返回当前预测</button>:null}</div></div>
    {forecastView==='basis'?<EnergyForecastBasis ctx={ctx} module={module} selected={current} choose={setSelected}/>:forecastView==='models'?ctx.simulation?<EnergySimulationModels ctx={ctx} module={module} canControl={simulationSelection.data?.can_start||ctx.simulation.can_control||false} changed={()=>{setSimulationId('');setBundleId('');setRevision(x=>x+1);}}/>:historicalRecord?<section className="energy-section"><h3>历史预测运行记录</h3><p>此处只回看已保存结果与输入；本轮新预测在模拟当前业务日执行。</p></section>:<EnergyModelOperations ctx={ctx} module={module} selected={current} planId={planId||undefined} changed={()=>setRevision(x=>x+1)}/>:forecastView==='data'?<section className="energy-section"><EnergyDataExplorer key={module} ctx={ctx} start={current} choose={setSelected} module={module} openRaw={raw}/></section>:forecastView==='risk'&&historicalRecord?<EnergyHistoricalReview ctx={ctx} module={module} selected={current} choose={setSelected}/>:forecastView==='history'?<PredictionHistory ctx={ctx} module={module} changeDate={d=>{changeDate(d);setForecastView('curves');}}/>:<><div className="energy-forecast-grid"><Forecast measure={measure} onPriceViewChange={setMeasure} ctx={ctx} module={module} selected={current} choose={setSelected} intraday={page==='intraday'} warnings={forecastWarnings} onWarning={start=>{setSelected(start);setRiskFocus(n=>n+1);}}/><EnergyDetail linked key={module+day+ctx.source_id} initialTab={detailTab} initialRiskOpen={forecastView==='risk'} closeRisk={()=>setForecastView('curves')} choose={setSelected} openPlan={ctx.simulation?.plan_id?()=>{void pickPlan(ctx.simulation!.plan_id!);setPage('plan');}:undefined} ctx={ctx} start={current} module={module} measure={measure} openRaw={raw} openRelated={()=>setForecastView('data')} openRisk={historicalRecord?undefined:()=>setForecastView('risk')} warnings={forecastWarnings} riskFocus={riskFocus} riskLoading={warningResource.loading} riskError={warningResource.error}/></div></>}
  </>}
  {page==='plan'&&<p className="energy-plan-purpose">依据预测确定分时采用值，人工修改需填写理由；审核后确认归档。</p>}
