@@ -3819,14 +3819,6 @@
       "reviewedPurpose": "业务证据、结果判断或人工理由"
     },
     {
-      "key": "37134482e5c0cbebecde",
-      "file": "apps/web/src/EnergyProposalBoard.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
       "key": "9d0bd921e1f17fe88f0b",
       "file": "apps/web/src/EnergyProposalBoard.tsx",
       "kind": "sentence",
