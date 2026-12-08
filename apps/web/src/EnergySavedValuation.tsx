@@ -113,7 +113,7 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
     <label className="energy-saved-valuation-check"><input type="checkbox" checked={average===fingerprint} onChange={e=>setAverage(e.target.checked?fingerprint:'')}/>确认按区间平均功率估算电量</label>
     {gross&&<label className="energy-saved-valuation-check"><input type="checkbox" checked={unsettled===fingerprint} onChange={e=>setUnsettled(e.target.checked?fingerprint:'')}/>确认按估算电量计算未扣费毛额</label>}
    </fieldset>
-   <div className="energy-saved-valuation-actions"><span>需编辑权限</span><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
+   <div className="energy-saved-valuation-actions"><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
   </form>
   {(session.loading||history.loading)&&<p role="status">正在核对登录身份与研究记录…</p>}
   {!session.loading&&!username&&<p className="energy-empty">请先登录</p>}
