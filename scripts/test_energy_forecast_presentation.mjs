@@ -71,11 +71,11 @@ for(const module of ['pv_day','pv_update','price_day','price_update']){
  assert.doesNotMatch(home,/量价结果概览|保存预测与业务接续|当前保存范围|小时已保存/);
  assert.match(home,/四项核心功能/);
  assert.equal((home.match(/data-function=/g)||[]).length,4);
- assert.doesNotMatch(home,/<b>[^<]+<small>/,'四项入口不重复同点详情的数值');
+ assert.equal((home.match(/energy-home-error-summary/g)||[]).length,4,'保留已接入的四任务误差量化');
  assert.doesNotMatch(m.renderForecast(ctx,module),/business-chart-role/);
 }
 assert.match(m.renderHome({...ctx,points:[zero]},'price_update'),/0\.00/);
 assert.match(m.renderDetail({...ctx,points:[zero]},'price_update'),/0\.00/);
 assert.match(m.renderDetail({...ctx,points:[{...point,predictions:{...point.predictions,price_update:null}}]},'price_update'),/—/);
 assert.deepEqual(point,before);
-console.log('通过：总览四项入口不重复数值，同点详情保留真实零、缺值和价差口径。');
+console.log('通过：四任务与误差量化保留，同点详情保留真实零、缺值和价差口径。');

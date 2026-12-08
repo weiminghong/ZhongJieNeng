@@ -4,6 +4,7 @@ import type {EContext, Module} from './energyTypes';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {warningMarkers} from './energyWarnings';
 import {forecastReading} from './energyForecastPresentation';
+import {forecastErrorRows,forecastErrorTarget} from './energyForecastErrors';
 import {linkedValues, type LinkedMeasure} from './energyLinkedPresentation';
 import {currentRecordWarnings,isHistoricalRecord} from './energyRecordScope';
 import './styles/energy-linked-workspace.css';
@@ -13,7 +14,8 @@ type Props = {ctx: EContext; module: Module; selected: string; choose: (start: s
 
 export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:LinkedMeasure):Line[]{
  const historical=isHistoricalRecord(ctx),power=quantity==='power',spread=quantity==='spread';
- const rows=ctx.points.map(point=>{const v=intraday?linkedValues(point,quantity):(()=>{const x=forecastReading(point,power?'pv_day':'price_day');return {baseline:x.current,updated:null,correction:null,actual:x.actual};})();return ctx.simulation&&(power||intraday)&&Date.parse(point.end)>Date.parse(ctx.cutoff)?{...v,actual:null}:v;});
+ const errorRows=forecastErrorRows(ctx,forecastErrorTarget(intraday?'pv_update':'pv_day',quantity));
+ const rows=ctx.points.map((point,index)=>{const v=intraday?linkedValues(point,quantity):(()=>{const x=forecastReading(point,power?'pv_day':'price_day');return {baseline:x.current,updated:null,correction:null,actual:x.actual};})();return {...v,actual:errorRows[index].actual};});
  const lines:Line[]=[
   ...(!spread?[{name:intraday?'日前基线':ctx.day_ahead_baseline?'固定日前预测':'日前预测',style:intraday?'reference' as const:'model' as const,tone:intraday?undefined:power?'power' as const:'price' as const,values:rows.map(r=>r.baseline)}]:[]),
   ...(intraday?[{name:spread?'预测价差':historical?power?'历史日内修订':'历史实时价格参考':power?'修正后预测':'实时价格预测',style:'model' as const,tone:spread?'spread' as const:'update' as const,values:rows.map(r=>r.updated)}]:[]),
@@ -46,7 +48,7 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, onW
   return <section className="energy-linked-workspace energy-dual-forecast energy-direct-forecast energy-core-forecast" aria-label="量价联动工作区" data-primary={module.startsWith('pv')?'power':'price'}>
     <div className="energy-meeting-forecast">
     <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView?'page':undefined} onClick={()=>setErrorView(false)}>预测曲线</button><button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button></nav>
-    {errorView?<div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={ctx.points.map(point=>{const row=reading(point,quantity);const revealed=!ctx.simulation||(!(quantity==='power'||intraday)||Date.parse(point.end)<=Date.parse(ctx.cutoff));return {predicted:intraday?row.updated:row.baseline,actual:revealed?row.actual:null,baseline:intraday&&quantity!=='spread'?row.baseline:null};})} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div>:<div className="energy-linked-charts">
+    {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts">
       <section className="energy-linked-chart" aria-label="功率联动图">
         <header><div><h2>{intraday?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>
         {ctx.simulation&&!hasValues(series('power'))?missing(intraday?'pv_update':'pv_day'):<EnergyLine label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={series('power')}

@@ -1,6 +1,11 @@
 import {useState} from 'react';
 import EnergyPanel from './EnergyPanel';
+import {fmt} from './api';
+import {forecastReading,forecastUnit} from './energyForecastPresentation';
+import {forecastErrorSummary} from './energyForecastErrors';
+import './styles/energy-forecast-errors.css';
 import type {EnergyPage} from './energyNavigation';
+import {useResource} from './api';
 import EnergyDetail from './EnergyPointDetail';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
@@ -24,12 +29,19 @@ export default function EnergyLinkedHome(props: Props) {
   const {ctx, activeModule, selected, choose, selectTask, navigate,priceMeasure} = props;
   const [riskFocus,setRiskFocus] = useState(0);
   const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings);
+  const peerPath=ctx.history_view?null:ctx.day_ahead_baseline?'/api/v1/energy/context?'+new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode}):null;
+  const peer=useResource<EContext>(peerPath,ctx.context_key,5000);
+  const peerReady=peer.data?.source_id===ctx.source_id&&peer.data.day===ctx.day&&peer.data.mode===ctx.mode&&Date.parse(peer.data.cutoff)===Date.parse(ctx.cutoff);
   const currentPlan=ctx.plans.find(plan=>plan.id===ctx.simulation?.plan_id)||ctx.plans.find(plan=>plan.purpose===(intraday?'intraday':'day_ahead'));
   return <section className="energy-home-flow" aria-label="当日预测与业务接续">
+    {peer.error&&<p className="energy-error" role="alert">日内预测读取失败，请稍后重试。</p>}
     <header className="energy-home-flow-toolbar"><nav className="energy-home-core-tabs" aria-label="四项核心功能">{definitions.map(definition=>{
-      return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong></button>;
+      const taskContext=ctx.day_ahead_baseline&&definition.module.endsWith('update')?(peerReady?peer.data:undefined):ctx,point=taskContext?.points.find(p=>p.start===selected)||taskContext?.points[0],value=point?forecastReading(point,definition.module).current:null;
+      const errors=taskContext?forecastErrorSummary(taskContext,definition.module):null;
+      const pending=errors?.pending||(peer.error?'读取失败':'读取中…');
+      return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><b>{fmt(value)}<small>{forecastUnit(definition.module)}</small></b><span className="energy-home-error-summary" aria-label="当日已配对预测误差">{([['MAE','平均绝对误差',errors?.mae],['RMSE','均方根误差',errors?.rmse]] as const).map(([label,name,metric])=><span key={label} title={name+'（'+forecastUnit(definition.module)+'）'}><abbr aria-label={name} title={name}>{label}</abbr><b>{metric===null||metric===undefined?pending:fmt(metric)}</b></span>)}</span></button>;
     })}</nav></header>
     <div className="energy-forecast-grid energy-linked-home-grid"><EnergyLinkedForecast ctx={ctx} module={activeModule} selected={selected} choose={choose} warnings={warnings} onWarning={start=>{choose(start);setRiskFocus(value=>value+1);}} priceMeasure={priceMeasure} onPriceViewChange={view=>selectTask(activeModule,view)}/><EnergyDetail linked compact key={ctx.source_id+ctx.day+activeModule} ctx={ctx} module={activeModule} measure={priceMeasure} start={selected} choose={choose} warnings={warnings} riskFocus={riskFocus} openRelated={()=>navigate('data')} openPlan={currentPlan?()=>props.openPlan(currentPlan.id):undefined}/></div>
-    {(ctx.plans.length>0||warnings.length>0)&&<div className="business-home-continuation">{ctx.plans.length>0&&<EnergyPanel title="保存方案"><div className="business-saved-plan-list">{ctx.plans.slice(0,3).map(plan=><button type="button" key={plan.id} onClick={()=>props.openPlan(plan.id)}><strong>{plan.purpose==='day_ahead'?'日前量价':'日内调整'} · 第{plan.version}版</strong><span>{plan.archived_at?'已归档':'草稿'}<small>{plan.created_at?plan.created_at.slice(0,16).replace('T',' ')+' UTC':''}</small></span></button>)}</div></EnergyPanel>}{warnings.length>0&&<EnergyPanel title="风险提示"><div className="business-home-attention">{[...new Set(warnings.map(w=>w.name))].map(name=><p key={name}>{name}</p>)}</div></EnergyPanel>}</div>}
+    {(ctx.plans.length>0||warnings.length>0)&&<div className="business-home-continuation">{ctx.plans.length>0&&<EnergyPanel title="保存方案"><div className="business-saved-plan-list">{ctx.plans.slice(0,3).map(plan=><button type="button" key={plan.id} onClick={()=>props.openPlan(plan.id)}><strong>{plan.purpose==='day_ahead'?'日前量价':'日内调整'} · 第{plan.version}版</strong><span>{plan.archived_at?'已归档':'已保存草稿'}<small>{plan.created_at?plan.created_at.slice(0,16).replace('T',' ')+' UTC':'保存时间未记录'}</small></span></button>)}</div></EnergyPanel>}{warnings.length>0&&<EnergyPanel title="风险提示"><div className="business-home-attention">{[...new Set(warnings.map(w=>w.name))].map(name=><p key={name}>{name}</p>)}</div></EnergyPanel>}</div>}
   </section>;
 }

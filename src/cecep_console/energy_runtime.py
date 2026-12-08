@@ -247,6 +247,8 @@ def run_one(path, *, lane='all'):
             return True
         if b.get("kind")=="report":
             from .energy_workflow import create_plan
+            if job['request_key'].startswith('simulation-advice:'):
+                b['body'].setdefault('automatic_plan', {'revision': 0})
             result=create_plan(path,b["body"],job["actor"],"report:"+job["id"],llm=b["body"].get("analysis")!="tools_only",access=task_access(job["actor"]))
             with opened(path,write=True) as c:
                 owner=c.execute("SELECT state,lease_until FROM energy_job WHERE id=?",(job["id"],)).fetchone()
@@ -300,11 +302,14 @@ def run_one(path, *, lane='all'):
             c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?", (now(), encoded({"run_id": rid}), job["id"]))
             c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], now(), "succeeded", "冻结权重推理已保存，未更新任何模型参数"))
     except Exception as exc:
+        from .energy_auto_plan import AutoPlanStopped
         safe = str(exc) if isinstance(exc, ValueError) else "模型执行服务未完成，请核对原权重、依赖环境与输入；已有结果保留"
         with opened(path, write=True) as c:
             changed = c.execute("UPDATE energy_job SET state='failed',updated_at=?,error=?,lease_until=NULL WHERE id=? AND state='running' AND lease_until=?", (now(), safe, job["id"], lease)).rowcount
             if changed:
-                c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], now(), "failed", safe))
+                if isinstance(exc, AutoPlanStopped):
+                    c.execute('UPDATE energy_job SET result_json=? WHERE id=?', (encoded({'state':'cancelled','reason':safe,'plan_created':False}),job['id']))
+                c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], now(), "cancelled" if isinstance(exc, AutoPlanStopped) else "failed", safe))
     return True
 
 

@@ -45,7 +45,7 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
    const title=await p.locator('.energy-topbar h1').innerText();
    if(name==='home'){
     assert.equal(await p.locator('[data-function]').count(),4);
-    assert.equal(await p.locator('[data-function] > span').count(),0);
+    assert.equal(await p.locator('[data-function] > .energy-home-error-summary').count(),4);
     assert.equal(await p.locator('.energy-chart canvas').count(),2);
    }
    for(const [width,height] of [[1440,810],[1280,720],[1720,720],[375,812]]){

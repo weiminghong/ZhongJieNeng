@@ -360,6 +360,7 @@ def run_step(path, job, lease):
 def current_context(c, session_id):
     """Only this round's native outputs, and only the currently disclosed data."""
     from .energy_views import context
+    from .energy_auto_plan import read as auto_plan_setting
     from .energy_intraday_forecaster import reference_metadata
     session, state = get_session(c, session_id), get_state(c, session_id)
     state = dict(state)
@@ -396,7 +397,7 @@ def current_context(c, session_id):
     valid_bundles = {r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind='simulation_bundle_bound' AND json_extract(detail,'$.session_id')=?", (session_id,))}
     ctx['plans'] = [p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?', (p['id'],)).fetchone()['bundle_id'] in valid_bundles]
     ctx.update(context_key=digest([PROTOCOL, session_id, state['revision'], state['visible_version'], state['runs']]),
-               simulation={'id': session_id, 'round': session['round'], 'state': state['state'], 'revision': state['revision'], 'paused': paused(c, session_id),
+               simulation={'id': session_id, 'round': session['round'], 'state': state['state'], 'revision': state['revision'], 'paused': paused(c, session_id), 'auto_plan': auto_plan_setting(c,session['source_id']),
                            'business_time': state['business_time'], 'phase': state['phase'], 'step_seconds': session['step_seconds'], 'problem': state.get('error'),
                            'actual_processed_at': state.get('processed_at'), 'model_results': state['modules'],
                            'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],

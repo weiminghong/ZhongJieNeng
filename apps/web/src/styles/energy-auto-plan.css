@@ -1,0 +1,9 @@
+.energy-auto-plan{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.energy-auto-plan label{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;}
+.energy-auto-plan input[role="switch"]{appearance:none;position:relative;width:36px;height:22px;margin:0;border:1px solid var(--ce-color-outline);border-radius:12px;background:var(--ce-color-surface-container);cursor:pointer;flex-shrink:0;}
+.energy-auto-plan input[role="switch"]::after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:var(--ce-color-on-surface-variant);}
+.energy-auto-plan input[role="switch"]:checked{background:var(--ce-color-primary);border-color:var(--ce-color-primary);}
+.energy-auto-plan input[role="switch"]:checked::after{left:16px;background:var(--ce-color-on-primary);}
+.energy-auto-plan input[role="switch"]:focus-visible{outline:2px solid var(--ce-color-primary);outline-offset:3px;}
+.energy-auto-plan input[role="switch"]:disabled{opacity:.55;cursor:default;}
+.energy-auto-plan [role="alert"]{font-size:13px;}

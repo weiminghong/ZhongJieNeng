@@ -29,7 +29,8 @@ assert.equal(existsSync(path.join(source,'EnergyForecastSummary.tsx')),false,'�
 const home=readFileSync(path.join(source,'EnergyLinkedHome.tsx'),'utf8');
 assert.doesNotMatch(home,/business-home-heading|coverage\.count|selected\.slice\(11,16\)/);
 assert.doesNotMatch(home,/历史观察说明|当前范围未显示风险提示/);
-assert.doesNotMatch(home,/forecastReading|forecastUnit|const peer/,'导航不得重复读取与呈现同点数值');
+assert.match(home,/forecastErrorSummary/,'已接入的真实误差量化继续保留');
+assert.doesNotMatch(home,/按当前已揭示实绩配对计算/,'数值字段不再附加计算说明');
 assert.match(home,/EnergyDetail/);
 assert.match(home,/ctx\.plans\.length>0/,'空方案不常驻辅助面板');
 assert.doesNotMatch(readFileSync(path.join(source,'EnergyPeriodReport.tsx'),'utf8'),/business-report-preparation-grid|ctx\.coverage\.map/);
@@ -45,4 +46,5 @@ assert.match(sites,/电厂搜索结果/);
 console.log('通过：全部前端组件不含已删除文案，日期、真实数值、单位与失败反馈保留。');
 
 assert.doesNotMatch(sites,/<dt>交易市场|<dt>市场|\{site\.market\}/,'固定浙江业务不重复展示市场字段');
-assert.match(sites,/sites\.length>1&&<label className="energy-site-name-search"/,'单电厂不摆搜索框');
+assert.doesNotMatch(sites,/sites\.length>1&&<label className="energy-site-name-search"/,'单电厂也必须保留用户要求的搜索');
+assert.match(sites,/<label className="energy-site-name-search"/);
