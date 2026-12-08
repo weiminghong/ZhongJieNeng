@@ -1,7 +1,7 @@
 .energy-auto-plan{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .energy-time-navigation:has(.energy-auto-plan){display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
-.energy-auto-plan label{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;}
-.energy-auto-plan input[role="switch"]{appearance:none;position:relative;width:36px;height:22px;margin:0;border:1px solid var(--ce-color-outline);border-radius:12px;background:var(--ce-color-surface-container);cursor:pointer;flex-shrink:0;}
+.energy-context .energy-auto-plan label{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;}
+.energy-context .energy-auto-plan input[role="switch"]{appearance:none;position:relative;box-sizing:border-box;width:36px;min-width:36px;height:22px;min-height:22px;max-height:22px;margin:0;padding:0;border:1px solid var(--ce-color-outline);border-radius:12px;background:var(--ce-color-surface-container);cursor:pointer;flex-shrink:0;}
 .energy-auto-plan input[role="switch"]::after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:var(--ce-color-on-surface-variant);}
 .energy-auto-plan input[role="switch"]:checked{background:var(--ce-color-primary);border-color:var(--ce-color-primary);}
 .energy-auto-plan input[role="switch"]:checked::after{left:16px;background:var(--ce-color-on-primary);}
