@@ -44,7 +44,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   await p.goto('/?page=sites');await marker.waitFor();
   await provinceVisible();assert.ok((await state()).zoom<12);assert.equal(await marker.getAttribute('aria-pressed'),'true');
   for(const value of [site.name,site.company,site.location.label,site.region])assert.ok((await fields.innerText()).includes(value));
-  const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.ok((await fields.innerText()).includes(statusText));assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),1);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
+  const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.equal(await fields.locator('.energy-site-unavailable').count(),5);assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),1);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[2560,1080],[375,812]]){
