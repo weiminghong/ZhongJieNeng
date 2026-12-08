@@ -110,10 +110,10 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
    <fieldset disabled={busy||!sorted.length}><legend>明确研究假设</legend>
     <label className="energy-saved-valuation-check"><input type="checkbox" checked={gross} onChange={e=>setGross(e.target.checked)}/>同时计算未结算毛额参考（美元）</label>
     <label className="energy-saved-valuation-reason">假设说明<textarea aria-label="假设说明" rows={2} maxLength={1200} minLength={3} required value={reason} onChange={e=>setReason(e.target.value)} placeholder="说明为何将这些原功率值视作区间平均功率，至少三个字"/></label>
-    <label className="energy-saved-valuation-check"><input type="checkbox" checked={average===fingerprint} onChange={e=>setAverage(e.target.checked?fingerprint:'')}/>确认按区间平均功率 × 原区间时长估算电量；这不是计量电量。</label>
-    {gross&&<label className="energy-saved-valuation-check"><input type="checkbox" checked={unsettled===fingerprint} onChange={e=>setUnsettled(e.target.checked?fingerprint:'')}/>确认毛额按上述电量 × 同参考价格计算，未扣费用，不是结算净收益。</label>}
+    <label className="energy-saved-valuation-check"><input type="checkbox" checked={average===fingerprint} onChange={e=>setAverage(e.target.checked?fingerprint:'')}/>确认按区间平均功率估算电量</label>
+    {gross&&<label className="energy-saved-valuation-check"><input type="checkbox" checked={unsettled===fingerprint} onChange={e=>setUnsettled(e.target.checked?fingerprint:'')}/>确认按估算电量计算未扣费毛额</label>}
    </fieldset>
-   <div className="energy-saved-valuation-actions"><span>需编辑权限；零值、负价格保留，缺项单列。</span><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
+   <div className="energy-saved-valuation-actions"><span>需编辑权限</span><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
   </form>
   {(session.loading||history.loading)&&<p role="status">正在核对登录身份与研究记录…</p>}
   {!session.loading&&!username&&<p className="energy-empty">请先登录</p>}

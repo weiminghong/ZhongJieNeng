@@ -102,7 +102,7 @@ function AdvanceDialog({plan,snapshot,current,session,busy,advance,close}:{plan:
    </fieldset>
    {mode==='simulation'?<label htmlFor={id+'-target'}>模拟推进至（UTC）<input id={id+'-target'} aria-label="模拟推进至（UTC）" aria-describedby={id+'-time-help'} type="datetime-local" step="1" min={new Date(floor).toISOString().slice(0,19)} value={target} disabled={busy} required onChange={e=>{setTarget(e.target.value);setConfirmed(false);}}/><dl id={id+'-time-help'} className="energy-values"><div><dt>时间下限（UTC）</dt><dd>{utc(initial.business_time||initial.original_decision_cutoff)}</dd></div></dl>{target&&!targetValid&&<span className="energy-business-clock-error">请填写有效且向前推进的 UTC 时点。</span>}</label>:<dl className="energy-values"><div><dt>核对时间（UTC）</dt><dd>{utc(current.system_time)}</dd></div></dl>}
    <label htmlFor={id+'-reason'}>推进理由<textarea id={id+'-reason'} rows={3} minLength={3} maxLength={1200} value={reason} disabled={busy} required onChange={e=>{setReason(e.target.value);setConfirmed(false);}}/></label>
-   <label className="energy-business-clock-confirm"><input type="checkbox" checked={confirmed} disabled={busy||stale} onChange={e=>setConfirmed(e.target.checked)}/>我确认推进后已开始时段不能再作执行调整；模拟时间不证明资料已经发布。</label>
+   <label className="energy-business-clock-confirm"><input type="checkbox" checked={confirmed} disabled={busy||stale} onChange={e=>setConfirmed(e.target.checked)}/>确认推进业务时点</label>
    {stale&&<p role="alert" className="energy-business-clock-error">{identityChanged?'登录身份已变化，当前确认已失效。请关闭弹窗并核对当前身份。':'时钟已被推进，当前确认已失效。请关闭弹窗，核对最新时点后重新填写。'}</p>}
    {error&&<p role="alert" className="energy-business-clock-error">{error}</p>}
    <p className="energy-empty">需编辑权限</p>
