@@ -67,6 +67,17 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
    }
   }
   await p.goto('/?page=proposals');await p.getByRole('button',{name:'提出改进',exact:true}).click();await p.getByRole('dialog').waitFor();await check('proposal-dialog');await p.keyboard.press('Escape');receipt.states.push('提案弹窗只读检查');
+  if(plan){
+   await p.goto('/?'+new URLSearchParams({page:'plan',plan,day}));
+   for(const name of ['查看完整审核','依据与记录','改进意见']){
+    const button=p.getByRole('button',{name,exact:name!=='查看完整审核'});
+    await button.click();await p.getByRole('dialog').waitFor();await check('plan-'+name);await p.keyboard.press('Escape');await p.getByRole('dialog').waitFor({state:'hidden'});receipt.states.push('方案：'+name);
+   }
+  }
+  await p.goto('/?'+new URLSearchParams({page:'review',day}));await p.getByRole('button',{name:'历史报告',exact:true}).click();await p.getByRole('dialog').waitFor();await p.waitForTimeout(200);await check('review-history');
+  const report=p.locator('.epr-history-item').first();
+  if(await report.count()){await report.click();await p.waitForTimeout(300);await check('review-saved-report');receipt.states.push('已有真实复盘报告只读检查');}
+  else{await p.keyboard.press('Escape');receipt.states.push('当前来源无已有报告，核对空态与历史报告窗口');}
   await p.route('**/api/v1/energy/source-history?*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'资料暂不可用，请稍后重试。'})}));
   await p.goto('/?page=data');await p.getByRole('alert').filter({hasText:'资料暂不可用'}).waitFor();await check('data-error-fixture');await p.unroute('**/api/v1/energy/source-history?*');
   await p.route('**/api/v1/energy/source-history?*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({start:day,end:day,available_start:day,available_end:day,observed_until:day+'T23:59:59Z',rows:[]})}));
