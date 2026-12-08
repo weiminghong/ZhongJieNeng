@@ -22,6 +22,7 @@ inspect(source);
 assert.deepEqual(failures,[],'业务前端仍含已明确删除的文案');
 const workspace=readFileSync(path.join(source,'EnergyWorkspace.tsx'),'utf8');
 assert.doesNotMatch(workspace,/energy-topbar-context|EnergyForecastSummary/);
+assert.doesNotMatch(workspace,/account\.role_name/,'账户类型不占用顶栏');
 assert.match(workspace,/catalog\.error/,'真实资料读取失败仍须展示');
 assert.match(workspace,/EnergyTimeContext/,'全局业务时间仍须展示');
 assert.equal(existsSync(path.join(source,'EnergyForecastSummary.tsx')),false,'重复任务摘要不得保留为备用组件');
@@ -35,4 +36,7 @@ assert.doesNotMatch(readFileSync(path.join(source,'EnergyPeriodReport.tsx'),'utf
 const sites=readFileSync(path.join(source,'EnergySites.tsx'),'utf8');
 assert.doesNotMatch(sites,/profileOpen|setProfileOpen|showProfile|createPopup|createPortal|EnergyDialog|查看完整档案|收起电厂档案/,'地图普通信息不得恢复点击后出现的窗体');
 assert.match(sites,/scrollWheelZoom:true/,'普通滚轮必须控制地图范围');
+assert.doesNotMatch(sites,/server\.arcgisonline\.com|Esri|精确位置待核验|场站经营数据尚未关联|<footer/,'删除英文底图和常驻说明小字');
+assert.match(sites,/tile\.openstreetmap\.fr\/hot/);
+assert.match(sites,/电厂搜索结果/);
 console.log('通过：全部前端组件不含已删除文案，日期、真实数值、单位与失败反馈保留。');
