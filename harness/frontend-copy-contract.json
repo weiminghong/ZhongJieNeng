@@ -2099,36 +2099,12 @@
       "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
     },
     {
-      "key": "ac3efd02e1d75a2852d6",
+      "key": "a0fb2da0f9be67e19a78",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "sentence",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
-      "key": "666e3424c34991f68c82",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "234155cf78987beba32d",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "358bda5fa47e960ce022",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+      "reviewedPurpose": "分目标共同样本与改善、退化、持平计数"
     },
     {
       "key": "d8516f2a55c54c658c9b",
@@ -2219,36 +2195,12 @@
       "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
     },
     {
-      "key": "0018ce6365a756d0c395",
+      "key": "fdb9a3aeea1d2e53ed71",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "df02691743458aa33af9",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
-    },
-    {
-      "key": "7f112564d8a923c393d1",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "visible_sentence",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "业务字段、样本数、单位或范围"
-    },
-    {
-      "key": "2f65d0fee989207032a2",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
+      "reviewedPurpose": "按相同动作合并后的业务改进建议"
     },
     {
       "key": "30760742aed8bebcb45b",
@@ -3075,6 +3027,14 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
+      "key": "4fa10b00a4b2743fdc94",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "已停用研判的实际状态"
+    },
+    {
       "key": "e2fa72d654494ed210b8",
       "file": "apps/web/src/EnergyPlanDetails.tsx",
       "kind": "p",
@@ -3635,12 +3595,12 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "5ba926589304919df28d",
+      "key": "f0903ce8216bf1ddc988",
       "file": "apps/web/src/EnergyPlanWorkbench.tsx",
       "kind": "small",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
+      "reviewedPurpose": "有审核条目时呈现通过数与总数"
     },
     {
       "key": "70e815058ed176c0b403",
@@ -3715,36 +3675,12 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "cc1a247b07c7b350b47c",
+      "key": "8581ca304136e37d68aa",
       "file": "apps/web/src/energyPlanWorkbenchState.ts",
       "kind": "sentence",
       "occurrences": 1,
       "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
-      "key": "7e39807b2637b44bdd20",
-      "file": "apps/web/src/energyPlanWorkbenchState.ts",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
-      "key": "88572e352c9f2dd96d20",
-      "file": "apps/web/src/energyPlanWorkbenchState.ts",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
-      "key": "5004605f70a610324e25",
-      "file": "apps/web/src/energyPlanWorkbenchState.ts",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+      "reviewedPurpose": "版本范围不匹配的实际操作阻断"
     },
     {
       "key": "825186a3d4ca40159726",
