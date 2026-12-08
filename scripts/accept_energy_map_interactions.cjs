@@ -32,16 +32,18 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   }
   async function state(){return map.evaluate(e=>({zoom:Number(e.dataset.mapZoom),bounds:e.dataset.mapBounds.split(',').map(Number),ratio:devicePixelRatio,pageWidth:innerWidth}));}
   async function zoomTo(value){await p.waitForFunction(value=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)===value,value);}
+  async function provinceVisible(){await p.waitForFunction(()=>{const b=document.querySelector('.energy-site-map').dataset.mapBounds.split(',').map(Number);return b[0]<=117.9&&b[1]<=26.9&&b[2]>=123.4&&b[3]>=31.6;});}
   await p.goto('/?page=sites');await marker.waitFor();
+  await provinceVisible();assert.ok((await state()).zoom<12);assert.equal(await marker.getAttribute('aria-pressed'),'true');
   for(const value of [site.name,site.company,site.location.label,site.region])assert.ok((await fields.innerText()).includes(value));
   const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.ok((await fields.innerText()).includes(statusText));assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),0);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[375,812]]){
-   await p.setViewportSize({width,height});await p.waitForTimeout(150);await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
+   await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
    if(width>=1280)assert.ok((await fields.boundingBox()).height<=145);
   }
-  receipt.checks.push('顶部合成一个区域，默认无结果行；名称、装机、定位各一处，地区与项目位置合并，四尺寸无横溢');
+  receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；四尺寸初始缩放自适应，无重复汇总/结果行或横溢');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
   const fixedHeight=(await fields.boundingBox()).height,before=await state();
   await marker.click();await card.waitFor();await p.waitForTimeout(300);await check(true);

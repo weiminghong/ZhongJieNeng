@@ -12,6 +12,8 @@ import './styles/energy-sites.css';
 type Site={id:string;name:string;company:string;region:string;capacity_mw:number;market:string;data_status:string;capacity_note:string;location:{latitude:number;longitude:number;precision:'verified'|'area_reference';label:string}};
 type Directory={sites:Site[];count:number;default_site:string};
 const initialZoom=12,minZoom=2,maxZoom=18;
+// 省域概览视图留出边距，覆盖浙江陆地及舟山等岛屿；不是行政边界数据。
+const zhejiangViewBounds:[[number,number],[number,number]]=[[26.9,117.9],[31.6,123.4]];
 const accessStatus=(site:Site)=>site.data_status==='场站运行数据待接入'?'待接入':site.data_status;
 
 function MarkerCard({site,close,layout}:{site:Site;close:()=>void;layout:()=>void}){
@@ -24,6 +26,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
  const resource=useResource<Directory>('/api/v1/energy/sites'),[chosen,setChosen]=useState(''),[mapError,setMapError]=useState(false),[loaded,setLoaded]=useState(false),[zoom,setZoom]=useState(initialZoom),[search,setSearch]=useState(''),[resultPage,setResultPage]=useState(0);
  const element=useRef<HTMLDivElement>(null),map=useRef<PlantMap|null>(null),pins=useRef(new Map<string,Marker>()),current=useRef<Site|undefined>(undefined);
  const [cardSite,setCardSite]=useState<Site|null>(null),[cardHost,setCardHost]=useState<HTMLDivElement|null>(null),card=useRef<Popup|null>(null),cardPin=useRef<Marker|null>(null);
+ const overview=useRef(true),fittingOverview=useRef(false);
  const sites=resource.data?.sites||[],site=sites.find(item=>item.id===chosen)||sites.find(item=>item.id===resource.data?.default_site)||sites[0];current.current=site;
  const matches=sites.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),resultPages=Math.max(1,Math.ceil(matches.length/5)),currentPage=Math.min(resultPage,resultPages-1);
  function closeCard(returnFocus=false){card.current?.remove();setCardSite(null);if(returnFocus)cardPin.current?.getElement()?.focus({preventScroll:true});}
@@ -31,7 +34,11 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
  useEffect(()=>{
   if(!element.current||!sites.length)return;
   const selected=current.current!,container=element.current;
-  const m=createMap(container,{scrollWheelZoom:true,touchZoom:true,keyboard:true,zoomControl:false,minZoom,maxZoom}).setView([selected.location.latitude,selected.location.longitude],initialZoom);
+  const m=createMap(container,{scrollWheelZoom:true,touchZoom:true,keyboard:true,zoomControl:false,zoomSnap:0.25,minZoom,maxZoom});
+  overview.current=true;
+  const fitProvince=()=>{fittingOverview.current=true;m.fitBounds(zhejiangViewBounds,{padding:[20,20],animate:false});fittingOverview.current=false;};
+  fitProvince();
+  m.on('dragstart zoomstart',()=>{if(!fittingOverview.current)overview.current=false;});
   map.current=m;setLoaded(false);setMapError(false);
   const layer=tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',minZoom,maxZoom,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">HOT</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
   m.attributionControl.setPrefix(false);
@@ -48,18 +55,18 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
    const pin=marker([item.location.latitude,item.location.longitude],{icon,title:item.name,alt:item.name,keyboard:true}).addTo(m);
    const label=document.createElement('span');label.textContent=item.name;
    pin.bindTooltip(label,{direction:'top',offset:[0,-20],className:'energy-plant-label'});
-   const select=(focus=false)=>{setChosen(item.id);setSearch('');setResultPage(0);setCardSite(item);cardPin.current=pin;pins.current.forEach(other=>other.closeTooltip());info.setLatLng(pin.getLatLng()).openOn(m);requestAnimationFrame(()=>{info.update();if(focus)host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({preventScroll:true});});};pin.on('click',event=>select(event.originalEvent?.type.startsWith('key')||false));
+   const select=(focus=false)=>{overview.current=false;setChosen(item.id);setSearch('');setResultPage(0);setCardSite(item);cardPin.current=pin;pins.current.forEach(other=>other.closeTooltip());info.setLatLng(pin.getLatLng()).openOn(m);requestAnimationFrame(()=>{info.update();if(focus)host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({preventScroll:true});});};pin.on('click',event=>select(event.originalEvent?.type.startsWith('key')||false));
    const button=pin.getElement();button?.setAttribute('aria-label',item.name+'：查看信息');button?.setAttribute('aria-pressed',String(item.id===selected.id));
    const activate=(event:KeyboardEvent)=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();event.stopPropagation();select(true);}};
    button?.addEventListener('keydown',activate);releases.push(()=>button?.removeEventListener('keydown',activate));pins.current.set(item.id,pin);
   });
-  const resize=new ResizeObserver(()=>m.invalidateSize({pan:false}));resize.observe(container);
+  const resize=new ResizeObserver(()=>{m.invalidateSize({pan:false});if(overview.current)fitProvince();});resize.observe(container);
   return()=>{resize.disconnect();releases.forEach(release=>release());container.removeEventListener('keydown',escape);m.remove();map.current=null;card.current=null;cardPin.current=null;pins.current.clear();};
  },[resource.data]);
  useEffect(()=>{pins.current.forEach((pin,id)=>{const selected=id===site?.id;pin.getElement()?.classList.toggle('is-selected',selected);pin.getElement()?.setAttribute('aria-pressed',String(selected));pin.setZIndexOffset(selected?500:0);});},[site?.id,resource.data]);
- const selectAndLocate=(item:Site)=>{closeCard();setChosen(item.id);setSearch('');setResultPage(0);map.current?.setView([item.location.latitude,item.location.longitude],initialZoom);};
- const locate=()=>{closeCard();if(site&&map.current)map.current.setView([site.location.latitude,site.location.longitude],initialZoom);};
- const showAll=()=>{closeCard();if(map.current&&sites.length)map.current.fitBounds(latLngBounds(sites.map(item=>[item.location.latitude,item.location.longitude])),{padding:[48,48],maxZoom:initialZoom});};
+ const selectAndLocate=(item:Site)=>{overview.current=false;closeCard();setChosen(item.id);setSearch('');setResultPage(0);map.current?.setView([item.location.latitude,item.location.longitude],initialZoom);};
+ const locate=()=>{overview.current=false;closeCard();if(site&&map.current)map.current.setView([site.location.latitude,site.location.longitude],initialZoom);};
+ const showAll=()=>{overview.current=false;closeCard();if(map.current&&sites.length)map.current.fitBounds(latLngBounds(sites.map(item=>[item.location.latitude,item.location.longitude])),{padding:[48,48],maxZoom:initialZoom});};
  return <section className="energy-sites energy-map-workspace" aria-label="电厂地图与档案">
   {resource.error?<p className="energy-error" role="alert">{resource.error}</p>:!resource.data?<p role="status">正在读取电厂档案…</p>:!site?<section className="energy-empty-page"><h2>暂无登记电厂</h2><p>完成电厂档案登记后，地图将显示其已核验位置或区域示意。</p></section>:<>
    <section className="energy-site-fixed-information" aria-label="所选电厂信息">
