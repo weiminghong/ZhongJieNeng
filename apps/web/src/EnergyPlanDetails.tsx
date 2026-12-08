@@ -8,11 +8,11 @@ import {fullTime,slot,type WorkbenchPlan,type PlanDetail,type WorkbenchPoint} fr
 import type {Module} from './energyTypes';
 
 type BodyView=Exclude<NonNullable<PlanDetail>,'support'>;
-type DetailProps={plan:WorkbenchPlan;view:NonNullable<PlanDetail>;point:WorkbenchPoint;choose:(s:string)=>void;pickVersion:(id:string)=>void;close:()=>void;openPrediction?:(module:Module,start:string)=>void};
+type DetailProps={plan:WorkbenchPlan;view:NonNullable<PlanDetail>;point:WorkbenchPoint;choose:(s:string)=>void;pickVersion:(id:string)=>void;close:()=>void;openPrediction?:(module:Module,start:string)=>void;openReferences?:()=>void};
 const detailTitles={evidence:'本版引用依据',risk:'采用值风险核对',records:'版本与操作记录',inputs:'绑定预测与输入',advice:'本版建议、条件与备选',changes:'人工修改记录',trace:'本版执行记录',support:'方案依据与记录'};
 export default function EnergyPlanDetails(props:DetailProps){
  const [section,setSection]=useState<BodyView>(props.view==='support'?'advice':props.view);
- return <EnergyDialog wide title={detailTitles[props.view]} close={props.close}>{props.view==='support'&&<nav className="energy-tabs plan-workbench-support-tabs" aria-label="依据与记录内容">{([['advice','建议原文'],['evidence','引用依据'],['risk','风险核对'],['inputs','绑定预测'],['records','版本与记录']] as [BodyView,string][]).map(([key,name])=><button type="button" key={key} aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}>{name}</button>)}</nav>}<DetailBody key={props.plan.id+section} {...props} view={section}/></EnergyDialog>;
+ return <EnergyDialog wide title={detailTitles[props.view]} close={props.close}>{props.view==='support'&&<nav className="energy-tabs plan-workbench-support-tabs" aria-label="依据与记录内容">{([['advice','建议原文'],['evidence','引用依据'],['risk','风险核对'],['inputs','绑定预测'],['records','版本与记录']] as [BodyView,string][]).map(([key,name])=><button type="button" key={key} aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}>{name}</button>)}{props.openReferences&&<button type="button" onClick={props.openReferences}>分时原值</button>}</nav>}<DetailBody key={props.plan.id+section} {...props} view={section}/></EnergyDialog>;
 }
 
 function DetailBody({plan,view,point,choose,pickVersion,close,openPrediction}:Omit<DetailProps,'view'>&{view:BodyView}){
