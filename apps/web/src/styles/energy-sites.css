@@ -7,8 +7,8 @@
 .energy-site-capacity {font-size:14px;white-space:nowrap;color:var(--ce-color-on-surface-variant);font-variant-numeric:tabular-nums;}
 .energy-site-command-actions {display:flex;align-items:center;gap:6px;flex-shrink:0;}
 .energy-site-command-actions button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 10px;font-size:13px;}
-.energy-site-name-search {display:flex;align-items:center;gap:6px;min-width:0;width:220px;color:var(--ce-color-on-surface-variant);}
-.energy-site-name-search input {width:100%;min-width:0;height:32px;font-size:13px;}
+.energy-app .energy-site-name-search {display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;width:220px;color:var(--ce-color-on-surface-variant);}
+.energy-app .energy-site-name-search input {width:100%;min-width:0;height:32px;font-size:13px;}
 .energy-site-field-grid {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(160px,.3fr);margin:0;padding:0 12px;}
 .energy-site-field-grid > div {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:baseline;gap:8px;min-width:0;padding:8px 10px;min-height:36px;border-bottom:0;}
 .energy-site-field-grid > div:nth-last-child(-n+2) {border-bottom:0;}
