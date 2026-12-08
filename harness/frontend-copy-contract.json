@@ -1283,12 +1283,36 @@
       "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
-      "key": "d18cd0a10fd42c7d31f1",
+      "key": "7359efc9f915d59acc1b",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "关联日内预测的真实读取错误"
+    },
+    {
+      "key": "6f79a84f2a5cd6158894",
       "file": "apps/web/src/EnergyLinkedHome.tsx",
       "kind": "small",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
+      "reviewedPurpose": "四项预测各自的原生单位"
+    },
+    {
+      "key": "2bd6b882ef020bce8a56",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "当日误差统计的无障碍名称"
+    },
+    {
+      "key": "8836f5662ffb492d295a",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "已保存方案的原始时间"
     },
     {
       "key": "800c9f72189166031c41",
@@ -4771,12 +4795,12 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "d4afdcc406dc18430a97",
+      "key": "9f252fb8e3375c5f0d46",
       "file": "apps/web/src/EnergyWorkspace.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+      "reviewedPurpose": "自动调整关闭或本轮方案的实际生成状态"
     },
     {
       "key": "e8cf1c4fe194544ebf60",
