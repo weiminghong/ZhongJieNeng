@@ -27,7 +27,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
  const sites=resource.data?.sites||[],site=sites.find(item=>item.id===chosen)||sites.find(item=>item.id===resource.data?.default_site)||sites[0];current.current=site;
  const matches=sites.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),resultPages=Math.max(1,Math.ceil(matches.length/5)),currentPage=Math.min(resultPage,resultPages-1);
  function closeCard(returnFocus=false){card.current?.remove();setCardSite(null);if(returnFocus)cardPin.current?.getElement()?.focus({preventScroll:true});}
- const layoutCard=()=>{card.current?.update();};
+ const layoutCard=()=>{const focused=document.activeElement as HTMLElement|null,restore=!!focused&&!!cardHost?.contains(focused);card.current?.update();if(restore&&focused?.isConnected)focused.focus({preventScroll:true});};
  useEffect(()=>{
   if(!element.current||!sites.length)return;
   const selected=current.current!,container=element.current;

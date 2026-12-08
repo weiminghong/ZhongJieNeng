@@ -47,7 +47,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   assert.equal(Math.round((await fields.boundingBox()).height),Math.round(fixedHeight));assert.equal((await state()).zoom,before.zoom);
   await card.getByRole('tab',{name:'接入',exact:true}).click();await card.getByText(statusText,{exact:true}).waitFor();await p.waitForTimeout(250);await p.screenshot({path:out+'/marker-card-1440.png'});
   await card.getByRole('button',{name:'关闭地图卡片',exact:true}).click();await card.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
-  await marker.press('Enter');await card.waitFor();await card.getByRole('tab',{name:'概况',exact:true}).focus();await p.keyboard.press('ArrowRight');assert.equal(await card.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');await p.keyboard.press('Escape');await card.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
+  await marker.press('Enter');await card.waitFor();await card.getByRole('tab',{name:'概况',exact:true}).focus();await p.keyboard.press('ArrowRight');assert.equal(await card.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');assert.ok(await card.getByRole('tab',{name:'接入',exact:true}).evaluate(e=>e===document.activeElement));await p.keyboard.press('Escape');await card.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
   await marker.press('Space');await card.waitFor();await map.click({position:{x:80,y:80}});await card.waitFor({state:'hidden'});await check();
   receipt.checks.push('图标点击/Enter/Space恢复贴近标记的精简卡片，两标签真实字段、关闭/Escape/点击空白及焦点返回；不挤动顶部或重置缩放');
   receipt.checks.push('单电厂不出现搜索、汇总或候选列表，固定市场字段在顶部与卡片均移除');
