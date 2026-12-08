@@ -5,7 +5,9 @@ import type {EContext, Module} from './energyTypes';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {linkedValues, numberValue} from './energyLinkedPresentation';
 import type {InputRecordKind} from './energyInputPresentation';
-import {actualAvailability} from './energyForecastPresentation';
+import {actualAvailability,forecastTitle,forecastUnit} from './energyForecastPresentation';
+import {forecastErrorSummary,forecastPointError,revealedActual} from './energyForecastErrors';
+import './styles/energy-forecast-errors.css';
 import {marketLocalLabel, utcRange} from './energyTimePresentation';
 import {currentRecordWarnings, isHistoricalRecord} from './energyRecordScope';
 import {businessText} from './presentation';
@@ -15,7 +17,7 @@ const signed = (value: number | null | undefined) => (value !== null && value !=
 
 function Comparison({name, unit, baseline, value, change, actual, intraday, historical,retained=false,currentName,actualName='实际'}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean;retained?:boolean;currentName?:string;actualName?:string}) {
   return <section className="energy-slot-metric" aria-label={'所选时段' + name}><header><h3>{name}</h3><span>{unit}</span></header>
-    <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{currentName??(intraday ? retained?'沿用日前':historical?'历史修订':'日内预测' : '日前预测')}</th>{intraday && <th>变化</th>}</tr></thead>
+    <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{currentName??(intraday ? retained?'沿用日前':historical?'历史修订':'日内预测' : '日前预测')}</th>{intraday && <th title="修订预测减日前预测；与预测误差分别计算">修订幅度</th>}</tr></thead>
       <tbody><tr>{intraday && <td>{fmt(baseline)}</td>}<td className="energy-slot-adopted">{fmt(value)}</td>{intraday && <td>{signed(change)}</td>}</tr></tbody></table>
     <p className="energy-slot-actual"><span>{actualName}</span><strong>{actual}</strong></p>
   </section>;
@@ -28,14 +30,13 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
   const spread = point ? linkedValues(point, 'spread') : null;
   const powerPrediction = point?.predictions[intraday ? 'pv_update' : 'pv_day'];
   const pricePrediction = point?.predictions[intraday ? 'price_update' : 'price_day'];
-  const actual = (quantity: 'power' | 'price') => point?.actual_visible&&!(ctx.simulation&&(quantity==='power'||intraday)&&Date.parse(point.end)>Date.parse(ctx.cutoff))
-    ? quantity === 'power' ? point.pv_comparison : numberValue(point.observation_values?.[intraday ? 'rt_lmp' : 'dam_lmp'])
-    : null;
+  const actual = (quantity: 'power' | 'price') => point?revealedActual(ctx,point,quantity==='power'?'pv_day':intraday?'rt_price':'price_day'):null;
   const shownActual=(value:number|null,field:string)=>value===null?(point&&field!=='dam_lmp'&&(ctx.simulation||ctx.day_ahead_baseline?.wall_clock)&&Date.parse(point.end)>Date.parse(ctx.cutoff)?'本小时尚未结束':point&&actualAvailability(point,field)==='not_revealed'?'未到时点':'资料缺失'):fmt(value);
   const current = currentRecordWarnings(ctx, warnings).filter(item => (item.start === start || item.start === null) && item.transition !== 'resolved');
   const names = [...new Set(current.map(item => businessText(item.name)))];
   const rawCorrection = point?.predictions.pv_update?.correction;
-  const dayClearing=point?.actual_visible?numberValue(point.observation_values?.dam_lmp):null;
+  const dayClearing=point?revealedActual(ctx,point,'price_day'):null;
+  const errorSummary=forecastErrorSummary(ctx,module),pointError=forecastPointError(ctx,module,start);
   const latestKnown=intraday&&!historical&&actual('price')===null?[...ctx.points].filter(p=>Date.parse(p.end)<=Date.parse(ctx.cutoff)&&p.actual_visible&&actualAvailability(p,'rt_lmp')==='available').sort((a,b)=>Date.parse(b.end)-Date.parse(a.end))[0]:undefined;
   const replayClock=ctx.simulation?.wall_clock||ctx.day_ahead_baseline?.wall_clock;
   const displayZone=replayClock?'北京时间（回放）':'UTC';
@@ -47,7 +48,8 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
     <Comparison name="电价" unit="美元/MWh" actualName={intraday?'实时实际价':'日前出清价'} currentName={intraday?'实时价格参考':ctx.day_ahead_baseline?'固定日前预测':undefined} intraday={intraday} historical={historical} baseline={price?.baseline ?? null} value={pricePrediction?.value??null} change={price?.correction ?? null} actual={shownActual(actual('price'),intraday?'rt_lmp':'dam_lmp')}/>
     {intraday&&<p className="energy-slot-actual"><span>日前出清价</span><strong>{shownActual(dayClearing,'dam_lmp')} <small>美元/MWh</small></strong></p>}
     {latestKnown&&<p className="energy-slot-actual"><span>最近已知实时价</span><strong>{fmt(numberValue(latestKnown.observation_values?.rt_lmp))} <small>美元/MWh · {latestKnown.start.slice(11,16)}—{latestKnown.end.slice(11,16)} {displayZone}</small></strong></p>}
-    {intraday && <section className="energy-slot-spread" aria-label="所选时段价差"><table className="energy-slot-comparison"><thead><tr><th>预测价差</th><th>实际价差</th></tr></thead><tbody><tr><td>{signed(spread?.updated)}</td><td>{shownActual(spread?.actual??null,'rt_minus_da_lmp')}</td></tr></tbody></table><small>美元/MWh</small></section>}
+    {intraday && <section className="energy-slot-spread" aria-label="所选时段价差"><table className="energy-slot-comparison"><thead><tr><th>预测价差</th><th>实际价差</th></tr></thead><tbody><tr><td>{signed(spread?.updated)}</td><td>{shownActual(point?revealedActual(ctx,point,'price_update'):null,'rt_minus_da_lmp')}</td></tr></tbody></table><small>美元/MWh</small></section>}
+    <section className="energy-selected-error" aria-label="所选任务误差量化"><header><h3>{forecastTitle(module).replace(/预测$/,'' )}误差</h3><span>{forecastUnit(module)}</span></header><dl><div><dt title="当前时段预测减已揭示实际，保留正负方向">本点偏差 e</dt><dd>{pointError.error===null?pointError.pending:signed(pointError.error)}</dd></div><div><dt title="当前时段偏差的绝对值">绝对误差 |e|</dt><dd>{pointError.absoluteError===null?pointError.pending:fmt(pointError.absoluteError)}</dd></div><div><dt title="当日已配对时段的预测减实际的平均值">当日平均偏差 Bias</dt><dd>{errorSummary.bias===null?errorSummary.pending:signed(errorSummary.bias)}</dd></div></dl></section>
     {!historical && <section className="energy-slot-risk" aria-label="本时段风险判断">{error ? <p role="alert">{businessText(error)}</p> : loading ? <p role="status">正在核对风险…</p> : names.length ? <><span><TriangleAlert size={14}/>{names[0]}</span>{names.length > 1 && <small>另{names.length - 1}项</small>}</> : null}</section>}
     {!historical && openRisk && (current.length > 0 || error) && <footer className="energy-detail-actions"><button onClick={openRisk}>查看风险{current.length ? ' · ' + current.length + '项' : ''}</button></footer>}
     {children}
