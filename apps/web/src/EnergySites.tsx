@@ -23,7 +23,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   const selected=current.current!,container=element.current;
   const m=createMap(container,{scrollWheelZoom:true,touchZoom:true,keyboard:true,zoomControl:false,minZoom,maxZoom}).setView([selected.location.latitude,selected.location.longitude],initialZoom);
   map.current=m;setLoaded(false);setMapError(false);
-  const layer=tileLayer('https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{minZoom,maxZoom,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">HOT</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
+  const layer=tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',minZoom,maxZoom,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">HOT</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
   m.attributionControl.setPrefix(false);
   layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));
   control.scale({position:'bottomleft',imperial:false}).addTo(m);

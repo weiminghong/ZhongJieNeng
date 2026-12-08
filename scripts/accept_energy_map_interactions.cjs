@@ -31,7 +31,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   assert.equal(await marker.getAttribute('aria-pressed'),'true');
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   receipt.basemap={tiles:await p.locator('.leaflet-tile-loaded').evaluateAll(images=>images.map(image=>({url:image.src,width:image.naturalWidth}))),attribution:await p.locator('.leaflet-control-attribution').innerText()};
-  assert.ok(receipt.basemap.tiles.every(tile=>tile.url.startsWith('https://a.tile.openstreetmap.fr/hot/')&&tile.width===256));
+  assert.ok(receipt.basemap.tiles.every(tile=>/^https:\/\/[abc]\.tile\.openstreetmap\.fr\/hot\//.test(tile.url)&&tile.width===256));
   assert.doesNotMatch(receipt.basemap.attribution,/Leaflet|Esri/);
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[375,812]]){
    await p.setViewportSize({width,height});await p.waitForTimeout(150);await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
