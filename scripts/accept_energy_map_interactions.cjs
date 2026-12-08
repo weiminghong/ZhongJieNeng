@@ -42,6 +42,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   async function zoomTo(value){await p.waitForFunction(value=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)===value,value);}
   async function provinceVisible(){await p.waitForFunction(()=>{const b=document.querySelector('.energy-site-map').dataset.mapBounds.split(',').map(Number);return b[0]<=117.9&&b[1]<=26.9&&b[2]>=123.4&&b[3]>=31.6;});}
   async function tilesReady(){await p.waitForFunction(()=>{const map=document.querySelector('.energy-site-map'),box=map.getBoundingClientRect(),tiles=[...map.querySelectorAll('img.leaflet-tile')].filter(tile=>{const r=tile.getBoundingClientRect();return r.right>box.left&&r.left<box.right&&r.bottom>box.top&&r.top<box.bottom;});return tiles.length>0&&tiles.every(tile=>tile.complete&&tile.naturalWidth>0&&tile.classList.contains('leaflet-tile-loaded'));},{},{timeout:60000});await p.waitForTimeout(250);}
+  let interruptedTile='';await p.route('https://*.tile.openstreetmap.fr/hot/**',route=>{if(!interruptedTile){interruptedTile=route.request().url();return route.abort('internetdisconnected');}return route.continue();});
   await p.goto('/?page=sites');await marker.waitFor();
   await provinceVisible();assert.ok((await state()).zoom<12);assert.equal(await marker.getAttribute('aria-pressed'),'true');
   for(const value of [site.name,site.company,site.location.label,site.region])assert.ok((await fields.innerText()).includes(value));
@@ -54,6 +55,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
    for(const label of ['装机容量','当前出力','当日发电量','天气','气温','辐照度'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
    assert.equal(await fields.locator('.energy-site-unavailable').getByText('未接入',{exact:true}).count(),5);
   }
+  assert.ok(interruptedTile);receipt.fixtures.push('明确网络夹具：首块真实瓦片请求中断一次，有限重试后所有可见瓦片完整加载');
   receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；五尺寸地图贴边铺满主工作区，浙江全景自适应，右上常驻半透明浮层，无页面溢出；关键指标与天气缺读数明确未接入');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
   const expanded=await map.boundingBox();await p.getByRole('button',{name:'收起导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();assert.ok((await map.boundingBox()).width>expanded.width+80);await p.getByRole('button',{name:'展开导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();

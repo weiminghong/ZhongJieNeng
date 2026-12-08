@@ -44,7 +44,12 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   map.current=m;setLoaded(false);setMapError(false);
   const layer=tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',minZoom,maxZoom,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">HOT</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
   m.attributionControl.setPrefix(false);
-  layer.on('loading',()=>setLoaded(false));layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));
+  const failedTiles=new Map<HTMLImageElement,{attempts:number;timer?:number}>();let disposed=false;
+  const tileStatus=()=>{if(disposed)return;setMapError([...failedTiles.values()].some(item=>item.attempts===2&&item.timer===undefined));setLoaded(!layer.isLoading()&&!failedTiles.size);};
+  layer.on('loading',()=>setLoaded(false));layer.on('load',tileStatus);
+  layer.on('tileerror',event=>{const tile=event.tile as HTMLImageElement,retry=failedTiles.get(tile)||{attempts:0,timer:undefined};failedTiles.set(tile,retry);setLoaded(false);if(retry.attempts<2){retry.attempts++;retry.timer=window.setTimeout(()=>{retry.timer=undefined;if(tile.isConnected&&!disposed)tile.src=layer.getTileUrl(event.coords);else failedTiles.delete(tile);},retry.attempts===1?1500:4000);}else tileStatus();});
+  layer.on('tileload',event=>{const tile=event.tile as HTMLImageElement,retry=failedTiles.get(tile);if(retry?.timer)window.clearTimeout(retry.timer);failedTiles.delete(tile);tileStatus();});
+  layer.on('tileunload',event=>{const tile=event.tile as HTMLImageElement,retry=failedTiles.get(tile);if(retry?.timer)window.clearTimeout(retry.timer);failedTiles.delete(tile);tileStatus();});
   control.scale({position:'bottomleft',imperial:false}).addTo(m);
   const host=document.createElement('div'),info=createPopup({className:'energy-marker-popup',minWidth:240,maxWidth:280,offset:[0,-26],closeButton:false,autoPanPaddingTopLeft:[12,164],autoPanPaddingBottomRight:[12,80],closeOnEscapeKey:false}).setContent(host);card.current=info;cardContainer.current=host;setCardHost(host);
   layoutCard();
@@ -65,7 +70,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   });
   const resize=new ResizeObserver(()=>{m.invalidateSize({pan:false});if(overview.current)fitProvince();layoutCard();});resize.observe(container);
   const panelResize=new ResizeObserver(()=>layoutCard());if(panel.current)panelResize.observe(panel.current);
-  return()=>{resize.disconnect();panelResize.disconnect();releases.forEach(release=>release());container.removeEventListener('keydown',escape);m.remove();map.current=null;card.current=null;cardContainer.current=null;cardPin.current=null;pins.current.clear();};
+  return()=>{disposed=true;failedTiles.forEach(retry=>{if(retry.timer)window.clearTimeout(retry.timer);});failedTiles.clear();resize.disconnect();panelResize.disconnect();releases.forEach(release=>release());container.removeEventListener('keydown',escape);m.remove();map.current=null;card.current=null;cardContainer.current=null;cardPin.current=null;pins.current.clear();};
  },[resource.data]);
  useEffect(()=>{pins.current.forEach((pin,id)=>{const selected=id===site?.id;pin.getElement()?.classList.toggle('is-selected',selected);pin.getElement()?.setAttribute('aria-pressed',String(selected));pin.setZIndexOffset(selected?500:0);});},[site?.id,resource.data]);
  const selectAndLocate=(item:Site)=>{overview.current=false;closeCard();searchInput.current?.blur();setChosen(item.id);setSearch('');setResultPage(0);map.current?.setView([item.location.latitude,item.location.longitude],initialZoom);};
