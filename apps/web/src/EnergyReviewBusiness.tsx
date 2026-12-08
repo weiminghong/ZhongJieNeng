@@ -21,7 +21,7 @@ export default function EnergyReviewBusiness({plan,review,selected,choose,diagno
  const [innerView,setInnerView]=useState<'review'|'settlement'>('review'),[targetKey,setTarget]=useState<ReviewBusinessTarget>('power'),[pairs,setPairs]=useState<Partial<Record<ReviewBusinessTarget,string>>>({});
  const currentView=view||innerView,target=report.targets[targetKey],pair=target.pairs.find(p=>p.key===pairs[targetKey])||target.pairs.find(p=>p.key===target.defaultPair)||target.pairs[0];
  return <section className="energy-review-business" aria-label="复盘与结算业务">
-  <header className="erb-heading"><div><h3>{currentView==='review'?'效果复盘':'结算核对'}</h3><p>{plan.archive?'所选归档':'所选草稿'}第{plan.version}版 · {plan.day} UTC{review?' · 观察至 '+stamp(review.observed_until)+' UTC':''}</p></div><span className="erb-research-state">固定版本研究</span></header>
+  <header className="erb-heading"><div><h3>{currentView==='review'?'效果复盘':'结算核对'}</h3><p>{plan.archive?'所选归档':'所选草稿'}第{plan.version}版 · {plan.day} UTC{review?' · 观察至 '+stamp(review.observed_until)+' UTC':''}</p></div></header>
   {!view&&<nav className="erb-primary-tabs" aria-label="复盘业务分区"><button aria-current={currentView==='review'?'page':undefined} onClick={()=>setInnerView('review')}>效果复盘</button><button aria-current={currentView==='settlement'?'page':undefined} onClick={()=>setInnerView('settlement')}>结算核对</button></nav>}
   {report.stages.length>0&&<div className="erb-stages"><span>已有阶段</span>{report.stages.map(stage=>stage.id&&onChooseSnapshot?<button key={stage.observedUntil} aria-pressed={stage.selected} onClick={()=>onChooseSnapshot(stage.id!)}>{stage.name}<small>{stage.count}个实际区间</small></button>:<span className={stage.selected?'erb-stage-current':''} key={stage.observedUntil}>{stage.name}<small>{stage.snapshotCount>1?stage.snapshotCount+'份保存记录':stage.count+'个实际区间'}</small></span>)}</div>}
   {currentView==='settlement'?<SettlementBusiness report={report} plan={plan} valuation={valuation}/>:<>
@@ -60,12 +60,12 @@ function PriceParts({point}:{point:ReviewBusinessRow}){
  return <section className="erb-price-parts"><h4>量价分解</h4><dl><div><dt>日前价格误差</dt><dd>{signed(point.dayError)}</dd></div><div><dt>直接价差误差</dt><dd>{signed(point.spreadError)}</dd></div><div><dt>加回后实时价误差</dt><dd>{signed(point.updatedError)}</dd></div><div><dt>人工价格差量</dt><dd>{signed(point.manualDelta)}</dd></div></dl></section>;
 }
 
-function ExperienceSummary({plan,review}:{plan:EPlan;review:EReview}){
+function ExperienceSummary({review}:{plan:EPlan;review:EReview}){
  const experience=review.experience,name=experience?({supported:'本范围有样本支持',counterexample:'发现反例',uncertain:'仍需观察'} as Record<string,string>)[experience.kind]||'已保存人工意见':'尚未人工确认';
  return <div className="erb-experience"><div><h4>人工结论与经验</h4><span>{name}</span></div>{experience?<><p>{experience.text}</p></>: null}</div>;
 }
 
-function SettlementBusiness({report,plan,valuation}:{report:ReviewBusinessReport;plan:EPlan;valuation?:ReactNode}){
+function SettlementBusiness({report,valuation}:{report:ReviewBusinessReport;plan:EPlan;valuation?:ReactNode}){
  const [page,setPage]=useState(0),pages=Math.max(1,Math.ceil(report.settlement.length/5)),current=Math.min(page,pages-1);
  return <div className="erb-settlement"><div className="erb-settlement-heading"><h4>正式核对输入</h4><span>正式核对缺项 · 净额未核定</span></div><table><thead><tr><th>核对输入</th><th>状态</th><th>对应范围或缺项</th></tr></thead><tbody>{report.settlement.slice(current*5,current*5+5).map(r=><tr key={r.name}><th scope="row">{r.name}</th><td>{stateName(r.state)}</td><td>{r.detail}</td></tr>)}</tbody></table><Pages page={current} pages={pages} total={report.settlement.length} set={setPage}/><dl className="erb-formal-amounts">{report.formalAmounts.map(r=><div key={r.name}><dt>{r.name}</dt><dd>—<small>{r.unit}</small></dd></div>)}</dl>
  <div className="erb-research-valuation">{!valuation&&<header><h4>本归档版本的研究估算</h4><span>{report.research.ready?'可明确假设后估算':'研究输入缺项'}</span></header>}{valuation&&report.research.ready?valuation:<p className="erb-valuation-empty">{!report.research.ready?'估算输入缺项':'估算服务未接入'}</p>}</div></div>;

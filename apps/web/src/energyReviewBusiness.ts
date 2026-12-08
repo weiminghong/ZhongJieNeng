@@ -57,15 +57,15 @@ function makePair(rows:ReviewBusinessRow[],key:string,name:string,leftName:strin
  const left=reviewBusinessStats(paired.map(r=>({prediction:r.left,actual:r.actual}))),right=rightRole?reviewBusinessStats(paired.map(r=>({prediction:r.right!,actual:r.actual}))):null;
  return {key,name,leftName,rightName,leftRole,rightRole,rows:paired,left,right,maeChange:right&&right.mae!==null&&left.mae!==null?right.mae-left.mae:null,
   improved:paired.filter(r=>r.absoluteErrorChange!==null&&r.absoluteErrorChange<0).length,degraded:paired.filter(r=>r.absoluteErrorChange!==null&&r.absoluteErrorChange>0).length,unchanged:paired.filter(r=>r.absoluteErrorChange===0).length,
-  missing:paired.length?'':'所选快照没有该目标的共同完整样本；缺测、未揭示或缺预测均不记为零误差。'};
+  missing:paired.length?'':'暂无共同样本'};
 }
 
 function snapshotBinding(plan:EPlan,review:EReview|null):{state:ReviewBusinessReport['state'];problem:string}{
- if(!plan.archive)return {state:'unarchived',problem:'先确认归档本版，再对固定采用值进行复盘。'};
- if(!review)return {state:'no_review',problem:'请选择一份已保存的观察快照；当前不自动改用最新复盘。'};
+ if(!plan.archive)return {state:'unarchived',problem:'方案未归档'};
+ if(!review)return {state:'no_review',problem:'未选择观察快照'};
  const scope=review as EReview&{plan_id?:string;source_id?:string;mode?:string};
  if(scope.plan_id&&scope.plan_id!==plan.id||scope.source_id&&scope.source_id!==plan.source_id||scope.mode&&scope.mode!==plan.mode||!plan.reviews.some(r=>r.id===review.id)||time(review.observed_until)===null){
-  return {state:'mismatch',problem:'所选复盘与归档版本或观察范围不一致，请返回对应记录选择。'};
+  return {state:'mismatch',problem:'复盘版本或范围不匹配'};
  }
  return {state:'ready',problem:''};
 }
@@ -83,7 +83,7 @@ function targetRows(plan:EPlan,review:EReview|null,target:ReviewBusinessTarget,v
  const observed=time(review?.observed_until);
  return [...plan.points].sort((a,b)=>(time(a.start)??0)-(time(b.start)??0)).map(point=>{
   const stamp=time(point.start),sample=stamp===null?undefined:byTime.get(stamp),end=time(point.end);
-  let reason:string|null=!valid?'尚未选择匹配的固定观察快照':stamp===null||end===null?'原区间时间无效':!sample?'该快照未包含此区间':occurrences.get(stamp)!==1?'同一时段重复，不任选一条配对':time(sample.end)!==end?'快照与归档区间不一致':observed===null||end>observed?'尚未到完整观察区间':null;
+  let reason:string|null=!valid?'尚未选择匹配的固定观察快照':stamp===null||end===null?'原区间时间无效':!sample?'该快照未包含此区间':occurrences.get(stamp)!==1?'时段重复':time(sample.end)!==end?'快照与归档区间不一致':observed===null||end>observed?'尚未到完整观察区间':null;
   const fields=['baseline_pv','updated_pv','model_pv','pv','baseline_price','updated_price','model_price','price','spread'] as const;
   if(!reason&&sample&&fields.some(key=>sample[key]!==undefined&&point[key]!==undefined&&sample[key]!==point[key]))reason='快照参考值与所选归档不一致';
   const power=target==='power',spread=target==='spread';
@@ -106,7 +106,7 @@ function targetRows(plan:EPlan,review:EReview|null,target:ReviewBusinessTarget,v
 }
 
 function targetReport(plan:EPlan,review:EReview|null,key:ReviewBusinessTarget,valid:boolean):ReviewBusinessTargetReport{
- const names={power:'功率',day_price:'日前价格',rt_price:'实时参考价',spread:'直接价差'},actualNames={power:'实际功率（原模型负值截零口径）',day_price:'独立日前实际价格',rt_price:'独立实时实际价格',spread:'实际实时减日前价差'};
+ const names={power:'功率',day_price:'日前价格',rt_price:'实时参考价',spread:'直接价差'},actualNames={power:'比较实际功率（截零）',day_price:'独立日前实际价格',rt_price:'独立实时实际价格',spread:'实际实时减日前价差'};
  const rows=targetRows(plan,review,key,valid),pairs:ReviewBusinessPair[]=[];
  if(key==='power'){
   pairs.push(makePair(rows,'self','日前自评','日前基线',null,'baseline',null),makePair(rows,'revision','日前与日内对照','日前基线','日内更新','baseline','updated'),makePair(rows,'manual','模型与采用对照','原模型参考','人工采用','model','adopted'));
@@ -137,20 +137,20 @@ export function buildEnergyReviewBusiness(plan:EPlan,review:EReview|null):Review
  const powerIntervals=plan.points.filter(p=>number(p.pv)!==null&&p.pv!>=0&&time(p.start)!==null&&time(p.end)!==null&&time(p.end)!>time(p.start)!).length;
  const priceIntervals=plan.points.filter(p=>number(p.pv)!==null&&p.pv!>=0&&number(p.price)!==null&&time(p.start)!==null&&time(p.end)!==null&&time(p.end)!>time(p.start)!).length;
  const inputs:ReviewBusinessRequirement[]=[
-  {name:'固定归档版本',state:plan.archive?'ready':'missing',detail:plan.archive?'第'+plan.version+'版 · 原预测与人工采用保持固定':'尚未归档，不作为固定采用复盘'},
+  {name:'固定归档版本',state:plan.archive?'ready':'missing',detail:plan.archive?'第'+plan.version+'版':'未归档'},
   {name:'所选观察快照',state:valid?'ready':'missing',detail:valid?review!.observed_until.slice(0,16).replace('T',' ')+' UTC':binding.problem},
-  {name:'合格独立实际',state:pairedIntervals?'ready':'missing',detail:pairedIntervals?pairedIntervals+'个完整区间有独立实际；模型共同样本另计':'当前范围没有可用于评价的独立完整实际'},
-  {name:'逐时生效执行映射',state:'missing',detail:'当前是所选归档版本研究复盘，未提供全日各区间正式执行采用映射'},
+  {name:'合格独立实际',state:pairedIntervals?'ready':'missing',detail:pairedIntervals?pairedIntervals+'个区间':'暂无合格实绩'},
+  {name:'逐时生效执行映射',state:'missing',detail:'缺正式逐时执行记录'},
  ];
  const settlement:ReviewBusinessRequirement[]=[
-  {name:'固定采用与观察范围',state:valid?'reference':'missing',detail:valid?'已有本版研究参考与所选复盘；不等于市场接受':'需明确固定方案与观察快照'},
-  {name:'主体、权益与账期',state:'missing',detail:'未绑定可用于正式核定的主体资格、权益归属和账期'},
-  {name:'申报与平台接受回执',state:'missing',detail:'工作台归档不代表市场已接受，缺申报及修订回执'},
-  {name:'日前／实时出清清单',state:'missing',detail:'现有价格用于研究配对，未绑定正式清算量价清单'},
-  {name:'独立计量及修订依据',state:'missing',detail:'功率乘区间时长只是估算，不能替代计量电量'},
-  {name:'合同、规则与费用口径',state:'missing',detail:plan.money?.missing?.length?plan.money.missing.join('、'):'缺经核验的合同权益、适用规则、费用及已含费用关系'},
-  {name:'账单、补退与人工对账',state:'missing',detail:'未绑定正式账单和调整单，不能宣布对账一致'},
-  {name:'企业A/B/C收益基准',state:'missing',detail:'未绑定同条件企业原预测与原策略，不核定三组间收益提升'},
+  {name:'固定采用与观察范围',state:valid?'reference':'missing',detail:valid?'已绑定研究版本':'缺固定方案或观察快照'},
+  {name:'主体、权益与账期',state:'missing',detail:'缺主体资格、权益归属及账期'},
+  {name:'申报与平台接受回执',state:'missing',detail:'缺申报及修订回执'},
+  {name:'日前／实时出清清单',state:'missing',detail:'缺正式清算清单'},
+  {name:'独立计量及修订依据',state:'missing',detail:'缺计量电量及修订依据'},
+  {name:'合同、规则与费用口径',state:'missing',detail:plan.money?.missing?.length?plan.money.missing.join('、'):'缺合同、适用规则及费用依据'},
+  {name:'账单、补退与人工对账',state:'missing',detail:'缺正式账单及调整单'},
+  {name:'企业A/B/C收益基准',state:'missing',detail:'缺同条件企业原预测及原策略'},
  ];
  const dayStart=time(plan.day+'T00:00:00Z');
  const stageCandidates=plan.reviews.flatMap(snapshot=>{
