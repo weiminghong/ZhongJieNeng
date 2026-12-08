@@ -57,12 +57,12 @@ function ReviewPlots({target,pair,selected,choose}:{target:ReviewBusinessTargetR
 }
 
 function PriceParts({point}:{point:ReviewBusinessRow}){
- return <section className="erb-price-parts"><h4>量价分解</h4><dl><div><dt>日前价格误差</dt><dd>{signed(point.dayError)}</dd></div><div><dt>直接价差误差</dt><dd>{signed(point.spreadError)}</dd></div><div><dt>加回后实时价误差</dt><dd>{signed(point.updatedError)}</dd></div><div><dt>人工价格差量</dt><dd>{signed(point.manualDelta)}</dd></div></dl><p>{point.decomposition==='available'?'日前误差与价差误差可加回本模型实时价误差。':point.decomposition==='inconsistent'?'当前来源或口径不一致，不能把两项相加当作本模型误差。':'原快照缺分解所需的独立分项，暂不补算。'}<small>单位：美元/MWh；误差不直接换算为收益。</small></p></section>;
+ return <section className="erb-price-parts"><h4>量价分解</h4><dl><div><dt>日前价格误差</dt><dd>{signed(point.dayError)}</dd></div><div><dt>直接价差误差</dt><dd>{signed(point.spreadError)}</dd></div><div><dt>加回后实时价误差</dt><dd>{signed(point.updatedError)}</dd></div><div><dt>人工价格差量</dt><dd>{signed(point.manualDelta)}</dd></div></dl></section>;
 }
 
 function ExperienceSummary({plan,review}:{plan:EPlan;review:EReview}){
  const experience=review.experience,name=experience?({supported:'本范围有样本支持',counterexample:'发现反例',uncertain:'仍需观察'} as Record<string,string>)[experience.kind]||'已保存人工意见':'尚未人工确认';
- return <div className="erb-experience"><div><h4>人工结论与经验</h4><span>{name}</span></div>{experience?<><p>{experience.text}</p><small>适用范围：所选归档第{plan.version}版及本次观察样本；引用不等于自动采用策略。</small></>:<p>数值复盘与自动诊断保留；确认结论、适用条件和理由后，再登记为经验。</p>}</div>;
+ return <div className="erb-experience"><div><h4>人工结论与经验</h4><span>{name}</span></div>{experience?<><p>{experience.text}</p><small>适用范围：所选归档第{plan.version}版及本次观察样本；引用不等于自动采用策略。</small></>: null}</div>;
 }
 
 function SettlementBusiness({report,plan,valuation}:{report:ReviewBusinessReport;plan:EPlan;valuation?:ReactNode}){

@@ -6,7 +6,7 @@ import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import {linkedValues, numberValue} from './energyLinkedPresentation';
 import type {InputRecordKind} from './energyInputPresentation';
 import {actualAvailability} from './energyForecastPresentation';
-import {marketLocalLabel, utcRange} from './energyTimePresentation';
+import {utcRange} from './energyTimePresentation';
 import {currentRecordWarnings, isHistoricalRecord} from './energyRecordScope';
 import {businessText} from './presentation';
 
@@ -37,16 +37,14 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
   const rawCorrection = point?.predictions.pv_update?.correction;
   const dayClearing=point?.actual_visible?numberValue(point.observation_values?.dam_lmp):null;
   const latestKnown=intraday&&!historical&&actual('price')===null?[...ctx.points].filter(p=>Date.parse(p.end)<=Date.parse(ctx.cutoff)&&p.actual_visible&&actualAvailability(p,'rt_lmp')==='available').sort((a,b)=>Date.parse(b.end)-Date.parse(a.end))[0]:undefined;
-  const replayClock=ctx.simulation?.wall_clock||ctx.day_ahead_baseline?.wall_clock;
-  const displayZone=replayClock?'北京时间（回放）':'UTC';
 
   return <aside className={'energy-detail energy-detail-linked energy-detail-concise' + (historical ? ' energy-historical-detail' : '')} aria-label="选中小时详情" data-record-kind={historical?'history':'simulation'}>
-    <header className="energy-detail-heading"><h2>{point ? utcRange(point.start, point.end).slice(11) : '时段待核对'} <small>{displayZone}</small></h2><p>{replayClock&&point?'资料时段 '+utcRange(point.start,point.end)+' UTC':marketLocalLabel(start)}</p></header>
+    <header className="energy-detail-heading"><h2>{point ? utcRange(point.start, point.end).slice(11) : '时段待核对'} <small>UTC</small></h2></header>
     <Comparison name="光伏出力" unit="MW" currentName={intraday?'修订预测':ctx.day_ahead_baseline?'固定日前预测':undefined} actualName="实际出力" intraday={intraday} historical={historical} baseline={power?.baseline ?? null} value={powerPrediction?.value??null} change={power?.correction ?? null} actual={shownActual(actual('power'),'solar_actual_mw')}/>
     {intraday && rawCorrection !== null && rawCorrection !== undefined && power?.correction !== null && fmt(rawCorrection) !== fmt(power?.correction) && <p className="energy-slot-original-correction"><span>模型原始修正</span><strong>{signed(rawCorrection)} MW</strong></p>}
     <Comparison name="电价" unit="美元/MWh" actualName={intraday?'实时实际价':'日前出清价'} currentName={intraday?'实时价格参考':ctx.day_ahead_baseline?'固定日前预测':undefined} intraday={intraday} historical={historical} baseline={price?.baseline ?? null} value={pricePrediction?.value??null} change={price?.correction ?? null} actual={shownActual(actual('price'),intraday?'rt_lmp':'dam_lmp')}/>
     {intraday&&<p className="energy-slot-actual"><span>日前出清价</span><strong>{shownActual(dayClearing,'dam_lmp')} <small>美元/MWh</small></strong></p>}
-    {latestKnown&&<p className="energy-slot-actual"><span>最近已知实时价</span><strong>{fmt(numberValue(latestKnown.observation_values?.rt_lmp))} <small>美元/MWh · {latestKnown.start.slice(11,16)}—{latestKnown.end.slice(11,16)} {displayZone}</small></strong></p>}
+    {latestKnown&&<p className="energy-slot-actual"><span>最近实时价</span><strong>{fmt(numberValue(latestKnown.observation_values?.rt_lmp))} <small>{latestKnown.start.slice(11,16)} UTC</small></strong></p>}
     {intraday && <section className="energy-slot-spread" aria-label="所选时段价差"><table className="energy-slot-comparison"><thead><tr><th>预测价差</th><th>实际价差</th></tr></thead><tbody><tr><td>{signed(spread?.updated)}</td><td>{shownActual(spread?.actual??null,'rt_minus_da_lmp')}</td></tr></tbody></table><small>美元/MWh</small></section>}
     {!historical && <section className="energy-slot-risk" aria-label="本时段风险判断">{error ? <p role="alert">{businessText(error)}</p> : loading ? <p role="status">正在核对风险…</p> : names.length ? <><span><TriangleAlert size={14}/>{names[0]}</span>{names.length > 1 && <small>另{names.length - 1}项</small>}</> : null}</section>}
     {!historical && openRisk && (current.length > 0 || error) && <footer className="energy-detail-actions"><button onClick={openRisk}>查看风险{current.length ? ' · ' + current.length + '项' : ''}</button></footer>}

@@ -95,7 +95,7 @@ function AdvanceDialog({plan,snapshot,current,session,busy,advance,close}:{plan:
   <form className="energy-business-clock-form" onSubmit={event=>{event.preventDefault();void submit();}} aria-busy={busy}>
    <p>{plan.day} · 第{plan.version}版。此次操作绑定当前方案族，后续版本沿用同一时钟。</p>
    <p>确认身份：{snapshot.session.user?.display_name||'未登录'}。操作由服务端关联当前登录身份。</p>
-   <p className="energy-business-clock-note">原决策截止：{utc(initial.original_decision_cutoff)} UTC<br/>已保存业务时点：{initial.business_time?utc(initial.business_time)+' UTC':'尚未启用'}</p>
+   <dl className="energy-values"><div><dt>决策截止</dt><dd>{utc(initial.original_decision_cutoff)} UTC</dd></div><div><dt>业务时点</dt><dd>{initial.business_time?utc(initial.business_time)+" UTC":"未启用"}</dd></div></dl>
    <fieldset disabled={busy||initial.initialized}><legend>时钟方式{initial.initialized?'（已固定）':''}</legend>
     <label><input type="radio" name={id+'-mode'} checked={mode==='simulation'} onChange={()=>{setMode('simulation');setConfirmed(false);}}/>模拟时钟：明确选择历史研究时点</label>
     <label><input type="radio" name={id+'-mode'} checked={mode==='business'} onChange={()=>{setMode('business');setConfirmed(false);}}/>真实业务时钟：以服务器时间推进</label>
@@ -105,7 +105,7 @@ function AdvanceDialog({plan,snapshot,current,session,busy,advance,close}:{plan:
    <label className="energy-business-clock-confirm"><input type="checkbox" checked={confirmed} disabled={busy||stale} onChange={e=>setConfirmed(e.target.checked)}/>我确认推进后已开始时段不能再作执行调整；模拟时间不证明资料已经发布。</label>
    {stale&&<p role="alert" className="energy-business-clock-error">{identityChanged?'登录身份已变化，当前确认已失效。请关闭弹窗并核对当前身份。':'时钟已被推进，当前确认已失效。请关闭弹窗，核对最新时点后重新填写。'}</p>}
    {error&&<p role="alert" className="energy-business-clock-error">{error}</p>}
-   <p className="energy-business-clock-note">推进需要编辑权限，服务端会核验身份、原范围和时钟版本。</p>
+   <p className="energy-empty">需编辑权限</p>
    <div className="energy-business-clock-actions"><button type="button" disabled={busy} onClick={close}>取消</button><button className="primary-button" type="submit" disabled={busy||stale||!confirmed||reason.trim().length<3||mode==='simulation'&&!targetValid}>{busy?'正在保存推进…':'确认并保存推进'}</button></div>
   </form>
  </EnergyDialog>;
@@ -121,7 +121,7 @@ function ClockPanel({plan,selected,changed,readOnly=false}:EnergyBusinessClockPr
   {service.loading&&!clock&&<p role="status">正在核对服务端时钟与方案时段…</p>}
   {service.error&&<p role="alert" className="energy-business-clock-error">{service.error} 当前资格暂不可用，系统将自动重新核对。</p>}
   {service.message&&<p role="status" className="energy-business-clock-success">{service.message}</p>}
-  {service.data&&!service.data.session.authenticated&&<p className="energy-business-clock-note">请登录后推进时钟；时段资格与编辑权限仍由服务端核验。</p>}
+  {service.data&&!service.data.session.authenticated&&<p className="energy-empty">请先登录</p>}
   {clock&&<><EnergyTimeFacts className="energy-business-clock-times" items={[
    {name:'原决策截止 · UTC',value:utc(clock.original_decision_cutoff)},
    {name:clock.clock_name+' · UTC',value:clock.business_time?utc(clock.business_time):readOnly?'无已保存业务时点':'请明确启用时钟'},
@@ -129,8 +129,8 @@ function ClockPanel({plan,selected,changed,readOnly=false}:EnergyBusinessClockPr
    {name:'服务器核对时间 · UTC',value:utc(clock.system_time)},
    {name:'原方案关联的最近模型执行 · UTC',value:inference?utc(inference):'没有新推理记录'},
    {name:'复盘观察截止 · UTC',value:clock.review_observed_until?utc(clock.review_observed_until):'尚无复盘记录'},
-  ]}/><p className="energy-business-clock-note">以上时间均为 UTC。业务时钟不改变原决策截止、资料发布时间或复盘范围；未来时段仍须通过输入、模型与业务规则核验。</p>
-  {clock.counterfactual_lineage&&<p className="energy-business-clock-note">此方案属于反事实研究及其后续版本，只能保留研究修改，不能推进执行时钟。</p>}
+  ]}/>
+  {clock.counterfactual_lineage&&<p className="energy-empty">反事实版本只读</p>}
   {selected&&<div className="energy-business-clock-selected"><strong>所选时段 · {hourLabel(selected)} UTC</strong><span>{service.error?'资格待重新核对':selectedHour?hourState(selectedHour):'当前方案没有此时段的核验结果'}</span>{selectedHour&&!service.error&&<p>{selectedHour.reason}</p>}</div>}
   {!!hours.length&&!service.error&&<><table><caption>服务端逐时段核验 · 当前页{index+1} / {pages}</caption><thead><tr><th scope="col">目标小时（UTC）</th><th scope="col">调整状态</th><th scope="col">处理说明</th></tr></thead><tbody>{hours.slice(index*5,index*5+5).map(hour=><tr key={hour.start} className={Date.parse(hour.start)===Date.parse(selected)?'energy-business-clock-current':undefined}><th scope="row">{hourLabel(hour.start)}–{hourLabel(hour.end)}</th><td>{hourState(hour)}</td><td>{hour.reason}</td></tr>)}</tbody></table><nav className="energy-business-clock-pages" aria-label="时钟时段翻页"><button type="button" disabled={index===0} onClick={()=>setPage(index-1)}>上一页</button><span>{index+1} / {pages} · {hours.length}个时段</span><button type="button" disabled={index+1>=pages} onClick={()=>setPage(index+1)}>下一页</button></nav></>}
   {!hours.length&&!service.error&&<p role="status">此方案没有可核验的目标时段，请核对原方案范围。</p>}</>}

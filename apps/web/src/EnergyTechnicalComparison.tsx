@@ -40,7 +40,7 @@ export default function EnergyTechnicalComparison(props:EnergyTechnicalCompariso
   return <section className="energy-technical-comparison" aria-label="固定方案技术比较">
     <header className="etc-heading"><h3>技术比较</h3><span>固定方案 · 第{plan.version}版</span></header>
     {mismatch ? <p className="etc-empty" role="alert">比较结果与所选方案或复盘不一致。请返回记录列表选择对应版本。</p>
-      : !report ? <p className="etc-empty" role="status">{review ? '这次复盘' : '这个方案'}尚无技术比较报告。请在支持技术比较的记录中查看；此处保留当前选择。</p>
+      : !report ? <p className="etc-empty" role="status">暂无技术比较报告</p>
       : !report.pairs.length ? <p className="etc-empty" role="status">当前版本没有可比较的候选结果。</p>
       : <ComparisonBody key={`${plan.id}:${review?.id ?? 'plan'}`} {...props} report={report}/>}
   </section>;
@@ -57,7 +57,7 @@ function ComparisonBody({plan, review, report, selected, choose}:EnergyTechnical
       <div className="etc-pairs" role="group" aria-label="比较分项">{(['pv','price'] as const).map(v =>
         <button type="button" key={v} aria-pressed={variable === v} onClick={() => setVariable(v)}>{v === 'pv' ? '功率' : '价格'}</button>)}</div>
     </div>
-    <p className="etc-scope">{review ? <>所选复盘观察截止：{stamp(report.observed_until ?? review.observed_until)} UTC</> : '尚未选择固定复盘：仅比较候选数值。请从复盘记录选择观察范围后查看误差。'}</p>
+    {review&&<p>{stamp(report.observed_until ?? review.observed_until)} UTC</p>}
     <TargetComparison key={`${pair.key}:${variable}`} target={pair.targets[variable]} pair={pair} starts={plan.points}
       reviewed={!!review} selected={selected} choose={choose}/>
   </>;
@@ -106,8 +106,7 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
     <div className="etc-main">
       <div><div className="etc-chart"><Chart label={`${view === 'delta' ? '候选同点数值差量' : '共同样本绝对误差变化'}，${t.unit}，可在下方明细选择同一时段`} theme="standard-light"
         onPoint={index => {if (visible[index]) select(visible[index].start);}}
-        option={() => differenceOption(visible,view,t.unit,selected)}/></div>
-        <p className="etc-scope">横轴为 UTC 时段开始；圆点表示零差量，空白为未配对。图表范围与明细页码独立。</p></div>
+        option={() => differenceOption(visible,view,t.unit,selected)}/></div></div>
       <aside className="etc-point" aria-live="polite"><h4>所选时段</h4>{focus ? <>
         <p>{interval(focus)} UTC</p><dl>
           <div><dt>{pair.left}</dt><dd>{number(focus.delta?.left)} {t.unit}</dd></div>
@@ -115,7 +114,7 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
           <div><dt>数值差量</dt><dd>{signed(focus.delta?.delta)} {t.unit}</dd></div>
           {reviewed && <><div><dt>共同实际</dt><dd>{number(focus.match?.actual)} {t.unit}</dd></div><div><dt>绝对误差变化</dt><dd>{signed(focus.match?.absolute_error_change)} {t.unit} · {changeName(focus.match?.absolute_error_change)}</dd></div></>}
         </dl>{focus.reason && <p className="etc-missing">{focus.reason}</p>}
-      </> : <p>点击图中时段或下方明细，查看两侧数值与配对情况。</p>}</aside>
+      </> : null}</aside>
     </div>
     {finite(t.estimated_energy_delta_mwh) && <p className="etc-energy">研究估算电量差 {signed(t.estimated_energy_delta_mwh)} MWh：仅为可比较功率差 × 各原区间时长之和，不是计量或结算电量。</p>}
     <div className="etc-table-heading"><h4 id={id}>同时段明细</h4><span>{rows.length} 个时段 · {t.unit} · UTC</span></div>
@@ -128,7 +127,6 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
       </tr>)}</tbody></table>
     {!rows.length && <p className="etc-empty">当前方案没有分时结果。</p>}
     <nav className="etc-pagination" aria-label="技术比较明细分页"><button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage-1)}>上一页</button><span aria-live="polite">第 {currentPage+1} / {pages} 页 · 每页最多5项</span><button type="button" disabled={currentPage+1 >= pages} onClick={() => setPage(currentPage+1)}>下一页</button></nav>
-    <p className="etc-scope">比较仅限当前固定方案的技术结果，不代表正式经营收益或企业验收成绩。</p>
   </>;
 }
 

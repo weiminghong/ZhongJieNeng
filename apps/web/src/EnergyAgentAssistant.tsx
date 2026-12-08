@@ -11,9 +11,9 @@ export function AgentResult({data}:{data:Agent}){
  return <section className="energy-agent-business-trace" aria-label="本版本实际核查记录">
   <header><h3>本版本实际核查记录</h3><span data-tone={completion.tone}>{completion.label}</span></header>
   {(completion.unfinished.length>0||data.problem)&&<div className="energy-agent-incomplete"><b>未完成项</b><p>{completion.unfinished.map(s=>s.name).join('、')||data.problem}</p></div>}
-  {completion.missing.length>0&&<p className="energy-agent-trace-note">已核对但缺资料：{completion.missing.map(s=>s.name).join('、')}</p>}
+  {completion.missing.length>0&&<p className="energy-empty">缺少：{completion.missing.map(s=>s.name).join("、")}</p>}
   <ol>{data.steps.slice(current*5,current*5+5).map((step,i)=><li key={i}><header><b>{step.name}</b><span>{step.state}</span></header>{step.facts.slice(0,3).map((f,j)=><p key={j}>{f.name}{f.value!==null?'：'+fmt(f.value)+' '+f.unit:''}</p>)}{step.selection&&<small>{step.selection}</small>}</li>)}</ol>
-  {!data.steps.length&&<p className="energy-agent-trace-note">当前版本尚无返回的核查记录。</p>}
+  {!data.steps.length&&<p className="energy-empty">暂无核查记录</p>}
   {data.steps.length>5&&<Pages page={current} pages={pages} total={data.steps.length} set={setPage}/>}
  </section>;
 }

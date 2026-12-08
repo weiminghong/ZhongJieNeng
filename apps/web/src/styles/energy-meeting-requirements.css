@@ -218,3 +218,5 @@
 .energy-basic-data[data-section="management"] .energy-basic-range > button {
   display: none;
 }
+
+.energy-error-baseline {display:flex;gap:24px;margin:10px 0 0;font-size:12px;}.energy-error-baseline > div {display:flex;gap:8px;}.energy-error-baseline dt {color:var(--ce-color-on-surface-variant);}.energy-error-baseline dd {margin:0;font-variant-numeric:tabular-nums;}

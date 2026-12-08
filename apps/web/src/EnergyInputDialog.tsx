@@ -46,8 +46,8 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
   const content=<>
     <div className="energy-input-modal">
       <p className="energy-input-model-name">{moduleNames[selection.module]}{inputs?.input_summary?' · '+inputs.input_summary:''}{selection.roundLabel ? ' · ' + selection.roundLabel : inputs?.input_cutoff ? ' · 输入截至 ' + inputs.input_cutoff.slice(5, 16).replace('T', ' ') + ' UTC' : ''}{inputs ? ' · ' + (inputs.input_count_label??inputs.feature_count+'项输入') : ''}{inputs?.original_snapshot === false ? ' · 历史重建' : inputs?.original_snapshot === true ? ' · 保存输入' : ''}</p>
-      {inputs?.input_notice&&<p className="energy-muted">{inputs.input_notice}</p>}
-      {!selection.runId ? <p className="energy-empty">该时段没有对应的预测记录，无法查看输入。</p> : <>
+      
+      {!selection.runId ? <p className="energy-empty">暂无对应预测记录</p> : <>
         <div className="energy-input-controls">
           <nav aria-label="输入类别">{categories.map(name =>
             <button key={name} aria-pressed={group === name} onClick={() => filter(name, search)}>{name}</button>)}</nav>
@@ -57,7 +57,7 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
         {resource.error && <p role="alert" className="energy-error">{resource.error}</p>}
         {sourceProblem && <p role="alert" className="energy-error">{sourceProblem}</p>}
         {resource.loading && <p role="status">正在读取模型输入…</p>}
-        {prepared && <p role="status">输入已准备，此时段尚无执行结果。</p>}
+        {prepared && <p role="status">输入已准备</p>}
         {inputs && <div className="energy-input-columns">
           <section aria-label="模型输入列表">
             <table><thead><tr><th>输入名称</th><th>{prepared ? '准备值' : inputs.input_kind==='historical_sequence'?'输入内容／参数':'使用值'}</th><th>单位</th><th>处理方式</th></tr></thead>
@@ -79,5 +79,5 @@ export default function EnergyInputDialog({selection: requestedSelection, close,
       </>}
     </div>
   </>;
-  return inline?<section className="energy-section energy-forecast-basis" aria-label="当前时段预测依据"><header className="energy-section-header"><div><h2>{inputDialogTitle(selection)}</h2><p className="energy-muted">用于该次预测的数据及来源。选择一项可查看原值、时间窗口和处理方法。</p></div>{actions}</header>{content}</section>:<EnergyDialog wide title={inputDialogTitle(selection)} close={close}>{content}</EnergyDialog>;
+  return inline?<section className="energy-section energy-forecast-basis" aria-label="当前时段预测依据"><header className="energy-section-header"><div><h2>{inputDialogTitle(selection)}</h2></div>{actions}</header>{content}</section>:<EnergyDialog wide title={inputDialogTitle(selection)} close={close}>{content}</EnergyDialog>;
 }

@@ -29,9 +29,9 @@ assert.equal(existsSync(path.join(source,'EnergyForecastSummary.tsx')),false,'�
 const home=readFileSync(path.join(source,'EnergyLinkedHome.tsx'),'utf8');
 assert.doesNotMatch(home,/business-home-heading|coverage\.count|selected\.slice\(11,16\)/);
 assert.doesNotMatch(home,/历史观察说明|当前范围未显示风险提示/);
-assert.match(home,/forecastReading/);
-assert.match(home,/forecastUnit/);
-assert.match(home,/peer\.error&&<p[^>]+role="alert"/);
+assert.doesNotMatch(home,/forecastReading|forecastUnit|const peer/,'导航不得重复读取与呈现同点数值');
+assert.match(home,/EnergyDetail/);
+assert.match(home,/ctx\.plans\.length>0/,'空方案不常驻辅助面板');
 assert.doesNotMatch(readFileSync(path.join(source,'EnergyPeriodReport.tsx'),'utf8'),/business-report-preparation-grid|ctx\.coverage\.map/);
 const sites=readFileSync(path.join(source,'EnergySites.tsx'),'utf8');
 assert.doesNotMatch(sites,/profileOpen|setProfileOpen|showProfile|EnergyDialog|查看完整档案|收起电厂档案/,'禁止恢复完整档案窗体');

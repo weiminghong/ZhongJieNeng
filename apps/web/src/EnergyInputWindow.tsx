@@ -30,7 +30,7 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
           {window.source_kind!=='raw'&&<div><dt>取值来源</dt><dd>{sourceName}</dd></div>}
           {window.source_kind==='raw'&&original&&<><div><dt>{businessText(original.name)}</dt><dd>{typeof original.value==='number'?fmt(original.value):original.value??'缺失'} <small>{original.unit}</small></dd></div><div><dt>原件位置</dt><dd>第{raw.data?.source_row}行</dd></div></>}
         </dl>
-        {window.source_kind==='raw'&&(raw.error?<p role="alert">{raw.error}</p>:raw.loading?<p role="status">正在读取原始记录…</p>:raw.data&&!original?<p className="energy-empty">该记录未提供对应原始字段；上方固定使用值仍保留。</p>:null)}
+        {window.source_kind==='raw'&&(raw.error?<p role="alert">{raw.error}</p>:raw.loading?<p role="status">正在读取原始记录…</p>:raw.data&&!original?<p className="energy-empty">缺少对应原值</p>:null)}
       </>}
     </> : <>
       {window.source_available && window.points.length > 1
@@ -52,6 +52,6 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
         {window.item.formula && <div><dt>计算方式</dt><dd>{businessText(window.item.formula)}</dd></div>}
       </dl>
     </>}
-    {window.note&&<p className="energy-muted">{businessText(window.note)}</p>}
+    
   </section>;
 }
