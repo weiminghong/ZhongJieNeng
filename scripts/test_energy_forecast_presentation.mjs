@@ -71,10 +71,11 @@ for(const module of ['pv_day','pv_update','price_day','price_update']){
  assert.doesNotMatch(home,/量价结果概览|保存预测与业务接续|当前保存范围|小时已保存/);
  assert.match(home,/四项核心功能/);
  assert.equal((home.match(/data-function=/g)||[]).length,4);
+ assert.doesNotMatch(home,/<b>[^<]+<small>/,'四项入口不重复同点详情的数值');
  assert.doesNotMatch(m.renderForecast(ctx,module),/business-chart-role/);
 }
 assert.match(m.renderHome({...ctx,points:[zero]},'price_update'),/0\.00/);
 assert.match(m.renderDetail({...ctx,points:[zero]},'price_update'),/0\.00/);
 assert.match(m.renderDetail({...ctx,points:[{...point,predictions:{...point.predictions,price_update:null}}]},'price_update'),/—/);
 assert.deepEqual(point,before);
-console.log('通过：总览只保留四项指标、数值及单位，所选时段详情保留真实零、缺值和价差口径。');
+console.log('通过：总览四项入口不重复数值，同点详情保留真实零、缺值和价差口径。');

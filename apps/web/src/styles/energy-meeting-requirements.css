@@ -151,7 +151,17 @@
     grid-template-columns: 1fr;
   }
   .energy-error-statistics {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .energy-error-statistics > div {
+    padding: 10px 8px;
+  }
+  .energy-error-statistics dt {
+    min-height: 2.6em;
+  }
+  .energy-error-statistics dd {
+    font-size: 1.125rem;
   }
   .energy-error-analysis header {
     align-items: flex-start;

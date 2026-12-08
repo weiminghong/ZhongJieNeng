@@ -144,7 +144,7 @@ function experienceNotes(p:Report,cases:DecisionCase[]):ExperienceNote[]{
   const stats=statistics(paired(forecast,target.left,target.right,target.actual));
   if(!stats.count)continue;
   const improved=stats.after!<stats.before!,degraded=stats.after!>stats.before!;
-  result.push({key:target.key,title:target.name+(improved?'使平均绝对偏差收敛':degraded?'未带来平均绝对偏差收敛':'与日前基线的平均偏差持平'),finding:`${stats.count}个共同小时中，${stats.improved}个改善、${stats.degraded}个退化、${stats.unchanged}个持平。`+(degraded?'应分时复核修正方向与幅度。':stats.degraded?'总体收敛仍包含局部退化，需保留分时反例。':'本期结果可作为后续同类时段的对照。'),action:stats.degraded?'复核退化时段的修正方向、幅度及当时输入，明确可沿用条件。':'保留基线与修订对照，补充其他日期的同类样本后再确认适用条件。',basis:target.key==='price'?'日前参考与日内修订均对照同一实时实际价格':'日前基线与日内修订对照同一实际出力'});
+  result.push({key:target.key,title:target.name+(improved?'使平均绝对偏差收敛':degraded?'未带来平均绝对偏差收敛':'与日前基线的平均偏差持平'),finding:`共同 ${stats.count} 小时 · 改善 ${stats.improved} · 退化 ${stats.degraded} · 持平 ${stats.unchanged}`,action:stats.degraded?'复核退化时段的修正方向、幅度及当时输入，明确可沿用条件。':'保留基线与修订对照，补充其他日期的同类样本后再确认适用条件。',basis:target.key==='price'?'日前参考与日内修订均对照同一实时实际价格':'日前基线与日内修订对照同一实际出力'});
  }
  for(const target of [{key:'day_power',revision:'power',name:'日前出力',value:'baseline_pv',actual:'pv_actual'},{key:'day_price',revision:'price',name:'日前电价',value:'baseline_price',actual:'day_price_actual'}] as const){if(result.some(r=>r.key===target.revision))continue;const samples=paired(forecast,target.value,target.value,target.actual);if(!samples.length)continue;const bias=samples.reduce((sum,row)=>sum+row.before-row.actual,0)/samples.length;result.push({key:target.key,title:target.name+(bias>0?'在本期样本中呈平均高估':bias<0?'在本期样本中呈平均低估':'在本期样本中平均有符号偏差为零'),finding:`已有 ${samples.length} 个小时完成预测与实绩核对，日内修正缺项单独保留。`,action:'优先复查绝对偏差较大的小时，区分预测方向性偏差与局部异常。',basis:'日前保存预测与对应的日前电价或实际出力'});}
  if(result.length&&forecast.some(r=>!numeric(r.pv_actual)||!numeric(r.day_price_actual)||!numeric(r.rt_price_actual))){result.push({key:'prediction',title:'实绩缺项按目标剔除，保持评价口径一致',finding:'部分时段尚缺完整出力或价格实绩，已有有效配对继续用于对应分项复盘。',action:'核对观测到达和字段质量；补齐后生成新版本，保留本次结论。',basis:'本报告的逐时预测、观测与缺项记录'});}
@@ -152,11 +152,12 @@ function experienceNotes(p:Report,cases:DecisionCase[]):ExperienceNote[]{
  return result;
 }
 function ExperienceSummary({report:p,notes,openEvidence}:{report:Report;notes:ExperienceNote[];openEvidence:(key?:string,basis?:ExperienceBasis)=>void}){
- const forecasts=forecastRows(p),adopted=fixedRows(p);
+ const actions=new Map<string,string[]>();
+ for(const note of notes.slice(0,3))actions.set(note.action,[...(actions.get(note.action)||[]),experienceCategories[note.key]||'经验记录']);
  return <div className="epr-summary-layout"><section className="epr-experience-summary" aria-label="本期经验总结"><header><h3>本期核心经验</h3><span>{p.lessons.length?'已留存 '+p.lessons.length+' 项':'待确认'}</span></header>
   {notes.length?<div className="epr-experience-list">{notes.slice(0,3).map(note=><article key={note.key}><span className="epr-experience-category">{experienceCategories[note.key]||'经验记录'}</span><div><h4>{note.title}</h4><p>{note.finding}</p></div><button type="button" className="energy-text-button" onClick={()=>openEvidence(note.caseKey,noteBasis(note))}>查看依据</button></article>)}</div>:<EvidenceUnavailable report={p}/>}
   
- </section><aside className="epr-summary-aside" aria-label="改进与复盘范围"><section><h3>改进跟进</h3>{notes.length?<ul>{notes.slice(0,3).map(note=><li key={note.key}><b>{experienceCategories[note.key]||'经验记录'}</b><p>{note.action}</p></li>)}</ul>:<p>缺可核对样本</p>}</section><section><h3>本次复盘范围</h3><dl><div><dt>预测与实绩</dt><dd>{p.body.covered_hours}/{p.body.expected_hours} 小时已配对</dd></div><div><dt>量价方案</dt><dd>{adopted.length?'补充 '+adopted.length+' 个采用时段':'可选补充，不影响预测复盘'}</dd></div><div><dt>人工干预</dt><dd>{adopted.some(r=>Object.keys(r.manual||{}).length)?'按已保存调整记录核对':'尚无调整记录'}</dd></div><div><dt>结算资料</dt><dd>未绑定，单独提示</dd></div></dl>{!forecasts.length&&<p className="energy-empty">缺少逐时预测</p>}</section></aside></div>;
+ </section>{actions.size>0&&<aside className="epr-summary-aside" aria-label="改进跟进"><section><h3>改进跟进</h3><ul>{[...actions].map(([action,categories])=><li key={action}><b>{[...new Set(categories)].join('、')}</b><p>{action}</p></li>)}</ul></section></aside>}</div>;
 }
 function ExperienceActions({report:p,notes,openEvidence}:{report:Report;notes:ExperienceNote[];openEvidence:(key?:string,basis?:ExperienceBasis)=>void}){
  return <section className="epr-experience-actions" aria-label="改进清单"><header><h3>改进清单</h3></header>
