@@ -44,7 +44,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   map.current=m;setLoaded(false);setMapError(false);
   const layer=tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{subdomains:'abc',minZoom,maxZoom,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · <a href="https://www.hotosm.org/" target="_blank" rel="noreferrer">HOT</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
   m.attributionControl.setPrefix(false);
-  layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));
+  layer.on('loading',()=>setLoaded(false));layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));
   control.scale({position:'bottomleft',imperial:false}).addTo(m);
   const host=document.createElement('div'),info=createPopup({className:'energy-marker-popup',minWidth:240,maxWidth:280,offset:[0,-26],closeButton:false,autoPanPaddingTopLeft:[12,164],autoPanPaddingBottomRight:[12,80],closeOnEscapeKey:false}).setContent(host);card.current=info;cardContainer.current=host;setCardHost(host);
   layoutCard();

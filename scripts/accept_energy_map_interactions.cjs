@@ -41,6 +41,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   async function state(){return map.evaluate(e=>({zoom:Number(e.dataset.mapZoom),bounds:e.dataset.mapBounds.split(',').map(Number),ratio:devicePixelRatio,pageWidth:innerWidth}));}
   async function zoomTo(value){await p.waitForFunction(value=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)===value,value);}
   async function provinceVisible(){await p.waitForFunction(()=>{const b=document.querySelector('.energy-site-map').dataset.mapBounds.split(',').map(Number);return b[0]<=117.9&&b[1]<=26.9&&b[2]>=123.4&&b[3]>=31.6;});}
+  async function tilesReady(){await p.waitForFunction(()=>{const map=document.querySelector('.energy-site-map'),box=map.getBoundingClientRect(),tiles=[...map.querySelectorAll('img.leaflet-tile')].filter(tile=>{const r=tile.getBoundingClientRect();return r.right>box.left&&r.left<box.right&&r.bottom>box.top&&r.top<box.bottom;});return tiles.length>0&&tiles.every(tile=>tile.complete&&tile.naturalWidth>0&&tile.classList.contains('leaflet-tile-loaded'));},{},{timeout:30000});await p.waitForTimeout(250);}
   await p.goto('/?page=sites');await marker.waitFor();
   await provinceVisible();assert.ok((await state()).zoom<12);assert.equal(await marker.getAttribute('aria-pressed'),'true');
   for(const value of [site.name,site.company,site.location.label,site.region])assert.ok((await fields.innerText()).includes(value));
@@ -48,7 +49,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[2560,1080],[375,812]]){
-   await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
+   await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();await tilesReady();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
    if(width>=1280)assert.ok((await fields.boundingBox()).width<=338);
    for(const label of ['装机容量','当前出力','当日发电量','天气','气温','辐照度'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
    assert.equal(await fields.locator('.energy-site-unavailable').getByText('未接入',{exact:true}).count(),5);
@@ -59,7 +60,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   const fixedHeight=(await fields.boundingBox()).height,before=await state();
   await marker.click();await card.waitFor();await p.waitForTimeout(300);await check(true);
   assert.equal(Math.round((await fields.boundingBox()).height),Math.round(fixedHeight));assert.equal((await state()).zoom,before.zoom);
-  await card.getByRole('tab',{name:'接入',exact:true}).click();await card.getByText(statusText,{exact:true}).waitFor();await p.waitForTimeout(250);await p.screenshot({path:out+'/marker-card-1440.png'});
+  await card.getByRole('tab',{name:'接入',exact:true}).click();await card.getByText(statusText,{exact:true}).waitFor();await p.waitForTimeout(250);await tilesReady();await p.screenshot({path:out+'/marker-card-1440.png'});
   await card.getByRole('button',{name:'关闭地图卡片',exact:true}).click();await card.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
   await marker.press('Enter');await card.waitFor();await card.getByRole('tab',{name:'概况',exact:true}).focus();await p.keyboard.press('ArrowRight');assert.equal(await card.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');assert.ok(await card.getByRole('tab',{name:'接入',exact:true}).evaluate(e=>e===document.activeElement));await p.keyboard.press('Escape');await card.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
   await marker.press('Space');await card.waitFor();await map.click({position:{x:80,y:80}});await card.waitFor({state:'hidden'});await check();
