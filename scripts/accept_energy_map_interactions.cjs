@@ -22,12 +22,19 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    assert.equal(await p.locator('.energy-site-directory,.energy-site-profile,.energy-site-summary,.energy-site-top-profile,.energy-site-mobile-information,.energy-map-key,.energy-site-map-panel > footer,.energy-account small,.energy-site-field-grid small,.energy-site-aggregate').count(),0);
    assert.equal(await p.getByRole('dialog').count(),0);assert.equal(await p.getByRole('button',{name:'电厂档案',exact:true}).count(),0);
-   assert.equal(await p.locator('.energy-site-field-grid > div').count(),3);
+   assert.equal(await p.locator('.energy-site-field-grid > div').count(),2);
+   assert.equal(await p.locator('.energy-site-key-metrics > div').count(),6);
+   const canvas=await map.boundingBox(),main=await p.locator('.energy-main').boundingBox(),top=await p.locator('.energy-topbar').boundingBox(),float=await fields.boundingBox();
+   const viewport=p.viewportSize();
+   assert.ok(Math.abs(canvas.x-main.x)<=2&&Math.abs(canvas.x+canvas.width-viewport.width)<=2&&Math.abs(canvas.y-top.y-top.height)<=2&&Math.abs(canvas.y+canvas.height-viewport.height)<=2,JSON.stringify({canvas,main,top,viewport}));
+   assert.ok(float.x>=canvas.x&&float.x+float.width<=canvas.x+canvas.width&&float.y>=canvas.y&&float.y+float.height<=canvas.y+canvas.height-28,JSON.stringify({float,canvas}));
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2),'地图不得使整页溢出');
    assert.equal(await card.count(),open?1:0);assert.equal(await p.locator('.leaflet-popup').count(),open?1:0);
    if(open){
     const r=await card.boundingBox(),m=await map.boundingBox();
     assert.ok(r.width<=280&&r.height<=230,JSON.stringify(r));
     assert.ok(r.x>=m.x-2&&r.x+r.width<=m.x+m.width+2&&r.y>=m.y-2&&r.y+r.height<=m.y+m.height+2,JSON.stringify({r,m}));
+    const panel=await fields.boundingBox();assert.ok(r.x+r.width<=panel.x||r.x>=panel.x+panel.width||r.y+r.height<=panel.y||r.y>=panel.y+panel.height,'信息浮层不得遮挡地图卡片');
     const controls=await p.locator('.energy-map-zoom-controls').boundingBox();assert.ok(r.x+r.width<=controls.x||r.x>=controls.x+controls.width||r.y+r.height<=controls.y||r.y>=controls.y+controls.height,'缩放控件不得遮挡卡片');
    }
   }
@@ -40,12 +47,15 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.ok((await fields.innerText()).includes(statusText));assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),1);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
-  for(const [width,height]of [[1440,810],[1280,720],[1720,720],[375,812]]){
+  for(const [width,height]of [[1440,810],[1280,720],[1720,720],[2560,1080],[375,812]]){
    await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
-   if(width>=1280)assert.ok((await fields.boundingBox()).height<=145);
+   if(width>=1280)assert.ok((await fields.boundingBox()).width<=338);
+   for(const label of ['装机容量','当前出力','当日发电量','天气','气温','辐照度'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
+   assert.equal(await fields.locator('.energy-site-unavailable').getByText('未接入',{exact:true}).count(),5);
   }
-  receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；四尺寸初始缩放自适应，无重复汇总/结果行或横溢');
+  receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；五尺寸地图贴边铺满主工作区，浙江全景自适应，右上常驻半透明浮层，无页面溢出；关键指标与天气缺读数明确未接入');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
+  const expanded=await map.boundingBox();await p.getByRole('button',{name:'收起导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();assert.ok((await map.boundingBox()).width>expanded.width+80);await p.getByRole('button',{name:'展开导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();
   const fixedHeight=(await fields.boundingBox()).height,before=await state();
   await marker.click();await card.waitFor();await p.waitForTimeout(300);await check(true);
   assert.equal(Math.round((await fields.boundingBox()).height),Math.round(fixedHeight));assert.equal((await state()).zoom,before.zoom);
@@ -56,8 +66,11 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   receipt.checks.push('图标点击/Enter/Space恢复贴近标记的精简卡片，两标签真实字段、关闭/Escape/点击空白及焦点返回；不挤动顶部或重置缩放');
   await search.fill(site.name.slice(0,2));assert.equal(await results.getByRole('button').count(),1);await results.getByRole('button').click();await zoomTo(12);assert.equal(await search.inputValue(),'');assert.equal(await results.count(),0);await search.fill('没有这个电厂的名称');await p.getByText('没有匹配的电厂',{exact:true}).waitFor();assert.ok((await fields.innerText()).includes(site.name));await search.fill('');assert.equal(await results.count(),0);
   receipt.checks.push('单电厂搜索始终可见，真实名称匹配、选中定位、选后收起及无匹配状态通过；无默认重复列表或汇总');
+  await p.getByRole('button',{name:'收起导航',exact:true}).click();await p.waitForTimeout(250);assert.equal((await state()).zoom,12);await check();await p.getByRole('button',{name:'展开导航',exact:true}).click();await p.waitForTimeout(250);assert.equal((await state()).zoom,12);await check();
+  const paneZoom=await state();await search.hover();await p.mouse.wheel(0,250);await p.waitForTimeout(250);assert.equal((await state()).zoom,paneZoom.zoom);
+  receipt.checks.push('导航收放真实改变地图宽度，初始省域保持完整，用户定位后不重置缩放；浮层滚轮不影响地图');
   const zoomBefore=await state();await p.getByRole('button',{name:'缩小地图',exact:true}).click();await zoomTo(zoomBefore.zoom-1);const smaller=await state();assert.ok(smaller.bounds[2]-smaller.bounds[0]>(zoomBefore.bounds[2]-zoomBefore.bounds[0])*1.8);assert.equal(smaller.ratio,zoomBefore.ratio);assert.equal(smaller.pageWidth,zoomBefore.pageWidth);receipt.zoomEvidence.push({action:'缩小地图',before:zoomBefore,after:smaller});
-  await p.getByRole('button',{name:'放大地图',exact:true}).click();await zoomTo(zoomBefore.zoom);await map.hover();await p.mouse.wheel(0,500);await p.waitForFunction(before=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)<before,zoomBefore.zoom);const wheel=await state();assert.equal(wheel.ratio,zoomBefore.ratio);receipt.zoomEvidence.push({action:'滚轮缩小',before:zoomBefore,after:wheel});await p.getByRole('button',{name:'定位电厂',exact:true}).click();await zoomTo(12);
+  await p.getByRole('button',{name:'放大地图',exact:true}).click();await zoomTo(zoomBefore.zoom);await map.hover({position:{x:100,y:300}});await p.mouse.wheel(0,500);await p.waitForFunction(before=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)<before,zoomBefore.zoom);const wheel=await state();assert.equal(wheel.ratio,zoomBefore.ratio);receipt.zoomEvidence.push({action:'滚轮缩小',before:zoomBefore,after:wheel});await p.getByRole('button',{name:'定位电厂',exact:true}).click();await zoomTo(12);
   receipt.checks.push('中文底图与独立地图按钮/滚轮缩放保留，网页比例不变');
   const many=[site,...Array.from({length:12},(_,i)=>({...site,id:'fixture-'+i,name:'核验电厂'+String(i+1).padStart(2,'0'),company:'软件核验单位'+i,location:{...site.location,longitude:site.location.longitude+(i+1)*.005}}))];
   await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:many,count:many.length,default_site:site.id})}));

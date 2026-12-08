@@ -1,30 +1,41 @@
-.energy-app .energy-map-workspace {display:grid;gap:10px;}
-.energy-site-fixed-information {min-width:0;border:1px solid var(--ce-color-outline);border-radius:8px;background:var(--ce-color-surface);overflow:hidden;}
-.energy-site-commandbar {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 12px;min-width:0;border-bottom:1px solid var(--ce-color-outline);}
-.energy-site-heading {display:flex;align-items:center;gap:10px;min-width:0;}
-.energy-site-heading > svg {width:28px;height:28px;color:var(--ce-color-primary);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;}
+.energy-app[data-page='sites'] {height:100dvh;min-height:0;overflow:hidden;}
+.energy-app[data-page='sites'] > .energy-main {height:100dvh;min-height:0;display:flex;flex-direction:column;}
+.energy-app[data-page='sites'] .energy-topbar {flex:0 0 auto;}
+.energy-app[data-page='sites'] main.energy-content {position:relative;display:flex;flex-direction:column;flex:1;min-height:0;max-width:none;width:100%;padding:0;margin:0;overflow:hidden;}
+.energy-app[data-page='sites'] .energy-content > * + * {margin-top:0;}
+.energy-app .energy-map-workspace {position:relative;display:block;flex:1;min-height:0;}
+.energy-app .energy-site-fixed-information {position:absolute;top:16px;right:16px;z-index:800;width:336px;max-width:calc(100% - 80px);max-height:calc(100% - 56px);padding:12px;overflow-y:auto;min-width:0;border:1px solid var(--ce-color-outline);border-radius:8px;background:color-mix(in srgb,var(--ce-color-surface) 88%,transparent);backdrop-filter:blur(8px);box-shadow:0 2px 8px color-mix(in srgb,var(--ce-color-scrim) 16%,transparent);}
+.energy-site-commandbar {display:block;margin:12px 0 8px;min-width:0;}
+.energy-site-heading {display:flex;align-items:center;gap:8px;min-width:0;}
+.energy-site-heading > svg {width:24px;height:24px;color:var(--ce-color-primary);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;}
 .energy-app .energy-site-heading h2 {margin:0;font-size:16px;line-height:1.5;font-weight:600;overflow-wrap:anywhere;}
-.energy-site-capacity {font-size:14px;white-space:nowrap;color:var(--ce-color-on-surface-variant);font-variant-numeric:tabular-nums;}
-.energy-site-command-actions {display:flex;align-items:center;gap:6px;flex-shrink:0;}
-.energy-site-command-actions button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 10px;font-size:13px;}
-.energy-app .energy-site-name-search {display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0;width:220px;color:var(--ce-color-on-surface-variant);}
-.energy-app .energy-site-name-search input {width:100%;min-width:0;height:32px;font-size:13px;}
-.energy-site-field-grid {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(160px,.3fr);margin:0;padding:0 12px;}
-.energy-site-field-grid > div {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:baseline;gap:8px;min-width:0;padding:8px 10px;min-height:36px;border-bottom:0;}
-.energy-site-field-grid > div:nth-last-child(-n+2) {border-bottom:0;}
+.energy-site-command-actions {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.energy-site-command-actions button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:5px 10px;font-size:13px;flex:1;}
+.energy-app .energy-site-name-search {display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;width:100%;color:var(--ce-color-on-surface-variant);}
+.energy-app .energy-site-name-search input {width:100%;min-width:0;height:36px;font-size:14px;}
+.energy-site-key-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid var(--ce-color-outline);border-bottom:1px solid var(--ce-color-outline);}
+.energy-site-key-metrics > div {min-width:0;padding:8px 4px;}
+.energy-site-key-metrics dt {font-size:12px;line-height:1.5;color:var(--ce-color-on-surface-variant);}
+.energy-site-key-metrics dd {margin:3px 0 0;font-size:20px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums;}
+.energy-site-key-metrics dd span {font-size:12px;font-weight:400;}
+.energy-site-key-metrics dd.energy-site-unavailable {font-size:13px;font-weight:400;line-height:28px;color:var(--ce-color-on-surface-variant);}
+.energy-site-field-grid {display:grid;margin:0;padding:4px 0;}
+.energy-site-field-grid > div {display:grid;grid-template-columns:56px minmax(0,1fr);align-items:baseline;gap:8px;min-width:0;padding:4px 0;}
 .energy-site-field-grid dt {font-size:12px;color:var(--ce-color-on-surface-variant);}
 .energy-site-field-grid dd {margin:0;font-size:13px;line-height:1.6;overflow-wrap:anywhere;}
-.energy-site-search {min-width:0;border-top:1px solid var(--ce-color-outline);}
+.energy-site-search {min-width:0;margin-top:8px;border:1px solid var(--ce-color-outline);border-radius:4px;overflow:hidden;}
 .energy-site-search ul {margin:0;padding:0;list-style:none;}
 .energy-site-search li + li {border-top:1px solid var(--ce-color-outline);}
-.energy-app .energy-site-search li > button {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:7px 12px;border:0;border-radius:0;background:var(--ce-color-surface);text-align:left;font-size:13px;white-space:normal;}
+.energy-app .energy-site-search li > button {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:7px 8px;border:0;border-radius:0;background:transparent;text-align:left;font-size:13px;white-space:normal;}
 .energy-app .energy-site-search li > button[aria-pressed='true'] {background:var(--ce-color-primary-container);}
 .energy-site-search strong {font-weight:500;overflow-wrap:anywhere;}
 .energy-site-search li svg {color:var(--ce-color-on-surface-variant);flex-shrink:0;}
-.energy-site-search > .energy-empty {padding:10px 12px;margin:0;}
-.energy-app .energy-map-workspace .energy-site-map-panel {width:100%;min-width:0;display:block;}
-.energy-app .energy-map-workspace .energy-site-map-stage {position:relative;height:max(400px,calc(100dvh - 245px));min-height:0;}
+.energy-site-search > .energy-empty {padding:10px 8px;margin:0;}
+.energy-app .energy-map-workspace .energy-site-map-panel {position:absolute;inset:0;width:100%;height:100%;min-width:0;display:block;border:0;border-radius:0;overflow:hidden;margin:0;}
+.energy-app .energy-map-workspace .energy-site-map-stage {position:relative;width:100%;height:100%;min-height:0;}
 .energy-app .energy-map-workspace .energy-site-map {width:100%;height:100%;min-height:0;}
+.energy-map-workspace > .energy-error {position:absolute;bottom:28px;left:60px;z-index:900;max-width:calc(100% - 80px);margin:0;padding:8px 12px;background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);}
+.energy-map-workspace > .energy-empty-page,.energy-map-workspace > p[role='status'] {margin:24px;}
 .energy-map-zoom-controls {position:absolute;top:12px;left:12px;z-index:500;display:grid;border:1px solid var(--ce-color-outline);border-radius:6px;overflow:hidden;background:var(--ce-color-surface);}
 .energy-app .energy-map-zoom-controls button {display:flex;align-items:center;justify-content:center;width:36px;min-height:36px;padding:0;border:0;border-radius:0;background:var(--ce-color-surface);color:var(--ce-color-on-surface);}
 .energy-map-zoom-controls button + button {border-top:1px solid var(--ce-color-outline);}
@@ -33,7 +44,7 @@
 .energy-app .energy-map-workspace .energy-plant-marker {border:2px solid var(--ce-color-surface);box-shadow:0 2px 8px var(--ce-color-scrim);}
 .energy-app .energy-map-workspace .energy-plant-marker.is-selected {outline:3px solid var(--ce-color-primary);outline-offset:3px;}
 .energy-app .energy-map-workspace .leaflet-control-scale-line {background:var(--ce-color-surface);color:var(--ce-color-on-surface);border-color:var(--ce-color-on-surface-variant);font-family:inherit;}
-.energy-map-loading {position:absolute;right:12px;top:12px;z-index:500;padding:8px;background:var(--ce-color-surface);color:var(--ce-color-primary);border-radius:6px;pointer-events:none;}
+.energy-map-loading {position:absolute;left:12px;top:112px;z-index:500;padding:8px;background:var(--ce-color-surface);color:var(--ce-color-primary);border-radius:6px;pointer-events:none;}
 .energy-map-loading svg {animation:energy-map-spin 1s linear infinite;}
 @keyframes energy-map-spin {to{transform:rotate(360deg);}}
 .energy-app .energy-marker-popup .leaflet-popup-content-wrapper {padding:0;border:1px solid var(--ce-color-outline);border-radius:8px;background:var(--ce-color-surface);color:var(--ce-color-on-surface);box-shadow:0 4px 16px var(--ce-color-scrim);}
@@ -51,5 +62,5 @@
 .energy-marker-card dt {color:var(--ce-color-on-surface-variant);}
 .energy-marker-card dd {margin:0;overflow-wrap:anywhere;}
 @media(prefers-reduced-motion:reduce){.energy-map-loading svg {animation:none;}}
-@media(max-width:1100px){.energy-site-commandbar {align-items:flex-start;flex-wrap:wrap;gap:8px;}.energy-site-command-actions {width:100%;}.energy-site-name-search {flex:1;}}
-@media(max-width:760px){.energy-site-commandbar {padding:10px;gap:8px;}.energy-site-heading {gap:8px;}.energy-site-heading > svg {width:24px;height:24px;}.energy-app .energy-site-heading h2 {font-size:15px;}.energy-site-capacity {font-size:13px;}.energy-site-command-actions {flex-wrap:wrap;gap:6px;}.energy-site-name-search {flex-basis:100%;}.energy-site-command-actions button {min-height:36px;font-size:12px;}.energy-site-field-grid {grid-template-columns:minmax(0,1fr);padding:0 4px;}.energy-site-field-grid > div {grid-template-columns:56px minmax(0,1fr);padding:7px 8px;min-height:0;border-bottom:1px solid var(--ce-color-outline);}.energy-site-field-grid > div:last-child {border-bottom:0;}.energy-app .energy-map-workspace .energy-site-map-stage {height:400px;}.energy-app .energy-map-zoom-controls button {width:44px;min-height:44px;}}
+@media(prefers-reduced-transparency:reduce){.energy-app .energy-site-fixed-information {background:var(--ce-color-surface);backdrop-filter:none;}}
+@media(max-width:760px){.energy-app .energy-site-fixed-information {top:8px;right:8px;padding:10px;width:300px;max-width:calc(100% - 72px);}.energy-app .energy-site-heading h2 {font-size:15px;}.energy-site-key-metrics > div {padding:6px 2px;}.energy-site-command-actions button {font-size:12px;min-height:36px;padding:5px 6px;}.energy-app .energy-map-zoom-controls button {width:44px;min-height:44px;}}
