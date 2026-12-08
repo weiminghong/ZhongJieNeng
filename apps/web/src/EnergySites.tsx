@@ -50,7 +50,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
    pin.bindTooltip(label,{direction:'top',offset:[0,-20],className:'energy-plant-label'});
    const select=(focus=false)=>{setChosen(item.id);setSearch('');setResultPage(0);setCardSite(item);cardPin.current=pin;pins.current.forEach(other=>other.closeTooltip());info.setLatLng(pin.getLatLng()).openOn(m);requestAnimationFrame(()=>{info.update();if(focus)host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus({preventScroll:true});});};pin.on('click',event=>select(event.originalEvent?.type.startsWith('key')||false));
    const button=pin.getElement();button?.setAttribute('aria-label',item.name+'：查看信息');button?.setAttribute('aria-pressed',String(item.id===selected.id));
-   const activate=(event:KeyboardEvent)=>{if(event.key===' '){event.preventDefault();event.stopPropagation();select(true);}};
+   const activate=(event:KeyboardEvent)=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();event.stopPropagation();select(true);}};
    button?.addEventListener('keydown',activate);releases.push(()=>button?.removeEventListener('keydown',activate));pins.current.set(item.id,pin);
   });
   const resize=new ResizeObserver(()=>m.invalidateSize({pan:false}));resize.observe(container);
