@@ -24,6 +24,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
    assert.ok(Math.abs(map.width-bar.width)<2);return bounds;
   }
   await p.goto('/?page=sites');await marker.waitFor();
+  try{await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>0,{},{timeout:15000});}catch{receipt.checks.push('实际底图尚未加载，保留加载或失败提示；交互与档案独立核验');}
   assert.equal(await p.getByLabel('电厂资产汇总').innerText(),directory.sites.length+' 座电厂\n总装机 '+directory.sites.reduce((n,s)=>n+s.capacity_mw,0).toLocaleString('zh-CN')+' MW\n覆盖 '+new Set(directory.sites.map(s=>s.region)).size+' 个地区');
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[375,812]]){
    await p.setViewportSize({width,height});await p.waitForTimeout(200);await geometry();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
@@ -34,7 +35,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   const pin=await marker.boundingBox(),card=await info.boundingBox();assert.ok(card.y>=0&&card.x>=0&&card.x+card.width<=1440&&card.y+card.height<=pin.y+6,JSON.stringify({pin,card}));
   await p.mouse.move(240,110);await info.waitFor({state:'hidden'});
   await marker.hover();await info.waitFor();await info.hover();await p.waitForTimeout(350);assert.ok(await info.isVisible());
-  await info.getByRole('tab',{name:'接入',exact:true}).click();await info.getByText(site.data_status,{exact:true}).waitFor();await p.screenshot({path:out+'/hover-access-1440.png',fullPage:true});
+  await info.getByRole('tab',{name:'接入',exact:true}).click();await info.getByText(site.data_status,{exact:true}).waitFor();await p.waitForTimeout(500);assert.equal(await info.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');await p.screenshot({path:out+'/hover-access-1440.png',fullPage:true});
   await info.getByLabel('关闭电厂信息',{exact:true}).click();await info.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
   receipt.checks.push('悬浮出现、移出消失、移入可操作、两标签真实字段与关闭焦点返回');
   await marker.press('Enter');await info.waitFor();const chosenTab=info.locator('[role=tab][aria-selected=true]');await chosenTab.focus();await p.keyboard.press('Home');await p.keyboard.press('End');assert.equal(await info.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');

@@ -1,7 +1,7 @@
 .energy-app .energy-map-workspace {display:grid;gap:12px;}
 .energy-site-commandbar {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 20px;background:var(--ce-color-surface);border:1px solid var(--ce-color-outline);border-radius:10px;min-width:0;}
 .energy-site-heading {display:flex;align-items:center;gap:12px;min-width:0;}
-.energy-site-heading > svg {width:36px;height:36px;color:var(--ce-color-primary);flex-shrink:0;}
+.energy-site-heading > svg {width:36px;height:36px;color:var(--ce-color-primary);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0;}
 .energy-site-heading > div {min-width:0;}
 .energy-app .energy-site-heading h2 {margin:0;font-size:18px;line-height:1.5;font-weight:600;overflow-wrap:anywhere;}
 .energy-site-heading select {max-width:100%;font-size:16px;font-weight:600;}
