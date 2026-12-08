@@ -59,13 +59,13 @@ if os.environ.get('CECEP_PLAN_GRAPH_FIXTURE')=='1':
         row=dict(c.execute('SELECT * FROM energy_plan WHERE id=?',(plans['intraday_latest'],)).fetchone())
         points=json.loads(row['points_json'])
         points[0].update(baseline_pv=0,model_pv=0,pv=0,baseline_price=0,model_price=0,price=0,manual={},price_anchor={})
-        points[1].update(baseline_pv=10,model_pv=15,pv=13,baseline_price=-5,model_price=-3,price=-1,manual={'pv':{'original':15,'value':13,'delta':-2,'previous_adopted_value':15,'adopted_change':-2,'reason':'显式软件夹具：人工采用功率下调，原模型保留'},'price':{'original':-3,'value':-1,'delta':2,'previous_adopted_value':-3,'adopted_change':2,'reason':'显式软件夹具：保存负电价采用理由'}},price_anchor={})
+        points[1].update(baseline_pv=10,model_pv=15,pv=13,baseline_price=-5,model_price=-3,price=-1,manual={'pv':{'original':15,'value':13,'delta':-2,'previous_adopted_value':15,'adopted_change':-2,'reason':'适度下调功率参考，等待新增资料'},'price':{'original':-3,'value':-1,'delta':2,'previous_adopted_value':-3,'adopted_change':2,'reason':'保留负电价参考，核对实际价格'}},price_anchor={})
         points[2].update(baseline_pv=10,model_pv=8,pv=8,baseline_price=10,model_price=10,price=12,manual={},price_anchor={'kind':'cleared_day_ahead','name':'软件夹具出清锚派生','business_value':12,'automatic_delta':2})
         points[3].update(baseline_pv=None,model_pv=None,pv=None,baseline_price=None,model_price=4,price=None,manual={},price_anchor={})
-        points[4].update(baseline_pv=10,model_pv=10,pv=10+1e-7,baseline_price=10,model_price=10,price=10-1e-7,manual={'pv':{'original':10,'value':10+1e-7,'delta':1e-7,'previous_adopted_value':10,'adopted_change':1e-7,'reason':'显式软件夹具：保留微小非零变化'}},price_anchor={})
+        points[4].update(baseline_pv=10,model_pv=10,pv=10+1e-7,baseline_price=10,model_price=10,price=10-1e-7,manual={'pv':{'original':10,'value':10+1e-7,'delta':1e-7,'previous_adopted_value':10,'adopted_change':1e-7,'reason':'保留小幅采用差异，跟踪同点实绩'}},price_anchor={})
         points[5].update(baseline_pv=10,model_pv=11,pv=13,baseline_price=5,model_price=7,price=8,manual={},price_anchor={})
-        points[6].update(baseline_price=10,model_price=12,price=15,price_anchor={'kind':'cleared_day_ahead','business_value':14,'automatic_delta':2},manual={'price':{'original':12,'value':15,'delta':3,'previous_adopted_value':14,'adopted_change':1,'reason':'显式软件夹具：自动来源与人工记录分别保存'}})
-        facts=json.loads(row['evidence_json']);facts.append(dict(id='graph-hour-evidence',kind='manual',name='软件夹具所选小时依据',text='仅用于图形与意见关联验证，不是业务证据',value=13,unit='MW',start=points[1]['start']))
+        points[6].update(baseline_price=10,model_price=12,price=15,price_anchor={'kind':'cleared_day_ahead','business_value':14,'automatic_delta':2},manual={'price':{'original':12,'value':15,'delta':3,'previous_adopted_value':14,'adopted_change':1,'reason':'在自动派生价格上补充人工采用'}})
+        facts=json.loads(row['evidence_json']);facts.append(dict(id='graph-hour-evidence',kind='manual',name='该时段输入与采用依据',text='对照该时段保存的输入、模型参考和采用记录',value=13,unit='MW',start=points[1]['start']))
         analysis=json.loads(row['analysis_json']);analysis['summary']='显式图形软件夹具：验证维持、上下调、缺值及记录来源，不代表真实模型结果。'
         row.update(id=ident('plan'),family_id=ident('family'),version=1,parent_id=None,created_at=now(),reason='显式图形软件夹具，不是实际业务变更',points_json=encoded(points),evidence_json=encoded(facts),analysis_json=encoded(analysis))
         c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in row)+')',tuple(row.values()));plans['graph']=row['id']
