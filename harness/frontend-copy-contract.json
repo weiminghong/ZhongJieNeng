@@ -4539,20 +4539,20 @@
       "reviewedPurpose": "对象、时段、单位、数值或来源类别"
     },
     {
-      "key": "e54aafcd36bfe8699923",
+      "key": "71d444dd9f2a725a0694",
       "file": "apps/web/src/EnergySelectedMetrics.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+      "reviewedPurpose": "最近实时实绩价格及其原始完整区间"
     },
     {
-      "key": "71e3da10bd06f76a6f8a",
+      "key": "9106f89ce82168e9b49b",
       "file": "apps/web/src/EnergySelectedMetrics.tsx",
       "kind": "small",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+      "reviewedPurpose": "最近实时实绩的原始UTC区间"
     },
     {
       "key": "4be92f858bdab215c09b",
