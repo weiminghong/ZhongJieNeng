@@ -63,7 +63,7 @@ def head_entries(root: Path) -> tuple[str | None, dict[str, tuple[str, str]]]:
 
 def affected(path: str) -> bool:
     return (path.startswith('apps/web/src/') and path.endswith(('.ts', '.tsx', '.css'))
-            or path in {'AGENTS.md', 'DESIGN.md', POLICY, 'harness/frontend-copy-contract.json', '.githooks/pre-commit', 'scripts/review_frontend_copy.mjs'}
+            or path in {'AGENTS.md', 'DESIGN.md', POLICY, 'harness/frontend-copy-contract.json', '.githooks/pre-commit', 'scripts/test_energy_frontend_copy.mjs'}
             or path.startswith('scripts/test_energy_') and path.endswith('.mjs')
             or path in {'scripts/review_project_harness.py', 'scripts/install_project_harness.py'}
             or path.startswith('src/cecep_console/energy_') and any(s in path for s in ('time', 'context', 'clock')))
