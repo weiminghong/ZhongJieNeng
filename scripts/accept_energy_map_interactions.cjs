@@ -28,6 +28,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
     const r=await card.boundingBox(),m=await map.boundingBox();
     assert.ok(r.width<=280&&r.height<=230,JSON.stringify(r));
     assert.ok(r.x>=m.x-2&&r.x+r.width<=m.x+m.width+2&&r.y>=m.y-2&&r.y+r.height<=m.y+m.height+2,JSON.stringify({r,m}));
+    const controls=await p.locator('.energy-map-zoom-controls').boundingBox();assert.ok(r.x+r.width<=controls.x||r.x>=controls.x+controls.width||r.y+r.height<=controls.y||r.y>=controls.y+controls.height,'缩放控件不得遮挡卡片');
    }
   }
   async function state(){return map.evaluate(e=>({zoom:Number(e.dataset.mapZoom),bounds:e.dataset.mapBounds.split(',').map(Number),ratio:devicePixelRatio,pageWidth:innerWidth}));}

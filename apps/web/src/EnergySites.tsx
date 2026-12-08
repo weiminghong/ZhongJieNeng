@@ -44,7 +44,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   m.attributionControl.setPrefix(false);
   layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));
   control.scale({position:'bottomleft',imperial:false}).addTo(m);
-  const host=document.createElement('div'),info=createPopup({className:'energy-marker-popup',minWidth:240,maxWidth:280,offset:[0,-26],closeButton:false,autoPanPadding:[12,12],closeOnEscapeKey:false}).setContent(host);card.current=info;setCardHost(host);
+  const host=document.createElement('div'),info=createPopup({className:'energy-marker-popup',minWidth:240,maxWidth:280,offset:[0,-26],closeButton:false,autoPanPaddingTopLeft:[12,108],autoPanPaddingBottomRight:[12,12],closeOnEscapeKey:false}).setContent(host);card.current=info;setCardHost(host);
   info.on('remove',()=>setCardSite(null));
   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&m.hasLayer(info)){event.preventDefault();event.stopPropagation();closeCard(true);}};container.addEventListener('keydown',escape);
   const track=()=>{setZoom(m.getZoom());container.dataset.mapZoom=String(m.getZoom());container.dataset.mapBounds=m.getBounds().toBBoxString();};
