@@ -42,7 +42,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   const layer=tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri — Sources: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(m);
   layer.on('tileerror',()=>setMapError(true));layer.on('load',()=>setLoaded(true));const pins=layerGroup().addTo(m);
   const host=document.createElement('div'),info=createPopup({className:'energy-site-popup',maxWidth:300,minWidth:260,offset:[0,-28],closeButton:false,autoPan:false,closeOnEscapeKey:false}).setContent(host);information.current=info;setPopupTarget(host);
-  host.onmouseenter=cancelClose;host.onmouseleave=scheduleClose;host.onfocusin=cancelClose;host.onfocusout=scheduleClose;
+  host.onmouseenter=cancelClose;host.onmouseleave=scheduleClose;host.addEventListener('focusin',cancelClose);host.addEventListener('focusout',scheduleClose);
   const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&(m.hasLayer(info)||pinned.current)){event.preventDefault();event.stopPropagation();closeInformation(true);}};
   const mapElement=element.current;mapElement.addEventListener('keydown',escape);
   const releases:(()=>void)[]=[];
@@ -56,7 +56,7 @@ export default function EnergySites({openBusiness}:{openBusiness:()=>void}){
   m.on('click',()=>closeInformation());
   if(sites.length>1)m.fitBounds(latLngBounds(sites.map(item=>[item.location.latitude,item.location.longitude])),{padding:[64,64],maxZoom:12});
   const resize=new ResizeObserver(()=>{m.invalidateSize({pan:false});if(m.hasLayer(info))info.update();});resize.observe(mapElement);
-  return()=>{cancelClose();resize.disconnect();releases.forEach(release=>release());mapElement.removeEventListener('keydown',escape);host.onmouseenter=null;host.onmouseleave=null;host.onfocusin=null;host.onfocusout=null;m.remove();map.current=null;information.current=null;activePin.current=null;};
+  return()=>{cancelClose();resize.disconnect();releases.forEach(release=>release());mapElement.removeEventListener('keydown',escape);host.onmouseenter=null;host.onmouseleave=null;host.removeEventListener('focusin',cancelClose);host.removeEventListener('focusout',scheduleClose);m.remove();map.current=null;information.current=null;activePin.current=null;};
  },[resource.data]);
  useEffect(()=>{const frame=requestAnimationFrame(()=>information.current?.update());return()=>cancelAnimationFrame(frame);},[popupSite]);
  const locate=()=>{if(site&&map.current){closeInformation();map.current.setView([site.location.latitude,site.location.longitude],12);}};
