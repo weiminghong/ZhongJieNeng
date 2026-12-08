@@ -28,6 +28,6 @@ for(const mode of modes)for(const module of ['pv_day','pv_update','price_day','p
  assert.doesNotMatch(html,/类风险需关注|类预测资料缺项|详情在所选时段右栏查看|energy-home-risk-status/);assert.match(html,/data-record-kind=/);assert.match(html,/选中小时详情/);assert.match(html,/功率联动图/);assert.match(html,/价格联动图/);
 }
 const beijingHeader=m.time({beijing_now:'2026-12-05T01:22:54+08:00',is_current_cycle:true});
-assert.match(beijingHeader,/资料日（UTC）/);assert.match(beijingHeader,/value="2025-12-31"/);assert.match(beijingHeader,/运行时间.*北京时间/);assert.match(beijingHeader,/2026/);assert.match(beijingHeader,/01:22:54/);assert.match(beijingHeader,/energy-time-scope/);assert.doesNotMatch(beijingHeader,/启用.*计划|本轮逐时数值/);
+assert.match(beijingHeader,/资料日（UTC）/);assert.match(beijingHeader,/value="2025-12-31"/);assert.match(beijingHeader,/运行时间.*北京时间/);assert.match(beijingHeader,/2026/);assert.match(beijingHeader,/01:22:54/);assert.doesNotMatch(beijingHeader,/energy-time-scope|结果查看方式|本轮运行|历史回看/);assert.doesNotMatch(beijingHeader,/启用.*计划|本轮逐时数值/);
 assert.equal(m.readEnergyNavigation('?page=day&day=2025-12-31&analysis=models').analysis,'curves','已取消的预测运行链接回到量价结果');
 assert.equal(m.readEnergyNavigation('?page=intraday&day=2025-12-31&analysis=risk').analysis,'risk','同点右栏风险仍可恢复');
