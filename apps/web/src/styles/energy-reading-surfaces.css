@@ -76,7 +76,7 @@
 [data-theme='situational-light'] .business-selection-dialog .bounded-picker-list > button {padding: 12px 14px;line-height: 1.6;border-radius: 8px;font-size: 13px;}
 [data-theme='situational-light'] .business-selection-dialog .bounded-picker-pages {padding: 14px 24px;border-top: 1px solid var(--ce-color-outline);background: var(--ce-color-surface-container);}
 @media (min-width: 1700px) {.energy-app .energy-site-layout[data-directory-hidden='true'] {grid-template-columns: minmax(0,1fr) 320px;}}
-@media (max-width: 1100px) {.energy-topbar-context small {display: none;}}
+
 @media (max-width: 760px) {
  .energy-app .energy-topbar {gap: 8px;padding-inline: 12px;}
  .energy-app > .energy-main {grid-column: 2;min-width: 0;}

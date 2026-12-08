@@ -18,6 +18,7 @@
 - **ACTION03**：总览聚焦预测结果，只提示实际触发的风险或缺项；未归档草稿不能自动计为待办。风险与缺项在右侧查看，图表上方不重复显示分类计数及右栏引导小字。总览与四个核心预测入口均不放“本轮逐时数值”表或逐时明细开关，共用组件也不保留可重新开启的分支；数值沿曲线点选和同点详情查看，复盘、运行数据的必要明细分别保留。四核心顶部只保留量价联动、关联数据、历史结果；删除预测依据、独立风险、预测运行三个页签，风险从同点右栏进入，预测沿已有自动流程运行；人工采用与确认放“量价方案”；所用数据沿关联数据、运行数据查看。数据来源与原生单位放运行数据及图表，不占每页独立来源栏。
 - **REGRESSION01**：保留资料日（UTC）、运行时间（北京时间）和右侧状态的一行时间区；总览整页在四功能、历史和当前运行模式下均不得追加逐时底表，也不能用CSS隐藏旧路径。
 - **UI01**：核心结果、所选时段判断和必要动作在桌面首屏可见。按1280×720、1440×810、1720×720及375窄屏检查；整页滚动，无表内纵向滚动。不能靠缩小正文、隐藏必要信息或仅验证画布存在来通过检查。
+- **UI02**：每页只保留一个页面标题。删除成功连接徽标、产品阶段标签、装饰性小标题、重复的日期／来源横幅和操作说明；总览与核心预测卡片只呈现指标名、真实值、单位，不附加保存小时数、覆盖计数或重复时刻。禁止把“研究资料已连接”“公开市场研究原型”“量价结果概览”“保存预测与业务接续”“当前保存范围”“小时已保存”等文案换个说法重新放回首屏，也不得仅用CSS隐藏。来源、版本、覆盖与追溯在对应数据／预测运行／依据详情中按需核对。全局日期、运行时钟、模拟／历史模式、图表单位与图例、选中时段、真实错误缺项及人工审核状态继续清楚展示；会影响结果使用的研究适用性说明放在对应对象旁。此规则覆盖全部页面、标签页、弹窗、空态和错误态；验证实际渲染并保留防回归检查。
 - **EVIDENCE01**：原模型、采用值、源预报、实际观测及金额分开。软件夹具不能证明真实新推理、真实人审或正式结算；缺资料只阻断对应分项。
 
 ## 每次相关提交如何自动分析与调整
@@ -54,7 +55,7 @@
 ```json
 {
   "version": 1,
-  "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_record_scope.mjs", "scripts/test_energy_input_presentation.mjs", "scripts/test_energy_entry_hierarchy.mjs"],
+  "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_business_copy.mjs", "scripts/test_energy_record_scope.mjs", "scripts/test_energy_input_presentation.mjs", "scripts/test_energy_entry_hierarchy.mjs"],
   "time_controls": {
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
     "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},
