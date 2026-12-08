@@ -2,6 +2,7 @@ const {chromium}=require(process.env.CECEP_PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 if(process.platform!=='linux')throw Error('地图验收仅在服务器候选运行。');
 const base=process.env.CECEP_UI_BASE_URL;
+const allowTileNetworkLimits=process.env.CECEP_MAP_ALLOW_TILE_NETWORK_LIMITS==='1';
 if(!base||new URL(base).hostname!=='127.0.0.1'||new URL(base).port==='8503'||process.env.CECEP_UI_ISOLATED!=='1')throw Error('仅验证明确隔离的服务。');
 const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recursive:true});
 (async()=>{
@@ -51,12 +52,12 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[2560,1080],[375,812]]){
-   await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();await tilesReady();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
+   await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();try{await tilesReady(allowTileNetworkLimits?20000:60000);}catch(error){if(!allowTileNetworkLimits)throw error;const tiles=await map.evaluate(e=>({loaded:e.querySelectorAll('img.leaflet-tile-loaded').length,failed:[...e.querySelectorAll('img.leaflet-tile')].filter(t=>t.complete&&!t.naturalWidth).length}));assert.ok(tiles.loaded>0,'底图完全不可达，不能仅以容器存在作为可用证据');receipt.tileWarnings.push({viewport:{width,height},scope:'外部底图未完整加载；此尺寸仅通过布局与省域范围核验',tiles});}await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
    if(width>=1280)assert.ok((await fields.boundingBox()).width<=338);
    for(const label of ['装机容量','当前出力','当日发电量','天气','气温','辐照度'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
    assert.equal(await fields.locator('.energy-site-unavailable').getByText('未接入',{exact:true}).count(),5);
   }
-  assert.ok(interruptedTile);receipt.fixtures.push('明确网络夹具：首块真实瓦片请求中断一次，有限重试后所有可见瓦片完整加载');
+  assert.ok(interruptedTile);receipt.fixtures.push('明确网络夹具：首块真实瓦片请求中断一次；持续失败及重试上限另行断网核验，底图完整性受限情况单独记录');
   receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；五尺寸地图贴边铺满主工作区，浙江全景自适应，右上常驻半透明浮层，无页面溢出；关键指标与天气缺读数明确未接入');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
   const expanded=await map.boundingBox();await p.getByRole('button',{name:'收起导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();assert.ok((await map.boundingBox()).width>expanded.width+80);await p.getByRole('button',{name:'展开导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();
@@ -85,7 +86,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   const failures=new Map(),failTiles=route=>{const url=route.request().url();failures.set(url,(failures.get(url)||0)+1);return route.abort('internetdisconnected');};await p.route('https://*.tile.openstreetmap.fr/hot/**',failTiles);await p.reload();await marker.waitFor();await p.getByRole('alert').filter({hasText:'部分地图暂不可用'}).waitFor();await p.waitForTimeout(2500);assert.ok([...failures.values()].some(count=>count===3));assert.ok([...failures.values()].every(count=>count<=3));assert.ok(await fields.isVisible());await p.unroute('https://*.tile.openstreetmap.fr/hot/**',failTiles);receipt.fixtures.push('明确网络夹具：持续断网最多原请求加两次重试，失败提示保留，信息浮层仍可读，不无限请求');
   await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:[],count:0,default_site:null})}));await p.reload();await p.getByText('暂无登记电厂',{exact:true}).waitFor();assert.equal(await fields.count(),0);await p.unroute('**/api/v1/energy/sites');
   await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'电厂信息暂不可用，请稍后再试。'})}));await p.reload();await p.getByRole('alert').filter({hasText:'电厂信息暂不可用'}).waitFor();assert.equal(await fields.count(),0);receipt.fixtures.push('明确软件夹具：空态与失败不编造已选对象');
-  assert.deepEqual(receipt.pageErrors,[]);assert.deepEqual(receipt.blockedBusinessWrites,[]);receipt.status='passed_isolated_only';
+  assert.deepEqual(receipt.pageErrors,[]);assert.deepEqual(receipt.blockedBusinessWrites,[]);receipt.status=receipt.tileWarnings.length?'passed_interactions_with_tile_network_limits':'passed_isolated_only';
  }catch(error){receipt.status='failed';receipt.error=String(error);throw error;}
  finally{fs.writeFileSync(out+'/receipt.json',JSON.stringify(receipt,null,2));await browser.close();}
  console.log(JSON.stringify(receipt));
