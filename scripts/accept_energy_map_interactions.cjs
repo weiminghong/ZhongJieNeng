@@ -18,6 +18,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   const map=p.locator('.energy-site-map'),fields=p.getByRole('region',{name:'所选电厂信息',exact:true}),marker=p.getByRole('button',{name:site.name+'：查看信息',exact:true}),card=p.getByRole('article',{name:'地图电厂卡片',exact:true});
   const search=p.getByRole('searchbox',{name:'搜索电厂名称',exact:true}),results=p.getByRole('list',{name:'电厂搜索结果',exact:true});
   async function check(open=false){
+   if(!open)await p.locator('.leaflet-popup').waitFor({state:'detached'});
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    assert.equal(await p.locator('.energy-site-directory,.energy-site-profile,.energy-site-summary,.energy-site-top-profile,.energy-site-mobile-information,.energy-map-key,.energy-site-map-panel > footer,.energy-account small,.energy-site-field-grid small,.energy-site-aggregate').count(),0);
    assert.equal(await p.getByRole('dialog').count(),0);assert.equal(await p.getByRole('button',{name:'电厂档案',exact:true}).count(),0);
