@@ -7,6 +7,7 @@
 .energy-app .energy-home-core-tabs > button > strong {font-size:13px;font-weight:500;}
 .energy-app .energy-home-core-tabs > button > span {font-size:11px;background:transparent;padding:0;color:var(--ce-color-on-surface-variant);white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;}
 .business-home-continuation {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;}
+.energy-app .energy-proposal-layout.is-empty {grid-template-columns:minmax(0,1fr);}
 .business-home-continuation:has(> :only-child) {grid-template-columns:minmax(0,1fr);}
 .business-home-continuation .energy-panel-body {padding:0 16px;}
 .business-home-continuation .energy-panel-actions button {min-height:30px;font-size:12px;padding:4px 8px;}
