@@ -20,6 +20,6 @@ assert.equal(m.warningGroups(points,[...risks,...gaps]).length,2);assert.equal(m
 const intermittent=m.warningGroups(points,[risks[2],risks[3],risks[8]])[0];assert.match(intermittent.coverage,/02:00—04:00、08:00—09:00/);
 const summary=m.renderSummary(points,[...risks,...gaps]);assert.equal((summary.match(/日前出清基准待核验/g)||[]).length,1);assert.equal((summary.match(/<b>出力下调且价格上行<\/b>/g)||[]).length,1);assert.doesNotMatch(summary,/r0|g0|warning-band/);
 const html=m.renderData({points:[point],source_id:'private_source',day:'2025-12-26'});assert.match(html,/新能源出力|系统负荷|源预报对照|价格与分项/);assert.doesNotMatch(html,/private_source|solar_actual_mw|<select/);
-assert.match(m.renderData({points:[{...point,values:{}}]}),/当前来源没有此项数值/);assert.doesNotMatch(m.renderData({points:[point],mode:'strict'}),/原始档案浏览，不代表截止前已知/);
+assert.match(m.renderData({points:[{...point,values:{}}]}),/暂无该项数据/);assert.doesNotMatch(m.renderData({points:[point],mode:'strict'}),/原始档案浏览，不代表截止前已知/);
 const nav=m.readEnergyNavigation('?page=day&task=price_day&analysis=data&day=2025-12-26');assert.equal(nav.analysis,'data');assert.equal(nav.problem,'');
 console.log('通过：源值零/负数/缺失、原负荷公式、价格分项及缺项、四类源预报、风险按条件去重、来源与时段入口。');
