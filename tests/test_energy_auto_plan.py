@@ -67,7 +67,7 @@ class AutoPlanTests(unittest.TestCase):
             session = simulation.get_session(c, started['session_id'])
             state = simulation.get_state(c, session['id'])
             runs = {r['module']: r['id'] for r in c.execute('SELECT id,module FROM energy_run WHERE source_id=? AND day=?', (self.f.sid, session['day']))}
-            state.update(runs=runs, output_counts={'pv_day': 24, 'price_day': 24})
+            state.update(runs=runs, output_counts={'pv_day': 24, 'price_day': 24}, state='completed', processed_at=now(), prediction_complete=True)
             action(c, self.f.actor, simulation.STATE, session['id'], state)
         def context(c, bid):
             return dict(source_id=self.f.sid, day=session['day'], cutoff=state['business_time'], mode='reconstruction', context_key='software-control-context', bundle_id=bid, execution_contract={'qualified': True})
@@ -96,6 +96,10 @@ class AutoPlanTests(unittest.TestCase):
         other = self.f.plan(key='explicit-manual-plan')
         self.assertNotEqual(original, other)
         self.assertEqual(self.f.details(original)['points'], before['points'])
+
+    def test_enabled_generation_creates_a_real_isolated_draft(self):
+        result = create_plan(self.f.db, {**self.f.body, 'automatic_plan': {'revision': 0}}, self.f.actor, 'enabled-automatic-draft', llm=False)
+        self.assertEqual(self.f.details(result['plan_id'])['source_id'], self.f.sid)
 
     def test_pending_automatic_job_is_stopped_before_analysis(self):
         from cecep_console.energy_runtime import run_one

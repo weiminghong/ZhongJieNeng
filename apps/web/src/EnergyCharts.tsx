@@ -9,7 +9,7 @@ const lineRole=(line:Line)=>line.tone?'chart-'+line.tone:({actual:'chart-actual'
 export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>typeof v==='number'&&Number.isFinite(v)&&(index===0||values[index-1]===null)&&(index===values.length-1||values[index+1]===null));
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
 const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const warningTooltip=(warning:ChartWarning,time:string)=>{
+export const warningTooltip=(warning:ChartWarning,time:string)=>{
  const name=warning.text.split(/\r?\n/)[0];
  return tooltipText(time)+' UTC<br/><b>'+tooltipText(name)+'</b><br/>覆盖 '+warning.count+' 个时段';
 };

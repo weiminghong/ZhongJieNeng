@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+if(process.platform!=='linux')throw Error('请在服务器候选核验。');
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),modules=process.env.CECEP_WEB_NODE_MODULES||path.join(root,'apps/web/node_modules');
+mkdirSync(path.join(root,'runtime'),{recursive:true});const output=path.join(root,'runtime/chart-hint-test.cjs');
+require(path.join(modules,'esbuild')).buildSync({entryPoints:[path.join(root,'apps/web/src/EnergyCharts.tsx')],outfile:output,bundle:true,platform:'node',format:'cjs',jsx:'automatic',loader:{'.css':'empty'},nodePaths:[modules],logLevel:'silent'});
+const {warningTooltip}=require(output),text=warningTooltip({text:'出力上调且价格下行\n定义、免责、合并机制与点击指导均不属于展示字段',count:2},'14:00');
+assert.match(text,/14:00 UTC/);assert.match(text,/出力上调且价格下行/);assert.match(text,/覆盖 2 个时段/);
+assert.doesNotMatch(text,/定义|免责|合并|点击|不代表|当前功率参考/);
+assert.match(warningTooltip({text:'<img onerror="alert(1)">\n不展示正文',count:1},'01:00'),/&lt;img/);
+console.log('通过：图表条件提示仅含时段、条件名与数量，正文不泄漏，文字转义保留。');
