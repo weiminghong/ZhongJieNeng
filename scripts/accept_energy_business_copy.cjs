@@ -53,7 +53,7 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
     receipt.routes.push({name,title,...await check(name+'-'+width,width===1440||width===375)});
    }
   }
-  const historical=await(await c.request.get('/api/v1/energy/history-context?'+new URLSearchParams({source_id:source,day,cutoff:day+'T23:59:59Z'}))).json();
+  const historicalCutoff=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString();const historical=await(await c.request.get('/api/v1/energy/history-context?'+new URLSearchParams({source_id:source,day,cutoff:historicalCutoff}))).json();
   await p.setViewportSize({width:1440,height:810});await p.goto('/?'+new URLSearchParams({page:'home',day}));await p.locator('.energy-chart canvas').first().waitFor();
   receipt.errorMetrics=[];
   for(const task of ['pv_day','pv_update','price_day','price_update']){
