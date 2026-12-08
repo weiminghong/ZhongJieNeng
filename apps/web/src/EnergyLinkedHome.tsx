@@ -29,14 +29,15 @@ export default function EnergyLinkedHome(props: Props) {
   const {ctx, activeModule, selected, choose, selectTask, navigate,priceMeasure} = props;
   const [riskFocus,setRiskFocus] = useState(0);
   const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings);
-  const peerPath=ctx.history_view?null:ctx.day_ahead_baseline?'/api/v1/energy/context?'+new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode}):null;
+  const independentUpdates=!!ctx.day_ahead_baseline&&!ctx.history_view&&!ctx.bundle_id;
+  const peerPath=independentUpdates?'/api/v1/energy/context?'+new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode}):null;
   const peer=useResource<EContext>(peerPath,ctx.context_key,5000);
   const peerReady=peer.data?.source_id===ctx.source_id&&peer.data.day===ctx.day&&peer.data.mode===ctx.mode&&Date.parse(peer.data.cutoff)===Date.parse(ctx.cutoff);
   const currentPlan=ctx.plans.find(plan=>plan.id===ctx.simulation?.plan_id)||ctx.plans.find(plan=>plan.purpose===(intraday?'intraday':'day_ahead'));
   return <section className="energy-home-flow" aria-label="当日预测与业务接续">
     {peer.error&&<p className="energy-error" role="alert">日内预测读取失败，请稍后重试。</p>}
     <header className="energy-home-flow-toolbar"><nav className="energy-home-core-tabs" aria-label="四项核心功能">{definitions.map(definition=>{
-      const taskContext=ctx.day_ahead_baseline&&definition.module.endsWith('update')?(peerReady?peer.data:undefined):ctx,point=taskContext?.points.find(p=>p.start===selected)||taskContext?.points[0],value=point?forecastReading(point,definition.module).current:null;
+      const taskContext=independentUpdates&&definition.module.endsWith('update')?(peerReady?peer.data:undefined):ctx,point=taskContext?.points.find(p=>p.start===selected)||taskContext?.points[0],value=point?forecastReading(point,definition.module).current:null;
       const errors=taskContext?forecastErrorSummary(taskContext,definition.module):null;
       const pending=errors?.pending||(peer.error?'读取失败':'读取中…');
       return <button key={definition.module} data-function={definition.module} aria-pressed={activeModule===definition.module} onClick={()=>selectTask(definition.module,definition.module==='price_update'?'spread':'level')}><strong>{definition.name}</strong><b>{fmt(value)}<small>{forecastUnit(definition.module)}</small></b><span className="energy-home-error-summary" aria-label="当日已配对预测误差">{([['MAE','平均绝对误差',errors?.mae],['RMSE','均方根误差',errors?.rmse]] as const).map(([label,name,metric])=><span key={label} title={name+' · '+forecastUnit(definition.module)+' · 按当前已揭示实绩配对计算'}><abbr aria-label={name} title={name}>{label}</abbr><b>{metric===null||metric===undefined?pending:fmt(metric)}</b></span>)}</span></button>;
