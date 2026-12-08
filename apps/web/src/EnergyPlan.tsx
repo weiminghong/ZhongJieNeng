@@ -104,7 +104,7 @@ function ExistingEnergyPlan({ctx,planId,setPlanId,selected,choose,revision,chang
  </aside>;
  return <><section className="energy-section energy-plan-workspace" data-view={view}>{summary}{versions}
  {!liveMatches&&<p className="energy-error" role="alert">当前范围与方案快照不同，已暂停修改。<button onClick={()=>setPlanId(p.id)}>恢复此方案的原范围</button></p>}
- {view==='review'&&reviewId&&!r&&!res.refreshing&&<p role="alert" className="energy-error">所选复盘不属于这份方案，未改用其他记录。<button onClick={()=>setReviewId('')}>选择此方案已保存的复盘</button></p>}
+ {view==='review'&&reviewId&&!r&&!res.refreshing&&<p role="alert" className="energy-error">复盘与方案不匹配。<button onClick={()=>setReviewId('')}>选择对应复盘</button></p>}
  {analysisJob&&<p role="status">{reassessment.data?.message||"研判已提交"}</p>}
  {error&&<p className="energy-error" role="alert">{error}</p>}{message&&<p className="energy-success" role="status">{message}</p>}
  {intent==='archive'&&<section className="energy-plan-archive-review" aria-label="归档核对"><div><h3>确认采用并归档第{p.version}版</h3></div><label>审核及归档理由<input aria-label="归档理由" value={why} disabled={busy} onChange={e=>setWhy(e.target.value)} placeholder="写明已核对的依据和意见"/></label><div className="energy-page-actions"><button className="primary-button" disabled={busy||why.trim().length<3||dirtyPv||dirtyPrice} onClick={()=>void execute('archive',{confirmed:true,reason:why})}>确认归档当前版本</button><button disabled={busy} onClick={()=>setIntent('')}>取消</button></div></section>}

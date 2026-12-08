@@ -39,6 +39,6 @@ export default function EnergyForecastRiskPanel({ctx, module, start, warnings, l
         <p className="energy-risk-coverage">覆盖：{selected.coverage}</p>
       </section> : null}
     </>}
-    <footer className="energy-risk-footer">{openPlan && ctx.plans.length > 0 && <button onClick={openPlan}>在采用方案中记录处理</button>}<small>处理意见保留原条件；解除须由新版本数值重新核验。</small></footer>
+    <footer className="energy-risk-footer">{openPlan && ctx.plans.length > 0 && <button onClick={openPlan}>在采用方案中记录处理</button>}<small>确认保存处理意见</small></footer>
   </aside>;
 }

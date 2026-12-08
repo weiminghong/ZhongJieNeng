@@ -119,7 +119,7 @@ function ClockPanel({plan,selected,changed,readOnly=false}:EnergyBusinessClockPr
  return <section className="energy-business-clock" aria-labelledby={id+'-title'} aria-busy={service.loading||service.busy}>
   <header><div><h3 id={id+'-title'}>{readOnly?'保存的时钟与时段记录':'业务时钟与可调整时段'}</h3><p>{plan.day} · 第{plan.version}版 · 时段按 UTC 表示</p></div>{readOnly?<span className="energy-muted">历史记录只读</span>:<button type="button" disabled={!clock||!!service.error||service.busy||clock.counterfactual_lineage||!service.data?.session.authenticated||!service.data.session.user?.username} onClick={()=>{if(service.data)setDialog(service.data);}}>{clock?.initialized?'推进时钟':'启用时钟'}</button>}</header>
   {service.loading&&!clock&&<p role="status">正在核对服务端时钟与方案时段…</p>}
-  {service.error&&<p role="alert" className="energy-business-clock-error">{service.error} 当前资格暂不可用，系统将自动重新核对。</p>}
+  {service.error&&<p role="alert" className="energy-business-clock-error">{service.error}</p>}
   {service.message&&<p role="status" className="energy-business-clock-success">{service.message}</p>}
   {service.data&&!service.data.session.authenticated&&<p className="energy-empty">请先登录</p>}
   {clock&&<><EnergyTimeFacts className="energy-business-clock-times" items={[

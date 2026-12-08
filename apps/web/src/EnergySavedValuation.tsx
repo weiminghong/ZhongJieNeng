@@ -86,7 +86,7 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
    if(!latest.authenticated||latest.user?.username!==actor)throw new Error('identity');
    if(!matches(result,plan)||result.candidate!==body.candidate||result.points.length!==body.starts.length||result.points.some(p=>!body.starts.some(s=>sameTime(s,p.start)))||result.include_gross!==body.include_gross)throw new Error('receipt');
    keys.current.delete(JSON.stringify([actor,captured]));
-   if(mounted.current&&!abort.signal.aborted&&activeFingerprint.current===captured){setDetail(result);setPage(0);setRevision(v=>v+1);setMessage('研究回执已保存，原方案及归档保持原值。');setAverage('');setUnsettled('');}
+   if(mounted.current&&!abort.signal.aborted&&activeFingerprint.current===captured){setDetail(result);setPage(0);setRevision(v=>v+1);setMessage('研究回执已保存');setAverage('');setUnsettled('');}
    if(mounted.current&&!abort.signal.aborted)changed?.();
   }catch(e){
    if(mounted.current){
@@ -117,7 +117,7 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
   </form>
   {(session.loading||history.loading)&&<p role="status">正在核对登录身份与研究记录…</p>}
   {!session.loading&&!username&&<p className="energy-empty">请先登录</p>}
-  {readError&&<p role="alert" className="energy-saved-valuation-error">研究记录暂不可读取，当前保存已停用。请检查网络或联系管理员核对来源访问权限；系统会自动重试读取。</p>}
+  {readError&&<p role="alert" className="energy-saved-valuation-error">研究记录读取失败，请检查网络或联系管理员。</p>}
   {error&&<p role="alert" className="energy-saved-valuation-error">{error}</p>}
   {message&&!expired&&!readError&&<p role="status" className="energy-saved-valuation-success">{message}</p>}
   {detail&&!expired&&!readError&&<ReceiptDetail key={detail.id} value={detail} selected={selected} choose={choose}/>}

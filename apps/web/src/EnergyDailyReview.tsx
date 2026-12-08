@@ -45,13 +45,13 @@ function chartOption(report:Report,comparison:Comparison,selected:string):EChart
 }
 
 function PointTrace({point,comparison,openPlan}:{point:Point;comparison:Comparison;openPlan?:EnergyDailyReviewProps['openPlan']}){
- const adoption=point.adoption,status=point.actual_status[comparison.actual];
+ const adoption=point.adoption;
  const modules=comparison.target==='power'?['pv_day','pv_update']:comparison.target==='day_price'?['price_day']:['price_day','price_update'];
  return <aside className="energy-daily-review-point" aria-label="所选小时的采用出处"><h4>{hour(point.start)}–{hour(point.end)} · 同点核对</h4>
   <dl><div><dt>{comparison.left_name}</dt><dd>{fmt(point.values[comparison.left])}</dd></div>{comparison.right&&<div><dt>{comparison.right_name}</dt><dd>{fmt(point.values[comparison.right])}</dd></div>}<div><dt>同目标实际</dt><dd>{fmt(point.values[comparison.actual])}</dd></div></dl>
   {adoption?<><div className="energy-daily-review-version"><strong>当时采用：第{adoption.plan_version}版 · {adoption.purpose==='day_ahead'?'日前方案':'日内方案'}</strong>{openPlan&&<button type="button" onClick={()=>openPlan(adoption.plan_id,point.start)}>查看该采用版本</button>}</div><p>人工确认：{beijing(adoption.actual_confirmed_at)} 北京时间<br/>对应源截止：{utc(adoption.simulated_confirmed_at)} UTC</p><p>确认理由：{businessText(adoption.reason)}</p>
    {!!Object.keys(point.manual_reasons).length&&<p>人工参考说明：{Object.values(point.manual_reasons).map(businessText).join('；')}</p>}
-  </>:<p className="energy-daily-review-gap">本小时开始前没有有效采用确认，未用最终版本回填。</p>}
+  </>:<p className="energy-daily-review-gap">缺有效采用确认</p>}
   {!!point.model_refs.filter(r=>modules.includes(r.module)).length&&<ul className="energy-daily-review-models">{point.model_refs.filter(r=>modules.includes(r.module)).map(r=><li key={r.module}><strong>{businessText(r.name)}</strong><span>{r.point_available?'有本版同点输出':'本版缺同点输出'} · 输入截止 {utc(r.input_cutoff)} UTC</span></li>)}</ul>}
   {comparison.target==='rt_price'&&point.price_anchor&&<p>出清锚：{fmt(point.price_anchor.value)} 美元/MWh。{businessText(point.price_anchor.reason)}</p>}
   {comparison.target==='power'&&point.source_forecast_power!==null&&<dl className="energy-values"><div><dt>源预报</dt><dd>{fmt(point.source_forecast_power)} MW</dd></div></dl>}
@@ -106,21 +106,21 @@ function DailyPanel(props:EnergyDailyReviewProps){
    if(!current.authenticated||current.user?.username!==actor)throw new Error('登录身份已变化，请从记录中核对保存结果。');
    if(!saved.id||!bound(saved,props)||!same(saved.observed_until,captured))throw new Error('保存回执与本轮观察范围不同，请核对原记录。');
    if(!mounted.current||abort.signal.aborted||observation.current!==captured)return;
-   attempts.current.delete(fingerprint);setSnapshotId(saved.id);setPage(0);setLocalRevision(v=>v+1);setDialog(false);setReason('');setMessage('观察快照已保存，早先快照保持原值。');changed?.();
+   attempts.current.delete(fingerprint);setSnapshotId(saved.id);setPage(0);setLocalRevision(v=>v+1);setDialog(false);setReason('');setMessage('观察快照已保存');changed?.();
   }catch(e){if(mounted.current&&observation.current===captured){setError(abort.signal.aborted?'尚未确认保存结果，请核对自动更新的记录；原内容重试会复用操作标记。':businessError(e)+' 原内容重试会复用操作标记。');setLocalRevision(v=>v+1);}}
   finally{window.clearTimeout(timer);writing.current=false;if(mounted.current)setBusy(false);}
  }
  return <section className="energy-daily-review" aria-labelledby={id+'-title'}>
-  <header><div><h3 id={id+'-title'}>全天逐时采用复盘</h3><p>{report?<>{report.clock_policy==='beijing_daily_wall_v1'?'北京轮次':'历史模拟轮次'} {report.cycle_day??'日期未登记'} · 第{report.round}轮 · 原数据日 {report.source_day}（UTC）</>:'按本轮每小时当时已确认的采用版本核对'}</p></div><div className="energy-daily-review-actions">{snapshotId&&<button type="button" disabled={busy} onClick={()=>{setSnapshotId('');setMessage('');}}>查看当前观察</button>}{!snapshotId&&report?.can_save&&<button type="button" className="primary-button" disabled={busy||!username||!!readError||expired} onClick={()=>{setError('');setDialog(true);}}>保存观察快照</button>}</div></header>
+  <header><div><h3 id={id+'-title'}>全天逐时采用复盘</h3><p>{report?<>{report.clock_policy==='beijing_daily_wall_v1'?'北京轮次':'历史模拟轮次'} {report.cycle_day??'日期未登记'} · 第{report.round}轮 · 原数据日 {report.source_day}（UTC）</>:'暂无复盘'}</p></div><div className="energy-daily-review-actions">{snapshotId&&<button type="button" disabled={busy} onClick={()=>{setSnapshotId('');setMessage('');}}>查看当前观察</button>}{!snapshotId&&report?.can_save&&<button type="button" className="primary-button" disabled={busy||!username||!!readError||expired} onClick={()=>{setError('');setDialog(true);}}>保存观察快照</button>}</div></header>
   {result.loading&&<p role="status">正在读取逐时采用和已揭示实绩…</p>}
-  {readError&&<p role="alert" className="energy-daily-review-error">全天复盘暂不可读取。{typeof result.error==='string'&&result.error?businessError(result.error):'请检查登录身份、来源权限与服务连接。'} 系统会自动核对当前观察，原快照不被覆盖。</p>}
+  {readError&&<p role="alert" className="energy-daily-review-error">{typeof result.error==='string'&&result.error?businessError(result.error):'复盘读取失败，请检查网络或联系管理员。'}</p>}
   {expired&&<p role="alert" className="energy-daily-review-error">请登录后查看本轮内部复盘记录。</p>}
   {error&&!dialog&&<p role="alert" className="energy-daily-review-error">{error}</p>}{message&&!readError&&!expired&&<p role="status">{message}</p>}
   {report&&<><div className="energy-daily-review-scope"><strong>{report.id?'已保存快照':'当前观察预览'} · {stateName(report.state)}</strong><span>观察截止 {utc(report.observed_until)} UTC（原数据时标）</span><span>已结束 {report.coverage.elapsed}/24 小时 · 有确认映射 {report.coverage.adopted}/24 小时 · 共 {report.coverage.versions} 个采用版本</span></div>
    {report.source_mode==='synthetic'&&<p className="energy-status">软件验证记录</p>}
    {report.reason&&<p>{businessText(report.reason)}</p>}
    <ReviewContent report={report} selected={selected} choose={choose} openPlan={openPlan} theme={theme}/></>}
-  <section className="energy-daily-review-history" aria-label="全天复盘观察快照"><h4>本轮观察快照</h4>{history.loading&&<p role="status">正在读取快照记录…</p>}{!expired&&!readError&&history.data&&<>{history.data.items.length?<ol>{history.data.items.map(r=><li key={r.id}><div><strong>{utc(r.observed_until)} UTC · {stateName(r.state)}</strong><span>共同配对 {r.coverage.paired}/24 小时 · {r.coverage.versions} 个采用版本 · {beijing(r.created_at)} 北京时间保存</span></div><button type="button" disabled={busy} aria-pressed={snapshotId===r.id} onClick={()=>{setSnapshotId(r.id);setMessage('');}}>查看此快照</button></li>)}</ol>:<p role="status">本轮尚无观察快照。产生共同样本后，可明确保存当前观察。</p>}<Pages page={page} total={history.data.total} label="全天复盘快照翻页" change={setPage}/></>}</section>
+  <section className="energy-daily-review-history" aria-label="全天复盘观察快照"><h4>本轮观察快照</h4>{history.loading&&<p role="status">正在读取快照记录…</p>}{!expired&&!readError&&history.data&&<>{history.data.items.length?<ol>{history.data.items.map(r=><li key={r.id}><div><strong>{utc(r.observed_until)} UTC · {stateName(r.state)}</strong><span>共同配对 {r.coverage.paired}/24 小时 · {r.coverage.versions} 个采用版本 · {beijing(r.created_at)} 北京时间保存</span></div><button type="button" disabled={busy} aria-pressed={snapshotId===r.id} onClick={()=>{setSnapshotId(r.id);setMessage('');}}>查看此快照</button></li>)}</ol>:<p role="status">暂无观察快照</p>}<Pages page={page} total={history.data.total} label="全天复盘快照翻页" change={setPage}/></>}</section>
   {dialog&&report&&!snapshotId&&<EnergyDialog title="保存全天观察快照" close={()=>{if(!busy)setDialog(false);}}><form className="energy-daily-review-form" onSubmit={e=>{e.preventDefault();void save();}} aria-busy={busy}><label>保存说明<textarea aria-label="全天观察快照保存说明" rows={3} minLength={3} maxLength={1200} required value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>{error&&<p role="alert" className="energy-daily-review-error">{error}</p>}<div className="energy-daily-review-actions"><button type="button" disabled={busy} onClick={()=>setDialog(false)}>取消</button><button className="primary-button" type="submit" disabled={busy||reason.trim().length<3||!username}>{busy?'正在保存…':'确认保存观察快照'}</button></div></form></EnergyDialog>}
  </section>;
 }

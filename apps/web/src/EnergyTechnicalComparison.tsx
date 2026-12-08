@@ -39,7 +39,7 @@ export default function EnergyTechnicalComparison(props:EnergyTechnicalCompariso
   const mismatch = report && (report.plan_id !== plan.id || report.review_id !== (review?.id ?? null));
   return <section className="energy-technical-comparison" aria-label="固定方案技术比较">
     <header className="etc-heading"><h3>技术比较</h3><span>固定方案 · 第{plan.version}版</span></header>
-    {mismatch ? <p className="etc-empty" role="alert">比较结果与所选方案或复盘不一致。请返回记录列表选择对应版本。</p>
+    {mismatch ? <p className="etc-empty" role="alert">版本不匹配，请重新选择。</p>
       : !report ? <p className="etc-empty" role="status">暂无技术比较报告</p>
       : !report.pairs.length ? <p className="etc-empty" role="status">当前版本没有可比较的候选结果。</p>
       : <ComparisonBody key={`${plan.id}:${review?.id ?? 'plan'}`} {...props} report={report}/>}
@@ -88,7 +88,7 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
   const sampleCount = reviewed ? t.count : 0;
   return <>
     <p className="etc-direction"><b>{pair.right} − {pair.left}</b> · 差量可比较 {t.covered_points}/{t.expected} 个时段{reviewed && <> · 共同实际 {sampleCount}/{t.expected} 个时段</>}</p>
-    {reviewed && <><p className="etc-scope">两侧共同对照：{t.target}。误差变化为右侧绝对误差减左侧绝对误差，负值表示改善。</p>
+    {reviewed && <><dl className="energy-values"><div><dt>评价目标</dt><dd>{t.target}</dd></div></dl>
       {sampleCount > 0 ? <>
         <dl className="etc-metrics"><div><dt>平均绝对误差（{t.unit}）</dt><dd>{number(t.left_mae)} → {number(t.right_mae)} <span>变化 {signed(t.mae_change)}</span></dd></div>
           <div><dt>均方根误差（{t.unit}）</dt><dd>{number(t.left_rmse)} → {number(t.right_rmse)}</dd></div></dl>
@@ -97,7 +97,7 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
           <rect className="etc-degraded-fill" x={300*t.improved_count/sampleCount} width={300*t.degraded_count/sampleCount} height="12"/>
           <rect className="etc-unchanged-fill" x={300*(t.improved_count+t.degraded_count)/sampleCount} width={300*t.unchanged_count/sampleCount} height="12"/>
         </svg><span>改善 {t.improved_count} · 退化 {t.degraded_count} · 持平 {t.unchanged_count}</span></div>
-      </> : <p className="etc-empty" role="status">所选复盘没有共同合格实际样本，暂不能判断误差改善或退化；缺测不计作零误差。</p>}</>}
+      </> : <p className="etc-empty" role="status">暂无共同样本</p>}</>}
     <div className="etc-chart-controls">
       <div className="etc-pairs" role="group" aria-label="图表内容"><button type="button" aria-pressed={view === 'delta'} onClick={() => setView('delta')}>数值差量</button><button type="button" aria-pressed={view === 'error'} disabled={!reviewed || !sampleCount} onClick={() => setView('error')}>误差变化</button></div>
       <label>图表范围 <select aria-label="图表范围" value={windowSize} onChange={e => {setWindowSize(Number(e.target.value)); setWindowStart(0);}}><option value={0}>全部时段</option><option value={6}>连续6个时段</option><option value={12}>连续12个时段</option></select></label>
@@ -116,7 +116,7 @@ function TargetComparison({target:t, pair, starts, reviewed, selected, choose}:{
         </dl>{focus.reason && <p className="etc-missing">{focus.reason}</p>}
       </> : null}</aside>
     </div>
-    {finite(t.estimated_energy_delta_mwh) && <p className="etc-energy">研究估算电量差 {signed(t.estimated_energy_delta_mwh)} MWh：仅为可比较功率差 × 各原区间时长之和，不是计量或结算电量。</p>}
+    {finite(t.estimated_energy_delta_mwh) && <dl className="energy-values"><div><dt>估算电量差</dt><dd>{signed(t.estimated_energy_delta_mwh)} MWh</dd></div></dl>}
     <div className="etc-table-heading"><h4 id={id}>同时段明细</h4><span>{rows.length} 个时段 · {t.unit} · UTC</span></div>
     <table className="etc-table" aria-labelledby={id}><thead><tr><th scope="col">时段</th><th scope="col">{pair.left}</th><th scope="col">{pair.right}</th><th scope="col">数值差量</th>{reviewed && <><th scope="col">共同实际</th><th scope="col">误差变化</th></>}<th scope="col">配对情况</th></tr></thead>
       <tbody>{rows.slice(currentPage*5,currentPage*5+5).map(row => <tr key={row.start} aria-selected={selected === row.start}>

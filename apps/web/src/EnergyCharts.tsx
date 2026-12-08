@@ -10,15 +10,8 @@ export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>t
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
 const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const warningTooltip=(warning:ChartWarning,time:string)=>{
- const [name,...details]=warning.text.split(/\r?\n/);
- const meanings:Record<string,[string,string][]>= {
-  '出力下调且价格上行':[['出力下调','当前功率参考低于同一时段的日前功率基线。'],['价格上行','当前价格参考高于所用的日前价格基准；不是与实际实时价格比较。']],
-  '出力上调且价格下行':[['出力上调','当前功率参考高于同一时段的日前功率基线。'],['价格下行','当前价格参考低于所用的日前价格基准；不是与实际实时价格比较。']],
-  '两种价格加回参考不同':[['原模型参考','日前预测价＋预测价差。'],['业务参考','已知日前出清价＋预测价差。基准不同，不直接表示模型冲突。']],
-  '正出力对应负向价差':[['正出力','同一时段的功率参考大于零。'],['负向价差','预测的“实时价减日前价”小于零。']],
- };
- const explanation=meanings[name]?.map(([term,text])=>'<b>'+tooltipText(term)+'</b>：'+tooltipText(text)).join('<br/>')||tooltipText(details.slice(1).join(' '));
- return tooltipText(time)+' UTC<br/><b>'+tooltipText(name)+'</b><br/>'+explanation+'<br/>'+warning.count+'个时段符合条件，图标为合并代表点。<br/>这是条件提醒，不代表已发生损失。点击定位查看依据。';
+ const name=warning.text.split(/\r?\n/)[0];
+ return tooltipText(time)+' UTC<br/><b>'+tooltipText(name)+'</b><br/>覆盖 '+warning.count+' 个时段';
 };
 export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=270,label,warnings=[],cutoff}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;onWarning?:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string}){
  const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value));

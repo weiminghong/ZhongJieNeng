@@ -51,7 +51,7 @@ function reportConclusion(p:Report){
  const points=forecastRows(p).filter(r=>r.purpose==='intraday');
  return [{name:'功率修正',values:statistics(paired(points,'baseline_pv','updated_pv','pv_actual'))},{name:'实时价格修正',values:statistics(paired(points,'baseline_price','updated_price','rt_price_actual'))}].map(t=>t.values.count?`${t.name}在本期共同样本上${t.values.after!<t.values.before!?'误差减少':t.values.after!>t.values.before!?'误差增加':'误差持平'}`:`${t.name}缺少共同样本`).join('；');
 }
-function EvidenceUnavailable({report:p}:{report:Report}){
+function EvidenceUnavailable(_: {report:Report}){
  return <p className="energy-empty" role="status">逐时样本不可用</p>;
 }
 function EvidenceTable({name,labels,rows,selected,locateVersion=0}:{name:string;labels:string[];rows:{key:string;cells:ReactNode[]}[];selected?:string;locateVersion?:number}){
