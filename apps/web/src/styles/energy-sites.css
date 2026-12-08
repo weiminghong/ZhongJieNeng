@@ -16,7 +16,7 @@
 .energy-site-key-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid var(--ce-color-outline);border-bottom:1px solid var(--ce-color-outline);}
 .energy-site-key-metrics > div {min-width:0;padding:8px 4px;}
 .energy-site-key-metrics dt {font-size:12px;line-height:1.5;color:var(--ce-color-on-surface-variant);}
-.energy-site-key-metrics dd {margin:3px 0 0;font-size:20px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums;}
+.energy-site-key-metrics dd {margin:3px 0 0;font-size:18px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums;}
 .energy-site-key-metrics dd span {font-size:12px;font-weight:400;}
 .energy-site-key-metrics dd.energy-site-unavailable {font-size:13px;font-weight:400;line-height:28px;color:var(--ce-color-on-surface-variant);}
 .energy-site-field-grid {display:grid;margin:0;padding:4px 0;}
@@ -64,3 +64,12 @@
 @media(prefers-reduced-motion:reduce){.energy-map-loading svg {animation:none;}}
 @media(prefers-reduced-transparency:reduce){.energy-app .energy-site-fixed-information {background:var(--ce-color-surface);backdrop-filter:none;}}
 @media(max-width:760px){.energy-app .energy-site-fixed-information {top:8px;right:8px;padding:10px;width:300px;max-width:calc(100% - 72px);}.energy-app .energy-site-heading h2 {font-size:15px;}.energy-site-key-metrics > div {padding:6px 2px;}.energy-site-command-actions button {font-size:12px;min-height:36px;padding:5px 6px;}.energy-app .energy-map-zoom-controls button {width:44px;min-height:44px;}}
+.energy-site-live-scope {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 4px;font-size:12px;color:var(--ce-color-on-surface-variant);}
+.energy-site-live-scope strong {font-weight:500;}
+.energy-site-weather-source {display:flex;justify-content:space-between;gap:8px;font-size:11px;margin:5px 0;color:var(--ce-color-on-surface-variant);}
+.energy-site-weather-source a {color:inherit;}
+.energy-site-key-metrics dd.energy-site-condition {font-size:15px;line-height:28px;font-weight:500;}
+.energy-site-data-error {margin:6px 0;font-size:12px;color:var(--ce-color-error);}
+
+.energy-site-key-metrics dd {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:3px;}
+@media(max-width:760px){.energy-site-key-metrics dd:not(.energy-site-unavailable):not(.energy-site-condition) {font-size:16px;}}

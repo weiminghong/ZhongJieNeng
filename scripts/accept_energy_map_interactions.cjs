@@ -48,17 +48,17 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
   await p.goto('/?page=sites');await marker.waitFor();
   await provinceVisible();assert.ok((await state()).zoom<12);assert.equal(await marker.getAttribute('aria-pressed'),'true');
   for(const value of [site.name,site.company,site.location.label,site.region])assert.ok((await fields.innerText()).includes(value));
-  const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.equal(await fields.locator('.energy-site-unavailable').count(),5);assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),1);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
+  const statusText=site.data_status==='场站运行数据待接入'?'待接入':site.data_status;assert.equal(await fields.getByText('本轮模拟',{exact:true}).count(),1);assert.doesNotMatch(await fields.innerText(),/交易市场|总装机|覆盖.*地区/);assert.equal(await search.count(),1);const text=await fields.innerText();assert.equal(text.split(site.name).length-1,1);assert.equal(text.split(site.capacity_mw+' MW').length-1,1);assert.equal(await results.count(),0);
   assert.equal(await fields.getByRole('button',{name:'定位电厂',exact:true}).count(),1);
   await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>=4,{},{timeout:25000});
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[2560,1080],[375,812]]){
    await p.setViewportSize({width,height});await p.waitForTimeout(150);await provinceVisible();await check();try{await tilesReady(allowTileNetworkLimits?20000:60000);}catch(error){if(!allowTileNetworkLimits)throw error;const tiles=await map.evaluate(e=>({loaded:e.querySelectorAll('img.leaflet-tile-loaded').length,failed:[...e.querySelectorAll('img.leaflet-tile')].filter(t=>t.complete&&!t.naturalWidth).length}));assert.ok(tiles.loaded>0,'底图完全不可达，不能仅以容器存在作为可用证据');receipt.tileWarnings.push({viewport:{width,height},scope:'外部底图未完整加载；此尺寸仅通过布局与省域范围核验',tiles});}await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
    if(width>=1280)assert.ok((await fields.boundingBox()).width<=338);
-   for(const label of ['装机容量','当前出力','当日发电量','天气','气温','辐照度'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
-   assert.equal(await fields.locator('.energy-site-unavailable').getByText('未接入',{exact:true}).count(),5);
+   for(const label of ['装机容量','已揭示出力','累计估算电量','天气','气温','风速'])assert.equal(await fields.locator('.energy-site-key-metrics dt').getByText(label,{exact:true}).count(),1);
+   assert.equal(await fields.getByText('未接入',{exact:true}).count(),0);
   }
   assert.ok(interruptedTile);receipt.fixtures.push('明确网络夹具：首块真实瓦片请求中断一次；持续失败及重试上限另行断网核验，底图完整性受限情况单独记录');
-  receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；五尺寸地图贴边铺满主工作区，浙江全景自适应，右上常驻半透明浮层，无页面溢出；关键指标与天气缺读数明确未接入');
+  receipt.checks.push('默认浙江全景覆盖完整概览边界，仍选中默认电厂；五尺寸地图贴边铺满主工作区，浙江全景自适应，右上常驻半透明浮层，无页面溢出；本轮揭示出力与累计估算电量接通工作台，天气按所选电厂地点读取，缺数与失败明确反馈');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
   const expanded=await map.boundingBox();await p.getByRole('button',{name:'收起导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();assert.ok((await map.boundingBox()).width>expanded.width+80);await p.getByRole('button',{name:'展开导航',exact:true}).click();await p.waitForTimeout(250);await provinceVisible();await check();
   const fixedHeight=(await fields.boundingBox()).height,before=await state();
