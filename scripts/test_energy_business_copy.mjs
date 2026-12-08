@@ -32,4 +32,7 @@ assert.match(home,/forecastReading/);
 assert.match(home,/forecastUnit/);
 assert.match(home,/peer\.error&&<p[^>]+role="alert"/);
 assert.doesNotMatch(readFileSync(path.join(source,'EnergyPeriodReport.tsx'),'utf8'),/business-report-preparation-grid|ctx\.coverage\.map/);
+const sites=readFileSync(path.join(source,'EnergySites.tsx'),'utf8');
+assert.doesNotMatch(sites,/profileOpen|setProfileOpen|showProfile|createPopup|createPortal|EnergyDialog|查看完整档案|收起电厂档案/,'地图普通信息不得恢复点击后出现的窗体');
+assert.match(sites,/scrollWheelZoom:true/,'普通滚轮必须控制地图范围');
 console.log('通过：全部前端组件不含已删除文案，日期、真实数值、单位与失败反馈保留。');

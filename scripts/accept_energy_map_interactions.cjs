@@ -6,58 +6,60 @@ if(!base||new URL(base).hostname!=='127.0.0.1'||new URL(base).port==='8503'||pro
 const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recursive:true});
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CECEP_CHROMIUM_PATH,args:['--no-sandbox']});
- const receipt={commit:require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),production:false,checks:[],pageErrors:[],blockedBusinessWrites:[],fixtures:[],status:'running'};
+ const receipt={commit:require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),production:false,checks:[],zoomEvidence:[],pageErrors:[],blockedBusinessWrites:[],fixtures:[],status:'running'};
  try{
   const c=await browser.newContext({baseURL:base,viewport:{width:1440,height:810},locale:'zh-CN'}),p=await c.newPage();
   p.on('pageerror',e=>receipt.pageErrors.push(e.message));
   const password=require('node:crypto').randomBytes(24).toString('base64url');
-  assert.ok((await c.request.post('/api/v1/auth/register',{data:{username:'map_ui_'+Date.now(),display_name:'地图布局核对',password,confirm_password:password}})).ok());
+  assert.ok((await c.request.post('/api/v1/auth/register',{data:{username:'map_ui_'+Date.now(),display_name:'地图固定信息核对',password,confirm_password:password}})).ok());
   await p.route('**/api/**',route=>{if(!['GET','HEAD','OPTIONS'].includes(route.request().method())){receipt.blockedBusinessWrites.push(new URL(route.request().url()).pathname);return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'隔离核验只读。'})});}return route.continue();});
-  const directory=await(await c.request.get('/api/v1/energy/sites')).json(),site=directory.sites[0];
+  const directory=await(await c.request.get('/api/v1/energy/sites')).json(),site=directory.sites.find(s=>s.id===directory.default_site)||directory.sites[0];
   assert.ok(site,'需使用已有真实登记电厂');
-  const marker=p.locator('.leaflet-marker-icon').first(),info=p.getByRole('article',{name:'电厂信息'}),profile=p.getByRole('region',{name:'电厂完整档案',exact:true});
-  async function geometry(){
-   const bounds=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
-   assert.ok(bounds.scroll<=bounds.width+2,JSON.stringify(bounds));
-   assert.equal(await p.locator('.energy-site-directory,.energy-site-profile,.energy-site-summary').count(),0);
-   const map=await p.locator('.energy-site-map-panel').boundingBox(),bar=await p.locator('.energy-site-commandbar').boundingBox();
-   assert.ok(Math.abs(map.width-bar.width)<2);return bounds;
+  const map=p.locator('.energy-site-map'),fields=p.getByRole('region',{name:'所选电厂信息',exact:true}),marker=p.getByRole('button',{name:site.name+'：查看信息',exact:true});
+  async function check(){
+   const geometry=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+   assert.ok(geometry.scroll<=geometry.width+2,JSON.stringify(geometry));
+   assert.equal(await p.locator('.energy-site-directory,.energy-site-profile,.energy-site-summary,.energy-site-top-profile,.energy-site-mobile-information,.leaflet-popup').count(),0);
+   assert.equal(await p.getByRole('dialog').count(),0);assert.equal(await p.getByRole('button',{name:'电厂档案',exact:true}).count(),0);
+   assert.equal(await p.locator('.energy-site-field-grid > div').count(),6);
+   assert.ok((await fields.boundingBox()).y<(await map.boundingBox()).y);
   }
-  await p.goto('/?page=sites');await marker.waitFor();
-  try{await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>0,{},{timeout:15000});}catch{receipt.checks.push('实际底图尚未加载，保留加载或失败提示；交互与档案独立核验');}
-  assert.equal(await p.getByLabel('电厂资产汇总').innerText(),directory.sites.length+' 座电厂\n总装机 '+directory.sites.reduce((n,s)=>n+s.capacity_mw,0).toLocaleString('zh-CN')+' MW\n覆盖 '+new Set(directory.sites.map(s=>s.region)).size+' 个地区');
+  async function state(){return map.evaluate(e=>({zoom:Number(e.dataset.mapZoom),bounds:e.dataset.mapBounds.split(',').map(Number),ratio:devicePixelRatio,pageWidth:innerWidth}));}
+  async function zoomTo(value){await p.waitForFunction(value=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)===value,value);}
+  await p.goto('/?page=sites');await marker.waitFor();await fields.waitFor();
+  for(const value of [site.name,site.company,site.market,site.data_status,site.location.label])assert.ok((await fields.innerText()).includes(value));
+  assert.equal(await marker.getAttribute('aria-pressed'),'true');
+  try{await p.waitForFunction(()=>document.querySelectorAll('.leaflet-tile-loaded').length>0,{},{timeout:12000});}catch{receipt.checks.push('实际底图尚未加载，保留加载/失败反馈，信息与缩放独立核验');}
   for(const [width,height]of [[1440,810],[1280,720],[1720,720],[375,812]]){
-   await p.setViewportSize({width,height});await p.waitForTimeout(200);await geometry();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
+   await p.setViewportSize({width,height});await p.waitForTimeout(150);await check();await p.screenshot({path:out+'/map-'+width+'.png',fullPage:true});
   }
-  receipt.checks.push('真实汇总为紧凑文字，目录/右侧档案/三块统计卡无渲染，地图四尺寸全宽无横溢');
+  receipt.checks.push('真实默认电厂及六字段直接呈现，四尺寸无档案按钮、展开容器、弹窗或横溢');
   await p.setViewportSize({width:1440,height:810});await p.waitForTimeout(200);
-  await marker.hover();await info.waitFor();assert.equal(await info.getByRole('tab',{name:'概况',exact:true}).getAttribute('aria-selected'),'true');assert.ok((await info.innerText()).includes(String(site.capacity_mw)));
-  const pin=await marker.boundingBox(),card=await info.boundingBox();assert.ok(card.y>=0&&card.x>=0&&card.x+card.width<=1440&&card.y+card.height<=pin.y+6,JSON.stringify({pin,card}));
-  await p.mouse.move(240,110);await info.waitFor({state:'hidden'});
-  await marker.hover();await info.waitFor();await info.hover();await p.waitForTimeout(350);assert.ok(await info.isVisible());
-  await info.getByRole('tab',{name:'接入',exact:true}).click();await info.getByText(site.data_status,{exact:true}).waitFor();await p.waitForTimeout(500);assert.equal(await info.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');await p.screenshot({path:out+'/hover-access-1440.png',fullPage:true});
-  await info.getByLabel('关闭电厂信息',{exact:true}).click();await info.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
-  receipt.checks.push('悬浮出现、移出消失、移入可操作、两标签真实字段与关闭焦点返回');
-  await marker.press('Enter');await info.waitFor();const chosenTab=info.locator('[role=tab][aria-selected=true]');await chosenTab.focus();await p.keyboard.press('Home');await p.keyboard.press('End');assert.equal(await info.getByRole('tab',{name:'接入',exact:true}).getAttribute('aria-selected'),'true');
-  await p.keyboard.press('Escape');await info.waitFor({state:'hidden'});assert.ok(await marker.evaluate(e=>e===document.activeElement));
-  const scroll=await p.evaluate(()=>scrollY);await marker.press('Space');await info.waitFor();assert.equal(await p.evaluate(()=>scrollY),scroll);
-  await info.getByRole('button',{name:'查看完整档案',exact:true}).click();await profile.waitFor();await info.waitFor({state:'hidden'});
-  for(const value of [site.name,site.company,site.market,site.data_status,site.location.label])assert.ok((await profile.innerText()).includes(value));
-  assert.ok((await profile.boundingBox()).y<(await p.locator('.energy-site-map-panel').boundingBox()).y);assert.equal(await p.getByRole('dialog').count(),0);
-  assert.ok(await profile.locator('h3').evaluate(e=>e===document.activeElement));await p.screenshot({path:out+'/top-profile-1440.png',fullPage:true});
-  await p.keyboard.press('Escape');await profile.waitFor({state:'hidden'});assert.ok(await p.getByRole('button',{name:'电厂档案',exact:true}).evaluate(e=>e===document.activeElement));
-  await p.getByRole('button',{name:'电厂档案',exact:true}).click();await profile.waitFor();await p.getByLabel('收起电厂档案',{exact:true}).click();await profile.waitFor({state:'hidden'});
-  receipt.checks.push('Enter/Space打开、标签方向键切换、Escape关闭；完整档案顶部展开、真实字段和两入口焦点返回');
-  await p.setViewportSize({width:375,height:812});await marker.click();await info.waitFor();assert.equal(await p.locator('.energy-site-mobile-information').count(),1);await info.getByRole('tab',{name:'概况',exact:true}).click();await geometry();await p.screenshot({path:out+'/touch-information-375.png',fullPage:true});
-  await info.getByRole('button',{name:'查看完整档案',exact:true}).click();await profile.waitFor();await geometry();await p.screenshot({path:out+'/top-profile-375.png',fullPage:true});await p.getByLabel('收起电厂档案',{exact:true}).click();
-  await p.getByRole('button',{name:'定位电厂',exact:true}).click();await p.getByRole('button',{name:'进入业务',exact:true}).click();await p.locator('.energy-topbar h1').filter({hasText:'业务总览'}).waitFor();receipt.checks.push('手机点按信息、两标签、顶部档案、定位及进入业务可用');
-  const many=Array.from({length:12},(_,i)=>({...site,id:'software-'+i,name:'软件核验电厂'+(i+1),capacity_mw:10+i,region:'软件核验地区'+i%3,location:{...site.location,latitude:site.location.latitude+i*.002}}));
-  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:many,count:many.length,default_site:many[0].id})}));
-  await p.setViewportSize({width:1440,height:810});await p.goto('/?page=sites');await p.getByRole('button',{name:'选择电厂',exact:true}).click();const picker=p.getByRole('dialog');await picker.waitFor();assert.ok(await picker.getByRole('searchbox').count());await p.keyboard.press('Escape');await picker.waitFor({state:'hidden'});await p.unroute('**/api/v1/energy/sites');
-  receipt.fixtures.push('明确软件夹具：12电厂长列表使用搜索选择弹窗，未写正式档案');
-  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:[],count:0,default_site:null})}));await p.reload();await p.getByText('暂无登记电厂',{exact:true}).waitFor();assert.equal(await p.getByLabel('电厂资产汇总').count(),0);await p.unroute('**/api/v1/energy/sites');
-  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'电厂档案暂不可用，请稍后再试。'})}));await p.reload();await p.getByRole('alert').filter({hasText:'电厂档案暂不可用'}).waitFor();assert.equal(await p.getByLabel('电厂资产汇总').count(),0);
-  receipt.fixtures.push('明确软件夹具：空态与失败不显示虚假的零汇总');
+  const fixed=await fields.boundingBox(),before=await state();await marker.click();await p.waitForTimeout(200);await check();
+  assert.equal(Math.round((await fields.boundingBox()).height),Math.round(fixed.height));assert.equal((await state()).zoom,before.zoom);
+  await marker.press('Space');await marker.press('Enter');await check();assert.equal((await state()).zoom,before.zoom);
+  receipt.checks.push('点击、Enter、Space仅选中对象，固定信息区高度与地图缩放保持');
+  const zoomBefore=await state();await p.getByRole('button',{name:'缩小地图',exact:true}).click();await zoomTo(zoomBefore.zoom-1);const smaller=await state();
+  assert.ok(smaller.bounds[2]-smaller.bounds[0]>(zoomBefore.bounds[2]-zoomBefore.bounds[0])*1.8);
+  assert.equal(smaller.ratio,zoomBefore.ratio);assert.equal(smaller.pageWidth,zoomBefore.pageWidth);receipt.zoomEvidence.push({action:'缩小地图按钮',before:zoomBefore,after:smaller});
+  await p.getByRole('button',{name:'放大地图',exact:true}).click();await zoomTo(zoomBefore.zoom);
+  await map.hover();await p.mouse.wheel(0,500);await p.waitForFunction(before=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)<before,zoomBefore.zoom);const wheelOut=await state();
+  assert.ok(wheelOut.bounds[2]-wheelOut.bounds[0]>(zoomBefore.bounds[2]-zoomBefore.bounds[0])*1.8);assert.equal(wheelOut.ratio,zoomBefore.ratio);assert.equal(wheelOut.pageWidth,zoomBefore.pageWidth);
+  await p.mouse.wheel(0,-500);await p.waitForFunction(before=>Number(document.querySelector('.energy-site-map').dataset.mapZoom)>before,wheelOut.zoom);receipt.zoomEvidence.push({action:'普通滚轮缩小',before:zoomBefore,after:wheelOut});
+  await p.getByRole('button',{name:'定位电厂',exact:true}).click();await zoomTo(12);assert.ok(await p.locator('.leaflet-control-scale-line').isVisible());
+  receipt.checks.push('地图按钮与普通滚轮改变真实经纬度范围，放大/定位/比例尺可用，网页比例与宽度不变');
+  const second={...site,id:'software-second',name:'软件核验电厂',company:'软件核验所属单位',market:'软件核验市场',data_status:'软件核验待接入',location:{...site.location,longitude:site.location.longitude+.045}};
+  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:[second,site],count:2,default_site:site.id})}));
+  await p.goto('/?page=sites');await marker.waitFor();assert.ok((await fields.innerText()).includes(site.name));assert.ok(!(await fields.innerText()).includes(second.company));
+  const prior=await state(),height=(await fields.boundingBox()).height;await p.getByRole('button',{name:second.name+'：查看信息',exact:true}).click();
+  await fields.getByText(second.company,{exact:true}).waitFor();assert.ok((await fields.innerText()).includes(second.market));assert.ok(!(await fields.innerText()).includes(site.company));assert.equal((await state()).zoom,prior.zoom);assert.equal(Math.round((await fields.boundingBox()).height),Math.round(height));await check();
+  await p.getByRole('button',{name:'全部电厂',exact:true}).click();assert.ok((await fields.innerText()).includes(second.company));await p.unroute('**/api/v1/energy/sites');
+  receipt.fixtures.push('明确软件夹具：两电厂默认项不依赖列表顺序，另一图标点击只更新同一字段区，未写正式资料');
+  await p.setViewportSize({width:375,height:812});await p.goto('/?page=sites');await marker.waitFor();await marker.tap();await check();const mobileBefore=await state();await p.getByRole('button',{name:'缩小地图',exact:true}).tap();await zoomTo(mobileBefore.zoom-1);await check();await p.screenshot({path:out+'/touch-selected-375.png',fullPage:true});
+  receipt.checks.push('手机点按更新固定信息，地图缩小按钮独立工作');
+  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sites:[],count:0,default_site:null})}));await p.reload();await p.getByText('暂无登记电厂',{exact:true}).waitFor();assert.equal(await fields.count(),0);await p.unroute('**/api/v1/energy/sites');
+  await p.route('**/api/v1/energy/sites',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'电厂信息暂不可用，请稍后再试。'})}));await p.reload();await p.getByRole('alert').filter({hasText:'电厂信息暂不可用'}).waitFor();assert.equal(await fields.count(),0);
+  receipt.fixtures.push('明确软件夹具：空态与失败不编造默认对象或汇总');
   assert.deepEqual(receipt.pageErrors,[]);assert.deepEqual(receipt.blockedBusinessWrites,[]);receipt.status='passed_isolated_only';
  }catch(error){receipt.status='failed';receipt.error=String(error);throw error;}
  finally{fs.writeFileSync(out+'/receipt.json',JSON.stringify(receipt,null,2));await browser.close();}
