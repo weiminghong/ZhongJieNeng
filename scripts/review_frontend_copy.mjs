@@ -1,0 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+
+if(process.platform!=='linux')throw Error('请在已同步提交的服务器候选核验界面文案。');
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url);
+const ts=require(path.join(process.env.CECEP_WEB_NODE_MODULES||path.join(root,'apps/web/node_modules'),'typescript'));
+const src=path.join(root,'apps/web/src'),seen=new Set(),copy=new Map();
+const digest=value=>crypto.createHash('sha256').update(value).digest('hex').slice(0,20);
+const normalize=value=>value.replace(/\s+/g,' ').trim();
+const relative=file=>path.relative(root,file).replaceAll(path.sep,'/');
+function resolve(from,specifier){
+ if(!specifier.startsWith('.'))return null;
+ const base=path.resolve(path.dirname(from),specifier);
+ for(const file of [base,...['.tsx','.ts','.jsx','.js','/index.tsx','/index.ts'].map(ext=>base+ext)]){
+  if(/\.[tj]sx?$/.test(file)&&fs.existsSync(file)&&fs.statSync(file).isFile())return file;
+ }
+ return null;
+}
+function record(file,node,kind,tree){
+ const text=normalize(node.getText(tree)),key=digest(relative(file)+'\n'+kind+'\n'+text);
+ const prior=copy.get(key),line=tree.getLineAndCharacterOfPosition(node.getStart(tree)).line+1;
+ if(prior){prior.occurrences++;prior.lines.push(line);return;}
+ copy.set(key,{key,file:relative(file),kind,occurrences:1,lines:[line],text});
+}
+function visitFile(file){
+ if(seen.has(file))return;seen.add(file);
+ const tree=ts.createSourceFile(file,fs.readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,file.endsWith('x')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
+ function walk(node){
+  if((ts.isImportDeclaration(node)||ts.isExportDeclaration(node))&&node.moduleSpecifier&&ts.isStringLiteral(node.moduleSpecifier)){
+   if(!node.isTypeOnly&&!node.importClause?.isTypeOnly){const target=resolve(file,node.moduleSpecifier.text);if(target)visitFile(target);}
+  }
+  if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]&&ts.isStringLiteral(node.arguments[0])){
+   const target=resolve(file,node.arguments[0].text);if(target)visitFile(target);
+  }
+  if(ts.isJsxElement(node)&&['p','small'].includes(node.openingElement.tagName.getText(tree)))record(file,node,node.openingElement.tagName.getText(tree),tree);
+  if(ts.isJsxAttribute(node)&&['description','subtitle'].includes(node.name.getText(tree))&&node.initializer)record(file,node,'description',tree);
+  ts.forEachChild(node,walk);
+ }
+ walk(tree);
+}
+visitFile(path.join(src,'App.tsx'));
+const entries=[...copy.values()].sort((a,b)=>a.file.localeCompare(b.file)||a.lines[0]-b.lines[0]);
+const contractPath=path.join(root,'harness/frontend-copy-contract.json');
+const report={protocol:'frontend_copy_v1',files:[...seen].map(relative).sort(),entries,issues:[]};
+if(process.argv.includes('--check')){
+ if(!fs.existsSync(contractPath))throw Error('缺少逐项审阅的前端文案合同。');
+ const contract=JSON.parse(fs.readFileSync(contractPath,'utf8')),allowed=new Map(contract.entries.map(entry=>[entry.key,entry]));
+ for(const entry of entries){
+  const approval=allowed.get(entry.key);
+  if(!approval||!['value','content','state','confirmation','accessibility'].includes(approval.category)||entry.occurrences>approval.occurrences)report.issues.push({file:entry.file,lines:entry.lines,key:entry.key,text:entry.text.slice(0,220),reason:'新增或重复段落未按业务用途审阅'});
+ }
+ const banned=/(按当前显示版本与已揭示实绩配对|历史统计用于事后研究|正值为高估，负值为低估|不代表正式经营收益|不会自动|不自动提交市场|仅供回看|不作为当前|这里比较|此处比较)/;
+ for(const entry of entries)if(banned.test(entry.text))report.issues.push({file:entry.file,lines:entry.lines,key:entry.key,reason:'常驻实现说明或边界解释未删除'});
+ const stale=contract.entries.filter(entry=>!copy.has(entry.key));
+ if(stale.length)report.issues.push({reason:'文案合同包含已失效的审阅项',keys:stale.map(entry=>entry.key)});
+}
+const out=path.join(root,'runtime/frontend-copy-review.json');fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(report,null,2));
+console.log(JSON.stringify({files:report.files.length,paragraphs:entries.length,issues:report.issues,report:out}));
+if(report.issues.length)process.exitCode=1;
