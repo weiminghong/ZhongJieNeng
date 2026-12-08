@@ -8,7 +8,7 @@ const out=path.resolve('runtime/map-interaction-check');fs.mkdirSync(out,{recurs
  const browser=await chromium.launch({headless:true,executablePath:process.env.CECEP_CHROMIUM_PATH,args:['--no-sandbox']});
  const receipt={commit:require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),production:false,checks:[],zoomEvidence:[],pageErrors:[],blockedBusinessWrites:[],fixtures:[],status:'running'};
  try{
-  const c=await browser.newContext({baseURL:base,viewport:{width:1440,height:810},locale:'zh-CN'}),p=await c.newPage();
+  const c=await browser.newContext({baseURL:base,viewport:{width:1440,height:810},locale:'zh-CN',hasTouch:true}),p=await c.newPage();
   p.on('pageerror',e=>receipt.pageErrors.push(e.message));
   const password=require('node:crypto').randomBytes(24).toString('base64url');
   assert.ok((await c.request.post('/api/v1/auth/register',{data:{username:'map_ui_'+Date.now(),display_name:'地图固定信息核对',password,confirm_password:password}})).ok());
