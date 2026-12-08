@@ -44,10 +44,10 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   }).catch(e=>{if(alive.current&&!controller.signal.aborted)setError((e as Error).message);});
   return()=>controller.abort();
  },[task.data?.state,task.data?.plan_id,job,plan?.id]);
- if(!planId)return <section className="energy-empty-page"><h2>请选择一份方案</h2><p>先从当前量价预测打开本轮固定结果。</p></section>;
+ if(!planId)return <section className="energy-empty-page"><h2>请选择一份方案</h2><p>未选择预测结果</p></section>;
  if(resource.error&&!plan)return <p className="energy-error" role="alert">{resource.error}</p>;
  if(!plan)return <section className="plan-workbench-loading" aria-busy="true"><h2>正在读取固定方案…</h2></section>;
- if(!point)return <section className="energy-empty-page"><h2>本版没有可显示时段</h2><p>请核对绑定预测及覆盖范围。</p></section>;
+ if(!point)return <section className="energy-empty-page"><h2>本版没有可显示时段</h2><p>预测绑定或覆盖范围待核对</p></section>;
  const matches=sameScope(plan,ctx),position=planActions(plan,ctx);
  const activeTask=!!job&&(!task.data||['pending','running'].includes(task.data.state));
  const locked=!!busy||activeTask||checking,ready=analysisReady(plan);

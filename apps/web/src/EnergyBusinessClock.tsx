@@ -93,14 +93,14 @@ function AdvanceDialog({plan,snapshot,current,session,busy,advance,close}:{plan:
  }
  return <EnergyDialog title={initial.initialized?'推进业务时钟':'启用业务时钟'} close={()=>{if(!busy)close();}}>
   <form className="energy-business-clock-form" onSubmit={event=>{event.preventDefault();void submit();}} aria-busy={busy}>
-   <p>{plan.day} · 第{plan.version}版。此次操作绑定当前方案族，后续版本沿用同一时钟。</p>
-   <p>确认身份：{snapshot.session.user?.display_name||'未登录'}。操作由服务端关联当前登录身份。</p>
+   <dl className="energy-values"><div><dt>方案</dt><dd>{plan.day} · 第{plan.version}版</dd></div></dl>
+   <dl className="energy-values"><div><dt>确认人</dt><dd>{snapshot.session.user?.display_name||'未登录'}</dd></div></dl>
    <dl className="energy-values"><div><dt>决策截止</dt><dd>{utc(initial.original_decision_cutoff)} UTC</dd></div><div><dt>业务时点</dt><dd>{initial.business_time?utc(initial.business_time)+" UTC":"未启用"}</dd></div></dl>
    <fieldset disabled={busy||initial.initialized}><legend>时钟方式{initial.initialized?'（已固定）':''}</legend>
     <label><input type="radio" name={id+'-mode'} checked={mode==='simulation'} onChange={()=>{setMode('simulation');setConfirmed(false);}}/>模拟时钟：明确选择历史研究时点</label>
     <label><input type="radio" name={id+'-mode'} checked={mode==='business'} onChange={()=>{setMode('business');setConfirmed(false);}}/>真实业务时钟：以服务器时间推进</label>
    </fieldset>
-   {mode==='simulation'?<label htmlFor={id+'-target'}>模拟推进至（UTC）<input id={id+'-target'} aria-label="模拟推进至（UTC）" aria-describedby={id+'-time-help'} type="datetime-local" step="1" min={new Date(floor).toISOString().slice(0,19)} value={target} disabled={busy} required onChange={e=>{setTarget(e.target.value);setConfirmed(false);}}/><small id={id+'-time-help'}>按 UTC 输入，不使用本机时区。{initial.initialized?'须晚于已保存时点。':'不能早于原决策截止。'}</small>{target&&!targetValid&&<span className="energy-business-clock-error">请填写有效且向前推进的 UTC 时点。</span>}</label>:<p>最近核对的服务器时间：{utc(current.system_time)} UTC。提交时由服务器取实际时间；历史业务日可能全部被锁定。</p>}
+   {mode==='simulation'?<label htmlFor={id+'-target'}>模拟推进至（UTC）<input id={id+'-target'} aria-label="模拟推进至（UTC）" aria-describedby={id+'-time-help'} type="datetime-local" step="1" min={new Date(floor).toISOString().slice(0,19)} value={target} disabled={busy} required onChange={e=>{setTarget(e.target.value);setConfirmed(false);}}/><dl id={id+'-time-help'} className="energy-values"><div><dt>时间下限（UTC）</dt><dd>{utc(initial.business_time||initial.original_decision_cutoff)}</dd></div></dl>{target&&!targetValid&&<span className="energy-business-clock-error">请填写有效且向前推进的 UTC 时点。</span>}</label>:<dl className="energy-values"><div><dt>核对时间（UTC）</dt><dd>{utc(current.system_time)}</dd></div></dl>}
    <label htmlFor={id+'-reason'}>推进理由<textarea id={id+'-reason'} rows={3} minLength={3} maxLength={1200} value={reason} disabled={busy} required onChange={e=>{setReason(e.target.value);setConfirmed(false);}}/></label>
    <label className="energy-business-clock-confirm"><input type="checkbox" checked={confirmed} disabled={busy||stale} onChange={e=>setConfirmed(e.target.checked)}/>我确认推进后已开始时段不能再作执行调整；模拟时间不证明资料已经发布。</label>
    {stale&&<p role="alert" className="energy-business-clock-error">{identityChanged?'登录身份已变化，当前确认已失效。请关闭弹窗并核对当前身份。':'时钟已被推进，当前确认已失效。请关闭弹窗，核对最新时点后重新填写。'}</p>}

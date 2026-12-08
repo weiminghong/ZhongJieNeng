@@ -59,7 +59,7 @@ function useCommand(binding:string,changed:()=>void){
 
 export default function EnergyModelOperations(props:EnergyModelOperationsProps){
  const {ctx,module,selected,planId}=props;
- if(ctx.simulation)return <section className="energy-model-operations" aria-label="自动预测运行记录"><header><h2>原模型自动预测</h2><span>本轮已实际调用 {ctx.simulation.successful_model_calls} 次</span></header><p>后台按业务时点运行已有预测 skill，经模型执行工具调用原模型；每个新小时追加支持窗口内的修订。</p><table><thead><tr><th>业务任务</th><th>已生成 / 全日</th><th>本次预测完成时间</th><th>当前状态</th></tr></thead><tbody>{ctx.coverage.map(c=><tr key={c.key}><td>{moduleName[c.key]}</td><td>{c.count} / {c.expected}</td><td>{c.prediction_generated_at?utc(c.prediction_generated_at):'尚未返回'}</td><td>{c.count?c.status:'等待本轮模型结果'}</td></tr>)}</tbody></table></section>;
+ if(ctx.simulation)return <section className="energy-model-operations" aria-label="自动预测运行记录"><header><h2>原模型自动预测</h2><span>本轮已实际调用 {ctx.simulation.successful_model_calls} 次</span></header><table><thead><tr><th>业务任务</th><th>已生成 / 全日</th><th>本次预测完成时间</th><th>当前状态</th></tr></thead><tbody>{ctx.coverage.map(c=><tr key={c.key}><td>{moduleName[c.key]}</td><td>{c.count} / {c.expected}</td><td>{c.prediction_generated_at?utc(c.prediction_generated_at):'尚未返回'}</td><td>{c.count?c.status:'等待本轮模型结果'}</td></tr>)}</tbody></table></section>;
  const identity=JSON.stringify([ctx.source_id,ctx.day,ctx.cutoff,ctx.mode,ctx.context_key,ctx.bundle_id,module,selected,planId,ctx.coverage.map(x=>x.run_id)]);
  if(!ctx.bundle_id)return <section className="energy-model-operations" aria-label="模型操作"><h2>模型与持续计划</h2></section>;
  if(!ctx.points.some(p=>sameTime(p.start,selected)))return <section className="energy-model-operations"><p role="alert">请选择当前来源中的有效小时，再操作固定模型。</p></section>;
@@ -105,7 +105,7 @@ function ModelPanel({ctx,module,selected,planId,changed}:EnergyModelOperationsPr
 function ModelPicker({sourceId,module,close,choose}:{sourceId:string;module:Module;close:()=>void;choose:(model:Model)=>void}){
  const [query,setQuery]=useState(''),[page,setPage]=useState(0);
  const data=useRead<{models:Model[];total:number;page:number;page_size:number}>(MODEL+'?'+new URLSearchParams({source_id:sourceId,query,page:String(page)}));
- return <EnergyDialog title="选择本来源的具体模型版本" close={close}><div className="energy-model-operations energy-model-picker" onKeyDownCapture={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}}}><label>搜索模型名称<input type="search" autoFocus maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label><p>当前任务：{moduleName[module]}。其他任务的模型不能混用。</p>
+ return <EnergyDialog title="选择本来源的具体模型版本" close={close}><div className="energy-model-operations energy-model-picker" onKeyDownCapture={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}}}><label>搜索模型名称<input type="search" autoFocus maxLength={120} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label><p>{moduleName[module]}</p>
  {data.error?<p role="alert">{data.error}</p>:data.loading?<p role="status">正在读取模型版本…</p>:data.data?.models.length?<ul>{data.data.models.map(m=><li key={m.id}><button disabled={m.module!==module} onClick={()=>choose(m)}><strong>{businessText(m.name)}</strong><span>{m.module?moduleName[m.module]:'任务未登记'} · {m.status==='callable_verified'?'已有调用登记，仍须核对本窗口':m.status==='recorded_only'?'仅历史结果':'资格待核对'}</span></button></li>)}</ul>:<p>没有匹配的模型，请调整搜索名称。</p>}
  {data.data&&<Pages page={data.data.page} pages={Math.max(1,Math.ceil(data.data.total/5))} total={data.data.total} set={setPage}/>}</div></EnergyDialog>;
 }

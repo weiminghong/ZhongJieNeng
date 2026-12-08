@@ -3,12 +3,12 @@ import type {EContext,Module} from './energyTypes';
 export type DataTopic='renewables'|'load'|'forecasts'|'prices'|'weather';
 export type Entity='solar'|'wind';
 export type PricePart='total'|'energy'|'congestion'|'loss'|'ghg';
-export const topics:{key:DataTopic;name:string;purpose:string}[]=[
- {key:'renewables',name:'新能源出力',purpose:'核对区域光伏、风电的来源记录与源日前预报'},
- {key:'load',name:'系统负荷',purpose:'核对系统需求、源日前预报与跨范围差额研究参考'},
- {key:'forecasts',name:'源预报对照',purpose:'比较不同预报产品与同小时来源记录，不替代本项目模型预测'},
- {key:'prices',name:'价格与分项',purpose:'分开查看总价、电能、阻塞、网损及小时内波动'},
- {key:'weather',name:'气象背景',purpose:'按各自单位核对历史再分析气象，不作为已发布预报'},
+export const topics:{key:DataTopic;name:string}[]=[
+ {key:'renewables',name:'新能源出力'},
+ {key:'load',name:'系统负荷'},
+ {key:'forecasts',name:'源预报对照'},
+ {key:'prices',name:'价格与分项'},
+ {key:'weather',name:'气象背景'},
 ];
 export const priceParts:{key:PricePart;name:string}[]=[{key:'total',name:'总价'},{key:'energy',name:'电能'},{key:'congestion',name:'阻塞'},{key:'loss',name:'网损'},{key:'ghg',name:'温室气体'}];
 export const forecastProducts=[{suffix:'da',name:'日前源预报'},{suffix:'hasp',name:'小时前源预报'},{suffix:'rtd',name:'实时调度源预报'},{suffix:'rtpd',name:'短时调度源预报'}];

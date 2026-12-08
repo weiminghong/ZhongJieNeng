@@ -74,7 +74,7 @@ function ExistingEnergyPlan({ctx,planId,setPlanId,selected,choose,revision,chang
   }catch(e){if(activePlan.current===originalPlan&&operationEpoch.current===token)setError((e as Error).message);}
   finally{if(activePlan.current===originalPlan&&operationEpoch.current===token)setBusy(false);}
  }
- if(!planId)return <section className="energy-empty-page"><h2>{view==='review'?'当前日期尚无归档方案':view==='evidence'?'选择一份方案查看固定证据':'当前日期尚无量价方案'}</h2><p>先在日前量价或日内跟踪核对保存结果，再形成方案。</p></section>;
+ if(!planId)return <section className="energy-empty-page"><h2>{view==='review'?'当前日期尚无归档方案':view==='evidence'?'选择一份方案查看固定证据':'当前日期尚无量价方案'}</h2><p>暂无保存方案</p></section>;
  if(res.error)return <p className="energy-error" role="alert">{res.error}</p>;
  if(!p||!point)return <p className="energy-loading" role="status">正在读取方案快照…</p>;
  const past=!!p.simulation&&Date.parse(point.start)<Date.parse(p.simulation.current_business_time);
