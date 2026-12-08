@@ -22,7 +22,7 @@ export default function EnergyAutoPlanToggle({sourceId}:{sourceId:string}){
   finally{if(!active.signal.aborted){setBusy(false);setVersion(v=>v+1);}}
  }
  return <div className="energy-auto-plan" aria-busy={busy||!setting}>
-  <label><span>方案自动调整</span><input type="checkbox" role="switch" aria-label="方案自动调整" checked={setting?.enabled??true} disabled={!setting||!canControl||busy||!!resource.error} onChange={()=>void change()}/></label>
+  <label><span>方案自动调整</span>{setting?<input type="checkbox" role="switch" aria-label="方案自动调整" checked={setting.enabled} disabled={!canControl||busy||!!resource.error} onChange={()=>void change()}/>:<span role="status">{resource.error?'—':'…'}</span>}</label>
   {(error||resource.error)&&<span role="alert" className="energy-error">{error||resource.error}</span>}
  </div>;
 }
