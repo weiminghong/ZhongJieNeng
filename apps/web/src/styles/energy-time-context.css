@@ -9,6 +9,44 @@
   background: color-mix(in srgb, var(--ce-color-surface) 94%, var(--ce-color-background));
 }
 
+.energy-time-navigation {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.energy-app .energy-time-navigation .energy-analysis-toolbar {
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+}
+
+.energy-time-navigation .energy-tabs {
+  margin: 0;
+  gap: 20px;
+  flex-wrap: nowrap;
+}
+
+.energy-time-navigation .energy-tabs > button {
+  min-height: 36px;
+  padding: 6px 0;
+  white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+  .energy-app .energy-context.energy-time-context {
+    flex-wrap: nowrap;
+    gap: 16px;
+    padding-block: 8px;
+  }
+  .energy-time-cutoff {white-space: nowrap;}
+}
+
+@media (max-width: 760px) {
+  .energy-time-navigation {width: 100%; margin-left: 0;}
+  .energy-time-navigation .energy-analysis-toolbar {flex-wrap: wrap;}
+  .energy-time-navigation .energy-tabs {gap: 16px;}
+}
+
 .energy-time-day {
   display: flex !important;
   flex-direction: row;
@@ -59,50 +97,6 @@
   font-weight: 500;
   color: var(--ce-color-on-surface-variant);
   margin-left: 4px;
-}
-
-.energy-time-scope {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--ce-color-primary);
-  background: var(--ce-color-primary-container);
-  padding: 4px 12px;
-  border-radius: 999px;
-  margin-left: auto;
-  max-width: 280px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.energy-time-context > .energy-tabs {
-  margin: 0;
-  gap: 2px;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  background: var(--ce-color-surface-container);
-  border: 1px solid var(--ce-color-outline);
-  border-radius: 9px;
-  padding: 3px;
-}
-
-.energy-time-context > .energy-tabs > button {
-  min-height: 30px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ce-color-on-surface-variant);
-}
-
-.energy-time-context > .energy-tabs > button[aria-current="page"],
-.energy-time-context > .energy-tabs > button[aria-pressed="true"] {
-  background: var(--ce-color-surface);
-  color: var(--ce-color-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ce-color-brand-deep) 8%, transparent);
 }
 
 .energy-time-facts {
@@ -233,9 +227,6 @@
     gap: 12px 16px;
     padding-inline: 18px;
   }
-  .energy-time-scope {
-    max-width: 200px;
-  }
   .energy-time-cutoff {
     padding-left: 14px;
   }
@@ -286,12 +277,6 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-  }
-  .energy-time-scope {
-    margin: 0;
-    max-width: none;
-    justify-self: start;
-    font-size: 11px;
   }
   .energy-time-context > .energy-tabs {
     width: 100%;

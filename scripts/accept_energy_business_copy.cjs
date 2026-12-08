@@ -40,7 +40,7 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
    await p.setViewportSize({width:1440,height:810});
    await p.goto('/?'+new URLSearchParams({page,day,...(task?{task}:{}),...(plan&&['plan','evidence'].includes(page)?{plan}:{})}));
    await p.locator('.energy-app').waitFor();
-   if(task){await p.getByRole('button',{name:'历史回看',exact:true}).click();await p.locator('.energy-chart canvas').first().waitFor();}
+   if(task){await p.locator('.energy-chart canvas').first().waitFor();}
    await p.waitForTimeout(400);
    const title=await p.locator('.energy-topbar h1').innerText();
    if(name==='home'){
@@ -61,7 +61,7 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
    await p.getByRole('button',{name,exact:true}).click();await p.waitForTimeout(150);await check('data-'+name);receipt.states.push(name);
   }
   for(const [name,page,task] of routes.filter(x=>x[2]&&x[0]!=='home')){
-   await p.goto('/?'+new URLSearchParams({page,task,day}));await p.getByRole('button',{name:'历史回看',exact:true}).click();await p.locator('.energy-chart canvas').first().waitFor();
+   await p.goto('/?'+new URLSearchParams({page,task,day}));await p.locator('.energy-chart canvas').first().waitFor();
    for(const tab of ['误差分析','关联数据','历史结果']){
     await p.getByRole('button',{name:tab,exact:true}).click();await p.waitForTimeout(100);await check(name+'-'+tab);receipt.states.push(name+'：'+tab);
    }

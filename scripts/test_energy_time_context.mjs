@@ -23,7 +23,7 @@ assert.match(m.marketLocalLabel('2025-03-09T10:00:00Z'),/03:00.*GMT-7/);
 assert.match(m.marketLocalLabel('2025-11-02T08:00:00Z'),/01:00.*GMT-7/);
 assert.match(m.marketLocalLabel('2025-11-02T09:00:00Z'),/01:00.*GMT-8/);
 const html=m.renderContext({day:'2025-12-31',minDay:'2023-04-01',maxDay:'2025-12-31',cutoff:'2026-01-01T00:00:00Z',scope:'历史研究'});
-assert.equal((html.match(/type="date"/g)||[]).length,1);assert.match(html,/业务日期/);assert.match(html,/观察截至/);assert.doesNotMatch(html,/前一天|后一天|刷新|检查更新/);
+assert.equal((html.match(/type="date"/g)||[]).length,1);assert.match(html,/业务日期/);assert.match(html,/观察截至/);assert.doesNotMatch(html,/前一天|后一天|刷新|检查更新|energy-time-scope/);
 const record=m.renderRecord({cutoff:'2025-12-30T12:00:37Z',start:'2025-12-31T00:00:00Z',end:'2026-01-01T00:00:00Z'});
 assert.match(record,/决策信息截止/);assert.match(record,/2025-12-30 12:00:37/);assert.match(record,/目标覆盖范围/);assert.equal((record.match(/<input/g)||[]).length,0);
 const review=m.renderReview();assert.match(review,/当前观察快照/);assert.match(review,/追加实绩截至/);assert.equal((review.match(/type="datetime-local"/g)||[]).length,1);assert.match(review,/2025-12-31T12:00:37/);
@@ -39,7 +39,7 @@ try{
       assert.match(rendered,/基础数据图表/);assert.match(rendered,/历史范围开始日期/);assert.match(rendered,/历史范围结束日期/);
       assert.doesNotMatch(rendered,/CAISO|NP15|原值记录|质量与来源|上一页|下一页|开始模拟预测/);
     }
-    assert.doesNotMatch(rendered,/aria-label="前一天"|aria-label="后一天"|private_fixture/);
+    assert.doesNotMatch(rendered,/aria-label="前一天"|aria-label="后一天"|private_fixture|结果查看方式|energy-time-scope|本轮运行|历史回看/);
   }
 }finally{
   if(previous.location===undefined)delete globalThis.location;else globalThis.location=previous.location;
