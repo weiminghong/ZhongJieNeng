@@ -267,7 +267,16 @@ def report_evidence(c,report):
         points.append({**sample,'plan_ref':item['plan_id'],'plan_version':snapshot['version'],'purpose':snapshot['purpose']})
     forecasts=report['body'].get('forecast_snapshot')
     expected_count=report['body'].get('adoption_hours',report['body']['covered_hours'])
-    expected_hash=digest({'forecasts':forecasts,'adoptions':selected}) if forecasts is not None else digest(selected)
+    business=report['body'].get('business_records',[])
+    expected_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {})}) if forecasts is not None else digest(selected)
+    if business:
+        from .energy_business_records import _find
+        for record in business:
+            try:
+                original=_find(c,record['id'],report['source_id'])
+                if any(record.get(k)!=v for k,v in original.items()):raise ValueError('保存值不一致')
+            except (ValueError,PermissionError,KeyError):
+                issues.append({'start':record.get('start'),'reason':'报告固定业务资料与原保存记录不一致，未使用后续版本替换'})
     if forecasts is not None and (forecasts['source_id']!=report['source_id'] or forecasts['observed_until']!=report['observed_until']):
         issues.append({'start':None,'reason':'预测快照与本报告来源或观察范围不一致'})
     if len(inputs)!=expected_count or expected_hash!=report['input_hash']:

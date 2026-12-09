@@ -59,6 +59,9 @@ class ReviewWorkbenchTests(unittest.TestCase):
         self.assertEqual(p['body']['business_records'][0]['id'],record)
         self.assertEqual(p['body']['business_records'][0]['values']['price'],-3)
         self.assertIsNone(p['body']['formal_net'])
+        self.assertEqual(p['evidence']['status'],'verified')
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'核对固定版本与登记声明','content_hash':p['content_hash']})
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/lessons',{'section_key':'prediction','conclusion':'uncertain','conditions':'只供本来源研究参考','reason':'有固定样本，业务资料仍待核验','purpose':'intraday','confirmed':True})
 
     def test_missing_money_and_scope_cannot_be_defaulted(self):
         body=self.record()
