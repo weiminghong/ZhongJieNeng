@@ -65,8 +65,32 @@
 .plan-improvement-reader article {padding:10px 0;border-bottom:1px solid var(--ce-color-outline);}.plan-improvement-reader article:last-child {border-bottom:0;}.plan-improvement-reader article p {margin:5px 0;}
 .energy-dialog-footer > .plan-office-adoption {width:100%;margin:0;border:0;border-radius:0;box-shadow:none;padding:0;background:transparent;}
 .energy-dialog-footer > .plan-office-adoption > div {min-width:0;}.energy-dialog-footer > .plan-office-adoption strong {font-size:13px;}.energy-dialog-footer > .plan-office-adoption small {font-size:11px;line-height:1.5;}
+
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.8fr) max-content;align-items:center;gap:16px;
+}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > div {margin:0;}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > label {grid-column:2;display:block;width:100%;min-width:0;margin:0;}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > button {grid-column:3;justify-self:end;margin:0;white-space:nowrap;}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption :is(input,button) {box-sizing:border-box;height:40px;min-height:40px;}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption input {width:100%;margin:0;}
+@media(min-width:761px){
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table {table-layout:fixed;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table :is(th,td) {vertical-align:middle;padding:12px 14px;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:first-child {width:56px;text-align:center;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(2) {width:22%;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(4) {width:112px;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(5) {width:160px;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(6) {width:88px;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table tr > :nth-child(n+4) {text-align:center;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody td > button {display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 10px;font-size:12px;white-space:nowrap;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody p {margin:0;}
+}
 @media(max-width:1180px) and (min-width:761px){.unified-plan-grid {grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);}.plan-focus-picks strong small {display:block;margin:3px 0 0;}.energy-app .plan-office-tools {flex-wrap:wrap;justify-content:flex-end;}}
 @media(max-width:760px){
+ [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption {grid-template-columns:minmax(0,1fr);gap:10px;}
+ [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > :is(div,label,button) {grid-column:1;width:100%;min-width:0;}
+ [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption :is(input,button) {height:44px;min-height:44px;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table {display:block;width:100%;table-layout:auto;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead {display:table-header-group;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody {display:grid;gap:12px;padding:12px;}
