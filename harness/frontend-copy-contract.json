@@ -1963,10 +1963,7 @@
       "reviewedPurpose": "控件名称"
     },
     {
-      "key": "1033958898e473849fc5",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
+      $12,
       "category": "value",
       "reviewedPurpose": "对象、时段、单位或数值"
     },
@@ -4730,6 +4727,8 @@
     {"key":"08eae68c7b5f1d60bb4a","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"审核或退回的实际人员时间及理由"},
     {"key":"abb007626bb6853f2416","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"对照不可改写的生成原稿字段"},
     {"key":"a256dddd532c064e5bc6","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"历史人工修订的人员时间及理由"},
-    {"key":"2d6ad23e3fcb97bb9773","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"历史修订的实际字段正文"}
+    {"key":"2d6ad23e3fcb97bb9773","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"历史修订的实际字段正文"},
+    {"key":"3bd1d60f91263e38e6bc","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告没有逐时原始记录时的真实空态"},
+    {"key":"75ebcc18d2cf0d49280a","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"依据窗体所绑定报告的日期版本和观察截止"}
   ]
 }
