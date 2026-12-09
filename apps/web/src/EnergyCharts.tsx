@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import Chart,{baseOption,color,type ChartInstance} from './Chart';
 import type {EChartsOption} from 'echarts';
 import {fmt} from './api';
@@ -12,12 +12,15 @@ export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>t
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
 export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,warnings=[],cutoff,warningScope}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string;warningScope?:string}){
  const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value)&&w.index>=0&&w.index<labels.length);
+ const host=useRef<HTMLDivElement>(null);
  const [layout,setLayout]=useState<{width:number;height:number;positions:NoticePosition[]}>({width:0,height,positions:[]});
  function positionNotices(chart:ChartInstance){
-  const positions=plotted.flatMap(w=>{const pixel=chart.convertToPixel({gridIndex:0},[w.index,w.value!]);return Array.isArray(pixel)&&pixel.length===2&&pixel.every(Number.isFinite)?[{key:noticeKey(w),x:pixel[0],y:pixel[1]}]:[];}),next={width:chart.getWidth(),height:chart.getHeight(),positions};
+  if(!host.current)return;
+  const frame=host.current.getBoundingClientRect(),surface=(chart.getDom().querySelector('canvas')||chart.getDom()).getBoundingClientRect(),offsetX=surface.left-frame.left-host.current.clientLeft,offsetY=surface.top-frame.top-host.current.clientTop;
+  const positions=plotted.flatMap(w=>{const pixel=chart.convertToPixel({gridIndex:0},[w.index,w.value!]);return Array.isArray(pixel)&&pixel.length===2&&pixel.every(Number.isFinite)?[{key:noticeKey(w),x:pixel[0]+offsetX,y:pixel[1]+offsetY}]:[];}),next={width:frame.width,height:frame.height,positions};
   setLayout(previous=>JSON.stringify(previous)===JSON.stringify(next)?previous:next);
  }
- return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
+ return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div ref={host} className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
   ...baseOption(),
   legend:{show:false},
   grid:{left:52,right:20,top:16,bottom:28},
