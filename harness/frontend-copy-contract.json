@@ -2339,30 +2339,6 @@
       "reviewedPurpose": "实际错误、缺项或进度"
     },
     {
-      "key": "37d6db95423487f9a056",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
-      "key": "5e61706a83071bcd22b0",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "visible_sentence",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "业务字段、样本数、单位或范围"
-    },
-    {
-      "key": "dff2c53586eea575973b",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
       "key": "a322b7d41e5b3af2baf6",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "small",
@@ -4992,6 +4968,8 @@
     {"key":"e2744998b532b5a6abd9","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"业务资料读取失败时阻断归档"},
     {"key":"6e8cff5a23c3072058bf","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"合同或申报草案已变更，原文字不再覆盖新业务条件"},
     {"key":"746df519fdb86d158432","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"confirmation","reviewedPurpose":"整版采用前须人工核对当前业务草案和风险"},
-    {"key":"1b54b7c4b0fb4ace73a1","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前整版审核不可采用的实际原因"}
+    {"key":"1b54b7c4b0fb4ace73a1","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前整版审核不可采用的实际原因"},
+    {"key":"8d2f9ddb29de0b2712b6","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"固定报告原结论以正文呈现，替代占空间的大标题"},
+    {"key":"da5e111fd130822b89e7","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"同一报告已配对小时数，不与正文分开占用统计卡"}
   ]
 }
