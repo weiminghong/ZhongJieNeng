@@ -8,3 +8,4 @@
 .business-fixed-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px 0;font-size:13px}.business-fixed-heading>span{color:var(--ce-color-on-surface-variant)}.business-fixed-heading>a{margin-left:auto;color:var(--ce-color-primary)}.business-fixed-review h4{font-size:15px;margin:12px 0}
 .plan-business-site{padding:8px 12px;margin-bottom:12px;background:var(--ce-color-surface-container);color:var(--ce-color-on-surface-variant);font-size:13px}
 .energy-app .plan-business-table td,.energy-app .plan-business-table th{white-space:normal;overflow-wrap:anywhere}.plan-business-table td:nth-child(2){line-height:1.7}.plan-business-table td:nth-child(2)>span{white-space:normal;overflow-wrap:anywhere}.plan-business-table input{box-sizing:border-box}
+.plan-business-options input[type=checkbox]{width:18px;min-width:18px;height:18px;min-height:18px}.plan-business-editor>.plan-business-options select{max-width:360px}
