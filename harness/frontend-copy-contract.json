@@ -1963,7 +1963,10 @@
       "reviewedPurpose": "控件名称"
     },
     {
-      $12,
+      "key": "1033958898e473849fc5",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 2,
       "category": "value",
       "reviewedPurpose": "对象、时段、单位或数值"
     },
