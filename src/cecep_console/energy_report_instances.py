@@ -1,0 +1,133 @@
+"""Immutable report facts, generated instances, and append-only human review."""
+from copy import deepcopy
+import json
+from .energy_store import opened, digest, action
+
+SECTIONS={'prediction':'预测与修正','adoption':'方案与人工调整','risk':'风险与处置','settlement':'执行与结算','improvement':'问题与改进','experience':'可留存经验'}
+FIELDS={'conclusion':'复盘结论','cause':'原因分析','action':'改进建议'}
+KINDS=('period_instance_revision_v1','period_instance_review_v1')
+
+def number(value):
+    return '—' if value is None else format(value,'.5g') if isinstance(value,(int,float)) else str(value)
+
+def candidates(body):
+    """Only facts and field names are deterministic; no invented narrative."""
+    result=[]
+    def add(key,section,title,facts,refs):
+        result.append({'id':key,'section':section,'title':title,'facts':facts,'evidence':refs,'fields':{k:'' for k in FIELDS}})
+    labels={'power_day':'日前功率','power_revision':'日内功率修正','power_adoption':'功率人工采用','price_revision':'实时价格修正','price_adoption':'价格人工采用','day_price':'日前电价','spread':'日前—实时价差'}
+    for key,v in body.get('metrics',{}).items():
+        if not v.get('count'):continue
+        add('metric-'+key,'adoption' if 'adoption' in key else 'prediction',labels.get(key,'预测分项'),[
+            {'label':'共同样本','text':str(v['count'])+' 小时'},
+            {'label':'原值平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')},
+            {'label':'比较值平均绝对误差','text':number(v.get('after_mae'))+' '+v.get('unit','')},
+            {'label':'误差变化','text':number(v.get('change'))+' '+v.get('unit','')}],['report-'+key])
+    grouped={}
+    for r in body.get('risk_records',[]):grouped.setdefault(r['name'],[]).append(r)
+    for i,(name,rows) in enumerate(grouped.items()):
+        add('risk-'+str(i),'risk',name,[{'label':'触发记录','text':str(len(rows))+' 项'},
+            {'label':'触发依据','text':rows[0].get('text','')},
+            {'label':'已登记处理','text':str(sum(bool(r.get('handling')) for r in rows))+' 项'},
+            {'label':'对应时段','text':'、'.join((r.get('start') or '范围条件').replace('T',' ')[:16] for r in rows)}],['report-scope'])
+    for i,item in enumerate(body.get('business_plans',[])):
+        draft=item['archive']['draft'];b=draft['body'];contract=draft.get('contract') or {}
+        add('business-'+str(i),'settlement',b.get('object_name') or '固定业务方案',[
+            {'label':'方案版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
+            {'label':'合同','text':(contract.get('contract_details') or {}).get('name') or '未关联'},
+            {'label':'执行原件','text':str(len(item.get('executions',[])))+' 份'},
+            {'label':'覆盖时段','text':str(len(b.get('rows',[])))+' 个时段'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
+    for i,r in enumerate(body.get('business_records',[])):
+        values=r.get('values',{});units=(r.get('contract_details') or {})
+        facts=[{'label':'业务对象','text':r['object_name']},{'label':'记录版本','text':'第'+str(r['version'])+'版'},
+            {'label':'覆盖时段','text':r['start'].replace('T',' ')[:16]+' 至 '+r['end'].replace('T',' ')[:16]+' UTC'},
+            {'label':'原件依据','text':r['basis']}]
+        for key,label,unit in [('quantity','原件电量',units.get('quantity_unit','MWh')),('price','原件价格',str(values.get('currency',''))+'/'+units.get('price_unit','MWh')),('amount','原账单金额',str(values.get('currency','')))]:
+            if key in values:facts.append({'label':label,'text':number(values[key])+' '+unit})
+        if 'amount_basis' in values:facts.append({'label':'账单声明口径','text':{'net':'净额声明','gross':'毛额声明','undisclosed':'原件未说明'}.get(values['amount_basis'],'原件口径待核对')})
+        add('record-'+str(i),'settlement',r['kind_name'],facts,['report-scope'])
+    for section in SECTIONS:
+        if any(x['section']==section for x in result):continue
+        facts=[{'label':'配对范围','text':str(body.get('covered_hours',0))+' / '+str(body.get('expected_hours',0))+' 小时'}]
+        if section=='adoption':facts=[{'label':'采用记录','text':'未绑定归档采用记录'}]
+        if section=='risk':facts=[{'label':'风险记录','text':'本报告没有触发记录'}]
+        if section=='settlement':facts=[{'label':'业务原件','text':'本报告未关联合同或执行原件'}]
+        if section=='improvement':facts.append({'label':'排除记录','text':str(len(body.get('excluded',[])))+' 项'})
+        if section=='experience':facts.append({'label':'经验状态','text':'候选，尚待人工确认'})
+        add(section+'-scope',section,SECTIONS[section],facts,['report-scope'])
+    return result
+
+def originals(report):
+    body=report['body']
+    if 'instances' in body:return deepcopy(body['instances'])
+    items=candidates(body)
+    for s in body.get('sections',[]):
+        for i,item in enumerate(s.get('agent_items',[])):
+            items.append({'id':'legacy-'+s['key']+'-'+str(i),'section':s['key'],'title':item['title'],
+                'facts':[],'evidence':item.get('evidence',[]),'fields':{'conclusion':item['text'],'cause':'','action':''}})
+    return items
+
+def workspace(c,report):
+    items=originals(report);byid={x['id']:x for x in items}
+    for item in items:item.update(revision=0,state='pending',review=None,history=[])
+    sequence=0
+    for row in c.execute('SELECT * FROM energy_action WHERE object_id=? AND kind IN (?,?) ORDER BY id',(report['id'],*KINDS)):
+        sequence=row['id']
+        d=json.loads(row['detail']);item=byid.get(d.get('item_id'))
+        if not item:raise ValueError('复盘修订记录无法与原实例核对')
+        if row['kind']==KINDS[0]:
+            item.update(fields=d['fields'],revision=d['revision'],state='pending',review=None)
+            item['history'].append({'revision':d['revision'],'fields':d['fields'],'reason':d['reason'],'at':row['at'],'operator_name':d['operator_name']})
+        else:
+            item.update(state=d['state'],review={'at':row['at'],'operator_name':d['operator_name'],'reason':d['reason']})
+    for item in items:
+        item['original_fields']=next(x['fields'] for x in originals(report) if x['id']==item['id'])
+        item['token']=digest({'report':report['content_hash'],'instance':item})
+    archive=c.execute("SELECT detail FROM energy_action WHERE kind='period_instance_archive_v1' AND object_id=? ORDER BY id DESC LIMIT 1",(report['id'],)).fetchone()
+    if archive:
+        fixed=json.loads(archive['detail'])
+        if fixed['instances']!=items:raise ValueError('归档实例与原审核版本不一致')
+    approved=sum(x['state']=='approved' for x in items)
+    return {'items':items,'hash':digest(items),'sequence':sequence,'approved':approved,'total':len(items),'can_archive':bool(items) and approved==len(items)}
+
+def mutate(path,rid,payload,actor,key,access,*,operator_name):
+    from . import energy_period_report as reports
+    if set(payload)-{'item_id','expected_token','operation','fields','reason'}:raise ValueError('复盘修改字段不正确')
+    if payload.get('operation') not in ('edit','approve','needs_info'):raise ValueError('请选择有效的本条操作')
+    if not isinstance(key,str) or not 8<=len(key)<=160:raise ValueError('操作标记无效')
+    with opened(path,write=True) as c:
+        report=reports.detail(c,rid);reports.authorize(access,report['source_id'],True)
+        if actor!=access.principal:raise PermissionError('审核身份不一致')
+        for row in c.execute('SELECT actor,detail FROM energy_action WHERE object_id=? AND kind IN (?,?)',(rid,*KINDS)):
+            saved=json.loads(row['detail'])
+            if saved.get('request_key')==key:
+                if row['actor']!=actor or saved['request']!=payload:raise ValueError('操作标记已用于其他内容')
+                return {'saved':True,'instance_review':workspace(c,report)}
+        if report['archive']:raise ValueError('报告已归档，请保留原版并生成新报告')
+        if reports.report_evidence(c,report)['status']!='verified':raise ValueError('原报告依据无法核验，不能修订或审核')
+        state=workspace(c,report);item=next((x for x in state['items'] if x['id']==payload.get('item_id')),None)
+        if not item:raise ValueError('所选复盘实例不存在')
+        if payload.get('expected_token')!=item['token']:raise ValueError('本条版本已变化，请核对最新保存内容；未保存文字仍可保留')
+        reason=payload.get('reason','')
+        if not isinstance(reason,str) or len(reason)>1200:raise ValueError('请填写有效理由')
+        d={'item_id':item['id'],'request_key':key,'request':payload,'operator_name':operator_name,'reason':reason.strip()}
+        if payload['operation']=='edit':
+            fields=payload.get('fields')
+            if not isinstance(fields,dict) or set(fields)!=set(FIELDS) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订结论、原因分析和改进建议')
+            fields={k:v.strip() for k,v in fields.items()}
+            if fields==item['fields']:raise ValueError('没有修改内容，不另存版本')
+            if not any(fields.values()) or len(reason.strip())<3:raise ValueError('请保留有效分析并填写至少三个字的修订理由')
+            d.update(fields=fields,revision=item['revision']+1);kind=KINDS[0]
+        else:
+            if 'fields' in payload:raise ValueError('审核不能同时改写正文')
+            if payload['operation']=='needs_info' and len(reason.strip())<3:raise ValueError('请填写至少三个字的补充要求')
+            if payload['operation']=='approve' and report['body']['analysis'].get('status')=='provider_failed':raise ValueError('生成分析未完成，不能审核通过')
+            d['state']='approved' if payload['operation']=='approve' else 'needs_info';kind=KINDS[1]
+        action(c,actor,kind,rid,d)
+        return {'saved':True,'instance_review':workspace(c,report)}
+
+def freeze(c,report,expected):
+    state=workspace(c,report)
+    if expected!=state['hash']:raise ValueError('逐条审核版本已变化，请核对后再归档')
+    if not state['can_archive']:raise ValueError('请先完成全部实例的逐条审核；需补充项不计为通过')
+    return state

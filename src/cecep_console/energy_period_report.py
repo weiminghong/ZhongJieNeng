@@ -212,8 +212,17 @@ def run_one(path):
             for i,item in enumerate(business_plans[:6]):facts.append({'id':'report-business-'+str(i),'kind':'relationship','name':'固定业务方案与执行关联','text':grounding(item['archive']['draft'])[:1600]+'；已关联执行原件 '+str(len(item['executions']))+' 份；原件声明未核验，不作正式结算。','value':None,'unit':'','start':None})
         _stage(path,job,lease,3,'正在形成有依据的报告结论')
         from .energy_guidance import analyze
-        analysis=analyze(facts,{'purpose':'period_review','instruction':'直接总结本期交易研判经验，按出力校正、价格与价差、人工干预、数据质量组织发现、适用条件及改进动作。只引用已保存样本；没有天气、限电等对应证据不归因。方案采用是可选补充，缺项不阻断其他分项；误差改善不当作收益改善。','scope':scope})
+        from .energy_report_instances import candidates
+        body['business_records']=business or [];body['business_plans']=business_plans
+        instance_inputs=candidates(body)
+        for index,item in enumerate(instance_inputs):
+            fid='report-instance-'+str(index)
+            facts.append({'id':fid,'kind':'relationship','name':item['title'],'text':encoded(item['facts']),'value':None,'unit':'','start':None})
+            item['evidence']=[fid]+[x for x in item['evidence'] if any(f['id']==x for f in facts)]
+        analysis=analyze(facts,{'purpose':'period_review','instances':instance_inputs,'scope':scope})
         body['analysis']=analysis;body['facts']=facts
+        body['instances']=analysis.pop('instances',instance_inputs)
+        body['instance_protocol']='structured_review_v1'
         if business:
             body['business_records']=business
             body['business_record_policy']='fixed_declarations_not_verified_v1'
@@ -318,7 +327,7 @@ def report_evidence(c,report):
 
 
 def confirm(path,rid,body,actor,key,access):
-    if set(body)!={'confirmed','opinion','content_hash'} or body.get('confirmed') is not True or not isinstance(body.get('opinion'),str) or len(body['opinion'].strip())<3:raise ValueError('请填写复核意见并明确确认归档')
+    if set(body)-{'confirmed','opinion','content_hash','workspace_hash'} or not {'confirmed','opinion','content_hash'}<=set(body) or body.get('confirmed') is not True or not isinstance(body.get('opinion'),str) or len(body['opinion'].strip())<3:raise ValueError('请填写复核意见并明确确认归档')
     with opened(path,write=True) as c:
         report=detail(c,rid);authorize(access,report['source_id'],True)
         if actor!=access.principal:raise PermissionError('复核身份不一致')
@@ -328,9 +337,15 @@ def confirm(path,rid,body,actor,key,access):
         old=c.execute('SELECT * FROM energy_period_report_archive WHERE request_key=?',(key,)).fetchone()
         if old:
             if old['report_id']!=rid or old['actor']!=actor or old['opinion']!=body['opinion'].strip():raise ValueError('确认标记已用于其他操作')
+            frozen=c.execute("SELECT detail FROM energy_action WHERE kind='period_instance_archive_v1' AND object_id=?",(rid,)).fetchone()
+            if frozen and json.loads(frozen['detail'])['workspace_hash']!=body.get('workspace_hash'):raise ValueError('归档重试的审核版本不一致')
             return {'report_id':rid,'archived':True}
         if report['archive']:raise ValueError('此报告已归档，只能追加新报告版本')
+        from .energy_report_instances import freeze
+        if report_evidence(c,report)['status']!='verified':raise ValueError('固定报告依据无法核验，未归档')
+        state=freeze(c,report,body.get('workspace_hash'))
         c.execute('INSERT INTO energy_period_report_archive VALUES(?,?,?,?,?,?)',(rid,now(),actor,body['opinion'].strip(),report['content_hash'],key));action(c,actor,'period_review_archived',rid,{'content_hash':report['content_hash']})
+        action(c,actor,'period_instance_archive_v1',rid,{'workspace_hash':state['hash'],'instances':state['items']})
         return {'report_id':rid,'archived':True}
 
 def keep_lesson(path,rid,body,actor,key,access,*,actor_name='已登记操作人员'):

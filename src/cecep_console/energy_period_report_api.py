@@ -66,7 +66,10 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
     @app.get('/api/v1/energy/period-reports/{rid}')
     def get_report(rid:str,request:Request):
         d,a=report_access(request,rid)
-        with opened(path) as c:d['evidence']=reports.report_evidence(c,d)
+        with opened(path) as c:
+            d['evidence']=reports.report_evidence(c,d)
+            from .energy_report_instances import workspace
+            d['instance_review']=workspace(c,d)
         def display(principal):
             if principal.startswith('local:'):
                 from .storage import Store
@@ -79,6 +82,12 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         for item in d['lessons']:item['operator_name']=display(item.pop('actor'))
         d['can_confirm']='editor' in a.roles
         return d
+    @app.post('/api/v1/energy/period-reports/{rid}/instances')
+    def review_instance(rid:str,command:Command,request:Request):
+        d,a=report_access(request,rid,True)
+        from .energy_report_instances import mutate
+        user=getattr(request.state,'local_user',None)
+        return mutate(path,rid,command.payload,write_actor(request),command.key,a,operator_name=user.get('display_name') if user else '已登记操作人员')
     @app.post('/api/v1/energy/period-reports/{rid}/archive')
     def confirm(rid:str,command:Command,request:Request):
         d,a=report_access(request,rid,True)

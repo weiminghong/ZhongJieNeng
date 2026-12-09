@@ -20,6 +20,11 @@ class ReviewWorkbenchTests(unittest.TestCase):
     post=authenticated.AuthenticatedWorkflowTests.post
     context=authenticated.AuthenticatedWorkflowTests.context
 
+    def review_all(self,p):
+        route='/api/v1/energy/period-reports/'+p['id']
+        for item in self.get(route)['instance_review']['items']:
+            self.post(route+'/instances',{'item_id':item['id'],'expected_token':item['token'],'operation':'approve','reason':''})
+        return self.get(route)['instance_review']['hash']
     def record(self,kind='clearing',**updates):
         return dict(source_id=self.f.sid,object_name='合成研究对象',kind=kind,start='2025-01-01T00:00:00Z',end='2025-01-01T01:00:00Z',origin='research',basis='显式软件资料，非真实业务单据',values={'quantity':0,'price':-3,'currency':'USD','stage':'day_ahead'},**updates)
 
@@ -62,7 +67,7 @@ class ReviewWorkbenchTests(unittest.TestCase):
         self.assertEqual(p['body']['business_records'][0]['values']['price'],-3)
         self.assertIsNone(p['body']['formal_net'])
         self.assertEqual(p['evidence']['status'],'verified')
-        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'核对固定版本与登记声明','content_hash':p['content_hash']})
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'核对固定版本与登记声明','content_hash':p['content_hash'],'workspace_hash':self.review_all(p)})
         self.post('/api/v1/energy/period-reports/'+p['id']+'/lessons',{'section_key':'prediction','conclusion':'uncertain','conditions':'只供本来源研究参考','reason':'有固定样本，业务资料仍待核验','purpose':'intraday','confirmed':True})
 
     def test_missing_money_and_scope_cannot_be_defaulted(self):
@@ -110,7 +115,7 @@ class ReviewWorkbenchTests(unittest.TestCase):
         with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=who)),patch('cecep_console.energy_guidance.analyze',return_value=analysis):self.assertTrue(reports.run_one(self.f.db))
         job=self.get('/api/v1/energy/period-reports/jobs/'+queued['job_id']);self.assertEqual(job['state'],'succeeded')
         p=self.get('/api/v1/energy/period-reports/'+job['report_id'])
-        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'显式软件样本核对','content_hash':p['content_hash']})
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'显式软件样本核对','content_hash':p['content_hash'],'workspace_hash':self.review_all(p)})
         self.post('/api/v1/energy/period-reports/'+p['id']+'/lessons',{'section_key':'prediction','conclusion':'supported','conditions':'限本来源事后研究，不能视为经营结论','reason':'显式共同样本核对','purpose':'intraday','confirmed':True},key='report-experience-confirm')
         case=self.get('/api/v1/energy/report-experiences',{'source_id':self.f.sid})['items'][0]
         return p,case,who

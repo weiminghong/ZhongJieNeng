@@ -1,6 +1,7 @@
 import json,sqlite3,unittest
 from unittest.mock import patch
 from tests import test_energy_workflow as fixtures
+from tests.report_instance_helpers import approve_all
 from cecep_console import energy_period_report as reports
 from cecep_console.energy_store import opened,digest
 from cecep_console.energy_workflow import mutate
@@ -29,7 +30,7 @@ class PeriodReportTests(unittest.TestCase):
         with opened(self.f.db) as c:
             refs=list(c.execute('SELECT * FROM energy_period_report_input WHERE report_id=?',(p['id'],)));self.assertEqual(len(refs),24);self.assertEqual({x['review_id'] for x in refs},{self.rid})
     def test_archive_requires_confirmation_and_is_immutable(self):
-        p=self.generate();body={'confirmed':True,'opinion':'核对测试样本与缺项','content_hash':p['content_hash']}
+        p=self.generate();body={'confirmed':True,'opinion':'核对测试样本与缺项','content_hash':p['content_hash'],'workspace_hash':approve_all(self.f.db,p,self.f.actor,self.access)}
         with self.assertRaises(ValueError):reports.confirm(self.f.db,p['id'],{**body,'confirmed':False},self.f.actor,'bad-confirm',self.access)
         reports.confirm(self.f.db,p['id'],body,self.f.actor,'period-confirm',self.access)
         self.assertTrue(reports.confirm(self.f.db,p['id'],body,self.f.actor,'period-confirm',self.access)['archived'])
@@ -143,7 +144,7 @@ class PeriodReportTests(unittest.TestCase):
     def test_lesson_requires_archived_report_and_retains_conditions(self):
         p=self.generate();body={'section_key':'prediction','conclusion':'uncertain','conditions':'仅本期已配对样本','reason':'继续观察后续实际','confirmed':True}
         with self.assertRaises(ValueError):reports.keep_lesson(self.f.db,p['id'],body,self.f.actor,'unarchived-lesson',self.access)
-        reports.confirm(self.f.db,p['id'],{'confirmed':True,'opinion':'核对本报告','content_hash':p['content_hash']},self.f.actor,'archive-for-lesson',self.access)
+        reports.confirm(self.f.db,p['id'],{'confirmed':True,'opinion':'核对本报告','content_hash':p['content_hash'],'workspace_hash':approve_all(self.f.db,p,self.f.actor,self.access)},self.f.actor,'archive-for-lesson',self.access)
         reports.keep_lesson(self.f.db,p['id'],body,self.f.actor,'saved-lesson',self.access)
         self.assertTrue(reports.keep_lesson(self.f.db,p['id'],body,self.f.actor,'saved-lesson',self.access)['saved'])
         with opened(self.f.db) as c:self.assertEqual(reports.detail(c,p['id'])['lessons'][0]['conclusion'],'uncertain')
@@ -164,7 +165,7 @@ class PeriodReportTests(unittest.TestCase):
                 task=client.get('/api/v1/energy/period-reports/jobs/'+response.json()['job_id']).json();self.assertEqual(task['state'],'succeeded')
                 rid=task['report_id'];p=client.get('/api/v1/energy/period-reports/'+rid).json();self.assertEqual(p['operator_name'],'报告测试人员');self.assertNotIn('actor',p)
                 self.assertEqual(p['evidence']['status'],'verified');self.assertEqual(len(p['evidence']['points']),24)
-                response=client.post('/api/v1/energy/period-reports/'+rid+'/archive',json={'key':'http-report-confirm','payload':{'confirmed':True,'opinion':'已核对范围和依据','content_hash':p['content_hash']}});self.assertEqual(response.status_code,200,response.text)
+                response=client.post('/api/v1/energy/period-reports/'+rid+'/archive',json={'key':'http-report-confirm','payload':{'confirmed':True,'opinion':'已核对范围和依据','content_hash':p['content_hash'],'workspace_hash':approve_all(self.f.db,p,self.f.actor,self.access)}});self.assertEqual(response.status_code,200,response.text)
                 saved=client.get('/api/v1/energy/period-reports/'+rid).json();self.assertIsNotNone(saved['archive']);self.assertEqual(saved['archive']['operator_name'],'报告测试人员')
 
 if __name__=='__main__':unittest.main()

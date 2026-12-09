@@ -60,6 +60,9 @@ def validate_report(value, evidence, facts=None):
 
 
 def analyze(facts, context, *, enabled=True):
+    if enabled and context.get('purpose')=='period_review' and 'instances' in context:
+        from .energy_report_generation import analyze as report_instances
+        return report_instances(facts,context)
     fallback = {"mode": "deterministic_tools_only", "status": "not_configured", "summary": "量价参考、候选差量和证据已由工具整理；专业文字分析未启用。", "recommendations": [], "risks": [], "counterview": []}
     if not enabled:
         return {**fallback, "status": "explicit_tools_only"}

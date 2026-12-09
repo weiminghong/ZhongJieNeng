@@ -1,3 +1,4 @@
+from tests.report_instance_helpers import approve_all
 """Forecast review is independent of plan creation and human adoption."""
 import json
 import unittest
@@ -136,7 +137,7 @@ class ForecastReportTests(unittest.TestCase):
 
     def test_forecast_only_report_and_lesson_reopen_from_database(self):
         report = self.generate()
-        reports.confirm(self.f.db, report['id'], {'confirmed':True, 'opinion':'隔离软件核验：预测复盘可独立归档', 'content_hash':report['content_hash']}, self.f.actor, 'forecast-only-archive', self.access)
+        reports.confirm(self.f.db, report['id'], {'confirmed':True, 'opinion':'隔离软件核验：预测复盘可独立归档', 'content_hash':report['content_hash'],'workspace_hash':approve_all(self.f.db,report,self.f.actor,self.access)}, self.f.actor, 'forecast-only-archive', self.access)
         reports.keep_lesson(self.f.db, report['id'], {'section_key':'prediction', 'conclusion':'uncertain', 'conditions':'仅本报告已配对的出力与电价时段', 'reason':'保存分时核对结论，其他日期继续观察', 'confirmed':True}, self.f.actor, 'forecast-only-lesson', self.access)
         with opened(self.f.db) as c:
             reread = reports.detail(c, report['id'])

@@ -17,6 +17,13 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     if evidence.get('status')!='verified' or not report['body']['covered_hours']:raise ValueError('报告缺可核验的共同样本，不能确认可复用经验')
     text=section['name']+'：'+'；'.join(r['label']+'：'+r['text'] for r in section['rows'])
     text+='；'+'；'.join(x['title']+'：'+x['text'] for x in section.get('agent_items',[])) if section.get('agent_items') else ''
+    frozen=c.execute("SELECT detail FROM energy_action WHERE kind='period_instance_archive_v1' AND object_id=? ORDER BY id DESC LIMIT 1",(report['id'],)).fetchone()
+    if frozen:
+        from .energy_report_instances import FIELDS,workspace
+        state=workspace(c,report)
+        items=[x for x in state['items'] if x['section']==body['section_key'] and x['state']=='approved']
+        if not items:raise ValueError('所选模块没有已审核实例，不能确认经验')
+        text='；'.join(x['title']+'：'+'；'.join(f['label']+'：'+f['text'] for f in x['facts'])+'；'+'；'.join(FIELDS[k]+'：'+v for k,v in x['fields'].items() if v) for x in items)
     if len(text)>4000:raise ValueError('所选模块内容过长，请先形成更具体的复盘结论')
     simulated=None
     if report.get('simulation_id'):
