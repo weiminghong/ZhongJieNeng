@@ -99,3 +99,10 @@ class PlanBusinessTests(unittest.TestCase):
         with policy(['other-source'],['reader','editor']):
             self.assertEqual(self.client.get('/api/v1/energy/plans/'+pid+'/business').status_code,403)
             self.post('/api/v1/energy/plans/'+pid+'/business',b,expected=403)
+
+    def test_report_uses_visible_wall_clock_not_older_model_input_batch(self):
+        body={'source_id':self.f.sid,'period':'day','date':'2025-01-01','observed_until':'2025-01-01T12:20:00Z','mode':'reconstruction','simulation_id':'explicit-clock-fixture'}
+        session={'source_id':self.f.sid,'day':'2025-01-01','policy':{'end':'2025-01-02T00:00:00Z'}}
+        with opened(self.f.db) as c,patch('cecep_console.energy_simulation.get_session',return_value=session),patch('cecep_console.energy_simulation.get_state',return_value={'business_time':'2025-01-01T12:00:00Z'}),patch('cecep_console.energy_wallclock.metadata',return_value={'source_now':'2025-01-01T12:30:00Z','is_current_cycle':True}):
+            self.assertEqual(reports.normalize(c,body)['observed_until'],'2025-01-01T12:20:00+00:00')
+            with self.assertRaises(ValueError):reports.normalize(c,{**body,'observed_until':'2025-01-01T12:31:00Z'})
