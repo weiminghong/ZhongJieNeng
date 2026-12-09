@@ -451,12 +451,12 @@
       "reviewedPurpose": "实际错误、缺项或进度"
     },
     {
-      "key": "d14ba0f6754b847f5ea4",
+      "key": "e928857625ef7b300196",
       "file": "apps/web/src/EnergyChartNotices.tsx",
       "kind": "annotation",
       "occurrences": 1,
       "category": "content",
-      "reviewedPurpose": "条件图示及用户点击后的就地短卡，仅含情况名、时段、数量与一句关系"
+      "reviewedPurpose": "条件图示悬浮或键盘聚焦时显示的短卡，移开收起；仅含情况、时段、数量与一句短关系"
     },
     {
       "key": "ad67b9d6d5f5227aab26",
