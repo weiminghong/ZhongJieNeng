@@ -2,6 +2,7 @@ import {useEffect,useRef,type KeyboardEvent} from 'react';
 import * as echarts from 'echarts/core';
 import type {EChartsOption} from 'echarts';
 import {baseOption,color} from './Chart';
+import {bindChartClickTooltip} from './chartTooltipPolicy';
 import {fmt} from './api';
 import type {SimReviewPoint} from './simulationTypes';
 import type {Theme} from './types';
@@ -53,15 +54,16 @@ export const reviewHourSlot=(data:ReviewChartData,index:number)=>Number.isIntege
 
 function ReviewCanvas({option,theme,label,onIndex}:{option:()=>EChartsOption;theme:Theme;label:string;onIndex:(index:number)=>void}){
  const element=useRef<HTMLDivElement>(null),instance=useRef<ReturnType<typeof echarts.init>|null>(null),latest=useRef(option),selection=useRef(onIndex);
+ const tooltipPolicy=useRef<ReturnType<typeof bindChartClickTooltip>|null>(null);
  latest.current=option;selection.current=onIndex;
  useEffect(()=>{
-  const chart=echarts.init(element.current!);instance.current=chart;chart.setOption(latest.current());
+  const chart=echarts.init(element.current!);instance.current=chart;const policy=bindChartClickTooltip(chart,element.current);tooltipPolicy.current=policy;policy.setOption(latest.current());
   chart.on('click',event=>{if((event.seriesType==='scatter'||event.seriesType==='bar')&&typeof event.dataIndex==='number')selection.current(event.dataIndex);});
-  const observer=new ResizeObserver(()=>chart.resize());observer.observe(element.current!);
-  return()=>{observer.disconnect();chart.dispose();instance.current=null;};
+  const observer=new ResizeObserver(()=>{chart.resize();policy.afterLayout();});observer.observe(element.current!);
+  return()=>{observer.disconnect();policy.dispose();tooltipPolicy.current=null;chart.dispose();instance.current=null;};
  },[theme]);
- useEffect(()=>{instance.current?.setOption(option(),{notMerge:true});},[option,theme]);
- return <div ref={element} className="simulation-review-canvas" role="img" aria-label={label}/>;
+ useEffect(()=>{tooltipPolicy.current?.setOption(option(),{notMerge:true});},[option,theme]);
+ return <div ref={element} className="simulation-review-canvas" role="img" aria-label={label} tabIndex={0} aria-keyshortcuts="Enter Space" data-chart-interaction="independent"/>;
 }
 
 function PointNavigation({label,index,length,text,select}:{label:string;index:number;length:number;text:string;select:(index:number)=>void}){

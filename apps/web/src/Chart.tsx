@@ -21,6 +21,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { LabelLayout } from "echarts/features";
 import type { EChartsOption } from "echarts";
 import type { Theme } from "./types";
+import {bindChartClickTooltip} from './chartTooltipPolicy';
 echarts.use([
   LineChart,
   BarChart,
@@ -96,8 +97,6 @@ export type ChartInstance = ReturnType<typeof echarts.init>;
 export default function Chart({
   option,
   theme,
-  group,
-  linked = false,
   onPoint,
   onNode,
   onDatum,
@@ -118,6 +117,7 @@ export default function Chart({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof echarts.init> | null>(null);
+  const tooltipPolicy=useRef<ReturnType<typeof bindChartClickTooltip>|null>(null);
   const selectPoint = useRef(onPoint);
   selectPoint.current = onPoint;
   const selectNode = useRef(onNode);
@@ -129,9 +129,10 @@ export default function Chart({
   useEffect(() => {
     const chart = echarts.init(ref.current!);
     instance.current = chart;
+    const policy=bindChartClickTooltip(chart,ref.current);tooltipPolicy.current=policy;
     const handledClicks = new WeakSet<object>();
     let disposed = false;
-    chart.setOption(latestOption.current());
+    policy.setOption(latestOption.current());
     layout.current?.(chart);
     chart.on("click", (event) => {
       if(typeof event.dataIndex==='number'&&typeof event.seriesIndex==='number'){
@@ -140,10 +141,6 @@ export default function Chart({
       }
       if (event.seriesType === "graph" && event.dataType === "node" && typeof event.dataIndex === "number") selectNode.current?.(event.dataIndex);
     });
-    if (group && linked) {
-      chart.group = group;
-      echarts.connect(group);
-    }
     chart.getZr().on("click", (event) => {
         if (!selectPoint.current) return;
         const point = [event.offsetX, event.offsetY];
@@ -165,25 +162,28 @@ export default function Chart({
           }
         }
       });
-    const observer = new ResizeObserver(() => {if(!disposed){chart.resize();layout.current?.(chart);}});
+    const observer = new ResizeObserver(() => {if(!disposed){chart.resize();layout.current?.(chart);policy.afterLayout();}});
     observer.observe(ref.current!);
     return () => {
       disposed = true;
       observer.disconnect();
-      if (group && linked) echarts.disconnect(group);
+      policy.dispose();tooltipPolicy.current=null;
       chart.dispose();
       instance.current = null;
     };
-  }, [theme, group, linked]);
+  }, [theme]);
   useEffect(() => {
-    instance.current?.setOption(option(), { replaceMerge: ["series","legend"] });
+    tooltipPolicy.current?.setOption(option(), { replaceMerge: ["series","legend"] });
     if(instance.current)layout.current?.(instance.current);
-  }, [option, theme, group, linked]);
+    tooltipPolicy.current?.afterLayout();
+  }, [option, theme]);
   return (
     <div
       role="img"
       aria-label={label}
-      data-chart-interaction={linked ? "linked" : "independent"}
+      data-chart-interaction="independent"
+      tabIndex={0}
+      aria-keyshortcuts="Enter Space"
       ref={ref}
       className={compact ? "chart compact-chart" : "chart"}
     />
