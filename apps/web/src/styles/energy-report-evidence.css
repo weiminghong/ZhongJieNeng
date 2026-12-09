@@ -1,14 +1,14 @@
-dialog.energy-dialog.energy-dialog-wide.report-evidence-dialog[open] { display:flex; flex-direction:column; position:fixed; inset:24px 0 auto; transform:none; margin:0 auto; width:min(1280px,calc(100vw - 48px)); max-width:none; height:auto; max-height:calc(100dvh - 48px); padding:0; border-radius:8px; background:var(--ce-color-surface); }
+dialog.energy-dialog.energy-dialog-wide.report-evidence-dialog[open] { display:flex; flex-direction:column; position:fixed; inset:0; transform:none; margin:auto; width:min(1280px,calc(100vw - 48px)); max-width:none; height:min(860px,calc(100dvh - 48px)); max-height:calc(100dvh - 48px); padding:0; border-radius:8px; background:var(--ce-color-surface); }
 dialog.energy-dialog.report-evidence-dialog[open]>header { padding:16px 24px; gap:16px; min-height:64px; flex-shrink:0; }
 dialog.energy-dialog.report-evidence-dialog[open]>header>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 20px; min-width:0; }
 dialog.energy-dialog.report-evidence-dialog[open]>header h2 { margin:0; font-size:20px; line-height:1.5; flex-shrink:0; }
 dialog.energy-dialog.report-evidence-dialog[open]>header p { margin:0; font-size:13px; line-height:1.7; color:var(--ce-color-on-surface-variant); }
 dialog.energy-dialog.report-evidence-dialog[open]>header>button { min-height:36px; padding:6px 12px; font-size:14px; }
-dialog.energy-dialog.report-evidence-dialog[open]>.energy-dialog-content { padding:0; background:var(--ce-color-surface); overflow-y:auto; min-height:0; flex:0 1 auto; }
-dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-tabs { display:flex; align-items:center; gap:24px; flex-wrap:wrap; position:sticky; top:0; z-index:1; padding:0 24px; border-bottom:1px solid var(--ce-color-outline); background:var(--ce-color-surface); }
+dialog.energy-dialog.report-evidence-dialog[open]>.energy-dialog-content { padding:0; background:var(--ce-color-surface); overflow-y:auto; min-height:0; flex:1 1 auto; display:flex; flex-direction:column; scrollbar-gutter:stable; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-tabs { display:flex; align-items:center; gap:24px; flex-wrap:wrap; position:sticky; top:0; flex-shrink:0; z-index:1; padding:0 24px; border-bottom:1px solid var(--ce-color-outline); background:var(--ce-color-surface); }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-tabs>button { flex-shrink:0; min-height:46px; padding:12px 0 10px; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; color:var(--ce-color-on-surface-variant); font-size:14px; line-height:1.5; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-tabs>button[aria-selected=true] { color:var(--ce-color-primary); border-bottom-color:var(--ce-color-primary); font-weight:600; }
-dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body { padding:20px 24px 24px; margin:0; border:0; border-radius:0; box-shadow:none; font-size:15px; line-height:1.75; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body { padding:20px 24px 24px; margin:0; border:0; border-radius:0; box-shadow:none; display:flex; flex-direction:column; flex:1 0 auto; font-size:15px; line-height:1.75; }
 .report-evidence-panel[hidden] { display:none!important; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-evidence-panel h3 { font-size:17px; line-height:1.6; margin:0 0 16px; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-evidence-panel h4 { font-size:15px; line-height:1.7; margin:0 0 10px; }
@@ -43,7 +43,7 @@ dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-original-unit { margin-left:auto; font-size:13px; color:var(--ce-color-on-surface-variant); }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-pages { margin-top:16px; padding-top:12px; border-top:1px solid var(--ce-color-outline); }
 @media(max-width:760px) {
- dialog.energy-dialog.energy-dialog-wide.report-evidence-dialog[open] { inset:8px 0 auto; width:calc(100vw - 16px); height:auto; max-height:calc(100dvh - 16px); border-radius:6px; }
+ dialog.energy-dialog.energy-dialog-wide.report-evidence-dialog[open] { inset:0; width:calc(100vw - 16px); height:calc(100dvh - 16px); max-height:calc(100dvh - 16px); border-radius:6px; }
  dialog.energy-dialog.report-evidence-dialog[open]>header { padding:12px 16px; align-items:flex-start; }
  dialog.energy-dialog.report-evidence-dialog[open]>header h2 { font-size:18px; }
  dialog.energy-dialog.report-evidence-dialog[open]>header>button { min-width:44px; min-height:44px; }
@@ -63,3 +63,11 @@ dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-pag
  dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-original-controls select { min-height:44px; }
  dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-original-unit { margin:0; }
 }
+
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-panel:not([hidden]) { flex:1 0 auto; min-height:0; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-panel[data-empty=true]:not([hidden]) { display:flex; align-items:center; justify-content:center; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-evidence-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:40px 24px; flex:1 0 auto; min-height:220px; text-align:center; color:var(--ce-color-on-surface-variant); }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-evidence-empty h3 { margin:0; font-size:18px; font-weight:600; color:var(--ce-color-on-surface); }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-evidence-empty p { margin:0; max-width:44ch; font-size:14px; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-panel .epr-diagnostics { display:flex; flex-direction:column; min-height:100%; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-panel .epr-diagnostics>* { flex-shrink:0; }
