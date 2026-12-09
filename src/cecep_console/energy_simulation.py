@@ -18,6 +18,12 @@ ORDER = ('pv_day', 'price_day', 'pv_update', 'price_update')
 def _time(value): return datetime.fromisoformat(instant(value))
 
 
+def _save_state(c,session,state,actor=None):
+    action(c,actor or session['actor'],STATE,session['id'],state)
+    from .energy_site_bindings import capture_state
+    capture_state(c,session,state)
+
+
 def get_session(c, session_id):
     row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1', (SESSION, session_id)).fetchone()
     if not row: raise ValueError('所选仿真轮次不存在')
@@ -109,7 +115,7 @@ def _enqueue(c, session, state, at, phase):
     state = {**state, 'revision': revision, 'business_time': at, 'phase': phase,
              'state': 'queued', 'visible_version': visible, 'job_id': job_id,
              'queued_at': stamp, 'prediction_complete': False}
-    action(c, session['actor'], STATE, session['id'], state)
+    _save_state(c,session,state)
     return state
 
 
@@ -349,7 +355,7 @@ def run_step(path, job, lease):
                  'successful_model_calls': calls, 'output_counts': counts,
                  'processed_at': now(), 'prediction_complete': complete, 'historical_outputs_used': False}
         final['new_predictions']=new_calls>0
-        action(c, job['actor'], STATE, session['id'], final)
+        _save_state(c,session,final,job['actor'])
         c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?", (now(), encoded({'session_id': session['id'], 'revision': final['revision'], 'model_results_complete': complete}), job['id']))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job['id'], now(), 'succeeded', '本轮揭示与资格处理已保存；预测是否完成按各模型实际回执判断'))
     from .energy_simulation_effects import finish_event

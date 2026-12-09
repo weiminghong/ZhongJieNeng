@@ -3,8 +3,8 @@ import type {EContext} from './energyTypes';
 import {siteLiveSummary} from './energySiteLiveSummary';
 import './styles/energy-replay-summary.css';
 
-export default function EnergyReplaySummary({ctx,layout='map'}:{ctx:EContext|null;layout?:'map'|'detail'}){
- const summary=siteLiveSummary(ctx);
+export default function EnergyReplaySummary({ctx,layout='map',displayValues}:{ctx:EContext|null;layout?:'map'|'detail';displayValues?:{power:number|null;energy:number|null}|null}){
+ const summary=displayValues?{...siteLiveSummary(null),...displayValues}:siteLiveSummary(ctx);
  const powerPeriod=summary.powerStart&&summary.powerEnd?summary.powerStart.slice(11,16)+'—'+summary.powerEnd.slice(11,16):'';
  return <section className="energy-replay-summary" data-layout={layout} aria-label="当前业务摘要">
   <dl>
