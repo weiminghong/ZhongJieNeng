@@ -4627,6 +4627,22 @@
       "reviewedPurpose": "本轮数据真实读取失败与自动恢复状态，仅错误态出现"
     },
     {
+      "key": "f4eb3580f06b6f700a8a",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "气象资料署名与授权入口的可读名称"
+    },
+    {
+      "key": "3ef8f02f972c0ef01d2d",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "天气更新暂缓的真实状态"
+    },
+    {
       "key": "f7c4b0458a87683d9cda",
       "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
       "kind": "p",
@@ -4665,6 +4681,14 @@
       "occurrences": 1,
       "category": "state",
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "884607fd47302d75b4d4",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "所选项目登记装机容量，与区域出力统计分开"
     },
     {
       "key": "494f6a2adc7454d1f8d7",
