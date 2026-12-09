@@ -1,18 +1,18 @@
 """Authenticated synthetic business loop; no formal contract or market writes."""
 import json,os,sqlite3,unittest
 from unittest.mock import patch
-from tests.test_energy_review_workbench import ReviewWorkbenchTests
+from tests import test_energy_review_workbench as base
 from cecep_console import energy_period_report as reports
 from cecep_console.energy_store import opened
 from cecep_console.knowledge_core import Access
 from cecep_console.model_settings import ModelSettings
 
 class PlanBusinessTests(unittest.TestCase):
-    setUp=ReviewWorkbenchTests.setUp
-    tearDown=ReviewWorkbenchTests.tearDown
-    get=ReviewWorkbenchTests.get
-    post=ReviewWorkbenchTests.post
-    context=ReviewWorkbenchTests.context
+    setUp=base.ReviewWorkbenchTests.setUp
+    tearDown=base.ReviewWorkbenchTests.tearDown
+    get=base.ReviewWorkbenchTests.get
+    post=base.ReviewWorkbenchTests.post
+    context=base.ReviewWorkbenchTests.context
 
     def seed(self):
         pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid)
