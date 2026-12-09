@@ -21,9 +21,21 @@ const out='runtime/site-data-check';fs.mkdirSync(out,{recursive:true});
   receipt.weather={...weather};receipt.replay={source_id:ctx.source_id,session_id:selected.session_id,cutoff:ctx.cutoff,power_mw:power,estimated_energy_mwh:energy};
   await page.goto('/?page=sites');
   const fields=page.getByRole('region',{name:'所选电厂信息',exact:true}),marker=page.getByRole('button',{name:site.name+'：查看信息',exact:true}),card=page.getByRole('article',{name:'地图电厂卡片',exact:true}),map=page.locator('.energy-site-map');
-  async function value(label,number){if(number===null)return;await page.waitForFunction(({label,number})=>[...document.querySelectorAll('.energy-site-key-metrics > div')].some(e=>e.querySelector('dt')?.textContent===label&&e.querySelector('dd')?.textContent?.includes(new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(number))),{label,number});}
-  await value('气温',weather.temperature_c);await value('风速',weather.wind_speed_ms);await value('已揭示出力',power);await value('累计估算电量',energy);assert.equal(await fields.getByText('未接入',{exact:true}).count(),0);
+  async function value(label,number){if(number===null)return;await page.waitForFunction(({label,number})=>[...document.querySelectorAll('.energy-site-key-metrics > div,.energy-replay-summary dl > div')].some(e=>e.querySelector('dt')?.textContent===label&&e.querySelector('dd')?.textContent?.includes(new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(number))),{label,number});}
+  await value('气温',weather.temperature_c);await value('风速',weather.wind_speed_ms);await value('已揭示小时出力',power);await value('累计估算电量',energy);assert.equal(await fields.getByText('未接入',{exact:true}).count(),0);
   receipt.checks.push('地图气温风速与登记坐标真实天气API一致；出力与累计估算电量与工作台同一当前轮次、来源和揭示截止一致，未启动模型');
+  const regional=page.getByRole('region',{name:'CAISO NP15区域模拟摘要',exact:true});
+  assert.match(await fields.locator('.energy-site-project-capacity').innerText(),new RegExp('项目装机.*'+site.capacity_mw+' MW'));
+  assert.equal(await regional.getByText('项目装机',{exact:true}).count(),0);assert.match(await regional.innerText(),/CAISO NP15 区域模拟/);
+  const mapSummary={text:await regional.innerText(),power:await regional.locator('[data-replay-metric="power"] dd').innerText(),energy:await regional.locator('[data-replay-metric="energy"] dd').innerText()};
+  const hour=ended.at(-1)?.start.slice(11,13)||'00';
+  await page.goto('/?'+new URLSearchParams({page:'home',task:'pv_day',source:catalog.default_source,day:ctx.day,hour}));await regional.waitFor();await value('已揭示小时出力',power);await value('累计估算电量',energy);
+  assert.equal(await regional.locator('[data-replay-metric="power"] dd').innerText(),mapSummary.power);assert.equal(await regional.locator('[data-replay-metric="energy"] dd').innerText(),mapSummary.energy);assert.equal(await regional.innerText(),mapSummary.text);
+  if(power!==null){const actual=page.locator('.energy-slot-metric').filter({has:page.getByRole('heading',{name:'光伏出力',exact:true})}).locator('.energy-slot-actual strong');await actual.waitFor();assert.equal(await actual.innerText(),new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(power));}
+  await page.screenshot({path:out+'/overview-data-1440.png',fullPage:true});
+  receipt.sharedSummary={map:mapSummary,overview:await regional.innerText(),capacity_context:'selected project archive only; excluded from regional metrics'};
+  await page.goto('/?page=sites');await fields.waitFor();await value('已揭示小时出力',power);await value('累计估算电量',energy);
+  receipt.checks.push('项目装机112MW与NP15区域模拟分属独立字段；地图与总览同一来源、截止的摘要逐字一致，并与总览所选小时实际出力一致');
   for(const[width,height]of[[1440,810],[375,812]]){
    await page.setViewportSize({width,height});await page.waitForTimeout(400);const panel=await fields.boundingBox(),m=await map.boundingBox();assert.ok(panel.y>=m.y&&panel.y+panel.height<=m.y+m.height-25);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    await marker.click();await card.waitFor();await page.waitForTimeout(350);const r=await card.boundingBox();assert.ok(r.x>=m.x-2&&r.x+r.width<=m.x+m.width+2&&r.y>=m.y-2&&r.y+r.height<=m.y+m.height+2,JSON.stringify({r,m}));assert.ok(r.x+r.width<=panel.x||r.x>=panel.x+panel.width||r.y+r.height<=panel.y||r.y>=panel.y+panel.height,JSON.stringify({r,panel}));
