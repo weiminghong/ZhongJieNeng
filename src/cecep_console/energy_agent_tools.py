@@ -331,5 +331,5 @@ class Tools:
             status=life.get('state',life.get('current_state','active'))
             prefix='原引用现已'+{'withdrawn':'撤回','needs_review':'列为待复核'}.get(status,'变更')+'，只解释原方案，不用于新建议。' if status!='active' else '可参考，非自动采纳。' if u['decision']=='used' else '排除。'
             body=u['text'][:220] if u['decision']=='used' and status=='active' else '经验正文未带入本次分析。'
-            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=prefix+u['reason']+'；'+body,kind='experience'))
+            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']] if u['decision']=='used' and status=='active' else '已排除参考案例',text=prefix+u['reason']+'；'+body,kind='experience'))
         return result or [self.fact('case-empty','当前没有已确认参考案例',text='不生成虚构经验，也不把本次模型文字自动登记为已确认经验。',kind='gap')]
