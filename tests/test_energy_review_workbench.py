@@ -45,6 +45,21 @@ class ReviewWorkbenchTests(unittest.TestCase):
         p=self.get('/api/v1/energy/business-records/'+first['id'],{'source_id':self.f.sid})
         self.assertEqual(p['values']['price'],-3);self.assertEqual(p['superseded_by'],new['id'])
 
+    def test_report_freezes_business_versions_at_submission_and_retries_same_job(self):
+        record=self.post('/api/v1/energy/business-records',self.record())['id']
+        body={'source_id':self.f.sid,'period':'day','date':'2025-01-01','observed_until':'2025-01-02T00:00:00Z','mode':'reconstruction'}
+        queued=self.post('/api/v1/energy/period-reports',body,key='fixed-business-report')
+        self.post('/api/v1/energy/business-records',{**self.record(),'replaces':record,'reason':'提交后另存业务原值','values':{'quantity':1,'price':2,'currency':'USD','stage':'day_ahead'}})
+        self.assertEqual(queued,self.post('/api/v1/energy/period-reports',body,key='fixed-business-report'))
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        analysis={'mode':'deterministic_tools_only','status':'not_configured','summary':'显式固定业务资料软件核对','recommendations':[],'risks':[],'counterview':[]}
+        with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=who)),patch('cecep_console.energy_guidance.analyze',return_value=analysis):self.assertTrue(reports.run_one(self.f.db))
+        job=self.get('/api/v1/energy/period-reports/jobs/'+queued['job_id']);self.assertEqual(job['state'],'succeeded')
+        p=self.get('/api/v1/energy/period-reports/'+job['report_id'])
+        self.assertEqual(p['body']['business_records'][0]['id'],record)
+        self.assertEqual(p['body']['business_records'][0]['values']['price'],-3)
+        self.assertIsNone(p['body']['formal_net'])
+
     def test_missing_money_and_scope_cannot_be_defaulted(self):
         body=self.record()
         for change in ({'values':{'quantity':0,'price':0,'stage':'day_ahead'}},{'values':{'quantity':-1,'price':1,'stage':'day_ahead','currency':'USD'}},{'origin':''},{'basis':'短'},{'actor':'伪造操作人'}):

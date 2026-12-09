@@ -58,10 +58,13 @@ def enqueue(path,body,actor,key,access):
         old=c.execute('SELECT * FROM energy_period_report_job WHERE request_key=?',(key,)).fetchone()
         if old:
             prior=json.loads(old['payload_json']);prior.pop('_forecast_snapshot',None)
+            prior.pop('_business_snapshot',None)
             if old['actor']!=actor or prior!=scope:raise ValueError('该操作标记已用于其他复盘范围')
             return {'job_id':old['id']}
         from .energy_period_forecasts import capture
         scope['_forecast_snapshot']=capture(c,scope)
+        from .energy_business_records import capture as capture_business
+        scope['_business_snapshot']=capture_business(c,scope)
         job=ident('period_report_job');stamp=now()
         c.execute("INSERT INTO energy_period_report_job VALUES(?,?,?,?,?,?,'pending',0,NULL,NULL,NULL)",(job,stamp,actor,scope['source_id'],key,encoded(scope)))
         c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job,stamp,'pending','复盘范围已保存'))
@@ -181,7 +184,10 @@ def run_one(path):
         job=dict(row);lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
         c.execute("UPDATE energy_period_report_job SET state='running',lease_until=? WHERE id=?",(lease,job['id']))
     try:
-        scope=json.loads(job['payload_json']);forecasts=scope.pop('_forecast_snapshot',None);authorize(task_access(job['actor']),scope['source_id'],True)
+        scope=json.loads(job['payload_json']);forecasts=scope.pop('_forecast_snapshot',None);business=scope.pop('_business_snapshot',None);authorize(task_access(job['actor']),scope['source_id'],True)
+        if business is None:
+            from .energy_business_records import capture as capture_business
+            with opened(path) as c:business=capture_business(c,scope,job['created_at'])
         if forecasts is None:
             from .energy_period_forecasts import capture
             with opened(path) as c:forecasts=capture(c,scope,job['created_at'])
@@ -198,6 +204,11 @@ def run_one(path):
         from .energy_guidance import analyze
         analysis=analyze(facts,{'purpose':'period_review','instruction':'直接总结本期交易研判经验，按出力校正、价格与价差、人工干预、数据质量组织发现、适用条件及改进动作。只引用已保存样本；没有天气、限电等对应证据不归因。方案采用是可选补充，缺项不阻断其他分项；误差改善不当作收益改善。','scope':scope})
         body['analysis']=analysis;body['facts']=facts
+        if business:
+            body['business_records']=business
+            body['business_record_policy']='fixed_declarations_not_verified_v1'
+            section=next(s for s in body['sections'] if s['key']=='settlement')
+            section['rows'].insert(0,{'label':'已登记参考资料','text':str(len(business))+'条固定记录；原件、对象与可用性待核验，不参与正式收益计算'})
         if analysis.get('status')=='succeeded':body['summary']=analysis['summary']
         body['sections'][4]['agent_items']=analysis.get('recommendations',[])
         body['sections'][5]['agent_items']=analysis.get('counterview',[])
@@ -207,7 +218,7 @@ def run_one(path):
             if owner['state']!='running' or owner['lease_until']!=lease:raise ValueError('报告执行权已变化，结果未写入其他任务')
             scope_hash=digest({k:v for k,v in scope.items() if k!='observed_until'});parent=c.execute('SELECT id,revision FROM energy_period_report WHERE scope_hash=? ORDER BY rowid DESC LIMIT 1',(scope_hash,)).fetchone();rid=ident('period_report');version=parent['revision']+1 if parent else 1
             body['input_refs']=[{k:r[k] for k in ('plan_id','review_id','version','observed_until')} for r in selected]
-            content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected})
+            content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {})})
             c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
             for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
             c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
