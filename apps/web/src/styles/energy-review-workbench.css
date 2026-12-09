@@ -1,6 +1,6 @@
 .review-workbench{display:grid;gap:16px;min-width:0}
 .review-workbench [hidden]{display:none}
-.review-workbench-tabs{display:flex;gap:0;border-bottom:1px solid var(--ce-color-outline)}
+.review-workbench-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--ce-color-outline)}
 .energy-app .review-workbench-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 20px;background:transparent;color:var(--ce-color-on-surface-variant)}
 .energy-app .review-workbench-tabs button[aria-pressed=true]{border-bottom-color:var(--ce-color-primary);color:var(--ce-color-primary);font-weight:600}
 .review-business-heading,.review-business-detail>header,.review-experience-item>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}

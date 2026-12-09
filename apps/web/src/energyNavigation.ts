@@ -2,6 +2,7 @@ import type {Module,Mode} from './energyTypes';
 
 export type EnergyPage='home'|'data'|'day'|'intraday'|'plan'|'review'|'evidence'|'sites'|'proposals'|'corrections';
 export type ForecastView='curves'|'basis'|'data'|'risk'|'history'|'models';
+export type ReviewSection='report'|'records'|'improvement'|'experience';
 const pages:EnergyPage[]=['home','data','day','intraday','plan','review','evidence','sites','proposals','corrections'];
 const modules:Module[]=['pv_day','pv_update','price_day','price_update'];
 export function validDay(value:string){
@@ -22,7 +23,8 @@ export function cutoffControl(value:string){
 export const cutoffInstant=(value:string)=>value?(value.length===16?value+':00':value)+'+00:00':'';
 export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  const p=new URLSearchParams(search);let problem='';
- const rawPage=p.get('page')==='settings'?'home':p.get('page'),page=pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
+ const rawPage=p.get('page')==='settings'?'home':p.get('page'),legacyImprovement=rawPage==='proposals'||rawPage==='corrections',page:EnergyPage=legacyImprovement?'review':pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
+ const section=p.get('review_section'),reviewSection:ReviewSection=legacyImprovement?'improvement':section==='records'||section==='improvement'||section==='experience'?section:'report';
  if(rawPage&&!pages.includes(rawPage as EnergyPage))problem='链接页面不存在，请重新选择业务页面。';
  const day=p.get('day')||'';
  if(day&&!validDay(day))problem='链接业务日期无效，请重新选择资料范围内的日期。';
@@ -37,9 +39,9 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  if([source,plan,bundle,review].some(x=>x.length>200||x&&!/^[\w-]+$/.test(x)))problem='链接对象无效，未自动切换到其他记录。';
  if(review&&!plan)problem='复盘链接缺少对应方案，未自动选择其他记录。';
  const view=p.get('analysis'),analysis:ForecastView=view==='basis'||view==='data'||view==='risk'||view==='history'?view:'curves';
- return {page,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
+ return {page,reviewSection,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
 }
-export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;analysis:ForecastView;measure?:'level'|'spread'}){
+export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;reviewSection?:ReviewSection;analysis:ForecastView;measure?:'level'|'spread'}){
  const q=new URLSearchParams({page:value.page,day:value.day,task:value.module});
  if(value.source)q.set('source',value.source);
  if(value.module==='price_update')q.set('measure',value.measure||'spread');
@@ -47,6 +49,7 @@ export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff
  if(value.plan)q.set('plan',value.plan);
  if(value.bundle)q.set('bundle',value.bundle);
  if(value.review&&value.page==='review')q.set('review',value.review);
+ if(value.page==='review'&&value.reviewSection&&value.reviewSection!=='report')q.set('review_section',value.reviewSection);
  if((value.page==='day'||value.page==='intraday')&&value.analysis!=='curves'&&value.analysis!=='models')q.set('analysis',value.analysis);
  return '/?'+q.toString();
 }
