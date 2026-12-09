@@ -67,8 +67,10 @@ def attach(app, path, read_access, write_actor):
         from .energy_site_bindings import descriptor,context
         from .energy_store import opened
         with opened(path) as c:
-            c.execute('BEGIN');binding=call(descriptor,c);site_access(request,binding['source_id'])
-            return call(context,c,site_id,view,source_id,day)
+            c.execute('BEGIN');binding=call(descriptor,c);access=site_access(request,binding['source_id'])
+            result=call(context,c,site_id,view,source_id,day)
+            if result.get('simulation'):result['simulation']['can_control']='editor' in access.roles
+            return result
 
     @app.get('/api/v1/energy/sites/{site_id}/display')
     def site_display(site_id:str,request:Request):

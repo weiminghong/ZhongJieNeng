@@ -47,6 +47,8 @@ class PilotBindingsTests(unittest.TestCase):
         sid=self.start();before=self.facts();self.register();first=self.counts();self.register();self.assertEqual(self.counts(),first);self.assertEqual(before,self.facts())
         current=self.context();day=self.context('day_ahead');self.assertEqual(current['site_binding'],day['site_binding']);self.assertEqual(current['cutoff'],day['cutoff']);self.assertEqual(current['site_binding']['session_id'],sid)
         self.assertEqual(current['site_binding']['run_ids']['pv_day'],self.fixed['pv_day']);self.assertEqual(day['coverage'][0]['run_id'],self.fixed['pv_day'])
+        self.assertEqual([p['predictions'] for p in current['points']],[p['predictions'] for p in day['points']])
+        self.assertEqual(current['simulation']['successful_model_calls'],0)
         before_counts=self.counts();self.context();sites.directory(self.f.db);self.assertEqual(before_counts,self.counts())
         with opened(self.f.db) as c:self.assertEqual(c.execute('pragma foreign_key_check').fetchall(),[])
     def facts(self):
@@ -120,6 +122,7 @@ class PilotBindingsTests(unittest.TestCase):
         self.register();self.start();access=Access(principal=self.f.actor,roles=('reader',),visibilities=('internal',),environments=('research',),scopes=('energy_project',))
         app=FastAPI();attach(app,self.f.db,lambda request:access,lambda request:self.f.actor)
         client=TestClient(app);a=client.get('/api/v1/energy/sites/'+sites.PILOT+'/context').json();b=client.get('/api/v1/energy/sites/'+sites.PILOT+'/context?view=day_ahead').json();self.assertEqual(a['site_binding'],b['site_binding'])
+        self.assertFalse(a['simulation']['can_control'])
         self.assertEqual(client.get('/api/v1/energy/sites/hypothetical-xihu/context').status_code,422)
         denied=FastAPI()
         def no_access(request):raise HTTPException(403,'需要业务身份')

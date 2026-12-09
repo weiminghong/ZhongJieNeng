@@ -115,16 +115,15 @@ def context(c,site_id,view='current',expected_source=None,expected_day=None):
     runs={key:state[key+'_run_id'] for key in MODULES}
     from .energy_simulation import get_session,get_state,current_context
     session=get_session(c,cycle['session_id'])
-    if view=='day_ahead':
-        from .energy_day_ahead_view import read
-        result=read(c,assignment['source_id'],cycle['day'],clock(cycle['day'],now())['source_batch'],bound_session=session,bound_runs=runs)
-        current=current_context(c,cycle['session_id'])
-        for point,live in zip(result['points'],current['points']):
-            if point['start']!=live['start']:raise ValueError('试点预测时段不一致')
-            for module in ('pv_update','price_update'):point['predictions'][module]=live['predictions'].get(module)
-        updates={item['key']:item for item in current['coverage'] if item['key'].endswith('update')}
-        result['coverage']=[updates.get(item['key'],item) for item in result['coverage']]
-    else:result=current_context(c,cycle['session_id'])
+    from .energy_day_ahead_view import read
+    fixed=read(c,assignment['source_id'],cycle['day'],clock(cycle['day'],now())['source_batch'],bound_session=session,bound_runs=runs)
+    current=current_context(c,cycle['session_id'])
+    result=fixed if view=='day_ahead' else current
+    for point,baseline,live in zip(result['points'],fixed['points'],current['points']):
+        if point['start']!=baseline['start'] or point['start']!=live['start']:raise ValueError('试点预测时段不一致')
+        point['predictions']={**point['predictions'],**{m:baseline['predictions'].get(m) for m in ('pv_day','price_day')},**{m:live['predictions'].get(m) for m in ('pv_update','price_update')}}
+    coverage={**{x['key']:x for x in fixed['coverage'] if x['key'].endswith('day')},**{x['key']:x for x in current['coverage'] if x['key'].endswith('update')}}
+    result['coverage']=[coverage[x['key']] for x in result['coverage']]
     # A read transaction makes these checks and the result one coherent snapshot.
     if get_state(c,cycle['session_id'])['revision']!=state['revision']:raise ValueError('试点状态版本不一致')
     for item in result['coverage']:
