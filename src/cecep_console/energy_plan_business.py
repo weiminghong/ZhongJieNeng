@@ -43,6 +43,8 @@ def risks(p,body,contract):
     if contract and any(not contract.get('contract_details',{}).get(k) for k in ('name','counterparty','price_mode')):result.append('合同名称、对手方或价格方式尚有缺项')
     points={x['start']:x for x in p['points']}
     for row in body['rows']:
+        if row.get('entitled_quantity') is None:result.append(row['start'][11:16]+' UTC：权益内可参与量未核对')
+        elif row.get('quantity') is not None and row['quantity']>row['entitled_quantity']:result.append(row['start'][11:16]+' UTC：计划申报量高于登记权益内量')
         q=points[row['start']];hours=(datetime.fromisoformat(q['end'])-datetime.fromisoformat(q['start'])).total_seconds()/3600
         if row.get('quantity') is not None and body['average_power_assumption'] and q['pv'] is not None and row['quantity']>q['pv']*hours:result.append(row['start'][11:16]+' UTC：计划申报量高于采用功率估算电量')
         if contract and row.get('contract_quantity') is None:result.append(row['start'][11:16]+' UTC：合同分时覆盖量未登记')
@@ -52,12 +54,18 @@ def risks(p,body,contract):
     if currency and body['quote_currency'] and currency!=body['quote_currency']:result.append('合同与计划报价币种不同，未进行金额比较')
     return result
 
-def current(c,pid):
+def current(c,pid,draft_id=None):
     p=_plan(c,pid);draft=_last(c,DRAFT,pid);archived=_last(c,ARCHIVE,pid)
     if archived:draft=archived['draft']
+    latest_draft=draft
+    versions=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(DRAFT,pid))]
+    if draft_id:
+        draft=next((d for d in versions if d['id']==draft_id),None)
+        if not draft:raise ValueError('此业务版本不属于所选方案')
     latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),
-        'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded'),
+        'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
+        'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
         'analysis_current':not draft or p['analysis'].get('business_hash')==draft['content_hash'],
         'risks':risks(p,draft['body'],draft['contract']) if draft else [],'formal_settlement':False}
 
@@ -90,12 +98,12 @@ def save(path,pid,body,actor,key):
         points={x['start']:x for x in p['points']};clean=[];seen=set()
         old_rows={x['start']:x for x in previous['body']['rows']} if previous else {}
         for row in rows:
-            if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','reason'}:raise ValueError('分时草案含无效字段')
+            if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','entitled_quantity','reason'}:raise ValueError('分时草案含无效字段')
             start=instant(row.get('start'))
             if start not in points or start in seen:raise ValueError('请选择本方案内不重复的原生时段')
             if not isinstance(row.get('reason',''),str):raise ValueError('请填写有效分时依据')
             seen.add(start);item={'start':start,'reason':row.get('reason','').strip()}
-            for field in ('quantity','price','contract_quantity'):
+            for field in ('quantity','price','contract_quantity','entitled_quantity'):
                 if row.get(field) is not None:item[field]=_number(row[field],field!='price')
             if len(item)==2:continue
             if not 3<=len(item['reason'])<=1200:raise ValueError('填写申报或合同分解数值时须说明依据')

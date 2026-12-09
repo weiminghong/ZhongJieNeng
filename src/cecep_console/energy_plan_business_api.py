@@ -5,12 +5,16 @@ def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
     @app.get('/api/v1/energy/plans/{pid}/business')
-    def get(pid:str,request:Request):
+    def get(pid:str,request:Request,draft_id:str|None=None):
         access=plan_access(request,pid)
-        with opened(path) as c:return {**business.current(c,pid),'can_write':'editor' in access.roles}
+        with opened(path) as c:return {**business.current(c,pid,draft_id),'can_write':'editor' in access.roles}
     @app.post('/api/v1/energy/plans/{pid}/business')
     def save(pid:str,b:Command,request:Request):
-        plan_access(request,pid);return business.save(path,pid,b.payload,actor(request),b.key)
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('业务草案身份与授权不一致')
+        return business.save(path,pid,b.payload,who,b.key)
     @app.post('/api/v1/energy/plans/{pid}/business/executions')
     def link(pid:str,b:Command,request:Request):
-        plan_access(request,pid);return business.link(path,pid,b.payload,actor(request),b.key)
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('执行关联身份与授权不一致')
+        return business.link(path,pid,b.payload,who,b.key)

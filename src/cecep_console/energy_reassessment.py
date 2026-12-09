@@ -100,7 +100,7 @@ def enqueue(path,pid,body,actor,key):
         oid=ident('job');stamp=now()
         from .energy_plan_business import current as business_current
         business=business_current(c,pid)['draft']
-        payload['body']={**body,'_business_hash':business['content_hash'] if business else None}
+        if business:payload['body']={**body,'_business_hash':business['content_hash']}
         c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)",(oid,stamp,stamp,actor,key,encoded(payload)))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(oid,stamp,'pending','已固定人工版本，等待重新核查采用值与依据'))
         return {'job_id':oid,'state':'pending'}
