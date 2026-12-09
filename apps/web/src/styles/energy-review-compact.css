@@ -62,7 +62,7 @@
   .energy-app .review-workbench-compact .epr-toolbar-date { flex-basis:100%; }
   .energy-app .review-workbench-compact .epr-toolbar-date input { min-height:44px; }
   .energy-app .review-workbench-compact .epr-toolbar .epr-version-picker { flex:1; min-width:0; width:auto; min-height:44px; }
-  .energy-app .review-workbench-compact .epr-period button { min-height:38px; padding:4px 6px; min-width:32px; }
+  .energy-app .review-workbench-compact .epr-period button { min-height:44px; padding:4px 6px; min-width:32px; }
   .energy-app .review-workbench-compact .epr-toolbar .epr-toolbar-cutoff { margin:0; flex-basis:100%; }
   .energy-app .review-workbench-compact .epr-chapter-tabs { display:flex; flex-wrap:nowrap; justify-content:space-between; gap:8px; }
   .energy-app .review-workbench-compact .epr-chapter-tabs button { min-height:44px; font-size:13px; padding:8px 0; }
