@@ -1,0 +1,102 @@
+"""Authenticated software contracts; no production business records or real LLM calls."""
+import json,os,sqlite3,unittest
+from unittest.mock import patch
+from tests import test_energy_end_to_end_contract as authenticated
+from cecep_console import energy_period_report as reports
+from cecep_console.energy_store import opened
+from cecep_console.knowledge_core import Access
+from cecep_console.model_settings import ModelSettings
+
+class ReviewWorkbenchTests(unittest.TestCase):
+    setUp=authenticated.AuthenticatedWorkflowTests.setUp
+    tearDown=authenticated.AuthenticatedWorkflowTests.tearDown
+    get=authenticated.AuthenticatedWorkflowTests.get
+    post=authenticated.AuthenticatedWorkflowTests.post
+    context=authenticated.AuthenticatedWorkflowTests.context
+
+    def record(self,kind='clearing',**updates):
+        return dict(source_id=self.f.sid,object_name='合成研究对象',kind=kind,start='2025-01-01T00:00:00Z',end='2025-01-01T01:00:00Z',origin='research',basis='显式软件资料，非真实业务单据',values={'quantity':0,'price':-3,'currency':'USD','stage':'day_ahead'},**updates)
+
+    def test_zero_negative_prices_links_and_two_clearing_roles(self):
+        first=self.post('/api/v1/energy/business-records',self.record())['id']
+        second=self.post('/api/v1/energy/business-records',self.record(related_id=first)|{'values':{'quantity':0,'price':0,'currency':'USD','stage':'real_time'}})['id']
+        data=self.get('/api/v1/energy/business-records/'+second,{'source_id':self.f.sid})
+        self.assertEqual(data['values']['price'],0)
+        self.assertEqual(data['values']['quantity'],0)
+        self.assertEqual(data['related_total'],2)
+        self.assertEqual(data['verification'],'unverified')
+        self.assertFalse(data['market_submission_performed']);self.assertFalse(data['settlement_calculated'])
+        old=self.get('/api/v1/energy/business-records/'+first,{'source_id':self.f.sid})
+        self.assertEqual(old['values']['price'],-3)
+        self.assertEqual(old['operator_name'],'隔离主流程验收')
+
+    def test_version_retry_and_no_change(self):
+        body=self.record();first=self.post('/api/v1/energy/business-records',body,key='record-idempotent')
+        self.assertEqual(first,self.post('/api/v1/energy/business-records',body,key='record-idempotent'))
+        self.post('/api/v1/energy/business-records',{**body,'basis':'不同的业务依据'},key='record-idempotent',expected=409)
+        self.post('/api/v1/energy/business-records',{**body,'replaces':first['id'],'reason':'只有理由没有改动'},expected=409)
+        new=self.post('/api/v1/energy/business-records',{**body,'replaces':first['id'],'reason':'显式补充价格原值','values':{**body['values'],'price':1}})
+        p=self.get('/api/v1/energy/business-records/'+first['id'],{'source_id':self.f.sid})
+        self.assertEqual(p['values']['price'],-3);self.assertEqual(p['superseded_by'],new['id'])
+
+    def test_missing_money_and_scope_cannot_be_defaulted(self):
+        body=self.record()
+        for change in ({'values':{'quantity':0,'price':0,'stage':'day_ahead'}},{'values':{'quantity':-1,'price':1,'stage':'day_ahead','currency':'USD'}},{'origin':''},{'basis':'短'},{'actor':'伪造操作人'}):
+            self.post('/api/v1/energy/business-records',{**body,**change},expected=409)
+        self.post('/api/v1/energy/business-records',{**body,'kind':'settlement','values':{'amount':0,'currency':'USD'}},expected=409)
+        saved=self.post('/api/v1/energy/business-records',{**body,'kind':'settlement','values':{'amount':0,'currency':'USD','amount_basis':'unspecified'}})
+        self.assertTrue(saved['id'])
+
+    def test_reader_and_foreign_source_cannot_write_or_read_record(self):
+        first=self.post('/api/v1/energy/business-records',self.record())['id']
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='explicit-review-policy'
+        def policy(sid,roles):return patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'explicit-review-policy':{'principal':who,'roles':roles,'scopes':[sid],'visibilities':['public','internal'],'environments':['research','synthetic']}})})
+        with policy(self.f.sid,['reader']):
+            data=self.get('/api/v1/energy/business-records',{'source_id':self.f.sid,'day':'2025-01-01'})
+            self.assertFalse(data['can_write']);self.post('/api/v1/energy/business-records',self.record(),expected=403)
+        with policy('other-source',['reader','editor']):
+            self.assertEqual(self.client.get('/api/v1/energy/business-records/'+first,params={'source_id':self.f.sid}).status_code,403)
+            self.post('/api/v1/energy/business-records',self.record(),expected=403)
+
+    def report(self):
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        queued=self.post('/api/v1/energy/period-reports',{'source_id':self.f.sid,'period':'day','date':'2025-01-01','observed_until':'2025-01-02T00:00:00Z','mode':'reconstruction'})
+        analysis={'mode':'deterministic_tools_only','status':'not_configured','summary':'显式软件复盘汇总','recommendations':[],'risks':[],'counterview':[]}
+        with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=who)),patch('cecep_console.energy_guidance.analyze',return_value=analysis):self.assertTrue(reports.run_one(self.f.db))
+        job=self.get('/api/v1/energy/period-reports/jobs/'+queued['job_id']);self.assertEqual(job['state'],'succeeded')
+        p=self.get('/api/v1/energy/period-reports/'+job['report_id'])
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/archive',{'confirmed':True,'opinion':'显式软件样本核对','content_hash':p['content_hash']})
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/lessons',{'section_key':'prediction','conclusion':'supported','conditions':'限本来源事后研究，不能视为经营结论','reason':'显式共同样本核对','purpose':'intraday','confirmed':True},key='report-experience-confirm')
+        case=self.get('/api/v1/energy/report-experiences',{'source_id':self.f.sid})['items'][0]
+        return p,case,who
+
+    def test_report_without_plan_confirms_case_and_preserves_report(self):
+        p,case,who=self.report()
+        self.assertEqual(case['state'],'active');self.assertEqual(case['purpose'],'intraday');self.assertEqual(case['operator_name'],'隔离主流程验收')
+        self.assertEqual(case['reference_total'],0)
+        with opened(self.f.db) as c:self.assertEqual(c.execute('SELECT count(*) FROM energy_plan').fetchone()[0],0)
+        reread=self.get('/api/v1/energy/period-reports/'+p['id']);self.assertEqual(reread['content_hash'],p['content_hash'])
+        self.post('/api/v1/energy/period-reports/'+p['id']+'/lessons',{'section_key':'prediction','conclusion':'supported','conditions':'限本来源事后研究，不能视为经营结论','reason':'显式共同样本核对','purpose':'day_ahead','confirmed':True},key='report-experience-confirm',expected=409)
+
+    def test_actual_agent_tool_records_reuse_then_withdrawal_exclusion(self):
+        p,case,who=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
+        from cecep_console import energy_agent
+        scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')};scope.update(purpose='intraday',skill='plan_research',question='显式软件验证后续案例核对')
+        def run(key):
+            access=Access(principal=who)
+            with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):
+                rid=energy_agent.start(self.f.db,scope,who,key,access);return energy_agent.execute(self.f.db,rid,access)
+        first=run('report-case-used')
+        fact=next(f for f in first['evidence'] if f.get('report_experience_id')==case['id'])
+        self.assertEqual(fact['experience_decision'],'eligible')
+        refs=self.get('/api/v1/energy/report-experiences/'+case['id']+'/references',{'source_id':self.f.sid})
+        self.assertEqual(refs['items'][0]['decision_name'],'已核对，未引用')
+        self.post('/api/v1/energy/report-experiences/'+case['id']+'?source_id='+self.f.sid,{'action':'withdraw','reason':'显式撤回，后续排除','confirmed':True})
+        second=run('report-case-excluded')
+        self.assertEqual(next(f for f in second['evidence'] if f.get('report_experience_id')==case['id'])['experience_decision'],'excluded')
+        refs=self.get('/api/v1/energy/report-experiences/'+case['id']+'/references',{'source_id':self.f.sid})
+        self.assertEqual(refs['total'],2);self.assertEqual(refs['items'][0]['decision_name'],'已排除')
+        self.assertEqual(refs['items'][1]['decision_name'],'已核对，未引用')
+
+if __name__=='__main__':unittest.main()

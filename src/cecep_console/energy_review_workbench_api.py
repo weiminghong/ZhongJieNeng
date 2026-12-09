@@ -1,0 +1,28 @@
+"""Source-scoped authenticated business record and report-experience routes."""
+from fastapi import Request, Query
+
+
+def attach(app,path,scoped_access,actor,Command):
+    from . import energy_business_records as records,energy_report_experiences as experiences
+    @app.get('/api/v1/energy/business-records')
+    def directory(request:Request,source_id:str,day:str,page:int=Query(0,ge=0),kind:str=''):
+        a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind),'can_write':'editor' in a.roles}
+    @app.get('/api/v1/energy/business-records/{rid}')
+    def record(rid:str,request:Request,source_id:str,page:int=Query(0,ge=0)):
+        scoped_access(request,source_id);return records.detail(path,source_id,rid,page)
+    @app.post('/api/v1/energy/business-records')
+    def save_record(b:Command,request:Request):
+        who=actor(request);a=scoped_access(request,b.payload.get('source_id'));user=getattr(request.state,'local_user',None)
+        if a.principal!=who:raise PermissionError('记录身份与当前授权不一致')
+        return records.save(path,b.payload,who,b.key,user.get('display_name') if user else '已登记操作人员')
+    @app.get('/api/v1/energy/report-experiences')
+    def cases(request:Request,source_id:str,page:int=Query(0,ge=0)):
+        a=scoped_access(request,source_id);return {**experiences.listing(path,source_id,page),'can_write':'editor' in a.roles}
+    @app.get('/api/v1/energy/report-experiences/{lid}/references')
+    def case_references(lid:str,request:Request,source_id:str,page:int=Query(0,ge=0)):
+        scoped_access(request,source_id);return experiences.references(path,source_id,lid,page)
+    @app.post('/api/v1/energy/report-experiences/{lid}')
+    def change_case(lid:str,b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id);user=getattr(request.state,'local_user',None)
+        if a.principal!=who:raise PermissionError('经验操作身份与当前授权不一致')
+        return experiences.change(path,source_id,lid,b.payload,who,b.key,user.get('display_name') if user else '已登记操作人员')

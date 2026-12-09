@@ -58,6 +58,7 @@
   "version": 1,
   "checks": ["scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_forecast_errors.mjs", "scripts/test_energy_business_copy.mjs", "scripts/test_energy_record_scope.mjs", "scripts/test_energy_input_presentation.mjs", "scripts/test_energy_entry_hierarchy.mjs"],
   "time_controls": {
+    "apps/web/src/EnergyExecutionRecords.tsx": {"datetime-local": {"count": 2, "role": "业务记录UTC覆盖起止，独立于全局资料日"}},
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
     "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},
     "apps/web/src/EnergyBasicData.tsx": {"date": {"count": 2, "role": "独立基础数据历史范围起止"}},

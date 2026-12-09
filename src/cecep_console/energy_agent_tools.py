@@ -317,8 +317,15 @@ class Tools:
         return result
 
     def read_experiences(self):
-        with opened(self.path) as c:uses=experience_choices(c,self.ctx)
+        with opened(self.path) as c:
+            uses=experience_choices(c,self.ctx)
+            from .energy_report_experiences import choices
+            report_cases=choices(c,self.ctx)
         result=[]
+        for case in report_cases[:4]:
+            result.append(self.fact('report-case:'+case['id'],'复盘经验 · '+{'supported':'本期样本支持','counterexample':'反例','uncertain':'仍需观察'}[case['conclusion']],
+                text=case['reason']+'；适用条件：'+case['conditions']+'；'+case['text'],kind='experience',
+                report_experience_id=case['id'],experience_decision=case['decision'],experience_reason=case['reason']))
         for u in uses[:4]:
             life=u.get('current_lifecycle') or u.get('lifecycle') or {}
             status=life.get('state',life.get('current_state','active'))

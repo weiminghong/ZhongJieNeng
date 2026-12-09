@@ -72,6 +72,7 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
     @app.post('/api/v1/energy/period-reports/{rid}/lessons')
     def lesson(rid:str,command:Command,request:Request):
         d,a=report_access(request,rid,True)
-        return reports.keep_lesson(path,rid,command.payload,write_actor(request),command.key,a)
+        user=getattr(request.state,'local_user',None)
+        return reports.keep_lesson(path,rid,command.payload,write_actor(request),command.key,a,actor_name=user.get('display_name') if user else '已登记操作人员')
     added=app.router.routes[first:];del app.router.routes[first:]
     i=next((i for i,r in enumerate(app.router.routes) if ':path}' in getattr(r,'path','')),len(app.router.routes));app.router.routes[i:i]=added

@@ -1,0 +1,95 @@
+"""Append-only declarations of business records, never market execution or settlement."""
+import json
+from datetime import date, datetime, timedelta
+from .energy_store import opened, action, command_result, remember, ident, now, source
+from .energy_contracts import instant, finite
+
+ACTION='business_record_saved_v1'
+KINDS={'submission':'申报记录','clearing':'出清记录','metering':'计量记录','contract':'合同记录','settlement':'结算记录'}
+
+
+def _all(c,sid):
+    return [{**json.loads(r['detail']),'id':r['object_id'],'created_at':r['at']} for r in c.execute("SELECT object_id,at,detail FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=? ORDER BY id DESC",(ACTION,sid))]
+
+
+def _find(c,rid,sid):
+    row=c.execute('SELECT object_id,at,detail FROM energy_action WHERE kind=? AND object_id=?',(ACTION,rid)).fetchone()
+    if not row:raise ValueError('业务记录不存在')
+    record={**json.loads(row['detail']),'id':row['object_id'],'created_at':row['at']}
+    if record['source_id']!=sid:raise PermissionError('业务记录与当前来源不同')
+    return record
+
+
+def _dto(r,rows):
+    return {**r,'kind_name':KINDS[r['kind']],'origin_name':'研究记录' if r['origin']=='research' else '原件声明 · 待核验',
+        'superseded_by':next((x['id'] for x in rows if x.get('replaces')==r['id']),None)}
+
+
+def listing(path,sid,day,page=0,kind=''):
+    start=datetime.fromisoformat(date.fromisoformat(day).isoformat()+'T00:00:00+00:00');end=start+timedelta(days=1)
+    if page<0 or kind and kind not in KINDS:raise ValueError('请选择有效记录类型和页码')
+    with opened(path) as c:
+        source(c,sid);rows=_all(c,sid)
+        selected=[r for r in rows if (not kind or r['kind']==kind) and datetime.fromisoformat(r['start'])<end and datetime.fromisoformat(r['end'])>start]
+        return {'items':[_dto(r,rows) for r in selected[page*5:page*5+5]],'total':len(selected),'page':page,'page_size':5}
+
+
+def detail(path,sid,rid,page=0):
+    with opened(path) as c:
+        r=_find(c,rid,sid);rows=_all(c,sid);group=[x for x in rows if x['group_id']==r['group_id']]
+        return {**_dto(r,rows),'related':[_dto(x,rows) for x in group[page*5:page*5+5]],'related_total':len(group),'related_page':page}
+
+
+def save(path,body,actor,key,actor_name):
+    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason'}
+    if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务记录包含未登记字段')
+    if not isinstance(body.get('source_id'),str) or not body['source_id']:raise ValueError('请选择资料来源')
+    if not isinstance(body.get('object_name'),str) or not 2<=len(body['object_name'].strip())<=120:raise ValueError('请填写原件中的业务对象名称')
+    if body.get('kind') not in KINDS or body.get('origin') not in ('research','document'):raise ValueError('请选择记录类型及资料性质')
+    basis=body.get('basis')
+    if not isinstance(basis,str) or not 3<=len(basis.strip())<=1200:raise ValueError('请填写原件位置或业务单号，至少三个字')
+    start,end=instant(body.get('start')),instant(body.get('end'))
+    if start>=end:raise ValueError('覆盖结束须晚于开始')
+    values=body.get('values')
+    if not isinstance(values,dict):raise ValueError('请填写本环节对应数值')
+    fields={'submission':{'quantity','price','currency'},'clearing':{'quantity','price','currency','stage'},'metering':{'quantity'},'contract':{'quantity','price','currency'},'settlement':{'amount','currency','amount_basis'}}[body['kind']]
+    if set(values)-fields:raise ValueError('数值字段与所选业务环节不同')
+    clean={}
+    for name in ('quantity','price','amount'):
+        if name in values and values[name] is not None:
+            if isinstance(values[name],bool):raise ValueError('请填写有效数值')
+            value=finite(values[name])
+            if value is None or name=='quantity' and value<0:raise ValueError('电量不能为负，数值不可缺失或无效')
+            clean[name]=value
+    if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
+    if body['kind']=='clearing':
+        if values.get('stage') not in ('day_ahead','real_time') or 'price' not in clean:raise ValueError('请选择日前或实时出清，并填写出清价格')
+        clean['stage']=values['stage']
+    if body['kind']=='settlement':
+        if 'amount' not in clean or values.get('amount_basis') not in ('gross','net','unspecified'):raise ValueError('请填写账单金额及原件金额口径')
+        clean['amount_basis']=values['amount_basis']
+    if 'price' in clean or 'amount' in clean:
+        if values.get('currency') not in ('USD','CNY'):raise ValueError('请明确选择原件币种')
+        clean['currency']=values['currency']
+    payload={'operation':ACTION,'body':body}
+    with opened(path,write=True) as c:
+        prior=command_result(c,key,actor,payload)
+        if prior:return prior
+        source(c,body.get('source_id'));rows=_all(c,body['source_id']);previous=None
+        if body.get('replaces'):
+            previous=_find(c,body['replaces'],body['source_id'])
+            if any(x.get('replaces')==previous['id'] for x in rows):raise ValueError('该记录已有补充版本，请先查看最新记录')
+            if previous['kind']!=body['kind']:raise ValueError('补充版本须保留原业务环节')
+            if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
+            if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()):raise ValueError('记录内容未变化，无需新增版本')
+        related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None
+        if (previous or related) and (previous or related)['object_name']!=body['object_name'].strip():raise ValueError('接续或补充记录须属于同一业务对象')
+        oid=ident('business_record')
+        record={'source_id':body['source_id'],'object_name':body['object_name'].strip(),'kind':body['kind'],'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean,
+            'group_id':previous['group_id'] if previous else related['group_id'] if related else oid,
+            'related_id':previous.get('related_id') if previous else related['id'] if related else None,
+            'replaces':previous['id'] if previous else None,'version':previous['version']+1 if previous else 1,
+            'reason':body.get('reason','').strip(),'operator_name':actor_name,'verification':'unverified','market_submission_performed':False,'settlement_calculated':False}
+        action(c,actor,ACTION,oid,record)
+        result={'id':oid,'message':'记录已保存；原件声明待核验，未执行市场申报或收益核算'}
+        remember(c,key,actor,payload,result);return result

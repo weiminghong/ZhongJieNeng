@@ -297,10 +297,11 @@ def confirm(path,rid,body,actor,key,access):
         c.execute('INSERT INTO energy_period_report_archive VALUES(?,?,?,?,?,?)',(rid,now(),actor,body['opinion'].strip(),report['content_hash'],key));action(c,actor,'period_review_archived',rid,{'content_hash':report['content_hash']})
         return {'report_id':rid,'archived':True}
 
-def keep_lesson(path,rid,body,actor,key,access):
-    if set(body)!={'section_key','conclusion','conditions','reason','confirmed'} or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
+def keep_lesson(path,rid,body,actor,key,access,*,actor_name='已登记操作人员'):
+    if set(body)-{'section_key','conclusion','conditions','reason','confirmed','purpose'} or not {'section_key','conclusion','conditions','reason','confirmed'}<=set(body) or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
+    if 'purpose' in body and body['purpose'] not in ('day_ahead','intraday','both'):raise ValueError('请选择经验适用业务')
     if body.get('section_key') not in SECTIONS or body.get('conclusion') not in ('supported','counterexample','uncertain'):raise ValueError('请选择有效报告模块及结论类型')
-    if any(not isinstance(body.get(k),str) or len(body[k].strip())<3 for k in ('conditions','reason')):raise ValueError('请填写适用条件与确认理由')
+    if any(not isinstance(body.get(k),str) or not 3<=len(body[k].strip())<=1200 for k in ('conditions','reason')):raise ValueError('请填写适用条件与确认理由，三个字以上且不超过允许长度')
     with opened(path,write=True) as c:
         report=detail(c,rid);authorize(access,report['source_id'],True)
         if actor!=access.principal:raise PermissionError('确认身份不一致')
@@ -308,8 +309,15 @@ def keep_lesson(path,rid,body,actor,key,access):
         old=c.execute('SELECT * FROM energy_period_report_lesson WHERE request_key=?',(key,)).fetchone()
         if old:
             if old['report_id']!=rid or old['actor']!=actor or any(old[k]!=body[k].strip() for k in ('section_key','conclusion','conditions','reason')):raise ValueError('操作标记已用于其他结论')
+            if 'purpose' in body:
+                approved=c.execute("SELECT detail FROM energy_action WHERE kind='report_experience_confirmed_v1' AND object_id=?",(old['id'],)).fetchone()
+                if not approved or json.loads(approved['detail'])['purpose']!=body['purpose']:raise ValueError('操作标记已用于其他适用范围')
             return {'saved':True}
         if c.execute('SELECT 1 FROM energy_period_report_lesson WHERE report_id=? AND section_key=?',(rid,body['section_key'])).fetchone():raise ValueError('此模块已留存结论，请保留原确认记录')
-        c.execute('INSERT INTO energy_period_report_lesson VALUES(?,?,?,?,?,?,?,?,?)',(ident('report_lesson'),rid,body['section_key'],now(),actor,body['conclusion'],body['conditions'].strip(),body['reason'].strip(),key))
+        lesson_id=ident('report_lesson')
+        c.execute('INSERT INTO energy_period_report_lesson VALUES(?,?,?,?,?,?,?,?,?)',(lesson_id,rid,body['section_key'],now(),actor,body['conclusion'],body['conditions'].strip(),body['reason'].strip(),key))
+        if 'purpose' in body:
+            from .energy_report_experiences import register
+            register(c,report,lesson_id,body,actor,actor_name)
         action(c,actor,'period_review_lesson_confirmed',rid,{'section_key':body['section_key'],'conclusion':body['conclusion'],'automatically_applied':False})
         return {'saved':True}

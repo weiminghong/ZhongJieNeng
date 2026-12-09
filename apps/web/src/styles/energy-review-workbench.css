@@ -1,0 +1,24 @@
+.review-workbench{display:grid;gap:16px;min-width:0}
+.review-workbench [hidden]{display:none}
+.review-workbench-tabs{display:flex;gap:0;border-bottom:1px solid var(--ce-color-outline)}
+.energy-app .review-workbench-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 20px;background:transparent;color:var(--ce-color-on-surface-variant)}
+.energy-app .review-workbench-tabs button[aria-pressed=true]{border-bottom-color:var(--ce-color-primary);color:var(--ce-color-primary);font-weight:600}
+.review-business-heading,.review-business-detail>header,.review-experience-item>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}
+.review-business-heading h2{margin:0;font-size:20px}.review-business-heading p{margin:6px 0 0;font-size:13px;color:var(--ce-color-on-surface-variant)}
+.review-business-filter{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:13px}.review-business-filter select{max-width:200px}
+.review-business-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--ce-color-surface);font-size:13px}
+.energy-app .review-business-table th,.energy-app .review-business-table td{padding:10px 12px;text-align:left;vertical-align:top;border:1px solid var(--ce-color-outline);line-height:1.7;overflow-wrap:anywhere}
+.review-business-table thead{background:var(--ce-color-surface-container);color:var(--ce-color-on-surface-variant)}
+.review-business-table th:first-child{width:13%}.review-business-table th:last-child{width:80px}.review-business-table small{display:block;font-size:12px;color:var(--ce-color-on-surface-variant)}
+.review-business-table tr[aria-selected=true]{background:var(--ce-color-primary-container)}
+.review-business-empty{padding:24px;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface);font-size:14px;line-height:1.8}
+.review-business-detail,.review-experience-item{padding:16px;border:1px solid var(--ce-color-outline);background:var(--ce-color-surface);margin-top:16px;line-height:1.8;min-width:0}
+.review-business-detail h3,.review-experience-item h3{font-size:16px;margin:0}.review-business-detail h4,.review-experience-item h4{font-size:14px;margin:16px 0 8px}
+.review-business-detail dl,.review-experience-item dl{margin:12px 0;display:grid;gap:8px;font-size:13px}
+.review-business-detail dl>div,.review-experience-item dl>div{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px}.review-business-detail dt,.review-experience-item dt{color:var(--ce-color-on-surface-variant)}.review-business-detail dd,.review-experience-item dd{margin:0;overflow-wrap:anywhere}
+.review-business-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:12px}
+.review-business-related,.review-experience-references{margin:0;padding:0;list-style:none}.review-business-related li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ce-color-outline);font-size:13px}
+.review-experience-references li{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--ce-color-outline);font-size:13px}.review-experience-references span{color:var(--ce-color-on-surface-variant)}
+.review-business-form{display:grid;gap:16px;font-size:14px;min-width:0}.review-business-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.review-business-form label{display:grid;gap:6px;min-width:0}.review-business-form input,.review-business-form select{width:100%;min-width:0;min-height:38px;font:inherit}
+.review-business-note{font-size:12px;line-height:1.8;color:var(--ce-color-on-surface-variant);margin:0}
+@media(max-width:600px){.review-business-fields{grid-template-columns:1fr}.review-business-heading{align-items:flex-start;flex-direction:column}.energy-app .review-workbench-tabs button{padding:10px 12px}.review-business-table thead{display:none}.review-business-table tbody{display:grid}.review-business-table tr{display:grid;padding:12px;gap:8px;border:1px solid var(--ce-color-outline)}.energy-app .review-business-table tr>*{border:0;padding:0;width:auto}.review-business-table td[data-label]::before{content:attr(data-label)+'：';color:var(--ce-color-on-surface-variant)}.review-business-table td:last-child{text-align:right}.review-business-detail dl>div,.review-experience-item dl>div{grid-template-columns:72px minmax(0,1fr)}}
