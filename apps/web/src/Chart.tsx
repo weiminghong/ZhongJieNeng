@@ -92,6 +92,7 @@ export function baseOption(): EChartsOption {
     },
   };
 }
+export type ChartInstance = ReturnType<typeof echarts.init>;
 export default function Chart({
   option,
   theme,
@@ -102,6 +103,7 @@ export default function Chart({
   onDatum,
   compact = false,
   label,
+  onLayout,
 }: {
   option: () => EChartsOption;
   theme: Theme;
@@ -112,6 +114,7 @@ export default function Chart({
   onDatum?: (index:number,series:number)=>boolean|void;
   compact?: boolean;
   label: string;
+  onLayout?: (chart: ChartInstance) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof echarts.init> | null>(null);
@@ -122,12 +125,14 @@ export default function Chart({
   const selectDatum=useRef(onDatum);selectDatum.current=onDatum;
   const latestOption = useRef(option);
   latestOption.current = option;
+  const layout = useRef(onLayout);layout.current = onLayout;
   useEffect(() => {
     const chart = echarts.init(ref.current!);
     instance.current = chart;
     const handledClicks = new WeakSet<object>();
     let disposed = false;
     chart.setOption(latestOption.current());
+    layout.current?.(chart);
     chart.on("click", (event) => {
       if(typeof event.dataIndex==='number'&&typeof event.seriesIndex==='number'){
         const handled = selectDatum.current?.(event.dataIndex,event.seriesIndex);
@@ -160,7 +165,7 @@ export default function Chart({
           }
         }
       });
-    const observer = new ResizeObserver(() => chart.resize());
+    const observer = new ResizeObserver(() => {if(!disposed){chart.resize();layout.current?.(chart);}});
     observer.observe(ref.current!);
     return () => {
       disposed = true;
@@ -172,6 +177,7 @@ export default function Chart({
   }, [theme, group, linked]);
   useEffect(() => {
     instance.current?.setOption(option(), { replaceMerge: ["series","legend"] });
+    if(instance.current)layout.current?.(instance.current);
   }, [option, theme, group, linked]);
   return (
     <div

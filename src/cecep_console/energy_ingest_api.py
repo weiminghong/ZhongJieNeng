@@ -46,6 +46,12 @@ def attach(app, path, read_access, write_actor):
         from .energy_sites import directory
         return call(directory)
 
+    @app.get("/api/v1/energy/sites/{site_id}/weather")
+    def site_weather(site_id: str, request: Request):
+        read_access(request)
+        from .energy_site_weather import current
+        return call(current, site_id)
+
     @app.post("/api/v1/energy/data/previews")
     def preview(b: Command, request: Request): return call(ingest.preview_asset, path, b.payload, writer(request), b.key)
 

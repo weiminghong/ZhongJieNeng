@@ -53,6 +53,25 @@ const forbidden=/研究资料已连接|公开市场研究原型|量价结果概�
     receipt.routes.push({name,title,...await check(name+'-'+width,width===1440||width===375)});
    }
   }
+  const historicalCutoff=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString();const historical=await(await c.request.get('/api/v1/energy/history-context?'+new URLSearchParams({source_id:source,day,cutoff:historicalCutoff}))).json();
+  await p.setViewportSize({width:1440,height:810});await p.goto('/?'+new URLSearchParams({page:'home',day}));await p.locator('.energy-chart canvas').first().waitFor();
+  receipt.errorMetrics=[];
+  for(const task of ['pv_day','pv_update','price_day','price_update']){
+   const field=task.startsWith('pv')?'solar_actual_mw':task==='price_day'?'dam_lmp':'rt_minus_da_lmp';
+   const errors=historical.points.flatMap(point=>{
+    const predicted=task==='price_update'?point.predictions[task]?.correction:point.predictions[task]?.value,actual=field==='solar_actual_mw'?point.pv_comparison:point.observation_values?.[field];
+    return point.actual_visible&&(point.field_availability?.[field]?.available??true)&&typeof predicted==='number'&&Number.isFinite(predicted)&&typeof actual==='number'&&Number.isFinite(actual)?[predicted-actual]:[];
+   });
+   const expected={mae:errors.length?errors.reduce((s,e)=>s+Math.abs(e),0)/errors.length:null,rmse:errors.length?Math.sqrt(errors.reduce((s,e)=>s+e*e,0)/errors.length):null,bias:errors.length?errors.reduce((s,e)=>s+e,0)/errors.length:null};
+   const card=p.locator('[data-function="'+task+'"]');await card.waitFor();
+   const texts=await card.locator('.energy-home-error-summary > span > b').allInnerTexts();assert.equal(texts.length,2);
+   for(const [index,key] of ['mae','rmse'].entries())if(expected[key]!==null)assert.ok(Math.abs(Number(texts[index].replaceAll(',',''))-expected[key])<=.00501,JSON.stringify({task,key,text:texts[index],expected:expected[key]}));
+   await card.click();const title={pv_day:'日前出力误差',pv_update:'日内出力修正误差',price_day:'日前电价误差',price_update:'日前—实时价差误差'}[task];await p.getByRole('heading',{name:title,exact:true}).waitFor();
+   const values=await p.locator('.energy-selected-error dd').allInnerTexts();assert.equal(values.length,3);
+   if(expected.bias!==null)assert.ok(Math.abs(Number(values[2].replaceAll(',',''))-expected.bias)<=.00501);
+   receipt.errorMetrics.push({task,count:errors.length,...expected});
+  }
+  receipt.states.push('真实历史数据独立复算四模块MAE/RMSE及右侧Bias，显示舍入一致');
   await p.setViewportSize({width:1440,height:810});await p.goto('/?page=data');
   for(const name of ['天气','光伏与风电','系统负荷','源预报','价格分项']){
    await p.getByRole('navigation',{name:'数据类别'}).getByRole('button',{name,exact:true}).click();await p.waitForTimeout(100);await check('data-'+name);receipt.states.push('基础数据：'+name);
