@@ -34,7 +34,7 @@ function ReportSection({section:s,report:p,show}:{section:Section;report:Report;
   {s.key==='improvement'&&<>{p.body.excluded.map(x=><p key={x.start}>{clock(x.start)}：{x.reason}</p>)}</>}
   {s.key==='experience'&&p.lessons.map(l=><div className="epr-saved-lesson" key={l.section_key}><b>{p.body.sections.find(x=>x.key===l.section_key)?.name} · {{supported:'本范围有样本支持',counterexample:'发现反例',uncertain:'仍需观察'}[l.conclusion]||'已留存'}</b><p>适用条件：{l.conditions}</p>{l.reason&&<p>确认理由：{l.reason}</p>}</div>)}
   {s.key==='settlement'&&p.body.business_records?.length&&<BusinessRecordEvidence rows={p.body.business_records}/>}
-  {s.key==='settlement'&&!!p.body.business_plans?.length&&<EnergyBusinessReport items={p.body.business_plans}/>}
+  {s.key==='settlement'&&!!p.body.business_plans?.length&&<EnergyBusinessReport items={p.body.business_plans} observedUntil={p.observed_until}/>}
   {s.agent_items?.map((item,index)=><div className="epr-agent-result" key={index}><b>{item.title}</b><p>{item.text}</p></div>)}
  </section>;
 }

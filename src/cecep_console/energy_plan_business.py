@@ -169,7 +169,7 @@ def capture(c,scope):
         if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
         a=_last(c,ARCHIVE,p['id'])
         if scope['mode']=='strict' and a['at']>scope['observed_until']:continue
-        links=[x for x in _links(c,p['id']) if x['record']['start']<scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        links=[x for x in _links(c,p['id']) if x['record']['end']<=scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive':a,'executions':links})
     return result
 
