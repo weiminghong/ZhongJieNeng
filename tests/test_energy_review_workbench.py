@@ -8,7 +8,13 @@ from cecep_console.knowledge_core import Access
 from cecep_console.model_settings import ModelSettings
 
 class ReviewWorkbenchTests(unittest.TestCase):
-    setUp=authenticated.AuthenticatedWorkflowTests.setUp
+    def setUp(self):
+        from tests import test_energy_workflow as fixtures
+        original=fixtures.import_original
+        def synthetic(path,db):
+            from pathlib import Path
+            p=Path(path);data=json.loads(p.read_text());data['datasets'][0]['source_mode']='synthetic';p.write_text(json.dumps(data));return original(path,db)
+        with patch.object(fixtures,'import_original',side_effect=synthetic):authenticated.AuthenticatedWorkflowTests.setUp(self)
     tearDown=authenticated.AuthenticatedWorkflowTests.tearDown
     get=authenticated.AuthenticatedWorkflowTests.get
     post=authenticated.AuthenticatedWorkflowTests.post
@@ -98,5 +104,14 @@ class ReviewWorkbenchTests(unittest.TestCase):
         refs=self.get('/api/v1/energy/report-experiences/'+case['id']+'/references',{'source_id':self.f.sid})
         self.assertEqual(refs['total'],2);self.assertEqual(refs['items'][0]['decision_name'],'已排除')
         self.assertEqual(refs['items'][1]['decision_name'],'已核对，未引用')
+
+    def test_preexisting_agent_contract_remains_fixed_after_new_experience(self):
+        from cecep_console import energy_agent
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        ctx=self.context('2025-01-02','2025-01-02T12:00:00Z');scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')};scope.update(purpose='intraday',skill='plan_research',question='显式软件已有任务合同不漂移')
+        access=Access(principal=who);rid=energy_agent.start(self.f.db,scope,who,'preexisting-case-contract',access)
+        self.report()
+        with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):result=energy_agent.execute(self.f.db,rid,access)
+        self.assertFalse(any(f.get('report_experience_id') for f in result['evidence']))
 
 if __name__=='__main__':unittest.main()

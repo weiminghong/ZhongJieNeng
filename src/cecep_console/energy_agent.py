@@ -107,7 +107,12 @@ def start(path,body,actor,key,access):
         scope['bundle_id']=freeze(path,selection,actor,'agent-selection:'+digest([actor,key]))['bundle_id']
     scope['_request_fingerprint']=request_fingerprint
     scope['_forecast_runs']=env.plan['runs'] if env.plan else {c['key']:c['run_id'] for c in env.ctx['coverage']}
-    protocol={'name':PROTOCOL,'skill_version':skill.version,'tools':definitions(skill),'required':skill.required,'max_turns':skill.max_turns,'max_calls':skill.max_calls,'max_seconds':skill.max_seconds,'max_attempts':3,'business_writes':'user_confirmation_in_existing_pages'}
+    required_checks=skill.required
+    if body['skill'] in ('day_ahead','intraday','plan_research') and 'read_experiences' not in required_checks:
+        from .energy_report_experiences import _cases
+        with opened(path) as c:has_report_cases=any(x['approval'] for x in _cases(c,scope['source_id']))
+        if has_report_cases:required_checks=(*required_checks,'read_experiences')
+    protocol={'name':PROTOCOL,'skill_version':skill.version,'tools':definitions(skill),'required':required_checks,'max_turns':skill.max_turns,'max_calls':skill.max_calls,'max_seconds':skill.max_seconds,'max_attempts':3,'business_writes':'user_confirmation_in_existing_pages'}
     request_hash=digest({'actor':actor,'scope':scope,'skill':body['skill'],'question':question.strip(),'protocol':protocol})
     with opened(path,write=True) as c:
         prior=c.execute('SELECT * FROM energy_agent_run WHERE request_key=?',(key,)).fetchone()
@@ -144,6 +149,8 @@ def execute(path,rid,access):
         attempt=c.execute('SELECT COALESCE(max(attempt),0)+1 FROM energy_agent_step WHERE run_id=?',(rid,)).fetchone()[0]
     skill=spec(row['skill'])
     if row['skill_version']!=skill.version or json.loads(row['protocol_json'])['tools']!=definitions(skill):raise ValueError('业务技能或工具版本已变化，请按当前版本重新发起')
+    required_checks=tuple(json.loads(row['protocol_json']).get('required',skill.required))
+    if not set(skill.required)<=set(required_checks) or not set(required_checks)<=set(skill.tools):raise ValueError('任务固定核对合同与当前授权工具不一致')
     scope=json.loads(row['context_json']);tools=Tools(path,scope,access);tools.execution_key=rid;settings=load_settings();ordinal=0;calls=[];call_args=[];checks=[];started=time.monotonic();seen_ids=set()
     def step(kind,label,payload):
         nonlocal ordinal
@@ -159,9 +166,9 @@ def execute(path,rid,access):
         if job and job['state']=='failed':raise ValueError(job['error'] or '当前任务已停止')
     def outstanding():
         completed={n for n,a,status in call_args if status in ('succeeded','missing')}
-        pending=set(skill.required)-completed
+        pending=set(required_checks)-completed
         modules=set()
-        if 'read_forecasts' in skill.required:
+        if 'read_forecasts' in required_checks:
             modules=set(('pv_day','price_day') if scope['purpose']=='day_ahead' else ('pv_update','price_update'))
             modules-={a.get('module') for n,a,status in call_args if n=='read_forecasts' and status in ('succeeded','missing')}
             pending.discard('read_forecasts')
@@ -193,7 +200,7 @@ def execute(path,rid,access):
         if attempt>3:raise ValueError('该任务多次恢复仍未完成，已停止继续调用；请核对服务后重新发起')
         if not settings.ready:
             # Explicit workflow fallback; never label this as model-selected tools.
-            for name in skill.required:
+            for name in required_checks:
                 if name=='read_forecasts':
                     for module in (('pv_day','price_day') if scope['purpose']=='day_ahead' else ('pv_update','price_update')):call(name,{'module':module,'hours':[]},'fixed-'+str(len(calls)),'workflow_without_llm')
                     continue
@@ -209,7 +216,7 @@ def execute(path,rid,access):
 完成必要核查后仅输出JSON：summary简短一句，recommendations为两项数组，risks与counterview各一项数组。每项仅title、text、evidence，text不超过七十汉字，evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
             if row['skill']=='prediction_execution':
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
-            required='、'.join(CATALOG[k][0] for k in skill.required)
+            required='、'.join(CATALOG[k][0] for k in required_checks)
             messages=[{'role':'system','content':system+'\n当前业务技能：'+skill.name+'。任务：'+skill.purpose+'。必要核查：'+required},
                       {'role':'user','content':encoded({'question':row['question'],'context':{'source':tools.src['metadata']['name'],'day':scope['day'],'cutoff':scope['cutoff'],'mode':scope['mode'],'purpose':scope['purpose'],'selected_hour':tools.selected[11:16],'saved_plan_selected':bool(tools.plan)}})}]
             for turn in range(skill.max_turns):
@@ -238,7 +245,7 @@ def execute(path,rid,access):
                         messages.append({'role':'tool','tool_call_id':item['id'],'name':name,'content':encoded(value)})
                     continue
                 completed={n for n,a,status in call_args if status!='denied'}
-                missing=[n for n in skill.required if n not in completed]
+                missing=[n for n in required_checks if n not in completed]
                 required_modules=({'pv_day','price_day'} if scope['purpose']=='day_ahead' else {'pv_update','price_update'}) if row['skill'] in ('day_ahead','intraday','plan_research') else set()
                 read_modules={a.get('module') for n,a,status in call_args if n=='read_forecasts' and status!='denied'}
                 missing_modules=required_modules-read_modules
