@@ -28,9 +28,9 @@ export default function EnergyExecutionRecords({ctx}:{ctx:EContext}){
  </section>;
 }
 
-export function RecordForm({ctx,related,previous,close,saved,initialKind=''}:{ctx:EContext;related?:RecordItem;previous?:RecordItem;close:()=>void;saved:(id:string)=>void;initialKind?:string}){
+export function RecordForm({ctx,related,previous,close,saved,initialKind='',initialObjectName=''}:{ctx:EContext;related?:RecordItem;previous?:RecordItem;close:()=>void;saved:(id:string)=>void;initialKind?:string;initialObjectName?:string}){
  const end=new Date(ctx.day+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+1);
- const [objectName,setObjectName]=useState(previous?.object_name||related?.object_name||''),[kind,setKind]=useState(previous?.kind||initialKind),[start,setStart]=useState((previous?.start||(initialKind==='contract'?'':ctx.day+'T00:00:00')).slice(0,19)),[finish,setFinish]=useState((previous?.end||(initialKind==='contract'?'':end.toISOString())).slice(0,19)),[origin,setOrigin]=useState(previous?.origin||''),[basis,setBasis]=useState(previous?.basis||''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [objectName,setObjectName]=useState(previous?.object_name||related?.object_name||initialObjectName),[kind,setKind]=useState(previous?.kind||initialKind),[start,setStart]=useState((previous?.start||(initialKind==='contract'?'':ctx.day+'T00:00:00')).slice(0,19)),[finish,setFinish]=useState((previous?.end||(initialKind==='contract'?'':end.toISOString())).slice(0,19)),[origin,setOrigin]=useState(previous?.origin||''),[basis,setBasis]=useState(previous?.basis||''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [contract,setContract]=useState<Record<string,string>>(previous?.contract_details||{});
  const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(Object.entries(previous?.values||{}).map(([k,v])=>[k,String(v)])));
  const alive=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);

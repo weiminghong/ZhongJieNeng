@@ -43,14 +43,47 @@ def attach(app, path, read_access, write_actor):
     @app.get("/api/v1/energy/sites")
     def sites(request: Request):
         read_access(request)
-        from .energy_sites import directory
-        return call(directory)
+        from .energy_site_bindings import directory
+        return call(directory,path)
+
+    def site_access(request,source_id):
+        from .knowledge_core import Access,access_from_request
+        granted=read_access(request);access=granted if isinstance(granted,Access) else access_from_request(request)
+        if not ({'*','energy_project',source_id}&set(access.scopes)):raise PermissionError('当前身份无权访问试点数据')
+        return access
+
+    @app.get('/api/v1/energy/sites/pilot')
+    def pilot_site(request:Request):
+        read_access(request)
+        from .energy_site_bindings import descriptor
+        from .energy_store import opened
+        with opened(path) as c:
+            c.execute('BEGIN');result=call(descriptor,c);access=site_access(request,result['source_id'])
+            return {**result,'can_start':'editor' in access.roles}
+
+    @app.get('/api/v1/energy/sites/{site_id}/context')
+    def site_context(site_id:str,request:Request,view:str='current',source_id:str|None=None,day:str|None=None):
+        read_access(request)
+        from .energy_site_bindings import descriptor,context
+        from .energy_store import opened
+        with opened(path) as c:
+            c.execute('BEGIN');binding=call(descriptor,c);access=site_access(request,binding['source_id'])
+            result=call(context,c,site_id,view,source_id,day,binding['read_at'])
+            if result.get('simulation'):result['simulation']['can_control']='editor' in access.roles
+            return result
+
+    @app.get('/api/v1/energy/sites/{site_id}/display')
+    def site_display(site_id:str,request:Request):
+        read_access(request)
+        from .energy_site_bindings import display
+        from .energy_store import opened
+        with opened(path) as c:return call(display,c,site_id)
 
     @app.get("/api/v1/energy/sites/{site_id}/weather")
     def site_weather(site_id: str, request: Request):
         read_access(request)
         from .energy_site_weather import current
-        return call(current, site_id)
+        return call(current, site_id,db_path=path)
 
     @app.post("/api/v1/energy/data/previews")
     def preview(b: Command, request: Request): return call(ingest.preview_asset, path, b.payload, writer(request), b.key)

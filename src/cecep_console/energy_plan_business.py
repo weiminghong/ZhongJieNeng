@@ -24,8 +24,17 @@ def _number(v,nonnegative=False):
     if n is None or nonnegative and n<0:raise ValueError('请填写有效非负电量' if nonnegative else '请填写有效数值')
     return n
 
-def _content(p,body,contract):
-    return digest({'source_id':p['source_id'],'bundle_id':p['bundle_id'],'points':p['points'],'body':body,'contract':contract})
+def _site_binding(c,p):
+    sid=(p.get('simulation') or {}).get('id')
+    if not sid:return None
+    row=c.execute('SELECT b.* FROM energy_site_cycle t JOIN energy_site_source_binding b ON b.id=t.source_binding_id WHERE t.session_id=?',(sid,)).fetchone()
+    if not row:return None
+    from .energy_site_bindings import _site
+    site=_site(c,row['site_id'],row['archive_version'])
+    return {'site_id':row['site_id'],'archive_version':row['archive_version'],'source_binding_id':row['id'],'source_id':row['source_id'],'session_id':sid,'site_name':site['name'],'purpose':row['purpose']}
+
+def _content(p,body,contract,binding=None):
+    return digest({'source_id':p['source_id'],'bundle_id':p['bundle_id'],'points':p['points'],'body':body,'contract':contract,'site_binding':binding})
 
 def _links(c,pid):
     result={}
@@ -64,6 +73,7 @@ def current(c,pid,draft_id=None):
         if not draft:raise ValueError('此业务版本不属于所选方案')
     latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),
+        'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
         'analysis_current':not draft or p['analysis'].get('business_hash')==draft['content_hash'],
@@ -112,9 +122,9 @@ def save(path,pid,body,actor,key):
             if p.get('simulation') and start<p['simulation']['current_business_time'] and item!=old_rows.get(start):raise ValueError('日内业务草案只能修改未来允许时段')
             clean.append(item)
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
-        content=_content(p,normalized,contract)
+        binding=_site_binding(c,p);content=_content(p,normalized,contract,binding)
         if previous and previous['content_hash']==content:raise ValueError('业务内容未变化，无需新增版本')
-        draft={'id':ident('business_draft'),'revision':revision+1,'body':normalized,'contract':contract,'content_hash':content,'reason':why,'created_at':now()}
+        draft={'id':ident('business_draft'),'revision':revision+1,'body':normalized,'contract':contract,'site_binding':binding,'content_hash':content,'reason':why,'created_at':now()}
         action(c,actor,DRAFT,pid,draft);result={'plan_id':pid,'revision':draft['revision'],'message':'业务草案已保存，量价原值保持原样'}
         remember(c,key,actor,payload,result);return result
 
@@ -133,7 +143,7 @@ def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     if expected is not _UNSET and (d or {}).get('content_hash')!=expected:raise ValueError('业务条件在研判期间变化，结果未贴到其他草案')
     if not d:return
     p=_plan(c,new_pid);copy={k:v for k,v in d.items() if k not in ('event_id','at')}
-    copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,d['body'],d['contract']))
+    copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,d['body'],d['contract'],d.get('site_binding')))
     action(c,actor,DRAFT,new_pid,copy)
 
 def link(path,pid,body,actor,key):

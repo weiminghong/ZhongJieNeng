@@ -18,6 +18,12 @@ ORDER = ('pv_day', 'price_day', 'pv_update', 'price_update')
 def _time(value): return datetime.fromisoformat(instant(value))
 
 
+def _save_state(c,session,state,actor=None):
+    action(c,actor or session['actor'],STATE,session['id'],state)
+    from .energy_site_bindings import capture_state
+    capture_state(c,session,state)
+
+
 def get_session(c, session_id):
     row = c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1', (SESSION, session_id)).fetchone()
     if not row: raise ValueError('所选仿真轮次不存在')
@@ -109,7 +115,7 @@ def _enqueue(c, session, state, at, phase):
     state = {**state, 'revision': revision, 'business_time': at, 'phase': phase,
              'state': 'queued', 'visible_version': visible, 'job_id': job_id,
              'queued_at': stamp, 'prediction_complete': False}
-    action(c, session['actor'], STATE, session['id'], state)
+    _save_state(c,session,state)
     return state
 
 
@@ -349,7 +355,7 @@ def run_step(path, job, lease):
                  'successful_model_calls': calls, 'output_counts': counts,
                  'processed_at': now(), 'prediction_complete': complete, 'historical_outputs_used': False}
         final['new_predictions']=new_calls>0
-        action(c, job['actor'], STATE, session['id'], final)
+        _save_state(c,session,final,job['actor'])
         c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?", (now(), encoded({'session_id': session['id'], 'revision': final['revision'], 'model_results_complete': complete}), job['id']))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job['id'], now(), 'succeeded', '本轮揭示与资格处理已保存；预测是否完成按各模型实际回执判断'))
     from .energy_simulation_effects import finish_event
@@ -357,7 +363,7 @@ def run_step(path, job, lease):
     return True
 
 
-def current_context(c, session_id):
+def current_context(c, session_id, *, wall_at=None):
     """Only this round's native outputs, and only the currently disclosed data."""
     from .energy_views import context
     from .energy_auto_plan import read as auto_plan_setting
@@ -368,9 +374,9 @@ def current_context(c, session_id):
         from .energy_context import bundle_context
         fixed = bundle_context(c, state['bundle_id'])
         fixed['simulation'].update(current_state=state['state'], pending_business_time=state['business_time'] if state['state']=='queued' else None)
-        fixed['simulation']['wall_clock']=wall_metadata(session,now())
+        fixed['simulation']['wall_clock']=wall_metadata(session,wall_at or now())
         from .energy_core_call_contract import qualify_context
-        return qualify_context(c,session,_live_wall_context(c,session,state,fixed))
+        return qualify_context(c,session,_live_wall_context(c,session,state,fixed,wall_at))
     if state['state'] == 'queued':
         job = c.execute('SELECT state,error FROM energy_job WHERE id=?', (state['job_id'],)).fetchone()
         if job and job['state'] == 'failed': state.update(state='failed', error=job['error'])
@@ -401,14 +407,14 @@ def current_context(c, session_id):
                            'business_time': state['business_time'], 'phase': state['phase'], 'step_seconds': session['step_seconds'], 'problem': state.get('error'),
                            'actual_processed_at': state.get('processed_at'), 'model_results': state['modules'],
                            'successful_model_calls': state['successful_model_calls'], 'policy_hash': session['policy']['policy_hash'],
-                           'prediction_complete': state['prediction_complete'], **reference_metadata(session),'wall_clock':wall_metadata(session,now())},
+                           'prediction_complete': state['prediction_complete'], **reference_metadata(session),'wall_clock':wall_metadata(session,wall_at or now())},
                publication_status='模拟揭示合同；原真实发布时间不补造')
     from .energy_core_call_contract import qualify_context
-    return qualify_context(c,session,_live_wall_context(c,session,state,ctx))
+    return qualify_context(c,session,_live_wall_context(c,session,state,ctx,wall_at))
 
 
-def _live_wall_context(c,session,state,ctx):
-    real=wall_metadata(session,now())
+def _live_wall_context(c,session,state,ctx,wall_at=None):
+    real=wall_metadata(session,wall_at or now())
     if not real:return ctx
     from .energy_observations import observation_values
     metadata=source(c,session['source_id'])['metadata']

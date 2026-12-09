@@ -75,8 +75,12 @@ def project(payload, at):
                 cloud_cover_percent=_number(detail.get('cloud_area_fraction'),0,100))
 
 
-def current(site_id, *, at=None):
-    site=next((s for s in directory()['sites'] if s['id']==site_id),None)
+def current(site_id, *, at=None,db_path=None):
+    if db_path is not None:
+        from .energy_site_bindings import directory as stored_directory
+        sites=stored_directory(db_path)['sites']
+    else:sites=directory()['sites']
+    site=next((s for s in sites if s['id']==site_id),None)
     if site is None: raise ValueError('所选电厂不存在')
     at=at or datetime.now(timezone.utc)
     loc=site['location'];coords={'lat':f"{loc['latitude']:.4f}",'lon':f"{loc['longitude']:.4f}"}

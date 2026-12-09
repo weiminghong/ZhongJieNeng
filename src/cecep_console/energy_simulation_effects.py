@@ -110,7 +110,7 @@ def project_bundle(c, bundle_id, ctx):
 
 
 def finish_event(path, session, expected_revision):
-    from .energy_simulation import get_state, STATE
+    from .energy_simulation import get_state
     from .energy_context import bundle_context
     from .energy_simulation_risk import report as assess
     with opened(path,write=True) as c:
@@ -154,5 +154,6 @@ def finish_event(path, session, expected_revision):
                 c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(jid,stamp,'pending','本轮量价结果和风险已固定，正在形成方案建议'))
             state = {**state, 'auto_plan_revision': automatic['revision']}
         action(c,session['actor'],'simulation_event_effects',bid,{'report_job_id':jid,'risk_reference':bid})
-        action(c,session['actor'],STATE,session['id'],{**state,'bundle_id':bid,'risk_reference':bid,'report_job_id':jid})
+        from .energy_simulation import _save_state
+        _save_state(c,session,{**state,'bundle_id':bid,'risk_reference':bid,'report_job_id':jid})
         return bid

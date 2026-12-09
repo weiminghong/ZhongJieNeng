@@ -13,12 +13,12 @@ from .energy_simulation_time import make_policy, disclose
 DAY_MODULES = ('pv_day', 'price_day')
 
 
-def _selected(c, sid, day, module, session, mode, policy):
+def _selected(c, sid, day, module, session, mode, policy, bound_runs=None):
     from .energy_core_call_contract import route_issue
     from .energy_prediction_qualification import qualified_run
     from .energy_simulation import get_state
     if session:
-        rid = get_state(c, session['id'])['runs'].get(module)
+        rid = bound_runs.get(module) if bound_runs is not None else get_state(c, session['id'])['runs'].get(module)
         row = c.execute('SELECT * FROM energy_run WHERE id=?', (rid,)).fetchone() if rid else None
         if row:
             run = dict(row)
@@ -28,6 +28,7 @@ def _selected(c, sid, day, module, session, mode, policy):
             bound = json.loads(run['input_json'])
             if (run['source_id'], run['day'], run['module']) == (sid, day, module) and run['mode'] == mode and run['origin'] == 'inference' and bound.get('session_id') == session['id'] and instant(run['cutoff_at']) <= policy['day_ahead_cutoff'] and model and not route_issue({'module':module, 'manifest':json.loads(model['manifest'])}) and (mode != 'strict' or qualified_run(c,run,policy['day_ahead_cutoff'])):
                 return run, 'fixed_model'
+    if bound_runs is not None:return None,'missing'
     if mode == 'strict':
         for row in c.execute('SELECT * FROM energy_run WHERE source_id=? AND day=? AND module=? AND mode=? ORDER BY rowid', (sid, day, module, mode)):
             run = dict(row)
@@ -46,7 +47,7 @@ def _selected(c, sid, day, module, session, mode, policy):
     return None, 'missing'
 
 
-def read(c, sid, day, cutoff, mode='reconstruction'):
+def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, bound_runs=None,wall_at=None):
     from .energy_simulation import latest_session
     from .energy_observations import observation_values
     from .energy_wallclock import clock
@@ -54,13 +55,13 @@ def read(c, sid, day, cutoff, mode='reconstruction'):
         raise ValueError('请选择历史研究或严格事前核验')
     original = source(c, sid)
     last = c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?', (sid,)).fetchone()[0]
-    session = latest_session(c, sid) if day == last else None
+    session = bound_session if bound_session is not None else latest_session(c, sid) if day == last else None
     policy = session['policy'] if session and session['day'] == day else make_policy(day)
-    wall = {**clock(day, now()), 'is_current_cycle':True} if day == last else None
+    wall = {**clock(day, wall_at or now()), 'is_current_cycle':True} if day == last else None
     observed = wall['source_batch'] if wall else min(instant(cutoff), policy['end'])
     observed = max(observed, policy['day_ahead_cutoff'])
     ctx = context(c, sid, day, observed, mode)
-    selected = {m:_selected(c, sid, day, m, session, mode, policy) for m in DAY_MODULES}
+    selected = {m:_selected(c, sid, day, m, session, mode, policy,bound_runs) for m in DAY_MODULES}
     predictions = {m:{r['start_at']:dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (run['id'],))} if run else {} for m, (run, _) in selected.items()}
     for point, raw in zip(ctx['points'], rows_for_day(c, sid, day)):
         visible = disclose(raw, observed, policy)

@@ -27,7 +27,7 @@ const definitions: {module: Module; name: string}[] = [
 export default function EnergyLinkedHome(props: Props) {
   const {ctx, activeModule, selected, choose, selectTask, navigate,priceMeasure} = props;
   const intraday=isIntraday(activeModule),warnings=currentRecordWarnings(ctx,intraday?props.intradayWarnings:props.dayWarnings);
-  const independentUpdates=!!ctx.day_ahead_baseline&&!ctx.history_view&&!ctx.bundle_id;
+  const independentUpdates=!!ctx.day_ahead_baseline&&!ctx.site_binding&&!ctx.history_view&&!ctx.bundle_id;
   const peerPath=independentUpdates?'/api/v1/energy/context?'+new URLSearchParams({source_id:ctx.source_id,day:ctx.day,cutoff:ctx.cutoff,mode:ctx.mode}):null;
   const peer=useResource<EContext>(peerPath,ctx.context_key,5000);
   const peerReady=peer.data?.source_id===ctx.source_id&&peer.data.day===ctx.day&&peer.data.mode===ctx.mode&&Date.parse(peer.data.cutoff)===Date.parse(ctx.cutoff);
