@@ -34,6 +34,7 @@ dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-cas
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-case-topline { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding-bottom:18px; border-bottom:1px solid var(--ce-color-outline); }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-case-heading h3 { margin-bottom:4px; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-case-heading p { margin:0; font-size:13px; }
+dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-case-heading a { display:inline-block; margin-top:8px; font-size:14px; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-decision-story { gap:0 32px; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .epr-decision-story>section { padding:20px 0; }
 dialog.energy-dialog.report-evidence-dialog[open] .report-evidence-body .report-original-controls { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
