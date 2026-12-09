@@ -70,7 +70,7 @@
  display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.8fr) max-content;align-items:center;gap:16px;
 }
 [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > div {margin:0;}
-[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > label {grid-column:2;display:block;width:100%;min-width:0;margin:0;}
+[data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > label {grid-column:2;display:flex;align-items:center;width:100%;min-width:0;margin:0;}
 [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption > button {grid-column:3;justify-self:end;margin:0;white-space:nowrap;}
 [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption :is(input,button) {box-sizing:border-box;height:40px;min-height:40px;}
 [data-theme='situational-light'] .energy-dialog-footer > .plan-office-adoption input {width:100%;margin:0;}
@@ -83,7 +83,8 @@
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(5) {width:160px;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table thead th:nth-child(6) {width:88px;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table tr > :nth-child(n+4) {text-align:center;}
- [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody td > button {display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 10px;font-size:12px;white-space:nowrap;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody td > button {display:flex;align-items:center;justify-content:center;width:max-content;max-width:100%;margin-inline:auto;min-height:34px;padding:5px 10px;font-size:12px;white-space:nowrap;}
+ [data-theme='situational-light'] .energy-dialog .plan-office-check-table .plan-office-conclusion {display:flex!important;width:max-content;max-width:100%;margin-inline:auto;}
  [data-theme='situational-light'] .energy-dialog .plan-office-check-table tbody p {margin:0;}
 }
 @media(max-width:1180px) and (min-width:761px){.unified-plan-grid {grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);}.plan-focus-picks strong small {display:block;margin:3px 0 0;}.energy-app .plan-office-tools {flex-wrap:wrap;justify-content:flex-end;}}
