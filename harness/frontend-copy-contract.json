@@ -451,6 +451,22 @@
       "reviewedPurpose": "实际错误、缺项或进度"
     },
     {
+      "key": "d14ba0f6754b847f5ea4",
+      "file": "apps/web/src/EnergyChartNotices.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "条件图示及用户点击后的就地短卡，仅含情况名、时段、数量与一句关系"
+    },
+    {
+      "key": "ad67b9d6d5f5227aab26",
+      "file": "apps/web/src/EnergyChartNotices.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "条件短卡关闭按钮名称"
+    },
+    {
       "key": "4f808f83f9d08318739d",
       "file": "apps/web/src/EnergyDailyReview.tsx",
       "kind": "sentence",
@@ -4601,6 +4617,22 @@
       "occurrences": 1,
       "category": "accessibility",
       "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "774b7562da7c2f787527",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "本轮数据真实读取失败与自动恢复状态，仅错误态出现"
+    },
+    {
+      "key": "f7c4b0458a87683d9cda",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "地点天气真实读取失败与自动恢复状态，仅错误态出现"
     },
     {
       "key": "a1585aabeab55149f4b3",
