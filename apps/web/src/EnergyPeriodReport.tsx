@@ -193,7 +193,7 @@ export function PeriodReportToolbar({report:p,period,observed,pending=false,choo
   <div className="epr-period" role="group" aria-label="复盘周期">{Object.entries(names).map(([key,name])=><button type="button" key={key} aria-pressed={period===key} disabled={pending||!choosePeriod} onClick={()=>choosePeriod?.(key)}>{name}报</button>)}</div>
   {p&&!dateControl&&<span className="epr-toolbar-record">{reportRange(p)}<small>UTC · 第{p.revision}版 · {p.simulation_id?'本轮观察':p.mode==='strict'?'固定截止':'历史研究'}</small></span>}
   <span className="epr-toolbar-cutoff">观察截止 <time>{clock(observed)}</time></span>
-  <div className="epr-toolbar-actions"><button type="button" disabled={pending||!history} onClick={history}><History size={15} aria-hidden="true"/>历史报告</button><button type="button" className="primary-button" disabled={pending||!generate} onClick={generate}><FilePlus2 size={15} aria-hidden="true"/>{pending?'生成中…':'生成复盘'}</button></div>
+  <div className="epr-toolbar-actions"><button type="button" title="历史报告" aria-label="历史报告" disabled={!history} onClick={history}><History size={15} aria-hidden="true"/><span className="epr-history-label">历史报告</span></button><button type="button" className="primary-button" disabled={pending||!generate} onClick={generate}><FilePlus2 size={15} aria-hidden="true"/>{pending?'生成中…':'生成复盘'}</button></div>
  </header>;
 }
 export function PeriodReportReader({report:p,children,relatedEvidence}:{report:Report;children?:ReactNode;relatedEvidence?:ReactNode}){
@@ -251,7 +251,7 @@ function ReportScope({ctx,relatedEvidence,dateControl}:{ctx:EContext;relatedEvid
  const stage=task.data?.stage??0;
  return <section className="energy-period-report epr-saved-workspace" aria-label="日周月业务复盘报告">
   <PeriodReportToolbar report={p} period={period} observed={observed} pending={pending} dateControl={dateControl} choosePeriod={choosePeriod} history={()=>setDialog('history')} generate={()=>void generate()}/>
-  {p&&<div className="epr-saved-selection"><label>保存版本<BusinessSelect aria-label="选择保存复盘版本" value={p.id} onChange={e=>open(e.target.value)}>{versions.map(r=><option value={r.id} key={r.id}>{names[r.period]}报 · 第{r.revision}版 · 保存 {clock(r.created_at).slice(5)}</option>)}</BusinessSelect></label>{!sameObservation&&<span>报告截止 {clock(p.observed_until)}</span>}<span>{ctx.simulation&&p.simulation_id===ctx.simulation.id?'本轮报告':p.simulation_id?'历史轮次报告':'保存报告'}</span></div>}
+  {p&&<div className="epr-saved-selection"><label>保存版本<BusinessSelect aria-label="选择保存复盘版本" value={p.id} onChange={e=>open(e.target.value)}>{versions.map(r=><option value={r.id} key={r.id}>{names[r.period]}报 · 第{r.revision}版 · 保存 {clock(r.created_at).slice(5)}</option>)}</BusinessSelect></label>{!sameObservation&&<span>报告截止 {clock(p.observed_until)}</span>}{(ctx.simulation||p.simulation_id)&&<span>{ctx.simulation&&p.simulation_id===ctx.simulation.id?'本轮报告':p.simulation_id?'历史轮次报告':'历史报告'}</span>}</div>}
   {job&&<ol className="epr-progress" aria-label="报告实际生成进度">{['汇总记录','计算效果','核对处置','形成报告'].map((s,i)=><li key={s} data-state={stage>i?'done':stage===i?'current':'pending'} aria-current={stage===i?'step':undefined}>{stage>i&&<Check size={14} aria-hidden="true"/>}{s}</li>)}</ol>}
   {notice&&<p role="status" className="energy-success">{notice}</p>}{(problem||task.error||report.error||available.error)&&<p role="alert" className="energy-error">{problem||task.error||report.error||available.error}</p>}
   {p?<>
