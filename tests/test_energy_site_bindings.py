@@ -21,8 +21,13 @@ class PilotBindingsTests(unittest.TestCase):
         self.f=EnergyFlow(methodName='runTest');self.f.setUp()
         self.clocks=[patch('cecep_console.energy_site_bindings.now',return_value=AT),patch('cecep_console.energy_simulation.now',return_value=AT),patch('cecep_console.energy_day_ahead_view.now',return_value=AT)]
         for p in self.clocks:p.start()
-        with opened(self.f.db) as c:
-            self.fixed={r['module']:r['id'] for r in c.execute("SELECT id,module FROM energy_run WHERE source_id=? AND day='2025-01-02' AND module IN ('pv_day','price_day')",(self.f.sid,))}
+        self.fixed={}
+        with opened(self.f.db,write=True) as c:
+            for row in c.execute("SELECT * FROM energy_run WHERE source_id=? AND day='2025-01-02' AND module IN ('pv_day','price_day')",(self.f.sid,)).fetchall():
+                baseline=dict(row);old=baseline['id'];baseline.update(id=ident('run'),cutoff_at='2025-01-01T12:00:00+00:00',request_key=ident('test-baseline'))
+                c.execute('INSERT INTO energy_run VALUES('+','.join('?' for _ in baseline)+')',tuple(baseline.values()))
+                c.execute('INSERT INTO energy_prediction SELECT ?,start_at,end_at,raw_prediction,baseline_value,correction,predicted,lower_value,upper_value FROM energy_prediction WHERE run_id=?',(baseline['id'],old))
+                self.fixed[baseline['module']]=baseline['id']
     def tearDown(self):
         for p in reversed(self.clocks):p.stop()
         self.f.tearDown()
