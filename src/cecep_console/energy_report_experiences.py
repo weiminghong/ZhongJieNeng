@@ -94,10 +94,12 @@ def listing(path,sid,page=0):
         for x in cases[page*5:page*5+5]:
             refs,count=_references(c,x['id'],sid)
             if x.get('legacy'):
-                items.append({'id':x['id'],'report_name':'原方案复盘 · '+x['known_at'][:10],'section_key':'experience','text':x['text'],'conditions':'以原确认内容及已登记适用条件为准','conclusion':x['kind'],'purpose':x['scope'].get('purpose',''),'purpose_name':PURPOSES.get(x['scope'].get('purpose'),'原确认业务范围'),'state':x['lifecycle']['state'],'state_reason':x['lifecycle']['name'],'confirmed_at':x['known_at'],'operator_name':'原确认人员已留痕','references':refs,'reference_total':count});continue
+                record=c.execute("SELECT detail FROM energy_action WHERE kind='experience_confirmed' AND object_id=? ORDER BY id DESC LIMIT 1",(x['id'],)).fetchone()
+                why=json.loads(record['detail']).get('reason','') if record else ''
+                items.append({'id':x['id'],'report_name':'原方案复盘 · '+x['known_at'][:10],'section_key':'experience','text':x['text'],'conditions':'以原确认内容及已登记适用条件为准','confirmation_reason':why,'conclusion':x['kind'],'purpose':x['scope'].get('purpose',''),'purpose_name':PURPOSES.get(x['scope'].get('purpose'),'原确认业务范围'),'state':x['lifecycle']['state'],'state_reason':x['lifecycle']['name'],'confirmed_at':x['known_at'],'operator_name':'原确认人员已留痕','references':refs,'reference_total':count});continue
             a=x['approval']
             items.append({'id':x['id'],'report_name':x['period_start'][:10]+' · 第'+str(x['revision'])+'版报告','section_key':x['section_key'],
-                'text':a['text'] if a else '原报告已留存结论，尚未确认复用范围','conditions':x['conditions'],'conclusion':x['conclusion'],
+                'text':a['text'] if a else '原报告已留存结论，尚未确认复用范围','conditions':x['conditions'],'confirmation_reason':a.get('reason',x['reason']) if a else x['reason'],'conclusion':x['conclusion'],
                 'purpose':a['purpose'] if a else '', 'purpose_name':PURPOSES.get(a['purpose'],'未指定') if a else '未指定',
                 'state':x['state']['state'],'state_reason':x['state']['reason'],'confirmed_at':a['known_at'] if a else x['created_at'],'operator_name':a.get('operator_name','已登记操作人员') if a else '原确认人员已留痕','references':refs,'reference_total':count})
         return {'items':items,'total':len(cases),'page':page,'page_size':5}

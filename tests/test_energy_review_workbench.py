@@ -130,6 +130,29 @@ class ReviewWorkbenchTests(unittest.TestCase):
         with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):result=energy_agent.execute(self.f.db,rid,access)
         self.assertFalse(any(f.get('report_experience_id') for f in result['evidence']))
 
+    def test_final_answer_citation_is_distinct_from_tool_check(self):
+        _,case,who=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
+        from cecep_console import energy_agent
+        from tests.test_energy_agent import AgentTests
+        from io import BytesIO
+        self.requests=[]
+        def software_provider(request,timeout):
+            response=json.loads(AgentTests.provider(self,request,timeout).read());message=response['choices'][0]['message']
+            if message.get('tool_calls'):
+                message['tool_calls'].append({'id':'report-case-check','type':'function','function':{'name':'read_experiences','arguments':'{}'}})
+            else:
+                body=json.loads(request.data);facts=[f for m in body['messages'] if m['role']=='tool' for f in json.loads(m['content']).get('facts',[])]
+                fact=next(f for f in facts if f.get('report_experience_id')==case['id'])
+                answer=json.loads(message['content']);answer['recommendations'][0]['evidence']=[fact['id']];message['content']=json.dumps(answer,ensure_ascii=False)
+            return BytesIO(json.dumps(response,ensure_ascii=False).encode())
+        scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')};scope.update(purpose='intraday',skill='plan_research',question='显式软件验证引用固定报告案例')
+        access=Access(principal=who);rid=energy_agent.start(self.f.db,scope,who,'software-report-citation',access)
+        settings=ModelSettings(enabled=True,base_url='https://example.invalid/v1',api_key='software-test-only',model='software-fixture')
+        with patch('cecep_console.energy_agent.load_settings',return_value=settings),patch('cecep_console.energy_agent.provider_open',side_effect=software_provider):result=energy_agent.execute(self.f.db,rid,access)
+        self.assertEqual(result['status'],'succeeded')
+        refs=self.get('/api/v1/energy/report-experiences/'+case['id']+'/references',{'source_id':self.f.sid})
+        self.assertEqual(refs['items'][0]['decision_name'],'已引用')
+
     def test_case_conditions_reject_other_purpose_and_unknown_simulation_content(self):
         _,case,_=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
         from cecep_console.energy_report_experiences import choices
