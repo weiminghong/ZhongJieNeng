@@ -7,8 +7,8 @@ if(process.platform!=='linux')throw Error('请在服务器候选核验。');
 const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),modules=process.env.CECEP_WEB_NODE_MODULES||path.join(root,'apps/web/node_modules');
 mkdirSync(path.join(root,'runtime'),{recursive:true});
 const out=path.join(root,'runtime/site-live-summary-test.cjs');
-require(path.join(modules,'esbuild')).buildSync({entryPoints:[path.join(root,'apps/web/src/energySiteLiveSummary.ts')],outfile:out,bundle:true,platform:'node',format:'cjs',logLevel:'silent'});
-const {siteLiveSummary}=require(out),at=hour=>'2025-12-31T'+String(hour).padStart(2,'0')+':00:00Z';
+require(path.join(modules,'esbuild')).buildSync({stdin:{contents:`export * from './energySiteLiveSummary';import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import Summary from './EnergyReplaySummary';export const render=(ctx:any,layout:any)=>renderToStaticMarkup(<Summary ctx={ctx} layout={layout}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:out,bundle:true,platform:'node',format:'cjs',jsx:'automatic',loader:{'.css':'empty'},nodePaths:[modules],logLevel:'silent'});
+const {siteLiveSummary,render}=require(out),at=hour=>'2025-12-31T'+String(hour).padStart(2,'0')+':00:00Z';
 const ctx={source_id:'software-replay-fixture',day:'2025-12-31',cutoff:at(3),simulation:{wall_clock:{is_current_cycle:true,source_batch:at(3)}},points:[0,10,20,999].map((value,i)=>({start:at(i),end:at(i+1),pv_comparison:value,actual_visible:true,field_availability:{solar_actual_mw:{available:true}},values:{solar_actual_mw:value},observation_values:{solar_actual_mw:value},predictions:{pv_day:{value:777},pv_update:{value:888}}}))};
 const before=structuredClone(ctx),r=siteLiveSummary(ctx);assert.equal(r.power,20);assert.equal(r.energy,30);assert.equal(r.asOf,at(3));assert.deepEqual(ctx,before);
 const future=structuredClone(ctx);future.points[3].pv_comparison=123456;assert.equal(siteLiveSummary(future).energy,30);
@@ -17,3 +17,11 @@ const gap=structuredClone(ctx);gap.points.splice(1,1);assert.equal(siteLiveSumma
 const zero=structuredClone(ctx);zero.points.forEach(p=>p.pv_comparison=0);assert.equal(siteLiveSummary(zero).power,0);assert.equal(siteLiveSummary(zero).energy,0);
 const old=structuredClone(ctx);old.simulation.wall_clock.is_current_cycle=false;assert.equal(siteLiveSummary(old).power,null);assert.equal(siteLiveSummary(old).energy,null,'跨北京时间日不能沿用上一轮数字');
 assert.equal(siteLiveSummary(null).power,null);console.log('通过：地图与工作台共用本轮揭示值；按完整已结束小时估算电量，未来值/预测替代/缺测/跨日旧轮次均隔离，真实0保留。');
+const dayAhead=structuredClone(ctx);dayAhead.day_ahead_baseline={wall_clock:dayAhead.simulation.wall_clock};delete dayAhead.simulation;assert.deepEqual(siteLiveSummary(dayAhead),r,'总览固定日前视图与地图日内视图必须采用同一观测截止');
+const mismatched=structuredClone(ctx);mismatched.simulation.wall_clock.source_batch=at(4);assert.equal(siteLiveSummary(mismatched).power,null,'时点不一致不能悄悄套用另一批读数');
+const comparison=structuredClone(zero);comparison.points[0].values.solar_actual_mw=-8;comparison.points[0].observation_values.solar_actual_mw=-8;assert.equal(siteLiveSummary(comparison).energy,0,'累计估算明确跟随总览比较口径，原始负值不改写');assert.equal(comparison.points[0].values.solar_actual_mw,-8);
+const regional=structuredClone(ctx);regional.points[2].pv_comparison=186.70705;
+const map=render(regional,'map'),home=render({...dayAhead,points:regional.points},'overview');
+for(const markup of [map,home]){assert.doesNotMatch(markup,/CAISO|NP15|模拟|已揭示至/);assert.match(markup,/186\.71/,'区域出力不能被112MW项目容量截断或随意缩放');assert.doesNotMatch(markup,/项目装机|装机容量|112\s*MW/);assert.match(markup,/累计估算电量/);assert.match(markup,/负功率按0比较/);}
+assert.equal(map.match(/<dl>[\s\S]*<\/dl>/)[0],home.match(/<dl>[\s\S]*<\/dl>/)[0],'地图与总览必须渲染相同统计字段和值');
+console.log('通过：112MW项目装机不进入区域统计；186.71MW区域样例保留且范围明确；总览与地图共用计算、字段、时间和比较电量口径。');

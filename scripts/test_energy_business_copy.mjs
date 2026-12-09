@@ -48,3 +48,5 @@ console.log('通过：全部前端组件不含已删除文案，日期、真实�
 assert.doesNotMatch(sites,/<dt>交易市场|<dt>市场|\{site\.market\}/,'固定浙江业务不重复展示市场字段');
 assert.doesNotMatch(sites,/sites\.length>1&&<label className="energy-site-name-search"/,'单电厂也必须保留用户要求的搜索');
 assert.match(sites,/<label className="energy-site-name-search"/);
+
+for(const filename of ['EnergySites.tsx','EnergySiteLiveMetrics.tsx','EnergyReplaySummary.tsx']){const contents=readFileSync(path.join(source,filename),'utf8');assert.doesNotMatch(contents,/CAISO|NP15|MET Norway|区域模拟|<time>|已揭示至|accessStatus|\\{site\\.data_status\\}/,'地图及共用摘要不恢复来源原名、模拟字样、重复时刻和静态待接入');}

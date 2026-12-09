@@ -11,6 +11,7 @@ import './styles/energy-forecast-errors.css';
 import {utcRange} from './energyTimePresentation';
 import {currentRecordWarnings, isHistoricalRecord} from './energyRecordScope';
 import {businessText} from './presentation';
+import EnergyReplaySummary from './EnergyReplaySummary';
 
 type Props = {ctx: EContext; start: string; module: Module; kind: InputRecordKind; warnings: AdoptedWarning[]; loading: boolean; error: string; openInputs: () => void; openRisk?: () => void; children?: ReactNode};
 const signed = (value: number | null | undefined) => (value !== null && value !== undefined && value > 0 ? '+' : '') + fmt(value);
@@ -42,6 +43,7 @@ export default function EnergySelectedMetrics({ctx, start, module, warnings, loa
   return <aside className={'energy-detail energy-detail-linked energy-detail-concise' + (historical ? ' energy-historical-detail' : '')} aria-label="选中小时详情" data-record-kind={historical?'history':'simulation'}>
     <header className="energy-detail-heading"><h2>{point ? utcRange(point.start, point.end).slice(11) : '时段待核对'} <small>UTC</small></h2></header>
     <Comparison name="光伏出力" unit="MW" currentName={intraday?'修订预测':ctx.day_ahead_baseline?'固定日前预测':undefined} actualName="实际出力" intraday={intraday} historical={historical} baseline={power?.baseline ?? null} value={powerPrediction?.value??null} change={power?.correction ?? null} actual={shownActual(actual('power'),'solar_actual_mw')}/>
+    {!ctx.history_view&&!ctx.bundle_id&&(ctx.simulation?.wall_clock||ctx.day_ahead_baseline?.wall_clock)&&<EnergyReplaySummary ctx={ctx} layout="detail"/>}
     {intraday && rawCorrection !== null && rawCorrection !== undefined && power?.correction !== null && fmt(rawCorrection) !== fmt(power?.correction) && <p className="energy-slot-original-correction"><span>模型原始修正</span><strong>{signed(rawCorrection)} MW</strong></p>}
     <Comparison name="电价" unit="美元/MWh" actualName={intraday?'实时实际价':'日前出清价'} currentName={intraday?'实时价格参考':ctx.day_ahead_baseline?'固定日前预测':undefined} intraday={intraday} historical={historical} baseline={price?.baseline ?? null} value={pricePrediction?.value??null} change={price?.correction ?? null} actual={shownActual(actual('price'),intraday?'rt_lmp':'dam_lmp')}/>
     {intraday&&<p className="energy-slot-actual"><span>日前出清价</span><strong>{shownActual(dayClearing,'dam_lmp')} <small>美元/MWh</small></strong></p>}

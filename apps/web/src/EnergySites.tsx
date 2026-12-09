@@ -4,23 +4,22 @@ import {map as createMap,popup as createPopup,control,tileLayer,marker,divIcon,l
 import {LocateFixed,ArrowUpRight,Plus,Minus,MapPinned,Search,Loader2,X} from 'lucide-react';
 import {useResource} from './api';
 import EnergyPlantIcon,{plantSymbol} from './EnergyPlantIcon';
-import EnergySiteLiveMetrics from './EnergySiteLiveMetrics';
+import EnergySiteLiveMetrics,{type SiteDataStatus} from './EnergySiteLiveMetrics';
 import {Pages} from './EnergyDetail';
 import 'leaflet/dist/leaflet.css';
 import './styles/energy-business-framework.css';
 import './styles/energy-sites.css';
 
-type Site={id:string;name:string;company:string;region:string;capacity_mw:number;market:string;data_status:string;capacity_note:string;location:{latitude:number;longitude:number;precision:'verified'|'area_reference';label:string}};
+type Site={id:string;name:string;company:string;region:string;capacity_mw:number;market:string;data_status:string;capacity_note:string;source_mode?:'project_reference'|'synthetic';location:{latitude:number;longitude:number;precision:'verified'|'area_reference';label:string}};
 type Directory={sites:Site[];count:number;default_site:string};
 const initialZoom=12,minZoom=2,maxZoom=18;
 // 省域概览视图留出边距，覆盖浙江陆地及舟山等岛屿；不是行政边界数据。
 const zhejiangViewBounds:[[number,number],[number,number]]=[[26.9,117.9],[31.6,123.4]];
-const accessStatus=(site:Site)=>site.data_status==='场站运行数据待接入'?'待接入':site.data_status;
 
-function MarkerCard({site,close,layout}:{site:Site;close:()=>void;layout:()=>void}){
- const [tab,setTab]=useState('overview'),id=useId(),tabs=useRef<(HTMLButtonElement|null)[]>([]),choices=[['overview','概况'],['access','接入']];
+function MarkerCard({site,status,close,layout}:{site:Site;status:SiteDataStatus|null;close:()=>void;layout:()=>void}){
+ const [tab,setTab]=useState('overview'),id=useId(),tabs=useRef<(HTMLButtonElement|null)[]>([]),choices=[['overview','概况'],['access','数据']];
  useLayoutEffect(()=>layout(),[tab,site.id,layout]);
- return <article className="energy-marker-card" aria-label="地图电厂卡片" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}}}><header><h3>{site.name}</h3><button type="button" aria-label="关闭地图卡片" onClick={close}><X size={16}/></button></header><div role="tablist" aria-label="地图卡片内容">{choices.map(([key,name],index)=><button type="button" role="tab" key={key} id={id+'-'+key} aria-controls={id+'-content'} aria-selected={tab===key} tabIndex={tab===key?0:-1} ref={element=>{tabs.current[index]=element;}} onClick={()=>setTab(key)} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?1:1-index;setTab(choices[next][0]);tabs.current[next]?.focus();}}>{name}</button>)}</div><dl role="tabpanel" id={id+'-content'} aria-labelledby={id+'-'+tab}>{tab==='overview'?<><div><dt>装机</dt><dd>{site.capacity_mw} MW</dd></div><div><dt>地区</dt><dd>{site.region}</dd></div></>:<><div><dt>接入</dt><dd>{accessStatus(site)}</dd></div></>}</dl></article>;
+ return <article className="energy-marker-card" aria-label="地图电厂卡片" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}}}><header><h3>{site.name}</h3><button type="button" aria-label="关闭地图卡片" onClick={close}><X size={16}/></button></header><div role="tablist" aria-label="地图卡片内容">{choices.map(([key,name],index)=><button type="button" role="tab" key={key} id={id+'-'+key} aria-controls={id+'-content'} aria-selected={tab===key} tabIndex={tab===key?0:-1} ref={element=>{tabs.current[index]=element;}} onClick={()=>setTab(key)} onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?1:1-index;setTab(choices[next][0]);tabs.current[next]?.focus();}}>{name}</button>)}</div><dl role="tabpanel" id={id+'-content'} aria-labelledby={id+'-'+tab}>{tab==='overview'?<><div><dt>装机</dt><dd>{site.capacity_mw} MW</dd></div><div><dt>地区</dt><dd>{site.region}</dd></div></>:<><div><dt>业务</dt><dd>{status?.business||'读取中'}</dd></div><div><dt>天气</dt><dd>{status?.weather||'读取中'}</dd></div></>}</dl></article>;
 }
 
 export default function EnergySites({openBusiness,sourceId}:{openBusiness:()=>void;sourceId:string}){
@@ -29,6 +28,7 @@ export default function EnergySites({openBusiness,sourceId}:{openBusiness:()=>vo
  const [cardSite,setCardSite]=useState<Site|null>(null),[cardHost,setCardHost]=useState<HTMLDivElement|null>(null),card=useRef<Popup|null>(null),cardPin=useRef<Marker|null>(null);
  const panel=useRef<HTMLElement|null>(null),searchInput=useRef<HTMLInputElement|null>(null),cardContainer=useRef<HTMLDivElement|null>(null);
  const overview=useRef(true),fittingOverview=useRef(false);
+ const [dataStatus,setDataStatus]=useState<SiteDataStatus|null>(null);
  const sites=resource.data?.sites||[],site=sites.find(item=>item.id===chosen)||sites.find(item=>item.id===resource.data?.default_site)||sites[0];current.current=site;
  const matches=sites.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),resultPages=Math.max(1,Math.ceil(matches.length/5)),currentPage=Math.min(resultPage,resultPages-1);
  function closeCard(returnFocus=false){card.current?.remove();setCardSite(null);if(returnFocus)cardPin.current?.getElement()?.focus({preventScroll:true});}
@@ -82,8 +82,8 @@ export default function EnergySites({openBusiness,sourceId}:{openBusiness:()=>vo
    <section ref={panel} className="energy-site-fixed-information" aria-label="所选电厂信息">
     <label className="energy-site-name-search"><Search size={16}/><input ref={searchInput} type="search" aria-label="搜索电厂名称" aria-controls="energy-site-search-results" placeholder="搜索电厂" value={search} onChange={event=>{closeCard();setSearch(event.target.value);setResultPage(0);}}/></label>
     {search.trim()&&<section className="energy-site-search" aria-label="电厂名称搜索"><ul id="energy-site-search-results" aria-label="电厂搜索结果">{matches.slice(currentPage*5,currentPage*5+5).map(item=><li key={item.id}><button type="button" aria-label={'选中并定位'+item.name} aria-pressed={site.id===item.id} onClick={()=>selectAndLocate(item)}><strong>{item.name}</strong><LocateFixed size={15}/></button></li>)}</ul>{!matches.length&&<p className="energy-empty" role="status">没有匹配的电厂</p>}{resultPages>1&&<Pages page={currentPage} pages={resultPages} total={matches.length} set={setResultPage}/>}</section>}
-    <header className="energy-site-commandbar"><div className="energy-site-heading"><EnergyPlantIcon/><h2>{site.name}</h2></div></header>
-    <EnergySiteLiveMetrics siteId={site.id} capacity={site.capacity_mw} sourceId={sourceId}/>
+    <header className="energy-site-commandbar"><div className="energy-site-heading"><EnergyPlantIcon/><h2>{site.name}</h2></div><p className="energy-site-project-capacity">项目装机 <strong>{site.capacity_mw} MW</strong></p></header>
+    <EnergySiteLiveMetrics siteId={site.id} sourceId={sourceId} onStatusChange={setDataStatus}/>
     <dl className="energy-site-field-grid"><div><dt>位置</dt><dd>{site.region} · {site.location.label}</dd></div><div><dt>所属单位</dt><dd>{site.company}</dd></div></dl>
     <div className="energy-site-command-actions">{sites.length>1&&<button type="button" onClick={showAll}><MapPinned size={16}/>全部电厂</button>}<button type="button" onClick={locate}><LocateFixed size={16}/>定位电厂</button><button type="button" className="primary-button" onClick={openBusiness}>进入业务<ArrowUpRight size={16}/></button></div>
    </section>
@@ -91,6 +91,6 @@ export default function EnergySites({openBusiness,sourceId}:{openBusiness:()=>vo
     </section>
    {mapError&&<p className="energy-error" role="alert">部分地图暂不可用，请稍后再试。</p>}
   </>}
-  {cardSite&&cardHost&&createPortal(<MarkerCard key={cardSite.id} site={cardSite} close={()=>closeCard(true)} layout={layoutCard}/>,cardHost)}
+  {cardSite&&cardHost&&createPortal(<MarkerCard key={cardSite.id} site={cardSite} status={dataStatus?.siteId===cardSite.id?dataStatus:null} close={()=>closeCard(true)} layout={layoutCard}/>,cardHost)}
  </section>;
 }
