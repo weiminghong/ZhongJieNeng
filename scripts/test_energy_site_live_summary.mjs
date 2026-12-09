@@ -22,6 +22,6 @@ const mismatched=structuredClone(ctx);mismatched.simulation.wall_clock.source_ba
 const comparison=structuredClone(zero);comparison.points[0].values.solar_actual_mw=-8;comparison.points[0].observation_values.solar_actual_mw=-8;assert.equal(siteLiveSummary(comparison).energy,0,'累计估算明确跟随总览比较口径，原始负值不改写');assert.equal(comparison.points[0].values.solar_actual_mw,-8);
 const regional=structuredClone(ctx);regional.points[2].pv_comparison=186.70705;
 const map=render(regional,'map'),home=render({...dayAhead,points:regional.points},'overview');
-for(const markup of [map,home]){assert.match(markup,/CAISO NP15 区域模拟/);assert.match(markup,/186\.71/,'区域出力不能被112MW项目容量截断或随意缩放');assert.doesNotMatch(markup,/项目装机|装机容量|112\s*MW/);assert.match(markup,/累计估算电量/);assert.match(markup,/负功率按0比较/);}
+for(const markup of [map,home]){assert.doesNotMatch(markup,/CAISO|NP15|模拟|已揭示至/);assert.match(markup,/186\.71/,'区域出力不能被112MW项目容量截断或随意缩放');assert.doesNotMatch(markup,/项目装机|装机容量|112\s*MW/);assert.match(markup,/累计估算电量/);assert.match(markup,/负功率按0比较/);}
 assert.equal(map.match(/<dl>[\s\S]*<\/dl>/)[0],home.match(/<dl>[\s\S]*<\/dl>/)[0],'地图与总览必须渲染相同统计字段和值');
 console.log('通过：112MW项目装机不进入区域统计；186.71MW区域样例保留且范围明确；总览与地图共用计算、字段、时间和比较电量口径。');
