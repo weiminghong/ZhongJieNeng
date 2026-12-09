@@ -23,6 +23,6 @@ const reanalysis = {...point, observation_values: {temperature_2m: null}, values
 assert.equal(weatherPoint({mode: 'reconstruction', points: [reanalysis], cutoff: point.end}, point.start), reanalysis, 'Existing historical reanalysis must remain visible in the historical view');
 assert.equal(weatherPoint({mode: 'strict', points: [reanalysis], cutoff: point.end}, point.start), undefined, 'Historical reanalysis does not become a verified as-of observation');
 assert.equal(inputMethod({transform: {kind: 'rolling', stat: 'mean'}}), '窗口均值');
-assert.equal(inputCategory({group: '气象', name: '短波辐射'}), '天气');
-assert.equal(inputCategory({group: '历史', name: '风电实际出力'}), '历史');
+assert.equal(inputCategory({group: '气象', name: '短波辐射', transform: {kind: 'direct'}}), '天气');
+assert.equal(inputCategory({group: '历史', name: '风电实际出力', transform: {kind: 'direct'}}), '历史');
 console.log('12 linked-presentation semantic checks passed');

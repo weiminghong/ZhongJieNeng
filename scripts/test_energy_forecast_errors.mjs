@@ -29,7 +29,7 @@ const missing=structuredClone(ctx);missing.points.forEach(point=>{point.actual_v
 const header=m.home(ctx);assert.equal((header.match(/energy-home-error-summary/g)||[]).length,4);assert.match(header,/平均绝对误差/);assert.match(header,/均方根误差/);
 const revisedCard=header.match(/data-function="pv_update"[\s\S]*?<\/button>/)[0];assert.match(revisedCard,/2\.50/);assert.match(revisedCard,/2\.92/);
 const fixed=m.home({...ctx,bundle_id:'explicit-fixed-fixture',day_ahead_baseline:{}}).match(/data-function="pv_update"[\s\S]*?<\/button>/)[0];assert.match(fixed,/2\.50/);assert.doesNotMatch(fixed,/读取中/,'固定记录不改用当前日内轮次');
-const detail=m.detail(ctx,'pv_update');assert.match(detail,/修订幅度/);assert.match(detail,/本点偏差 e/);assert.match(detail,/绝对误差 \|e\|/);assert.match(detail,/当日平均偏差 Bias/);assert.match(detail,/\+4\.00/);assert.match(detail,/\+1\.50/);
+const detail=m.detail(ctx,'pv_update');assert.match(detail,/修订幅度/);assert.match(detail,/本点偏差/);assert.match(detail,/绝对误差/);assert.match(detail,/当日平均偏差/);assert.match(detail,/\+4\.00/);assert.match(detail,/\+1\.50/);
 assert.match(m.detail(ctx,'price_update'),/-1\.30/);assert.match(m.detail(ctx,'pv_update',3),/待实绩/);assert.match(m.home(missing),/待实绩/);
 assert.doesNotMatch(header+detail,/NaN|Infinity|准确率/);assert.deepEqual(ctx,before);
 console.log('通过：顶部MAE/RMSE、右侧本点误差与Bias共用配对口径，真实零/负价/缺预测/未揭示实绩分开，价差与实时价不混算。');

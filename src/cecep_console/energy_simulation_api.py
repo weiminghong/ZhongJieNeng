@@ -37,6 +37,19 @@ def attach(app, path, read_access, write_actor):
             session = simulation.latest_session(c, source_id)
             return {'session_id': session['id'] if session else None, 'can_start': 'editor' in access.roles}
 
+    @app.get('/api/v1/energy/sources/{source_id}/auto-plan')
+    def auto_plan(source_id: str, request: Request):
+        access = scoped(request, source_id)
+        from .energy_auto_plan import read
+        with opened(path) as c:
+            return {**read(c, source_id), 'can_control': 'editor' in access.roles}
+
+    @app.post('/api/v1/energy/sources/{source_id}/auto-plan')
+    def set_auto_plan(source_id: str, command: Command, request: Request):
+        scoped(request, source_id, True)
+        from .energy_auto_plan import update
+        return update(path, source_id, command.payload, write_actor(request), command.key)
+
     @app.post('/api/v1/energy/simulations/start')
     def start(command:Command, request:Request):
         scoped(request, command.payload.get('source_id'), True)

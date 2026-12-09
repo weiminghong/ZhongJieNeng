@@ -29,9 +29,10 @@ assert.equal(existsSync(path.join(source,'EnergyForecastSummary.tsx')),false,'�
 const home=readFileSync(path.join(source,'EnergyLinkedHome.tsx'),'utf8');
 assert.doesNotMatch(home,/business-home-heading|coverage\.count|selected\.slice\(11,16\)/);
 assert.doesNotMatch(home,/历史观察说明|当前范围未显示风险提示/);
-assert.match(home,/forecastReading/);
-assert.match(home,/forecastUnit/);
-assert.match(home,/peer\.error&&<p[^>]+role="alert"/);
+assert.match(home,/forecastErrorSummary/,'已接入的真实误差量化继续保留');
+assert.doesNotMatch(home,/按当前已揭示实绩配对计算/,'数值字段不再附加计算说明');
+assert.match(home,/EnergyDetail/);
+assert.match(home,/ctx\.plans\.length>0/,'空方案不常驻辅助面板');
 assert.doesNotMatch(readFileSync(path.join(source,'EnergyPeriodReport.tsx'),'utf8'),/business-report-preparation-grid|ctx\.coverage\.map/);
 const sites=readFileSync(path.join(source,'EnergySites.tsx'),'utf8');
 assert.doesNotMatch(sites,/profileOpen|setProfileOpen|showProfile|EnergyDialog|查看完整档案|收起电厂档案/,'禁止恢复完整档案窗体');
@@ -47,3 +48,5 @@ console.log('通过：全部前端组件不含已删除文案，日期、真实�
 assert.doesNotMatch(sites,/<dt>交易市场|<dt>市场|\{site\.market\}/,'固定浙江业务不重复展示市场字段');
 assert.doesNotMatch(sites,/sites\.length>1&&<label className="energy-site-name-search"/,'单电厂也必须保留用户要求的搜索');
 assert.match(sites,/<label className="energy-site-name-search"/);
+
+for(const filename of ['EnergySites.tsx','EnergySiteLiveMetrics.tsx','EnergyReplaySummary.tsx']){const contents=readFileSync(path.join(source,filename),'utf8');assert.doesNotMatch(contents,/CAISO|NP15|MET Norway|区域模拟|已揭示至|accessStatus|\\{site\\.data_status\\}/,'地图及共用摘要不恢复来源原名、模拟字样和静态待接入');if(filename!=='EnergyReplaySummary.tsx')assert.doesNotMatch(contents,/<time>/,'地图不重复展示时刻');}

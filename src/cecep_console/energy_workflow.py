@@ -136,6 +136,7 @@ def experience_choices(c, ctx):
 
 def create_plan(path, body, actor, key, *, llm=True, access=None):
     actor = require_actor(actor)
+    from .energy_auto_plan import guard as guard_automatic_plan
     why = reason(body.get("reason"))
     if body.get("purpose") not in ("day_ahead", "intraday"):
         raise ValueError("请选择日前量价或日内修订用途")
@@ -143,6 +144,7 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
         prior = command_result(c, key, actor, body)
         if prior:
             return prior
+        guard_automatic_plan(c, body)
         ctx = check_context(c, body)
         ctx["purpose"]=body["purpose"]
         from .energy_time_policy import restrict_stage
@@ -242,6 +244,7 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
         prior = command_result(c, key, actor, body)
         if prior:
             return prior
+        guard_automatic_plan(c, body)
         check_context(c, body)
         pid, family = ident("plan"), ident("family")
         bundle = ident("bundle")

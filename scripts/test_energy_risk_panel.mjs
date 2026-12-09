@@ -22,7 +22,7 @@ const globalGroups=m.forecastRiskGroups(ctx,[...warnings,global]);assert.equal(g
 assert.equal(m.forecastRiskGroups({...ctx,simulation:undefined},warnings).length,0);
 assert.equal(m.forecastRiskGroups({...ctx,simulation:{...ctx.simulation,wall_clock:{is_current_cycle:false}}},warnings).length,0);
 const html=m.panel(ctx,warnings,points[0].start);assert.match(html,/0\.00/);assert.doesNotMatch(html,/本轮输入|查看输入与依据|role="dialog"|private_fixture|fixture_20/);
-const absent=m.panel(ctx,warnings,points[2].start);assert.match(absent,/不覆盖当前时段/);assert.doesNotMatch(absent,/20点原条件|21点原条件|本时段条件值/);
+const absent=m.panel(ctx,warnings,points[2].start);assert.match(absent,/当前时段不适用/);assert.doesNotMatch(absent,/20点原条件|21点原条件|本时段条件值/);
 const home=m.home(ctx,warnings);assert.doesNotMatch(home,/类风险需关注|类预测资料缺项|energy-home-risk-status/);assert.match(home,/查看风险/);assert.doesNotMatch(home,/home-risk-detail|本轮风险与缺项|返回预测结果|本轮输入/);
 const globalHome=m.home(ctx,[global]);assert.doesNotMatch(globalHome,/类预测资料缺项|energy-home-risk-status/);assert.match(globalHome,/查看风险/,'全范围缺项也必须能从同点右栏进入');
 assert.deepEqual(warnings,before);

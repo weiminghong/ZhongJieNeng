@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+if(process.platform!=='linux')throw Error('请在服务器候选核验。');
+const root=fileURLToPath(new URL('../',import.meta.url)),require=createRequire(import.meta.url),modules=process.env.CECEP_WEB_NODE_MODULES||path.join(root,'apps/web/node_modules');
+mkdirSync(path.join(root,'runtime'),{recursive:true});const output=path.join(root,'runtime/chart-hint-test.cjs');
+require(path.join(modules,'esbuild')).buildSync({stdin:{contents:`export * from './EnergyChartNotices';import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import Notices from './EnergyChartNotices';import{noticeKey}from'./EnergyChartNotices';export const render=(w:any)=>renderToStaticMarkup(<Notices warnings={[w]} positions={[{key:noticeKey(w),x:100,y:100}]} width={400} height={190} labels={['14:00']} choose={()=>{}}/>);`,resolveDir:path.join(root,'apps/web/src'),loader:'tsx'},outfile:output,bundle:true,platform:'node',format:'cjs',jsx:'automatic',loader:{'.css':'empty'},nodePaths:[modules],logLevel:'silent'});
+const {chartNotice,render}=require(output),warning={index:0,value:20,state:'attention',rule:'higher_power_lower_price',text:'出力上调且价格下行\n定义、免责、合并机制与点击指导均不属于展示字段',count:2};
+assert.deepEqual(chartNotice(warning),{title:'出力上调且价格下行',summary:'较日前基准：出力↑、价格↓'});
+const html=render(warning);assert.match(html,/14:00 UTC/);assert.match(html,/aria-haspopup="dialog"/);assert.doesNotMatch(html,/role="dialog"|定义|免责|合并|点击指导|不代表|较日前基准/,'默认只渲染图标，不渲染说明');
+assert.match(render({...warning,text:'<img onerror="alert(1)">\n不展示正文'}),/&lt;img/);
+assert.equal(chartNotice({...warning,rule:'unknown'}).summary,'','未知条件不编造解释');
+console.log('通过：默认仅有可操作图标，已知条件使用短解释，原正文不进入展示，未知条件不编造解释。');

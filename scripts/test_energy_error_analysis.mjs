@@ -23,6 +23,7 @@ assert.equal(m.linkedValues(p,'price').actual,50);assert.equal(m.linkedValues(p,
 assert.equal(m.linkedValues({...p,actual_visible:false},'price').actual,null);
 assert.equal(m.linkedValues({...p,actual_visible:false},'power').actual,null);
 assert.equal(m.linkedValues(p,'power').actual,0);
-const html=m.render(rows.slice(0,2));assert.match(html,/均方根误差 RMSE/);assert.match(html,/2 \/ 2 个区间已配对/);assert.doesNotMatch(html,/NaN|Infinity/);
-assert.match(m.render([]),/当前没有同时具备预测与实绩/);
+const html=m.render(rows.slice(0,2));assert.match(html,/均方根误差/);assert.match(html,/配对 2\/2/);assert.match(html,/平均偏差<\/dt><dd>0\.00/);assert.doesNotMatch(html,/NaN|Infinity|正值为高估|历史统计|energy-error-explanation/);
+assert.equal((html.match(/MW/g)||[]).length,1,'同一区域单位只保留一处');
+assert.match(m.render([]),/暂无配对实绩/);
 console.log('通过：零实绩、缺值、共同样本、零基线、可见性、价差及实时价格语义。');

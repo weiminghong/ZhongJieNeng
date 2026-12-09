@@ -18,7 +18,7 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
   const hasFixedValue=typeof window.item.value==='number'&&Number.isFinite(window.item.value);
   const sourceName=window.source_kind==='baseline'?'固定日前基线':window.source_kind==='sequence'?'固定历史序列':window.source_kind==='derived'?'派生输入窗口':'固定输入窗口';
   const samples=window.points.length
-    ? window.sample_count>window.points.length?`${window.sample_count}（图中展示${window.points.length}个时段）`:`${window.sample_count} / ${window.points.length}`
+    ? window.sample_count>window.points.length?`${window.sample_count}`:`${window.sample_count} / ${window.points.length}`
     : hasFixedValue?'1个固定取值':'暂无可核对样本';
 
   return <section className="energy-input-inspector" aria-label="所选输入来源">
@@ -30,7 +30,7 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
           {window.source_kind!=='raw'&&<div><dt>取值来源</dt><dd>{sourceName}</dd></div>}
           {window.source_kind==='raw'&&original&&<><div><dt>{businessText(original.name)}</dt><dd>{typeof original.value==='number'?fmt(original.value):original.value??'缺失'} <small>{original.unit}</small></dd></div><div><dt>原件位置</dt><dd>第{raw.data?.source_row}行</dd></div></>}
         </dl>
-        {window.source_kind==='raw'&&(raw.error?<p role="alert">{raw.error}</p>:raw.loading?<p role="status">正在读取原始记录…</p>:raw.data&&!original?<p className="energy-empty">该记录未提供对应原始字段；上方固定使用值仍保留。</p>:null)}
+        {window.source_kind==='raw'&&(raw.error?<p role="alert">{raw.error}</p>:raw.loading?<p role="status">正在读取原始记录…</p>:raw.data&&!original?<p className="energy-empty">缺少对应原值</p>:null)}
       </>}
     </> : <>
       {window.source_available && window.points.length > 1
@@ -41,10 +41,7 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
             onPoint={index => window.points[index] && setOrigin(window.points[index].start)}/>
         : window.source_available && window.points.length === 1
           ? <button onClick={() => setOrigin(window.points[0].start)}>查看{window.points[0].start.slice(5, 16).replace('T', ' ')}的来源记录</button>
-          : <p className="energy-empty">{window.source_kind==='baseline'&&hasFixedValue
-            ? window.baseline_run_id?'固定日前基线已保存，并绑定对应预测运行。':'固定日前基线取值已保存；原运行引用未提供。'
-            : window.source_kind==='derived'?'此项由时间或多项数据派生。'
-              : hasFixedValue?'该项使用值已保存，来源序列明细未提供。':'对应来源缺失。'}</p>}
+          : <p className="energy-empty">{window.source_kind==='baseline'&&hasFixedValue?(window.baseline_run_id?'已绑定日前基线':'缺基线运行引用'):window.source_kind==='derived'?'派生输入':hasFixedValue?'缺来源序列':'来源缺失'}</p>}
       <dl>
         <div><dt>{window.source_kind==='sequence'?'模型接收':'使用值'}</dt><dd>{window.item.display_value || fmt(window.item.value, 3)}{window.source_kind!=='sequence'&&<small> {unit}</small>}</dd></div>
         <div><dt>{window.source_kind==='sequence'?'完整输入范围':'对应范围'}</dt><dd>{inputWindowRange(window.start,window.end)}</dd></div>
@@ -52,6 +49,6 @@ export default function EnergyInputWindow({input, sourceId, simulationId}: {inpu
         {window.item.formula && <div><dt>计算方式</dt><dd>{businessText(window.item.formula)}</dd></div>}
       </dl>
     </>}
-    {window.note&&<p className="energy-muted">{businessText(window.note)}</p>}
+    
   </section>;
 }

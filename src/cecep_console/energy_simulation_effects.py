@@ -64,6 +64,7 @@ def project_bundle(c, bundle_id, ctx):
     from .energy_simulation import get_session, get_state, paused
     from .energy_simulation_time import disclose
     session = get_session(c, bound['session_id'])
+    from .energy_auto_plan import read as auto_plan_setting
     from .energy_intraday_forecaster import reference_metadata
     if (ctx['source_id'],ctx['day'],ctx['cutoff']) != (session['source_id'],session['day'],bound['cutoff']):
         raise ValueError('本轮固定结果的来源、日期或信息截止不一致')
@@ -95,13 +96,14 @@ def project_bundle(c, bundle_id, ctx):
     from .energy_wallclock import metadata as wall_metadata
     from .energy_simulation import now as simulation_now
     ctx['simulation']['wall_clock']=wall_metadata(session,simulation_now())
+    ctx['simulation']['auto_plan'] = auto_plan_setting(c, session['source_id'])
     ctx['binding']['name'] = '本轮自动预测 · 固定时点'
     link=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bundle_id,)).fetchone()
     if link:
         details=json.loads(link['detail']);job=c.execute('SELECT state,result_json FROM energy_job WHERE id=?',(details.get('report_job_id'),)).fetchone()
         if job:
             value=json.loads(job['result_json']) if job['result_json'] else {}
-            ctx['simulation'].update(plan_state=job['state'],plan_id=value.get('plan_id'))
+            ctx['simulation'].update(plan_state='paused' if value.get('state')=='cancelled' else job['state'],plan_id=value.get('plan_id'))
     ctx['publication_status'] = '按原生区间逐时揭示的历史数据业务仿真；未知原始发布时间保留未知'
     from .energy_core_call_contract import qualify_context
     return qualify_context(c,session,ctx)
@@ -114,6 +116,8 @@ def finish_event(path, session, expected_revision):
     with opened(path,write=True) as c:
         state = get_state(c,session['id'])
         if state['revision'] != expected_revision: return None
+        from .energy_auto_plan import read as auto_plan_setting
+        automatic = auto_plan_setting(c, session['source_id'])
         at = state['business_time']; purpose = 'day_ahead' if state['phase']=='day_ahead' else 'intraday'
         signature = digest([session['id'],at,state['runs']]); request_hash='simulation-fixed:'+signature
         old = c.execute('SELECT id FROM energy_bundle WHERE request_hash=?',(request_hash,)).fetchone()
@@ -137,16 +141,18 @@ def finish_event(path, session, expected_revision):
             action(c,session['actor'],RISK,session['id'],{'bundle_id':bid,'risk_signature':report_signature,'report':report})
         # Numeric updates do not wait for the language provider. Text jobs keep
         # their own fixed bundle even if the next source hour arrives meanwhile.
-        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose)
+        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision']
         jid=state.get('report_job_id')
-        if meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
-            key='simulation-advice:'+digest([session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
+        if automatic['enabled'] and meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
+            key='simulation-advice:'+digest([session['id'],bid,automatic['revision']] if automatic['revision'] else [session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
             jid=saved['id'] if saved else ident('job')
             if not saved:
                 body={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key','bundle_id')}
                 body.update(purpose=purpose,analysis_intent='retrospective',reason='按本轮已完成的真实模型预测整理量价建议，保留本次信息截止、风险及依据；待人工采用。')
+                body['automatic_plan'] = {'revision': automatic['revision']}
                 stamp=now();c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)",(jid,stamp,stamp,session['actor'],key,encoded({'kind':'report','body':body})))
                 c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(jid,stamp,'pending','本轮量价结果和风险已固定，正在形成方案建议'))
+            state = {**state, 'auto_plan_revision': automatic['revision']}
         action(c,session['actor'],'simulation_event_effects',bid,{'report_job_id':jid,'risk_reference':bid})
         action(c,session['actor'],STATE,session['id'],{**state,'bundle_id':bid,'risk_reference':bid,'report_job_id':jid})
         return bid

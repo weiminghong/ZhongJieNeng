@@ -29,8 +29,8 @@ function ReceiptDetail({value:r,selected,choose}:{value:Receipt;selected:string;
  return <section className="energy-saved-valuation-detail" aria-label="研究回执详情">
   <h4>已保存的研究回执</h4><p>{utc(r.created_at)} UTC · 第{r.plan_version}版 · {names[r.candidate]??'参考待核对'}</p>
   <dl><div><dt>估算电量{complete?'合计':'小计'}（MWh）</dt><dd>{fmt(r.estimated_energy_mwh)}</dd></div>{r.include_gross&&<div><dt>未结算毛额{complete?'合计':'小计'}（美元）</dt><dd>{fmt(r.unsettled_gross_usd)}</dd></div>}<div><dt>有效覆盖</dt><dd>电量 {r.energy_count} / {r.selected_count} 时段{r.include_gross&&<> · 毛额 {r.gross_count} / {r.selected_count} 时段</>}</dd></div></dl>
-  <p className="energy-saved-valuation-note">{complete?'覆盖原保存方案全部时段；不证明全天数据完整。':'仅为所选有效时段小计，不能作为全天金额。'} 缺项不补零、不借用其他参考。净收益暂不可用，不影响本次研究估算。</p>
-  <p>假设：按原区间平均功率 × 区间小时数估算电量{r.include_gross?'，再乘该参考的原价格；毛额未扣费用，不是结算净收益':'，未计算毛额'}。<br/>说明：{r.reason}</p>
+  
+  <p>{r.reason}</p>
   <div className="energy-saved-valuation-table" tabIndex={0} role="region" aria-label="原输入与估算结果，可横向浏览"><table><caption>原方案输入与本次结果 · UTC{r.include_gross?' · 价格为美元/MWh':''}</caption><thead><tr><th scope="col">时段</th><th scope="col">功率<br/>MW</th><th scope="col">时长<br/>小时</th><th scope="col">电量<br/>MWh</th>{r.include_gross&&<><th scope="col">价格<br/>美元/MWh</th><th scope="col">毛额<br/>美元</th></>}</tr></thead><tbody>{r.points.slice(index*5,index*5+5).map(p=><tr key={p.start} className={sameTime(p.start,selected)?'energy-saved-valuation-current':undefined}><th scope="row"><button type="button" aria-pressed={sameTime(p.start,selected)} onClick={()=>choose(p.start)}>{interval(p)}</button></th><td>{p.power_mw===null?'缺功率':fmt(p.power_mw)}</td><td>{fmt(p.duration_h)}</td><td>{p.estimated_energy_mwh===null?'不可估算':fmt(p.estimated_energy_mwh)}</td>{r.include_gross&&<><td>{p.price_usd_mwh===null?'缺价格':fmt(p.price_usd_mwh)}</td><td>{p.unsettled_gross_usd===null?'不可估算':fmt(p.unsettled_gross_usd)}</td></>}</tr>)}</tbody></table></div>
   <Pages page={index} total={r.points.length} label="研究结果时段翻页" change={setPage}/>
  </section>;
@@ -86,7 +86,7 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
    if(!latest.authenticated||latest.user?.username!==actor)throw new Error('identity');
    if(!matches(result,plan)||result.candidate!==body.candidate||result.points.length!==body.starts.length||result.points.some(p=>!body.starts.some(s=>sameTime(s,p.start)))||result.include_gross!==body.include_gross)throw new Error('receipt');
    keys.current.delete(JSON.stringify([actor,captured]));
-   if(mounted.current&&!abort.signal.aborted&&activeFingerprint.current===captured){setDetail(result);setPage(0);setRevision(v=>v+1);setMessage('研究回执已保存，原方案及归档保持原值。');setAverage('');setUnsettled('');}
+   if(mounted.current&&!abort.signal.aborted&&activeFingerprint.current===captured){setDetail(result);setPage(0);setRevision(v=>v+1);setMessage('研究回执已保存');setAverage('');setUnsettled('');}
    if(mounted.current&&!abort.signal.aborted)changed?.();
   }catch(e){
    if(mounted.current){
@@ -99,30 +99,30 @@ function ValuationPanel({plan,selected,choose,changed}:EnergySavedValuationProps
 
  return <section className="energy-saved-valuation" aria-labelledby={id+'-title'}>
   <header><h3 id={id+'-title'}>从保存方案估算电量与毛额</h3><p>{plan.day} · 第{plan.version}版 · {plan.mode==='strict'?'严格信息截止':'事后研究'} · 截止 {utc(plan.cutoff_at)} UTC</p></header>
-  <p className="energy-saved-valuation-note">直接使用本版本保存的功率与价格，不需重复填写数值。{plan.archive?'原方案已归档，本次仅追加独立研究回执。':'本次仅保存研究计算，不构成方案审批。'}</p>
-  {!sorted.length&&<p role="status">此方案没有原始时段，暂不能估算；请返回核对方案输入。</p>}
+  
+  {!sorted.length&&<p role="status">缺少方案时段</p>}
   <form aria-label="保存方案研究估算" aria-busy={busy} onSubmit={e=>{e.preventDefault();void save();}}>
    <fieldset disabled={busy||!sorted.length}><legend>选择计算范围与参考</legend><div className="energy-saved-valuation-fields">
     <label>时段范围<select aria-label="时段范围" value={range} onChange={e=>setRange(e.target.value)}><option value="current">当前选中时段</option><option value="all">原方案全部时段</option><option value="range">明确时段范围</option></select></label>
     <label>采用参考<select aria-label="采用参考" value={candidate} onChange={e=>setCandidate(e.target.value as Candidate|'')} required><option value="">请选择参考</option><option value="baseline">日前基线</option>{plan.purpose!=='day_ahead'&&<option value="updated">日内修订</option>}<option value="adopted">当前采用</option></select></label>
     {range==='range'&&<><label>起始时段<BusinessSelect aria-label="起始时段" value={from} onChange={e=>setFrom(e.target.value)}><option value="">请选择起点</option>{sorted.map(p=><option key={p.start} value={p.start}>{interval(p)} UTC</option>)}</BusinessSelect></label><label>结束时段<BusinessSelect aria-label="结束时段" value={to} onChange={e=>setTo(e.target.value)}><option value="">请选择终点</option>{sorted.map((p,i)=><option key={p.start} value={p.start} disabled={startIndex>=0&&i<startIndex}>{interval(p)} UTC</option>)}</BusinessSelect></label></>}
-   </div><p className="energy-saved-valuation-note" aria-live="polite">{points.length?`已选 ${points.length} 个原方案时段：${utc(points[0].start)} 至 ${utc(points[points.length-1].end)} UTC。`:'请在原方案中选择有效时段；结束时段须不早于起始时段。'}</p></fieldset>
+   </div><dl className="energy-values" aria-live="polite"><div><dt>已选时段</dt><dd>{points.length}</dd></div></dl></fieldset>
    <fieldset disabled={busy||!sorted.length}><legend>明确研究假设</legend>
     <label className="energy-saved-valuation-check"><input type="checkbox" checked={gross} onChange={e=>setGross(e.target.checked)}/>同时计算未结算毛额参考（美元）</label>
     <label className="energy-saved-valuation-reason">假设说明<textarea aria-label="假设说明" rows={2} maxLength={1200} minLength={3} required value={reason} onChange={e=>setReason(e.target.value)} placeholder="说明为何将这些原功率值视作区间平均功率，至少三个字"/></label>
-    <label className="energy-saved-valuation-check"><input type="checkbox" checked={average===fingerprint} onChange={e=>setAverage(e.target.checked?fingerprint:'')}/>确认按区间平均功率 × 原区间时长估算电量；这不是计量电量。</label>
-    {gross&&<label className="energy-saved-valuation-check"><input type="checkbox" checked={unsettled===fingerprint} onChange={e=>setUnsettled(e.target.checked?fingerprint:'')}/>确认毛额按上述电量 × 同参考价格计算，未扣费用，不是结算净收益。</label>}
+    <label className="energy-saved-valuation-check"><input type="checkbox" checked={average===fingerprint} onChange={e=>setAverage(e.target.checked?fingerprint:'')}/>确认按区间平均功率估算电量</label>
+    {gross&&<label className="energy-saved-valuation-check"><input type="checkbox" checked={unsettled===fingerprint} onChange={e=>setUnsettled(e.target.checked?fingerprint:'')}/>确认按估算电量计算未扣费毛额</label>}
    </fieldset>
-   <div className="energy-saved-valuation-actions"><span>需编辑权限；零值、负价格保留，缺项单列。</span><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
+   <div className="energy-saved-valuation-actions"><button type="submit" className="primary-button" disabled={!canSave}>{busy?'正在计算并保存…':'计算并保存研究回执'}</button></div>
   </form>
   {(session.loading||history.loading)&&<p role="status">正在核对登录身份与研究记录…</p>}
-  {!session.loading&&!username&&<p className="energy-saved-valuation-note">请登录后保存研究回执。</p>}
-  {readError&&<p role="alert" className="energy-saved-valuation-error">研究记录暂不可读取，当前保存已停用。请检查网络或联系管理员核对来源访问权限；系统会自动重试读取。</p>}
+  {!session.loading&&!username&&<p className="energy-empty">请先登录</p>}
+  {readError&&<p role="alert" className="energy-saved-valuation-error">研究记录读取失败，请检查网络或联系管理员。</p>}
   {error&&<p role="alert" className="energy-saved-valuation-error">{error}</p>}
   {message&&!expired&&!readError&&<p role="status" className="energy-saved-valuation-success">{message}</p>}
   {detail&&!expired&&!readError&&<ReceiptDetail key={detail.id} value={detail} selected={selected} choose={choose}/>}
   <section className="energy-saved-valuation-history" aria-label="历史研究回执"><h4>本版本的研究回执</h4>
-   {!readError&&!expired&&historyValid&&historical&&<>{historical.items.length?<ol start={page*5+1}>{historical.items.map(r=><li key={r.id}><div><strong>{names[r.candidate]??'参考待核对'} · {r.selected_count}个时段</strong><span>{utc(r.created_at)} UTC · 电量 {r.energy_count}/{r.selected_count}{r.include_gross?` · 毛额 ${r.gross_count}/${r.selected_count}`:''}</span></div><button type="button" aria-pressed={detail?.id===r.id} onClick={()=>setDetail(r)}>查看回执</button></li>)}</ol>:<p role="status">尚无研究回执。明确假设并主动保存后，结果会保留在这里。</p>}<Pages page={page} total={historical.total} label="研究回执历史翻页" change={setPage}/></>}
+   {!readError&&!expired&&historyValid&&historical&&<>{historical.items.length?<ol start={page*5+1}>{historical.items.map(r=><li key={r.id}><div><strong>{names[r.candidate]??'参考待核对'} · {r.selected_count}个时段</strong><span>{utc(r.created_at)} UTC · 电量 {r.energy_count}/{r.selected_count}{r.include_gross?` · 毛额 ${r.gross_count}/${r.selected_count}`:''}</span></div><button type="button" aria-pressed={detail?.id===r.id} onClick={()=>setDetail(r)}>查看回执</button></li>)}</ol>:<p role="status">暂无研究回执</p>}<Pages page={page} total={historical.total} label="研究回执历史翻页" change={setPage}/></>}
   </section>
  </section>;
 }

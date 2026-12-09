@@ -1,29 +1,26 @@
-import Chart,{baseOption,color} from './Chart';
+import {useRef,useState} from 'react';
+import Chart,{baseOption,color,type ChartInstance} from './Chart';
 import type {EChartsOption} from 'echarts';
 import {fmt} from './api';
 import type {ChartWarning} from './energyWarnings';
+import EnergyChartNotices,{noticeKey,type NoticePosition} from './EnergyChartNotices';
 import './styles/energy-chart-warnings.css';
 
 export type Line={name:string;values:(number|null)[];style?:'actual'|'reference'|'model'|'human'|'residual';tone?:'power'|'price'|'update'|'spread'};
 const lineRole=(line:Line)=>line.tone?'chart-'+line.tone:({actual:'chart-actual',reference:'chart-baseline',model:'chart-model',human:'chart-human',residual:'chart-residual'}[line.style||'model']);
 export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>typeof v==='number'&&Number.isFinite(v)&&(index===0||values[index-1]===null)&&(index===values.length-1||values[index+1]===null));
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
-const tooltipText=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const warningTooltip=(warning:ChartWarning,time:string)=>{
- const [name,...details]=warning.text.split(/\r?\n/);
- const meanings:Record<string,[string,string][]>= {
-  '出力下调且价格上行':[['出力下调','当前功率参考低于同一时段的日前功率基线。'],['价格上行','当前价格参考高于所用的日前价格基准；不是与实际实时价格比较。']],
-  '出力上调且价格下行':[['出力上调','当前功率参考高于同一时段的日前功率基线。'],['价格下行','当前价格参考低于所用的日前价格基准；不是与实际实时价格比较。']],
-  '两种价格加回参考不同':[['原模型参考','日前预测价＋预测价差。'],['业务参考','已知日前出清价＋预测价差。基准不同，不直接表示模型冲突。']],
-  '正出力对应负向价差':[['正出力','同一时段的功率参考大于零。'],['负向价差','预测的“实时价减日前价”小于零。']],
- };
- const explanation=meanings[name]?.map(([term,text])=>'<b>'+tooltipText(term)+'</b>：'+tooltipText(text)).join('<br/>')||tooltipText(details.slice(1).join(' '));
- return tooltipText(time)+' UTC<br/><b>'+tooltipText(name)+'</b><br/>'+explanation+'<br/>'+warning.count+'个时段符合条件，图标为合并代表点。<br/>这是条件提醒，不代表已发生损失。点击定位查看依据。';
-};
-export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=270,label,warnings=[],cutoff}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;onWarning?:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string}){
- const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value));
- const chooseWarning=onWarning||onPoint;
- return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onDatum={(index,series)=>{if(series===lines.length&&plotted[index]){chooseWarning(plotted[index].index);return true;}}} option={()=>({
+export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,warnings=[],cutoff,warningScope}:{labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string;warningScope?:string}){
+ const plotted=warnings.filter(w=>w.value!==null&&Number.isFinite(w.value)&&w.index>=0&&w.index<labels.length);
+ const host=useRef<HTMLDivElement>(null);
+ const [layout,setLayout]=useState<{width:number;height:number;positions:NoticePosition[]}>({width:0,height,positions:[]});
+ function positionNotices(chart:ChartInstance){
+  if(!host.current)return;
+  const frame=host.current.getBoundingClientRect(),surface=(chart.getDom().querySelector('canvas')||chart.getDom()).getBoundingClientRect(),offsetX=surface.left-frame.left-host.current.clientLeft,offsetY=surface.top-frame.top-host.current.clientTop;
+  const positions=plotted.flatMap(w=>{const pixel=chart.convertToPixel({gridIndex:0},[w.index,w.value!]);return Array.isArray(pixel)&&pixel.length===2&&pixel.every(Number.isFinite)?[{key:noticeKey(w),x:pixel[0]+offsetX,y:pixel[1]+offsetY}]:[];}),next={width:frame.width,height:frame.height,positions};
+  setLayout(previous=>JSON.stringify(previous)===JSON.stringify(next)?previous:next);
+ }
+ return <div className="energy-line-with-warnings"><div className="energy-line-legend" aria-label={label+'图例'}>{lines.map(l=><span key={l.name} data-style={l.style||'model'} style={{color:'var(--ce-color-'+lineRole(l)+')'}}><i aria-hidden="true"/>{l.name}</span>)}</div><div ref={host} className="energy-chart" style={{height}}><Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
   ...baseOption(),
   legend:{show:false},
   grid:{left:52,right:20,top:16,bottom:28},
@@ -41,8 +38,8 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,onWarning,height=
    areaStyle:l.style==='model'?{opacity:0.07}:undefined,
    emphasis:{focus:'none',lineStyle:{width:2.8}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:color('primary'),width:1.2,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:color('on-surface-variant'),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:color('on-surface-variant'),fontSize:11,position:'end' as const,distance:4}}]:[])]}:undefined,
-  })),...(plotted.length?[{name:'风险标记',type:'scatter',z:8,clip:false,symbolSize:16,tooltip:{trigger:'item',formatter:(p:{dataIndex:number})=>warningTooltip(plotted[p.dataIndex],labels[plotted[p.dataIndex].index])},data:plotted.map(w=>({value:[labels[w.index],w.value],symbol:w.state==='attention'?'circle':w.state==='missing'?'emptyCircle':'diamond',label:{show:w.state==='attention',formatter:'i',fontSize:11,fontWeight:'bold',color:color('surface')},itemStyle:{color:color(w.state==='attention'?'warning':w.state==='missing'?'data':'success'),borderColor:color(w.state==='missing'?'data':'surface'),borderWidth:1.5}}))}]:[])],
- } as EChartsOption)}/></div></div>;
+  })),...(plotted.length?[{type:'scatter',silent:true,symbolSize:0,tooltip:{show:false,trigger: "none"},data:plotted.map(w=>[labels[w.index],w.value])}]:[])],
+ } as EChartsOption)}/><EnergyChartNotices key={warningScope??label+labels.join('|')} warnings={plotted} positions={layout.positions} width={layout.width} height={layout.height} labels={labels} choose={onPoint}/></div></div>;
 }
 
 export function EnergyScatter({samples,choose,unit}:{samples:{start:string;actual:number|null;model:number|null;human:number|null}[];choose:(start:string)=>void;unit:string}){

@@ -1,0 +1,4990 @@
+{
+  "version": 1,
+  "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
+  "entries": [
+    {
+      "key": "a0f9e367db11bc156326",
+      "file": "apps/web/src/api.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "58cca9045e9491768a69",
+      "file": "apps/web/src/api.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e95ffb234ad0b9ff12f6",
+      "file": "apps/web/src/api.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7e0ef9558807ffc43ab6",
+      "file": "apps/web/src/AuthGate.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8054d8d0f34687ec6af7",
+      "file": "apps/web/src/AuthGate.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cfe2a9f7d9fd14ef699c",
+      "file": "apps/web/src/AuthGate.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b469fb0c91024937b479",
+      "file": "apps/web/src/AuthGate.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "3d690e8074570303b7f1",
+      "file": "apps/web/src/BoundedSelect.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9609141418e7bbaec077",
+      "file": "apps/web/src/BoundedSelect.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "d93bc60839b9e16fa124",
+      "file": "apps/web/src/BoundedSelect.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称或非视觉符号"
+    },
+    {
+      "key": "e83a85c19571a6b9415b",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cb32029910b71b7c53e3",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "85e09742d2c0bbf8ca31",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "96fef13d58a0ce26191a",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f3d6877856f4e3cf5173",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5c22beb01bda3194913c",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "3dbb724c327f5c555c6a",
+      "file": "apps/web/src/EnergyAdoptedRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5029958d95985939dc4c",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9d44be0b6db6be6f4433",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0e0d7e164ed6ecf88614",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6f57c969179ebe8656db",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "9c434b04f9e25ed45a99",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "a7a18baaa8c413447c75",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9de6cd5675755aaeaf11",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ebb002f7fd6825580e56",
+      "file": "apps/web/src/EnergyAgentAssistant.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e73ddb84aaba3529c94a",
+      "file": "apps/web/src/EnergyAnalysisEntry.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c4b081c3a1b2a5428212",
+      "file": "apps/web/src/EnergyAnalysisEntry.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ea82fef7ce84c8f38b48",
+      "file": "apps/web/src/EnergyAnalysisEntry.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "dd13d8475118849ae58c",
+      "file": "apps/web/src/EnergyAnalysisEntry.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "44b8f63c3e6cd15e4387",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e7237a2c2485af13929b",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "166d78d1a412daaf6395",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5d3c528b2d4286b3e1b8",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f13717e11d3aaf1236aa",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "26296dc7d79056bd2cb2",
+      "file": "apps/web/src/EnergyBasicData.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "8b45ea9b7b74fe9207ef",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e697a4ac36089a269dda",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "44947b29a5bee736ce62",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "2eed15e101f24a9e974c",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "eb9c75755d9a1f81ad39",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "aa9f8f476d5b570706ec",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "aab42c1410289937cbdb",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ff4fd9c6a97b0ee1b43a",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ad1b52eca20e4ead584f",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "50e7cdbfc88b7443f76a",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "540b635dbb2d1c8db9a1",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0303842f0a115f128b84",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "c2597e542711bd406f60",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e36dac1be22331d807cf",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "691250019ad883a55db2",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "227e15f372ce2aa43d22",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "4dae0c6ee75bcf0278be",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "2e015ca76b765484853c",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f8ee4ec85e5edeeff587",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "6cad8029f50fa2928bb7",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "d502412684a59ebb2f63",
+      "file": "apps/web/src/EnergyBusinessClock.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e928857625ef7b300196",
+      "file": "apps/web/src/EnergyChartNotices.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "条件图示悬浮或键盘聚焦时显示的短卡，移开收起；仅含情况、时段、数量与一句短关系"
+    },
+    {
+      "key": "ad67b9d6d5f5227aab26",
+      "file": "apps/web/src/EnergyChartNotices.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "条件短卡关闭按钮名称"
+    },
+    {
+      "key": "4f808f83f9d08318739d",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cc1219f33ea39b06a676",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5642a61eb14f5edf3d59",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a0c03f043ac4c20ff7ff",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据或人工理由"
+    },
+    {
+      "key": "b113e034217bd0f57105",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据或人工理由"
+    },
+    {
+      "key": "c6ec5a1168e3026de5a2",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "1fdceefebb98298c560a",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据或人工理由"
+    },
+    {
+      "key": "146de8888c4bb48b1a27",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "641490a08037ee0c2dc1",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "746ef29e187cfd9d2ad6",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "small",
+      "occurrences": 3,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "08b5a842bd5064805cc2",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0b2ad8c87fb6d6b3ff4f",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "01de743fcf8a7c039f04",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5c5bc20394346a8dfe85",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ab4cb66c9e70899eecd7",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7a2f38d8b5936f4a0951",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b78c2a9cc49900cb813f",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "db72d740890f993ff58e",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0cf51380ab1db953c570",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "2e57cad229f0096434f0",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "affbc5807b9be6613725",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8c60c83576ed04d5390e",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "bf4d95765d78b62fc7d7",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "26c3bee5c2e6e86d713a",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "760115e939ce95bbe377",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cbe53e74ac5bc4ba60ad",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据或人工理由"
+    },
+    {
+      "key": "9ea11ed764e2869ebce9",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0f1cf6ba802ca332639b",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "437331528f52f2582336",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "3545c4efe603dc1bab40",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "0a6c47049f40a45d77bd",
+      "file": "apps/web/src/EnergyDailyReview.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称或非视觉符号"
+    },
+    {
+      "key": "4a12ddae5274ea92319c",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0e96ec1d2af3d721e0f7",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ea97c2f16098d056c804",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "d63804a76e3297a0e0ab",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "0302e5e0c36cefa87aa8",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "e79d1cbc68dad192894b",
+      "file": "apps/web/src/EnergyDataExplorer.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7f9f18afdd4ea024ec1a",
+      "file": "apps/web/src/EnergyDataManagement.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f6d1d01676002b45097c",
+      "file": "apps/web/src/EnergyDataManagement.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8f75d7519a10586121c9",
+      "file": "apps/web/src/EnergyDataManagement.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "7fc7753fd40158a01313",
+      "file": "apps/web/src/EnergyDataManagement.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "cd72d860c05996b0b772",
+      "file": "apps/web/src/EnergyDataManagement.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "628357f53ee2347ec3ae",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "db9e904f2ab10c8417e6",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "810dff2215f93415811d",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "e05b47baf4975bec9ca7",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "bb5668a44b5b8f14cf6c",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cfea47ecd708779f58c7",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5528134576060ff8e07b",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "d2ad0f4518d829c471d6",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "34165e0fb300d7f85a3c",
+      "file": "apps/web/src/EnergyDetail.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a1417abc608908f71411",
+      "file": "apps/web/src/EnergyDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "2bab98d877e1c3be1c73",
+      "file": "apps/web/src/EnergyErrorAnalysis.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "5c4a16bd872dbfcdaba2",
+      "file": "apps/web/src/EnergyErrorAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "126b5e79118946662b01",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "45f2d319b55b6c4af810",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9aabbe6731bddcdcde5f",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "58e1208b97379be940d1",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据或人工理由"
+    },
+    {
+      "key": "f509ea3316f5c8513eb1",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a827f5fa4bc84dba00e0",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "36098873eae8f38a31f1",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "a4c15bc407c996189ba1",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "bd23b85e378a3ebbe6af",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ef39dd76e8359260994d",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "d728e92b1a7fd821a71a",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称"
+    },
+    {
+      "key": "318e3a760850485dc85f",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "8ab3636a3daddc4d076d",
+      "file": "apps/web/src/EnergyExperienceManager.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "fb6c11a62365bbd4b116",
+      "file": "apps/web/src/EnergyForecastBasis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cc6f1558b13d7bf2870d",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "5c40da89c36ecaab80c9",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "8c0f43ace03f84a83654",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "1643ad72304d27f8ad41",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ff9e84f4e54172b4a839",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "42a0f37d742a146da51e",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "0413e711506eed446eba",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "8ab0c2b5a3f0224b5915",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "810a0a69aa9a67fe0214",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "108e276209cbe1d60221",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "3a4880e8f172b0f4b616",
+      "file": "apps/web/src/EnergyForecastRiskPanel.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "confirmation",
+      "reviewedPurpose": "明确确认操作"
+    },
+    {
+      "key": "2ddb83492afe118a71d2",
+      "file": "apps/web/src/EnergyHistoricalReview.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "37d5ad10c429a8363ca6",
+      "file": "apps/web/src/EnergyHistoricalReview.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "b49eab8c178cacabe835",
+      "file": "apps/web/src/EnergyHistoricalReview.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "646732d75068a6db7379",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "5f545baac9bb9ea12630",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "6d8b12843e605bc0ff34",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "fc5f0aae7aa8f20a2b16",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f94ac3ef411920ef79c6",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "4304722e14b1db253dec",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "00414867b0e1cac3c09a",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "0c889bcb0175b2345405",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "a6186b9c3d096fcc90c8",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "fa8f33d06b6707b21afb",
+      "file": "apps/web/src/EnergyInputDialog.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "47161b6bd94b588cb7c2",
+      "file": "apps/web/src/energyInputPresentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "aafd8b37198401111920",
+      "file": "apps/web/src/energyInputPresentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7075c42325609c0ebca1",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e8c9a622a5aa7834adb6",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "eb5b681179a7321082f3",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c618fb5fafd3995484ee",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "14e3c4a4a386a9685d59",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "31776bdedf2af91b8db4",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "a3e9f442649055808c65",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ed22a6ba758fe9bf7ba0",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cd6006adc8233442aa1d",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b10e0bc88268bc8ecb3b",
+      "file": "apps/web/src/EnergyInputWindow.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "7359efc9f915d59acc1b",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "关联日内预测的真实读取错误"
+    },
+    {
+      "key": "6f79a84f2a5cd6158894",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "四项预测各自的原生单位"
+    },
+    {
+      "key": "2bd6b882ef020bce8a56",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "当日误差统计的无障碍名称"
+    },
+    {
+      "key": "8836f5662ffb492d295a",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "已保存方案的原始时间"
+    },
+    {
+      "key": "800c9f72189166031c41",
+      "file": "apps/web/src/EnergyLinkedHome.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0c5501b7e1bc2cf99aa0",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "13a752a229b50dfc9074",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "d06e3c308159343ba0c3",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "30aeff355837f86d2f3b",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "16df7073f98f477548bb",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0be27dcdc66daf3732e6",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "854ba41e037f400fc109",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "69e84a72eef19e3858c1",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b38c1bf6627ec8670717",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "1145c010cc61ebd7cc74",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 4,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e8bcbf9f93f1bfad45b9",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "46eab6f40b81049df07a",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "61c2269be6f439afd1b7",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "73f7729fcbb976a84597",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5c963d82e335d915a78d",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 3,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e2ac38dcbf8d03392846",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f1eada83c7dab06236e4",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0d8a53716357c5b66c77",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "5ff63a859b1027045871",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "912381d476f20fcb4f12",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "03c929a6c05f2b6eda6e",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "846784abd3cd8200a72b",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a3e4219217c2bfb120e9",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "fed39e66e8eddd056448",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ca5b8e9ad4e01ecfd1c0",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "60bd22175020316e5c14",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "497144467168e8c2b32f",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "72b0bbab8cef7bd97271",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "af13f865c1434adf3060",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c4f06e9153ea718c5790",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "86c92a11aa0ca86347ba",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "61d6054dea79c3ac6a01",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "cbab85ae035f7682c3f6",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f8f2b50bd1528e34af14",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "41d6d87c4824028caadd",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "02f6bab2509734cc4f44",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "be9ed38d479190a13873",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b650ecfa83fcaa92f6da",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "6a2d8f148194f76143af",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "fcd35074a2c7fbc2c5d3",
+      "file": "apps/web/src/EnergyModelOperations.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ee062ce0b3c6ad46b18a",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e2801200b86a6afcb422",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "1764d7d2ab23963fdb6f",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "85121ae75682c2c111bf",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9aa4c682a644dade2cdb",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "721e18ba1404bad65fa1",
+      "file": "apps/web/src/energyNavigation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "33f1d350afda7d21823f",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "878484c700003403881c",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "59ef9b0ffee0155a7107",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b52ade96a028eb07f659",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "37f76eab5d575757e552",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "e8456c894150f2a55e27",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "84c88ac7575364207474",
+      "file": "apps/web/src/EnergyOperationalRisk.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "84f3888d8169cd6d402f",
+      "file": "apps/web/src/EnergyPanel.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a46da930e4ed0666c6d9",
+      "file": "apps/web/src/EnergyPartnerIntake.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8a644a4b07f9d298018c",
+      "file": "apps/web/src/EnergyPartnerIntake.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "954ed69a13b083872b98",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "835052aa6dff2e16bbcc",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "fbdd4d4b341e9bb0b158",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "b6fdd06b7ee9fb0e5887",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "d75f2245643b6ebd8852",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 6,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "2702ff60836ab78baa35",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "83b5929dbe1e0015aade",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "097f111d29af7eaf0d87",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "e5d75c5c5e06a6cfc555",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9c215e826a41fcfa9f11",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "dfa4d3fee4b9981723fd",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "d57082bf01603a3d9e9c",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "00b7312bc321c583a7f7",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b8635fc6e802b6cd89e4",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6017f66df15bdd0f6140",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c70aaa729d832890bcde",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7e05788f7228e4ccb7d8",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "9fc24d8d002f48f4e40f",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "e60fa8b2babb4cb24443",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结论或人工理由"
+    },
+    {
+      "key": "ed80162918ebda440109",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "9c3c929925e4901663f1",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8ee0cbb212d92bac2373",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称"
+    },
+    {
+      "key": "1033958898e473849fc5",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "e4fc1ed1067f84651186",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "4835a1afd0138b36e39e",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "461220edea5f9c1496d7",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "aa22125cf17d097c955c",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "063e44f64ddbe028e2b2",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "7d3a57a188e7619eb48e",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "45044eea6f5e25c50b3c",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "3530d7b56eeae1faa655",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "9fffadbb62044aa3604f",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "cc35ab0bc5729d20d6c5",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "879c389d9713c4db9b7d",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "a18727e4b72c195726cc",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "a85de023515e7064dc1b",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "d5e5a819db16656b3a5a",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "6908fba26460cf4b9268",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "3511f6089f566d84f432",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "bcd3cf93ccd1f0979bcf",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "3b531131cda4d259fc99",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "dc5a00bb882160783e79",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "00ae392e73e11939d4f9",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "e2935f2a08dde6bd3702",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "a0fb2da0f9be67e19a78",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "分目标共同样本与改善、退化、持平计数"
+    },
+    {
+      "key": "d8516f2a55c54c658c9b",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "bf112e3965cb5c587a5f",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "d84f0d232616a1f1b7ec",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "edf2a2bcb9ed2b288493",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "236288abc2fdc256aaae",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "107c6782efffed146147",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "2d1707396ecfd9f1277d",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "02f573270680ea02be5e",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9b3ddfa5783bc8bd4593",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "d1f5f2ed0bc08b95520d",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "f3d6e876f47c58168020",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "fdb9a3aeea1d2e53ed71",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "按相同动作合并后的业务改进建议"
+    },
+    {
+      "key": "30760742aed8bebcb45b",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "a1095abc1a328b673995",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "8f37e3f14ab7c387222e",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "23250fb70c5cae62dbfb",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "c536a337483a2b028d6c",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "55434db64c5a2db9c69e",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "0f4b9ea2e5029ed855a9",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "c836663a9ecff35040b7",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "ad3d759b903db7c467b8",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "59d6ff131e1d705a0b39",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "53a98ae04f8aec6080f1",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "3c6d42f0be10dd7f1486",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "8645fc4f4e4306ccee79",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "37d6db95423487f9a056",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "5e61706a83071bcd22b0",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "dff2c53586eea575973b",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "a322b7d41e5b3af2baf6",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "538067fccb961d9722cb",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c892f2fa0460b785842f",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c4e3cee2dc87b6ceaad0",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "c32bcf916392ac8511db",
+      "file": "apps/web/src/EnergyPeriodReport.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "134c9a23b3cb27d36b35",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "825e5218eee84e4f0909",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "c8c5bdca4ffb828a8c25",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "3d1f1e7c103900c11b1a",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "d61db7a5d17410d7738f",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "477d7f0da39f706276b8",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "79bdc6b9b2a0e4cd209a",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f084dd63be99367495a6",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "4cfbfb051f69c695ce05",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "e6247d3d2a9bf3fd5960",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "26846ad57827d926d513",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "175e5890cf8dbabbf87f",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "9850bd56223a61142f44",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "annotation",
+      "occurrences": 2,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "32424ec83c3d6b9e83d6",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "e44b63a83c001ae19a10",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "3c9020d740b8c9ddc71d",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6dca5f08042cdbce8409",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "06ead1503a2ae547bfae",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "5c73f52e542f8ddb1873",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "79863e42231b7fdb52e2",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "812727102355b00c19e5",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "2996e3fb8af14bbbb465",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "c131c6fdfe063ae33a3c",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "b8e3328e4d2b47bc41d0",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "aeb5def59dfc8d35a581",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "806f583f8aa535f5be15",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "dfa53a1e4a385cc680f0",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "caddd50abef810751e59",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f231ae79cdbc72d5e9cc",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "0c8fae3748b7635068da",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "46107daf678402c8287a",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "e36ea6dcba501c5f99b8",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称"
+    },
+    {
+      "key": "6ffe9952b003c989abe2",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "d5c2d993f4ec93efc2a1",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "ff0c9e8df520647800eb",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "4fe93567bd5f696bbc52",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "d87d7ab971bc7a4d9e42",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "71f79f05003754bf4489",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "05ed5cd6494478c5f73f",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "43689ef599477734404c",
+      "file": "apps/web/src/EnergyPlan.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "eb098a97d7c4727951aa",
+      "file": "apps/web/src/EnergyPlanBoard.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ac5113b0d1eee43e5510",
+      "file": "apps/web/src/EnergyPlanBoard.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "74d5135105e48040270b",
+      "file": "apps/web/src/EnergyPlanBoard.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "1838020bbe080691dd8d",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "22acddcb8f6408ff7fe8",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "70ef8491f028e802bf3c",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "f2035a1af3c3ff3c8fe0",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "26d5caf0a3c2a4fe6e40",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "e7b813cc7132c27ba292",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "904c7a06db2277cfb356",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "1fa7484936935c880076",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "385f2897b22ebb841484",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "f30621a5e79db7cfc33e",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "f766f99f8b8da4aa35ee",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "b1476debe7060f6ae4e4",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "b9545544c4dbfe60c787",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
+    },
+    {
+      "key": "c9e94f2078fb1e2cfb96",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "997b687ccd70b9b1c537",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "edae0f768e72a8d135de",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "dd20ac4e376564c666d6",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "4b22310fc39704285572",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "617c4691c1e9e5daf273",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "76b4718d46a0198cf664",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "8a74a0794ef5bb80cf7f",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "779dfb979003082c15a7",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6574db075bf32b233e23",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "3db1fe118a8e269863d4",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "97ea0cfefb442f2526b1",
+      "file": "apps/web/src/EnergyPlanBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "55a22b3b886cce3beb88",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "23ea252b8a7dd9a21eaa",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "666e71cdec2bcfe01584",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f3df7ea6b0f850b13148",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ea251a8e628bab31bccc",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "ed50cd29bd3190ca8572",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "89b67f7334d77380afc6",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "665cb5f092b4390b31dc",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "7bee82b87485879d29f3",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6c1acd4f86e2cfac154c",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "3371c2594d9abfb6d81c",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "3a5930dabf7740101d67",
+      "file": "apps/web/src/EnergyPlanChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "f62216e267c15f037e1b",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "86ad7f5d13d2225d6015",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "4fa10b00a4b2743fdc94",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "已停用研判的实际状态"
+    },
+    {
+      "key": "e2fa72d654494ed210b8",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "190aa0535b11cd646364",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "ce7759f3f2f63687493a",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "d5064bc18f1664b410fb",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "aca06a2059bce0dadbe4",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "50956f7c7521d748dc80",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "722d9b482f20cb7c7b7c",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "667aad046014fe38d775",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "16decf7f5beac25d0cf6",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "f1065710e665259a6dfb",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "d75c99ca4688fc666e39",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0df2fa602192e2c6c0b9",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "f8154a5364d193d69e7d",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "37fc7f188b881bf8fbd2",
+      "file": "apps/web/src/EnergyPlanDetails.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "ad9579921833b9259432",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "7ba483036de3f11f702c",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "937b9f807e35a217048e",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "f5adad7177b9f6075839",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "09bcf3a399678df0eded",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "5b322a69fed3e9b52d34",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "68c3fce62d450c5cd5ea",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "description",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "99f7fb9bd3b9aa833cfb",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "2cce2b0443686ed099fd",
+      "file": "apps/web/src/EnergyPlanFocus.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "95f801a8171ab4043585",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "7dd783f79681ee27c3bc",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "description",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "6b2985167d5ca744eb44",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "1c59ff8cd4582840a215",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "bda5bd2ba4c9830b2d24",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "92f9f522a08e08654ee1",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "b27102597d94c2d505f5",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "acb22d62e1b54ed1b534",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "保存的人工理由"
+    },
+    {
+      "key": "e1b21aa1cd54a761d9c2",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "bb9757a69d2c852353b1",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "928c705a7cd7437d9583",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "9b9ab71fe6038d0deed7",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "026b46dd5cb8d09834e8",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e4d0b60ceea824cad5b9",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ce10174cbcf25ab19e99",
+      "file": "apps/web/src/EnergyPlanImprovements.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "a89bbc0ade9babcd1e62",
+      "file": "apps/web/src/EnergyPlanReferences.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "b87213f53d5c889b040a",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f4d61727b5f491c5dd7f",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "12097f1843b8f1dbb28c",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "22ff850dbb7a9e86b23d",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "505be7bf50396eadbf56",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "ee794200877d5bec4142",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "54b38f07762d5c84efa7",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "534785badf1ed9c54f1e",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "98f8ce20e8edbc8b8246",
+      "file": "apps/web/src/EnergyPlanSummary.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "6c8772800dc2a3616fab",
+      "file": "apps/web/src/EnergyPlanTimeRecords.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "87a9822136f04d9b29ee",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "52c37750a51629840c4c",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "3c8f1af292929ab8f5a0",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "2dc70a4dd015f77e0b13",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项或进度"
+    },
+    {
+      "key": "6cac0ba7c407953c16f2",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0dd666dee54e9323603b",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "ce0e1c665c0af8a39cd0",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "5aab9a9ec0610c886fd2",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "b6f9215c462a1de59378",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "856c34482cbaf58ab156",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "181eb29b8a7f4ed5ba15",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "394c55a65888aff0f651",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "ba51e8e1b8afb9e20df4",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "412b766512f980288e83",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "4516a8a523818a9d2202",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "2b84185a0c82c505f4fd",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f3ed35b3b308169fde92",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "1fb82e57f83a5ba92aef",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "8c1edf1bfbf13614d717",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "internal",
+      "reviewedPurpose": "未渲染的研判请求或计算元数据"
+    },
+    {
+      "key": "4354d99013f6c573fe50",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "d8828ba51125b7eff2b6",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f0903ce8216bf1ddc988",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "有审核条目时呈现通过数与总数"
+    },
+    {
+      "key": "70e815058ed176c0b403",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "cc487c178923acebe13c",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "84a98569884da55fda15",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "6d5d22553ce1f6c9e5ec",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "06ebd641ea77347d3136",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "4873a5a9fc177f79046b",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "d123ea11b0e36b7dcc0d",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "a43bd69533f5260e8d75",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "description",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "c123e1a53a7b0200aec0",
+      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "8581ca304136e37d68aa",
+      "file": "apps/web/src/energyPlanWorkbenchState.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "版本范围不匹配的实际操作阻断"
+    },
+    {
+      "key": "825186a3d4ca40159726",
+      "file": "apps/web/src/EnergyPointWarnings.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "054ad92789527f548ac0",
+      "file": "apps/web/src/EnergyPointWarnings.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e8388663af056789425e",
+      "file": "apps/web/src/EnergyPointWarnings.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "013ff82293f1a2e898fd",
+      "file": "apps/web/src/EnergyPointWarnings.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "8a6643000466c962df25",
+      "file": "apps/web/src/EnergyPointWarnings.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a5771eb351fbe60c5915",
+      "file": "apps/web/src/EnergyProjectMetrics.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "1a75998412ffbb5fd9d3",
+      "file": "apps/web/src/EnergyProjectMetrics.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "de6ff65fb3de09b41102",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "688cdfaff01e5f71b5e4",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "1a4990d08acf4bbc916a",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "ce857e59d9e99de6e88d",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "b7b1065c52815c4914f2",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "ce44bd82718f85913e4e",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "c02df56444a4fd7dabcd",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "4f1beefbc876c3ff64ee",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "2e69b4d73ac04fcef97d",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "0e507ce0bbd436f27870",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "业务证据、结果判断或人工理由"
+    },
+    {
+      "key": "9d0bd921e1f17fe88f0b",
+      "file": "apps/web/src/EnergyProposalBoard.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与键盘朗读"
+    },
+    {
+      "key": "7f8cd75ceb239f815ee5",
+      "file": "apps/web/src/energyReviewBusiness.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "internal",
+      "reviewedPurpose": "未渲染的研判请求或计算元数据"
+    },
+    {
+      "key": "64896e18567a8b0f70a6",
+      "file": "apps/web/src/energyReviewBusiness.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "2de097aca782fe6944c2",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "0d5063c0841c763253c6",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位或数值"
+    },
+    {
+      "key": "989a474956ff54ed088d",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "b1f71635ebe1c924364d",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "f6d2bfc3b0301667f663",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "863b4d17f401c83754b7",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "34efe7b1d84507b66fcf",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "f6f7fc940b138af7c0f2",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "12d867cc4876fc1d2fa1",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "a5626559a8ff51be0252",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 4,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "64ceaa8ae2e2806f5ea0",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "afbe9560b6b88d826427",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "36f0d8d60ae27e3381fe",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "4c5dfc0d13b9102b8c1f",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "48bced12205d4d639e43",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "5713469a1b75f3eaa156",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "7d9760e997ac15530380",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "9ba1d778ba3bb1b66fac",
+      "file": "apps/web/src/EnergyReviewBusiness.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "3d45b00cc986e7d54a49",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e5f021c0515f6afb9dcf",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "5460e39c23ccd12ee583",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "40e3c4b9cd5178bf612b",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "59239811386e2e50b3d2",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "0fcd1cdf4c0b39a29ace",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a3421c4b43fa2de90053",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "dae7824090821434730a",
+      "file": "apps/web/src/EnergyReviewDiagnosis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "be98adb705f17c3816e0",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "154d391b39872e9a2605",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "3923023bfec981181957",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "3451e457c900bc3460aa",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "c4ad6bc5f4e1db9b9cc9",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "6f02e918034347264b87",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a679fb49c68a98f3bf8f",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "annotation",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "bbb62772a11ad7023590",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "577d2a9b80656eb1eb69",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "00859cc5ad09ac2c909a",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "8fe3477fb3c6b58ebbc9",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "658db8f9719e47e88810",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "small",
+      "occurrences": 7,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "67ecd8693c9ecf24c604",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "fe825ecf4eafacd4afb8",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "02c1060c49a8b79622d8",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "f87d1fec38d087710c85",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "3d740b02991e7ffeb2b2",
+      "file": "apps/web/src/EnergyRiskAnalysis.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "560d0b82ab0d88e00a56",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "3bc7f8f08bc6ec993cd5",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "678077dd2154d58305a6",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "cfda7b2cb19b4ea373d3",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f519f03817039c3f04e1",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "751696a4ea9557a7b475",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "8c1554479b53f34a09a7",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "8605cf43085f51a14e94",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与填写约束"
+    },
+    {
+      "key": "9a402b468ca2fdcccc54",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "c1725103a5bf00abe8e7",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "5ccaaad4702e9aba5b99",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "2a2998770b41afe73101",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "2570d9363bd3f336daab",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "bce32f63a9eff8fbe0ee",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "43d933fa045ce40d5ec5",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "bfd82830f3d7708431a6",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "ef527300238bd44830e1",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "83bc3613dfd5643ad40c",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "63d3b9e5bb26fbbec855",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "acec55609f3039d67c7b",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "d12c839b36ada0e061d1",
+      "file": "apps/web/src/EnergyRuleChecks.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "1dfd6f3ac7a6ae79254d",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "f0dbefb1c289de541ce4",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原文证据、业务结论或人工理由"
+    },
+    {
+      "key": "449cdb33ea90b6ea6e3d",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f6021e294a5874cad364",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f96bdb761d4e983207c2",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "46788b96553921091dc0",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e599485718c5208acd1d",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "abd11b849f77252d64ff",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "384815c8d34117ab89ef",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "b628322bbd8c21ca6ea4",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与填写约束"
+    },
+    {
+      "key": "812f4fc7e2d90fef7513",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "控件名称与填写约束"
+    },
+    {
+      "key": "9734dfc2d917c29e4ecc",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "c068edf858244cfc72cd",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a1d673a2397d3fc5b253",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e816d79e41134ab9ff28",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "7a1af9dc6d56d88b6638",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "4115c99cb71e98eb47ac",
+      "file": "apps/web/src/EnergySavedValuation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "90c35f924a3443e45551",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "32860731ad42de94210e",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "3c260f43574c86a00e34",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "3bb51b59b9c9ce97fe7a",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "136dd7193c3308ff09cb",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "small",
+      "occurrences": 2,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "71d444dd9f2a725a0694",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "最近实时实绩价格及其原始完整区间"
+    },
+    {
+      "key": "9106f89ce82168e9b49b",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "最近实时实绩的原始UTC区间"
+    },
+    {
+      "key": "4be92f858bdab215c09b",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "43e121c4914d2f00f2e9",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "e8f635e7d3222cd8f623",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "406c3ddaf488f256d0de",
+      "file": "apps/web/src/EnergySimulationModels.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "774b7562da7c2f787527",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "本轮数据真实读取失败与自动恢复状态，仅错误态出现"
+    },
+    {
+      "key": "f4eb3580f06b6f700a8a",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "气象资料署名与授权入口的可读名称"
+    },
+    {
+      "key": "3ef8f02f972c0ef01d2d",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "天气更新暂缓的真实状态"
+    },
+    {
+      "key": "f7c4b0458a87683d9cda",
+      "file": "apps/web/src/EnergySiteLiveMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "地点天气真实读取失败与自动恢复状态，仅错误态出现"
+    },
+    {
+      "key": "a1585aabeab55149f4b3",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "49c27290ab8b56b94650",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f05f9f6516ecde989b85",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "bfc9629549ebc87384df",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "884607fd47302d75b4d4",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "所选项目登记装机容量，与区域出力统计分开"
+    },
+    {
+      "key": "494f6a2adc7454d1f8d7",
+      "file": "apps/web/src/EnergySites.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a4802392f40cdb756610",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0777cd4ad547cf3a2368",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "8e3d8fa7e54f1e00986a",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "4ab6e3981abcb0c9c1b0",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0554f9ef192c74445e87",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "aadf51c77864037e1877",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "0abbebdd68b86d53009f",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "b7e4f6c62daa9e9d536d",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "710266060b054b890c2e",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "6518cc8d5db0f9c11d36",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "字段名称"
+    },
+    {
+      "key": "1f7d8b8302df2d0de375",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "fa6aafc30d612e37298c",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "e6cf022ab0d08ef95fae",
+      "file": "apps/web/src/EnergyTechnicalComparison.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "b9ee0a8e63c045a6e662",
+      "file": "apps/web/src/EnergyTimeContext.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "388a0b989bd1c7956283",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "1865e361015a58498f88",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "internal",
+      "reviewedPurpose": "未渲染的研判请求"
+    },
+    {
+      "key": "0aa6d0db1f0485613641",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "15e8829379003c7eb6e5",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "89319c5d0ed0ba793bd0",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "9f252fb8e3375c5f0d46",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "自动调整关闭或本轮方案的实际生成状态"
+    },
+    {
+      "key": "e8cf1c4fe194544ebf60",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0368ca953f4189313d7f",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "3fe3702cae242da2d33c",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "00b901e716b74c6b0461",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "8b400c94bb94d5cd25b0",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "业务字段、样本数、单位或范围"
+    },
+    {
+      "key": "a0aecbc9a626afa93f3b",
+      "file": "apps/web/src/EnergyWorkspace.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "0b2e82414c530b3ae926",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 2,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "f4e381aa4eeafac24412",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "a52fc3cc016e451a2c6f",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "20709c93c705205d2e01",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "73565b177f776743da8c",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "8c374956f6bc546f1408",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "对象、时段、单位、数值或来源类别"
+    },
+    {
+      "key": "7c1c54ec7f4f79d197c8",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "812e00ea7d954d678b93",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "20d60558217354c4a493",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    },
+    {
+      "key": "57bc936510c1408d9bb9",
+      "file": "apps/web/src/presentation.ts",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
+    }
+  ]
+}

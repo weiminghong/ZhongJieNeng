@@ -63,7 +63,7 @@ def head_entries(root: Path) -> tuple[str | None, dict[str, tuple[str, str]]]:
 
 def affected(path: str) -> bool:
     return (path.startswith('apps/web/src/') and path.endswith(('.ts', '.tsx', '.css'))
-            or path in {'AGENTS.md', 'DESIGN.md', POLICY, '.githooks/pre-commit'}
+            or path in {'AGENTS.md', 'DESIGN.md', POLICY, 'harness/frontend-copy-contract.json', '.githooks/pre-commit', 'scripts/test_energy_frontend_copy.mjs'}
             or path.startswith('scripts/test_energy_') and path.endswith('.mjs')
             or path in {'scripts/review_project_harness.py', 'scripts/install_project_harness.py'}
             or path.startswith('src/cecep_console/energy_') and any(s in path for s in ('time', 'context', 'clock')))
@@ -222,7 +222,7 @@ def run_checks(root: Path, files: list[str], worktree: bool, scripts: list[str],
         if not target.is_relative_to(base.resolve()):
             raise ReviewProblem('临时检查路径超出项目。')
         for path in files:
-            if path.startswith('apps/web/src/') or path in scripts:
+            if path.startswith('apps/web/src/') or path in scripts or path == 'harness/frontend-copy-contract.json':
                 contents = read_source(root, path, worktree, index)
                 if contents is None:
                     continue
@@ -252,7 +252,7 @@ def review(root: Path, worktree: bool = False, sync: bool = False, check: bool =
     digest = hashlib.sha256()
     for name in relevant:
         digest.update(name.encode('utf-8') + b'\0' + (read_source(root, name, worktree, index) or b'<deleted>'))
-    report = {'version': 1, 'at': datetime.now(timezone.utc).isoformat(), 'basis': 'working_tree' if worktree else 'staged_index', 'head': head, 'fingerprint': digest.hexdigest(), 'files': relevant, 'rules': ['TIME01', 'TIME02', 'ACTION01', 'ACTION02', 'UI01', 'SCOPE01', 'EVIDENCE01', 'HISTORY01'], 'checks': [], 'status': 'analysing'}
+    report = {'version': 1, 'at': datetime.now(timezone.utc).isoformat(), 'basis': 'working_tree' if worktree else 'staged_index', 'head': head, 'fingerprint': digest.hexdigest(), 'files': relevant, 'rules': ['TIME01', 'TIME02', 'ACTION01', 'ACTION02', 'UI01', 'SCOPE01', 'EVIDENCE01', 'HISTORY01', 'COPY01', 'COPY02', 'COPY03'], 'checks': [], 'status': 'analysing'}
     def finish(result: dict) -> dict:
         if index is not None:
             try:

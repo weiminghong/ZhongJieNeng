@@ -461,11 +461,11 @@ def create_app(db_path=None, *, start_worker=True):
         if not target.is_relative_to(dist.resolve()):
             raise HTTPException(404, "页面不存在")
         if target.is_file() and page not in ("replay.html", "settings.html"):
-            return FileResponse(target)
+            return FileResponse(target,headers={"Cache-Control":"no-store"} if target.suffix=='.html' else None)
         if Path(page).suffix:
             raise HTTPException(404, "页面资源不存在")
         if (dist/"index.html").is_file():
-            return FileResponse(dist/"index.html")
+            return FileResponse(dist/"index.html",headers={"Cache-Control":"no-store"})
         raise HTTPException(503, "页面正在发布，请稍后访问")
     return app
 

@@ -15,7 +15,7 @@ export function currentWindow(plan:WorkbenchPlan){return !!plan.simulation&&plan
 export function planActions(plan:WorkbenchPlan,ctx:EContext){
  const newest=plan.versions.reduce((found,row)=>row.version>found.version?row:found,{id:plan.id,version:plan.version,reason:plan.reason,created_at:plan.created_at,archived:!!plan.archive});
  const latest=newest.id===plan.id;
- const readOnlyReason=plan.archive?'本版已归档，生成输出与审核记录只读。':!sameScope(plan,ctx)?'日期、信息截止或绑定预测与本版不同，请先返回本版范围。':!latest?`当前显示第${plan.version}版；本方案已有第${newest.version}版，旧版保留只读。`:!currentWindow(plan)?'本版不在当前可采用时段，保存输出与审核记录只读。':'';
+ const readOnlyReason=plan.archive?'已归档，只读':!sameScope(plan,ctx)?'范围不匹配，请返回本版范围。':!latest?`旧版只读 · 最新第${newest.version}版`:!currentWindow(plan)?'当前时段不可采用':'';
  return {newest,latest,readOnlyReason};
 }
 export function timeBlocked(plan:WorkbenchPlan,point:WorkbenchPoint){

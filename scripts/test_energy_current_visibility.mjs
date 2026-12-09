@@ -17,7 +17,7 @@ assert.deepEqual(price.find(l=>l.name==='实时实际价').values,[25,0,null,nul
 assert.deepEqual(price.find(l=>l.name==='实时价格预测').values,[null,null,23,null]);
 const homePower=m.homeSeries(ctx,'power'),homePrice=m.homeSeries(ctx,'price',true,true);assert.deepEqual(homePower.find(l=>l.name==='已揭示实绩').values,[80,0,null,null]);assert.deepEqual(homePrice.find(l=>l.name==='实时实际').values,[25,0,null,null]);
 const selected=m.homeSelectedReading(m.homePoint(ctx,points[2].start),'price_update','level');assert.equal(selected.value,23);assert.equal(selected.actual,null);
-const text=m.metrics(ctx);assert.match(text,/北京时间（回放）/);assert.match(text,/本小时尚未结束/);assert.match(text,/最近已知实时价/);assert.match(text,/07:00—08:00 北京时间（回放）/);assert.doesNotMatch(text,/沿用日前/);
+const text=m.metrics(ctx);assert.match(text,/本小时尚未结束/);assert.match(text,/最近实时价/);assert.match(text,/07:00—08:00 UTC/);assert.doesNotMatch(text,/沿用日前|北京时间（回放）|>999(?:\.|<)/);
 const clock=m.clock(ctx);assert.match(clock,/运行时间 · 北京时间/);assert.doesNotMatch(clock,/2026-01-01|实绩截至/);assert.deepEqual(ctx,before);
 const missing=structuredClone(ctx);missing.points.forEach(p=>{p.predictions.pv_update=null;p.predictions.price_update=null;});assert.ok(m.linkedForecastLines(missing,true,'power').every(l=>l.name!=='修正后预测'));assert.ok(m.linkedForecastLines(missing,true,'price').every(l=>l.name!=='实时价格预测'));
 console.log('通过：北京时间08点前已知实际可比较，08点后实际被遮蔽；只画已生成预测，缺修订不沿用基线，日前出清与最近已知实时价独立。');
