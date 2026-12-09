@@ -5,8 +5,20 @@ from .model_settings import load_settings,validate_endpoint,provider_open
 from .energy_report_instances import FIELDS
 
 def analyze(facts,context):
-    from .energy_guidance import validate_report
     settings=load_settings();items=context.get('instances',[])
+    empty={'mode':'deterministic_tools_only','status':'not_configured','summary':'','recommendations':[],'risks':[],'counterview':[],'instances':items}
+    if not settings.ready:return empty
+    size=max(1,min(4,(settings.max_output_tokens-160)//400));result=[];summaries=[]
+    for index in range(0,len(items),size):
+        batch=items[index:index+size];refs={ref for item in batch for ref in item['evidence']}
+        generated=_batch([f for f in facts if f['id'] in refs],{**context,'instances':batch},settings)
+        if generated['status']!='succeeded':return {**empty,'mode':'llm_assisted','status':'provider_failed','checks':generated.get('checks',[])}
+        result.extend(generated['instances']);summaries.append(generated['summary'])
+    return {**empty,'mode':'llm_assisted','status':'succeeded','model':settings.model,'instances':result,'summary':'；'.join(dict.fromkeys(summaries))[:420],'request_batches':(len(items)+size-1)//size,'max_output_tokens':settings.max_output_tokens}
+
+def _batch(facts,context,settings):
+    from .energy_guidance import validate_report
+    items=context.get('instances',[])
     empty={'mode':'deterministic_tools_only','status':'not_configured','summary':'','recommendations':[],'risks':[],'counterview':[],'instances':items}
     if not settings.ready:return empty
     if not items:return {**empty,'status':'missing_prediction'}

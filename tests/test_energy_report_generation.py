@@ -12,7 +12,10 @@ class GenerationTests(unittest.TestCase):
         self.settings=SimpleNamespace(ready=True,model='fixture-model',base_url='http://127.0.0.1:9999/v1',api_key='software-fixture-key',max_output_tokens=2048,timeout_seconds=1)
         self.parsed={'summary':'已形成分项复盘，缺项按原记录保留。','instances':[{'id':x['id'],'title':x['title'],'fields':{'conclusion':'已有事实可核对，缺项尚待补全。','cause':'当前原因证据不足，不能确定归因。','action':'补充对应资料后继续核验。'},'evidence':x['evidence']} for x in self.items]}
     def call(self,parsed):
-        def response(*args,**kwargs):return io.BytesIO(json.dumps({'choices':[{'message':{'content':json.dumps(parsed,ensure_ascii=False)}}]}).encode())
+        def response(request,**kwargs):
+            sent=json.loads(json.loads(request.data)['messages'][1]['content']);ids={x['id'] for x in sent['instances']}
+            current={**parsed,'instances':[x for x in parsed['instances'] if x['id'] in ids]}
+            return io.BytesIO(json.dumps({'choices':[{'message':{'content':json.dumps(current,ensure_ascii=False)}}]}).encode())
         with patch.object(generation,'load_settings',return_value=self.settings),patch.object(generation,'provider_open',side_effect=response):return generation.analyze([],self.context)
     def test_complete_instances_keep_exact_facts_and_generated_fields(self):
         result=self.call(self.parsed);self.assertEqual(result['status'],'succeeded')

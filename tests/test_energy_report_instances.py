@@ -57,5 +57,25 @@ class InstanceTests(unittest.TestCase):
         with opened(self.path) as c:
             texts=[json.loads(r[0])['text'] for r in c.execute("SELECT detail FROM energy_action WHERE kind='report_experience_confirmed_v1'")]
         self.assertTrue(any('独立实例确认的人工经验文本' in t for t in texts))
+    def test_authenticated_editor_revision_and_review_have_server_identity(self):
+        import os
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from cecep_console.energy_api import create_app
+        env={'CECEP_DB_PATH':str(self.f.f.root/'instance-auth.sqlite3'),'CECEP_AUTH_REQUIRED':'1','CECEP_KNOWLEDGE_ACCESS_JSON':''}
+        route='/api/v1/energy/period-reports/'+self.p['id']
+        with patch.dict(os.environ,env),TestClient(create_app(self.path,start_worker=False)) as client:
+            self.assertEqual(client.get(route).status_code,401)
+            self.assertEqual(client.post('/api/v1/auth/register',json={'username':'instance_editor','display_name':'实例核验人员','password':'isolated-instance-pass','confirm_password':'isolated-instance-pass'}).status_code,200)
+            original=client.get(route).json();item=original['instance_review']['items'][0]
+            payload={'item_id':item['id'],'expected_token':item['token'],'operation':'edit','fields':{'conclusion':'显式隔离用户的修订正文','cause':'待核实的原因证据','action':'继续独立核对'},'reason':'补充本次人工判断'}
+            for _ in range(2):
+                response=client.post(route+'/instances',json={'key':'http-instance-revision','payload':payload});self.assertEqual(response.status_code,200,response.text)
+            saved=client.get(route).json();current=saved['instance_review']['items'][0]
+            self.assertEqual(current['revision'],1);self.assertEqual(current['history'][0]['operator_name'],'实例核验人员')
+            self.assertEqual(saved['content_hash'],original['content_hash'])
+            response=client.post(route+'/instances',json={'key':'http-instance-approve','payload':{'item_id':current['id'],'expected_token':current['token'],'operation':'approve','reason':''}})
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(client.get(route).json()['instance_review']['items'][0]['review']['operator_name'],'实例核验人员')
 
 if __name__=='__main__':unittest.main()
