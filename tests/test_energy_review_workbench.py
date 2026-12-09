@@ -35,6 +35,8 @@ class ReviewWorkbenchTests(unittest.TestCase):
         old=self.get('/api/v1/energy/business-records/'+first,{'source_id':self.f.sid})
         self.assertEqual(old['values']['price'],-3)
         self.assertEqual(old['operator_name'],'隔离主流程验收')
+        net=self.post('/api/v1/energy/business-records',self.record('metering',related_id=first)|{'values':{'quantity':-2}})['id']
+        self.assertEqual(self.get('/api/v1/energy/business-records/'+net,{'source_id':self.f.sid})['values']['quantity'],-2)
 
     def test_version_retry_and_no_change(self):
         body=self.record();first=self.post('/api/v1/energy/business-records',body,key='record-idempotent')
@@ -65,7 +67,7 @@ class ReviewWorkbenchTests(unittest.TestCase):
 
     def test_missing_money_and_scope_cannot_be_defaulted(self):
         body=self.record()
-        for change in ({'values':{'quantity':0,'price':0,'stage':'day_ahead'}},{'values':{'quantity':-1,'price':1,'stage':'day_ahead','currency':'USD'}},{'origin':''},{'basis':'短'},{'actor':'伪造操作人'}):
+        for change in ({'values':{'quantity':0,'price':0,'stage':'day_ahead'}},{'values':{'quantity':True,'price':1,'stage':'day_ahead','currency':'USD'}},{'origin':''},{'basis':'短'},{'actor':'伪造操作人'}):
             self.post('/api/v1/energy/business-records',{**body,**change},expected=409)
         self.post('/api/v1/energy/business-records',{**body,'kind':'settlement','values':{'amount':0,'currency':'USD'}},expected=409)
         saved=self.post('/api/v1/energy/business-records',{**body,'kind':'settlement','values':{'amount':0,'currency':'USD','amount_basis':'unspecified'}})

@@ -67,7 +67,7 @@ def save(path,body,actor,key,actor_name):
         if name in values and values[name] is not None:
             if isinstance(values[name],bool):raise ValueError('请填写有效数值')
             value=finite(values[name])
-            if value is None or name=='quantity' and value<0:raise ValueError('电量不能为负，数值不可缺失或无效')
+            if value is None:raise ValueError('数值不可缺失或无效')
             clean[name]=value
     if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
     if body['kind']=='clearing':
