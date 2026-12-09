@@ -32,7 +32,7 @@ app=create_app(f.db,start_worker=False);first=len(app.router.routes)
 def meta():return {'source_id':f.sid,'production':False,'source_mode':'synthetic','model_calls':0,'llm_calls':0}
 @app.post('/__review_fixture_step')
 def step():return {'executed':reports.run_one(f.db),'model_calls':0,'llm_calls':0}
-@app.post('/__review_fixture_probe')
+@app.post('/api/v1/energy/__review_fixture_probe')
 def probe(request:Request):
     who=actor(request,False);access=access_from_request(request)
     with opened(f.db) as c:ctx=context(c,f.sid,'2025-01-02','2025-01-02T12:00:00Z','reconstruction')
