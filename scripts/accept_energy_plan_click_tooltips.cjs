@@ -30,7 +30,7 @@ const out='runtime/plan-click-tooltip-check';fs.mkdirSync(out,{recursive:true});
   await page.screenshot({path:out+'/price-only-1440.png',fullPage:true});
   await page.getByRole('heading',{name:'量价方案',exact:true}).click();await priceTip.waitFor({state:'hidden'});assert.equal(await visible(),0);
   receipt.checks.push('悬停不弹卡；点击功率只显示功率，点击价格关闭功率且只显示价格；重复点击不叠加，所选小时仍联动，点空白关闭');
-  const powerRegion=page.getByRole('region',{name:'方案功率对照图',exact:true});await powerRegion.focus();await page.keyboard.press('Enter');await pvTip.waitFor({state:'visible'});await priceTip.waitFor({state:'hidden'});await page.keyboard.press('Escape');await pvTip.waitFor({state:'hidden'});
+  const powerRegion=power;await powerRegion.focus();await page.keyboard.press('Enter');await pvTip.waitFor({state:'visible'});await priceTip.waitFor({state:'hidden'});await page.keyboard.press('Escape');await pvTip.waitFor({state:'hidden'});
   await powerRegion.focus();await page.keyboard.press('Space');await pvTip.waitFor({state:'visible'});assert.equal(await visible(),1);await page.keyboard.press('Escape');await pvTip.waitFor({state:'hidden'});
   const baseline=page.getByRole('checkbox',{name:'显示日前基线',exact:true});await baseline.check();await pick(power,first);await pvTip.waitFor({state:'visible'});assert.match(await pvTip.innerText(),/日前基线/);await page.keyboard.press('Escape');
   receipt.checks.push('每张图可独立用Enter/Space打开，Escape关闭；日前基线开关及数值口径保留');

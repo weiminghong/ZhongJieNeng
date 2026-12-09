@@ -1,6 +1,7 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {Info,X} from 'lucide-react';
 import type {ChartWarning} from './energyWarnings';
+import {claimChartHint,releaseChartHint} from './chartTooltipPolicy';
 
 export type NoticePosition={key:string;x:number;y:number};
 export const noticeKey=(warning:ChartWarning)=>JSON.stringify([warning.index,warning.rule,warning.state,warning.text.split('\n')[0],warning.count,warning.value]);
@@ -17,6 +18,7 @@ export function chartNotice(warning:ChartWarning){
 
 export default function EnergyChartNotices({warnings,positions,width,height,labels,choose}:{warnings:ChartWarning[];positions:NoticePosition[];width:number;height:number;labels:string[];choose:(index:number)=>void}){
  const [opened,setOpened]=useState<string|null>(null),root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement|null>(null),id=useId();
+ const owner=useRef<object>({});
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null),hovered=useRef(false),dismissed=useRef<string|null>(null),pointer=useRef('');
  function cancelClose(){if(timer.current!==null){clearTimeout(timer.current);timer.current=null;}}
  function leave(){hovered.current=false;cancelClose();timer.current=setTimeout(()=>{if(!hovered.current&&!root.current?.querySelector(':focus-visible'))setOpened(null);},140);}
@@ -28,10 +30,11 @@ export default function EnergyChartNotices({warnings,positions,width,height,labe
  function close(restore=false){cancelClose();dismissed.current=opened;setOpened(null);if(restore&&root.current?.contains(document.activeElement))trigger.current?.focus({preventScroll:true});}
  useEffect(()=>{
   if(!active)return;
+  if(root.current)claimChartHint({owner:owner.current,root:root.current,close:reason=>close(reason==='escape')});
   const outside=(event:Event)=>{if(event.target instanceof Node&&!root.current?.contains(event.target)){cancelClose();setOpened(null);}};
   const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}};
   document.addEventListener('pointerdown',outside);document.addEventListener('focusin',outside);document.addEventListener('keydown',key,true);
-  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',key,true);};
+  return()=>{releaseChartHint(owner.current);document.removeEventListener('pointerdown',outside);document.removeEventListener('focusin',outside);document.removeEventListener('keydown',key,true);};
  },[opened,!!active]);
  const cardWidth=Math.min(232,Math.max(0,width-16)),left=position?Math.max(8,Math.min(position.x-cardWidth/2,width-cardWidth-8)):8,top=position?Math.max(8,Math.min(position.y>104?position.y-96:position.y+16,height-96)):8;
  return <div ref={root} className="energy-chart-notices" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)){dismissed.current=null;leave();}}}>
