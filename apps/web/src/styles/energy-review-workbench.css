@@ -6,6 +6,10 @@
 .review-business-heading,.review-business-detail>header,.review-experience-item>header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}
 .review-business-heading h2{margin:0;font-size:20px}.review-business-heading p{margin:6px 0 0;font-size:13px;color:var(--ce-color-on-surface-variant)}
 .review-business-filter{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:13px}.review-business-filter select{max-width:200px}
+.energy-app .review-business-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.energy-app .review-business-filter>select{width:200px;max-width:100%;flex:0 1 200px}
+.energy-app .review-business-table td:last-child{vertical-align:middle;text-align:center}
+.energy-app .review-business-table td>button{min-height:32px;min-width:48px;padding:4px 8px;white-space:nowrap;border-radius:4px}
 .review-business-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--ce-color-surface);font-size:13px}
 .energy-app .review-business-table th,.energy-app .review-business-table td{padding:10px 12px;text-align:left;vertical-align:top;border:1px solid var(--ce-color-outline);line-height:1.7;overflow-wrap:anywhere}
 .review-business-table thead{background:var(--ce-color-surface-container);color:var(--ce-color-on-surface-variant)}

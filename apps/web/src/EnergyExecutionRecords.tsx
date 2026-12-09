@@ -9,7 +9,7 @@ type RecordItem={id:string;object_name:string;kind:string;kind_name:string;start
 type Detail=RecordItem&{related:RecordItem[];related_total:number;related_page:number};
 const kinds=[['submission','申报'],['clearing','出清'],['metering','计量'],['contract','合同'],['settlement','结算']];
 const time=(v:string)=>v.replace('T',' ').slice(0,16)+' UTC';
-const valueText=(r:RecordItem)=>{const v=r.values;return [v.stage===undefined?'':v.stage==='day_ahead'?'日前出清':'实时出清',typeof v.quantity==='number'?fmt(v.quantity)+' MWh':'',typeof v.price==='number'?fmt(v.price)+' '+v.currency+'/MWh':'',typeof v.amount==='number'?fmt(v.amount)+' '+v.currency+' · '+({net:'原件净额',gross:'原件毛额',unspecified:'口径未说明'}[String(v.amount_basis)]||''): ''].filter(Boolean).join('；')||'原件条款待核对';};
+const valueText=(r:RecordItem)=>{const v=r.values,currency=v.currency==='USD'?'美元':v.currency==='CNY'?'人民币':'原币种未明';return [v.stage===undefined?'':v.stage==='day_ahead'?'日前出清':'实时出清',typeof v.quantity==='number'?fmt(v.quantity)+' MWh':'',typeof v.price==='number'?fmt(v.price)+' '+currency+'/MWh':'',typeof v.amount==='number'?fmt(v.amount)+' '+currency+' · '+({net:'原件净额',gross:'原件毛额',unspecified:'口径未说明'}[String(v.amount_basis)]||''): ''].filter(Boolean).join('；')||'原件条款待核对';};
 
 export default function EnergyExecutionRecords({ctx}:{ctx:EContext}){
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[chosen,setChosen]=useState(''),[relatedPage,setRelatedPage]=useState(0),[revision,setRevision]=useState(0),[form,setForm]=useState<{related?:RecordItem;previous?:RecordItem}|null>(null);
