@@ -2019,246 +2019,6 @@
       "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
     },
     {
-      "key": "45044eea6f5e25c50b3c",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "3530d7b56eeae1faa655",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "9fffadbb62044aa3604f",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "cc35ab0bc5729d20d6c5",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "879c389d9713c4db9b7d",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "a18727e4b72c195726cc",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "a85de023515e7064dc1b",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "d5e5a819db16656b3a5a",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "6908fba26460cf4b9268",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "3511f6089f566d84f432",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "bcd3cf93ccd1f0979bcf",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "3b531131cda4d259fc99",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "dc5a00bb882160783e79",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "00ae392e73e11939d4f9",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "e2935f2a08dde6bd3702",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "a0fb2da0f9be67e19a78",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "分目标共同样本与改善、退化、持平计数"
-    },
-    {
-      "key": "d8516f2a55c54c658c9b",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "bf112e3965cb5c587a5f",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "d84f0d232616a1f1b7ec",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "edf2a2bcb9ed2b288493",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "236288abc2fdc256aaae",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
-    },
-    {
-      "key": "107c6782efffed146147",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "2d1707396ecfd9f1277d",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "02f573270680ea02be5e",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
-    },
-    {
-      "key": "9b3ddfa5783bc8bd4593",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "d1f5f2ed0bc08b95520d",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "f3d6e876f47c58168020",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "fdb9a3aeea1d2e53ed71",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "按相同动作合并后的业务改进建议"
-    },
-    {
-      "key": "30760742aed8bebcb45b",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "a1095abc1a328b673995",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
       "key": "8f37e3f14ab7c387222e",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "p",
@@ -2300,14 +2060,6 @@
     },
     {
       "key": "c836663a9ecff35040b7",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
-    },
-    {
-      "key": "ad3d759b903db7c467b8",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "p",
       "occurrences": 1,
@@ -4969,9 +4721,15 @@
     {"key":"6e8cff5a23c3072058bf","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"合同或申报草案已变更，原文字不再覆盖新业务条件"},
     {"key":"746df519fdb86d158432","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"confirmation","reviewedPurpose":"整版采用前须人工核对当前业务草案和风险"},
     {"key":"1b54b7c4b0fb4ace73a1","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前整版审核不可采用的实际原因"},
-    {"key":"8d2f9ddb29de0b2712b6","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"固定报告原结论以正文呈现，替代占空间的大标题"},
-    {"key":"da5e111fd130822b89e7","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"同一报告已配对小时数，不与正文分开占用统计卡"},
-    {"key":"236278a4de289040248a","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"逐条改进项对应的固定样本比较依据"},
-    {"key":"d6345fad527990de5041","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"当前报告没有可列出的改进项时显示真实空态"}
+    {"key":"d50162d979bf9f06d671","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告未关联业务原件的实际空态"},
+    {"key":"3d130e66f22537cb8f94","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"选定报告原生成摘要，不拼接前端结论"},
+    {"key":"2a08d375e5e0a1d2ec86","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"区分工具事实与尚未生成的专业文字"},
+    {"key":"677535e7310fffc62dd3","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"本条保存审核或并发版本错误"},
+    {"key":"7c0c309ee2447448b8f0","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"当前业务模块没有实例的空态"},
+    {"key":"389d0d0b355fad041681","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"实际生成或人工修订的实例字段正文"},
+    {"key":"08eae68c7b5f1d60bb4a","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"审核或退回的实际人员时间及理由"},
+    {"key":"abb007626bb6853f2416","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"对照不可改写的生成原稿字段"},
+    {"key":"a256dddd532c064e5bc6","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"历史人工修订的人员时间及理由"},
+    {"key":"2d6ad23e3fcb97bb9773","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"历史修订的实际字段正文"}
   ]
 }

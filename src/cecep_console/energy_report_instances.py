@@ -87,6 +87,8 @@ def workspace(c,report):
     if archive:
         fixed=json.loads(archive['detail'])
         if fixed['instances']!=items:raise ValueError('归档实例与原审核版本不一致')
+    elif report.get('archive'):
+        for item in items:item['state']='legacy_archived'
     approved=sum(x['state']=='approved' for x in items)
     return {'items':items,'hash':digest(items),'sequence':sequence,'approved':approved,'total':len(items),'can_archive':bool(items) and approved==len(items)}
 
