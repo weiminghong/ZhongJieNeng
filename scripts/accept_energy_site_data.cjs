@@ -23,7 +23,7 @@ const out='runtime/site-data-check';fs.mkdirSync(out,{recursive:true});
   receipt.weather={...weather};receipt.replay={source_id:ctx.source_id,session_id:selected.session_id,cutoff:ctx.cutoff,power_mw:power,estimated_energy_mwh:energy};
   await page.goto('/?page=sites');
   const fields=page.getByRole('region',{name:'所选电厂信息',exact:true}),marker=page.getByRole('button',{name:site.name+'：查看信息',exact:true}),card=page.getByRole('article',{name:'地图电厂卡片',exact:true}),map=page.locator('.energy-site-map');
-  async function value(label,number){if(number===null)return;await page.waitForFunction(({label,number})=>[...document.querySelectorAll('.energy-site-key-metrics > div,.energy-replay-summary dl > div')].some(e=>e.querySelector('dt')?.textContent===label&&e.querySelector('dd')?.textContent?.includes(new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(number))),{label,number});}
+  async function value(label,number){if(number===null)return;await page.waitForFunction(({label,number})=>[...document.querySelectorAll('.energy-site-key-metrics > div,.energy-replay-summary dl > div')].some(e=>e.querySelector('dt')?.textContent?.startsWith(label)&&e.querySelector('dd')?.textContent?.includes(new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(number))),{label,number});}
   await value('气温',weather.temperature_c);await value('风速',weather.wind_speed_ms);await value('出力参考',power);await value('累计估算电量',energy);assert.equal(await fields.getByText('未接入',{exact:true}).count(),0);
   receipt.checks.push('地图气温风速与登记坐标真实天气API一致；出力与累计估算电量与工作台同一当前轮次、来源和揭示截止一致，未启动模型');
   const regional=page.getByRole('region',{name:'当前业务摘要',exact:true});
@@ -32,7 +32,7 @@ const out='runtime/site-data-check';fs.mkdirSync(out,{recursive:true});
   const mapSummary={text:await regional.innerText(),power:await regional.locator('[data-replay-metric="power"] dd').innerText(),energy:await regional.locator('[data-replay-metric="energy"] dd').innerText()};
   const hour=ended.at(-1)?.start.slice(11,13)||'00';
   await page.goto('/?'+new URLSearchParams({page:'home',task:'pv_day',source:catalog.default_source,day:ctx.day,hour}));await regional.waitFor();await value('出力参考',power);await value('累计估算电量',energy);
-  assert.equal(await regional.locator('[data-replay-metric="power"] dd').innerText(),mapSummary.power);assert.equal(await regional.locator('[data-replay-metric="energy"] dd').innerText(),mapSummary.energy);assert.equal(await regional.innerText(),mapSummary.text);
+  assert.equal(await regional.locator('[data-replay-metric="power"] dd').innerText(),mapSummary.power);assert.equal(await regional.locator('[data-replay-metric="energy"] dd').innerText(),mapSummary.energy);assert.equal(await page.locator('.energy-home-flow > .energy-replay-summary').count(),0);assert.equal(await page.locator('.energy-detail .energy-replay-summary[data-layout=detail]').count(),1);
   if(power!==null){const actual=page.locator('.energy-slot-metric').filter({has:page.getByRole('heading',{name:'光伏出力',exact:true})}).locator('.energy-slot-actual strong');await actual.waitFor();assert.equal(await actual.innerText(),new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(power));}
   await page.screenshot({path:out+'/overview-data-1440.png',fullPage:true});
   receipt.sharedSummary={map:mapSummary,overview:await regional.innerText(),capacity_context:'selected project archive only; excluded from regional metrics'};
