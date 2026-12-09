@@ -4,6 +4,7 @@ import {request,useResource,operationKey} from './api';
 import EnergyDialog from './EnergyDialog';
 import EnergyReviewImprovement from './EnergyReviewImprovement';
 import BusinessSelect from './BusinessSelect';
+import EnergyBusinessReport,{type BusinessCapture} from './EnergyBusinessReport';
 import type {ReactNode} from 'react';
 import type {EContext,ReviewSample} from './energyTypes';
 import './styles/energy-period-report.css';
@@ -14,7 +15,7 @@ type DecisionContext={plan_ref:string;version:number;status:string;purpose?:stri
 type RiskRecord={start:string|null;end:string|null;name:string;text:string;handling:{at:string;state_name:string;reason:string}|null};
 type BusinessRecordSnapshot={id:string;object_name:string;kind_name:string;version:number;start:string;end:string;origin_name:string;basis:string;values:Record<string,string|number>};
 type SavedReport={id:string;period:string;period_start:string;period_end:string;observed_until:string;mode?:string;simulation_id?:string|null;revision:number;created_at:string;confirmed_at?:string|null};
-type Report={id:string;source_id:string;period:string;period_start:string;period_end:string;observed_until:string;revision:number;created_at:string;content_hash:string;operator_name:string;can_confirm:boolean;mode?:string;simulation_id?:string|null;lessons:{section_key:string;conditions:string;conclusion:string;reason?:string}[];archive:{confirmed_at:string;opinion:string;operator_name:string}|null;evidence?:{status:'verified'|'unavailable';points:FixedSample[];forecasts?:FixedSample[]|null;plans?:DecisionContext[];issues:{start:string|null;reason:string}[]};body:{business_records?:BusinessRecordSnapshot[];summary:string;covered_hours:number;expected_hours:number;pending_risks:number;scope_kind?:string;prediction_hours?:number;actual_hours?:number;risk_records?:RiskRecord[];sections:Section[];metrics:Record<string,{count:number;before_mae:number|null;after_mae:number|null;change:number|null;unit:string}>;analysis:{mode:string;status:string;summary:string};excluded:{start:string;reason:string}[]}};
+type Report={id:string;source_id:string;period:string;period_start:string;period_end:string;observed_until:string;revision:number;created_at:string;content_hash:string;operator_name:string;can_confirm:boolean;mode?:string;simulation_id?:string|null;lessons:{section_key:string;conditions:string;conclusion:string;reason?:string}[];archive:{confirmed_at:string;opinion:string;operator_name:string}|null;evidence?:{status:'verified'|'unavailable';points:FixedSample[];forecasts?:FixedSample[]|null;plans?:DecisionContext[];issues:{start:string|null;reason:string}[]};body:{business_plans?:BusinessCapture[];business_records?:BusinessRecordSnapshot[];summary:string;covered_hours:number;expected_hours:number;pending_risks:number;scope_kind?:string;prediction_hours?:number;actual_hours?:number;risk_records?:RiskRecord[];sections:Section[];metrics:Record<string,{count:number;before_mae:number|null;after_mae:number|null;change:number|null;unit:string}>;analysis:{mode:string;status:string;summary:string};excluded:{start:string;reason:string}[]}};
 const clock=(v:string)=>v.replace('T',' ').slice(0,16)+' UTC';
 function endOfPeriod(day:string,period:string){const d=new Date(day+'T00:00:00Z');if(period==='day')d.setUTCDate(d.getUTCDate()+1);else if(period==='week')d.setUTCDate(d.getUTCDate()+7-((d.getUTCDay()+6)%7));else{d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);}return d.toISOString();}
 const names:Record<string,string>={day:'日',week:'周',month:'月'};
@@ -33,6 +34,7 @@ function ReportSection({section:s,report:p,show}:{section:Section;report:Report;
   {s.key==='improvement'&&<>{p.body.excluded.map(x=><p key={x.start}>{clock(x.start)}：{x.reason}</p>)}</>}
   {s.key==='experience'&&p.lessons.map(l=><div className="epr-saved-lesson" key={l.section_key}><b>{p.body.sections.find(x=>x.key===l.section_key)?.name} · {{supported:'本范围有样本支持',counterexample:'发现反例',uncertain:'仍需观察'}[l.conclusion]||'已留存'}</b><p>适用条件：{l.conditions}</p>{l.reason&&<p>确认理由：{l.reason}</p>}</div>)}
   {s.key==='settlement'&&p.body.business_records?.length&&<BusinessRecordEvidence rows={p.body.business_records}/>}
+  {s.key==='settlement'&&!!p.body.business_plans?.length&&<EnergyBusinessReport items={p.body.business_plans}/>}
   {s.agent_items?.map((item,index)=><div className="epr-agent-result" key={index}><b>{item.title}</b><p>{item.text}</p></div>)}
  </section>;
 }
@@ -208,7 +210,7 @@ export function PeriodReportReader({report:p,children,relatedEvidence}:{report:R
   {chapters.map((item,index)=><div key={item.name} id={id+'-panel-'+index} className="epr-chapter-panel" role="tabpanel" aria-labelledby={id+'-tab-'+index} hidden={chapter!==index}>
    {index===0&&<ExperienceSummary report={p} notes={notes} openEvidence={openEvidence}/>}
    {index===1&&<ExperienceActions report={p} notes={notes} openEvidence={openEvidence}/>}
-   {index===2&&<><div className="epr-risk-reader">{section('risk')&&<ReportSection section={section('risk')!} report={p}/>}</div>{p.body.business_records?.length&&section('settlement')?<div className="epr-execution-gap"><ReportSection section={section('settlement')!} report={p}/></div>:null}</>}
+   {index===2&&<><div className="epr-risk-reader">{section('risk')&&<ReportSection section={section('risk')!} report={p}/>}</div>{(p.body.business_records?.length||p.body.business_plans?.length)&&section('settlement')?<div className="epr-execution-gap"><ReportSection section={section('settlement')!} report={p}/></div>:null}</>}
    {index===3&&<><ChoiceButtons label="数值依据内容" value={evidenceView} choose={setEvidenceView} options={[{key:'results',name:'效果汇总'},{key:'records',name:'调整记录'},{key:'hours',name:'同点核对'},...(relatedEvidence?[{key:'original',name:'原记录'}]:[])]}/><div className="epr-evidence-view" hidden={evidenceView!=='results'}>{section('prediction')&&<ReportSection section={section('prediction')!} report={p}/>}</div><div className="epr-evidence-view" hidden={evidenceView!=='records'}><DecisionReview cases={cases} chosen={chosen} choose={setChosen} inspect={inspect}/></div><div className="epr-evidence-view" hidden={evidenceView!=='hours'}><PeriodDiagnostics report={p} inspection={inspection}/></div>{relatedEvidence&&<div className="epr-evidence-view" hidden={evidenceView!=='original'}>{relatedEvidence}</div>}</>}
   </div>)}
   <div className="epr-reader-footer">{children}<nav className="epr-chapter-pagination" aria-label="报告章节翻页"><button type="button" disabled={chapter===0} onClick={()=>turn(chapter-1,true)}>上一页</button><span aria-live="polite">第 {chapter+1} / {chapters.length} 页</span><button type="button" disabled={chapter+1===chapters.length} onClick={()=>turn(chapter+1,true)}>下一页</button></nav></div>

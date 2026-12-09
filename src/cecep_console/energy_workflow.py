@@ -344,6 +344,8 @@ def revise(c, pid, body, actor):
         revised_analysis["decision_eligible"]=False
     family,version,parent=(ident('family'),1,None) if p['archive'] else (p['family_id'],p['version']+1,pid)
     c.execute("INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (new_id, family, version, now(), actor, p["source_id"], p["bundle_id"], p["day"], p["cutoff_at"], p["mode"], p["purpose"], p["coverage_start"], p["coverage_end"], encoded(p["runs"]), parent, why, encoded(revised_analysis), encoded(p["points"]), encoded(facts), encoded(candidate_summary(p["points"]))))
+    from .energy_plan_business import inherit
+    inherit(c,pid,new_id,actor)
     if p['archive']:action(c,actor,'simulation_plan_forked_from_archive',new_id,{'archived_plan_id':pid,'session_id':simulation_scope['id'],'future_starts':[x['start'] for x in changes]})
     c.execute("INSERT INTO energy_experience_use SELECT ?,experience_id,decision,reason FROM energy_experience_use WHERE plan_id=?", (new_id, pid))
     action(c, actor, "plan_revised", new_id, {"parent": pid, "reason": why, "changes": changes})
@@ -377,7 +379,10 @@ def archive(c, pid, body, actor):
         raise ValueError("此方案已有更新版本，请核对后再归档")
     from .energy_plan_checks import require_adoption_checks
     require_adoption_checks(c, pid)
+    from .energy_plan_business import require_archive,archived
+    business_draft=require_archive(c,p,body)
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
+    archived(c,pid,business_draft,actor,why)
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
         future=[x['start'] for x in p['points'] if x['start']>=simulation_scope['current_business_time']]

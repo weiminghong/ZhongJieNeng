@@ -130,6 +130,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_plan_checks(app,path,plan_access,actor,Command)
     from .energy_review_workbench_api import attach as attach_review_workbench
     attach_review_workbench(app,path,scoped_access,actor,Command)
+    from .energy_plan_business_api import attach as attach_plan_business
+    attach_plan_business(app,path,plan_access,actor,Command)
 
     @app.middleware("http")
     async def private_responses(request, call_next):

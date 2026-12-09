@@ -59,12 +59,15 @@ def enqueue(path,body,actor,key,access):
         if old:
             prior=json.loads(old['payload_json']);prior.pop('_forecast_snapshot',None)
             prior.pop('_business_snapshot',None)
+            prior.pop('_plan_business_snapshot',None)
             if old['actor']!=actor or prior!=scope:raise ValueError('该操作标记已用于其他复盘范围')
             return {'job_id':old['id']}
         from .energy_period_forecasts import capture
         scope['_forecast_snapshot']=capture(c,scope)
         from .energy_business_records import capture as capture_business
         scope['_business_snapshot']=capture_business(c,scope)
+        from .energy_plan_business import capture as capture_plan_business
+        scope['_plan_business_snapshot']=capture_plan_business(c,scope)
         job=ident('period_report_job');stamp=now()
         c.execute("INSERT INTO energy_period_report_job VALUES(?,?,?,?,?,?,'pending',0,NULL,NULL,NULL)",(job,stamp,actor,scope['source_id'],key,encoded(scope)))
         c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job,stamp,'pending','复盘范围已保存'))
@@ -184,7 +187,7 @@ def run_one(path):
         job=dict(row);lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
         c.execute("UPDATE energy_period_report_job SET state='running',lease_until=? WHERE id=?",(lease,job['id']))
     try:
-        scope=json.loads(job['payload_json']);forecasts=scope.pop('_forecast_snapshot',None);business=scope.pop('_business_snapshot',None);authorize(task_access(job['actor']),scope['source_id'],True)
+        scope=json.loads(job['payload_json']);forecasts=scope.pop('_forecast_snapshot',None);business=scope.pop('_business_snapshot',None);business_plans=scope.pop('_plan_business_snapshot',[]);authorize(task_access(job['actor']),scope['source_id'],True)
         if business is None:
             from .energy_business_records import capture as capture_business
             with opened(path) as c:business=capture_business(c,scope,job['created_at'])
@@ -200,6 +203,9 @@ def run_one(path):
         labels={'power_day':'日前功率独立误差','power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
         facts=[{'id':'report-'+k,'kind':'relationship','name':labels[k],'text':encoded(v),'value':None,'unit':v['unit'],'start':None} for k,v in body['metrics'].items()]
         facts.append({'id':'report-scope','kind':'scope','name':'本期复盘范围','text':encoded({'coverage':body['covered_hours'],'risks':body['risk_count'],'pending':body['pending_risks'],'money':'正式金额缺依据'}),'value':None,'unit':'','start':None})
+        if business_plans:
+            from .energy_plan_business import grounding
+            for i,item in enumerate(business_plans[:6]):facts.append({'id':'report-business-'+str(i),'kind':'relationship','name':'固定业务方案与执行关联','text':grounding(item['archive']['draft'])[:1600]+'；已关联执行原件 '+str(len(item['executions']))+' 份；原件声明未核验，不作正式结算。','value':None,'unit':'','start':None})
         _stage(path,job,lease,3,'正在形成有依据的报告结论')
         from .energy_guidance import analyze
         analysis=analyze(facts,{'purpose':'period_review','instruction':'直接总结本期交易研判经验，按出力校正、价格与价差、人工干预、数据质量组织发现、适用条件及改进动作。只引用已保存样本；没有天气、限电等对应证据不归因。方案采用是可选补充，缺项不阻断其他分项；误差改善不当作收益改善。','scope':scope})
@@ -209,6 +215,7 @@ def run_one(path):
             body['business_record_policy']='fixed_declarations_not_verified_v1'
             section=next(s for s in body['sections'] if s['key']=='settlement')
             section['rows'].insert(0,{'label':'已登记参考资料','text':str(len(business))+'条固定记录；原件、对象与可用性待核验，不参与正式收益计算'})
+        if business_plans:body['business_plans']=business_plans
         if analysis.get('status')=='succeeded':body['summary']=analysis['summary']
         body['sections'][4]['agent_items']=analysis.get('recommendations',[])
         body['sections'][5]['agent_items']=analysis.get('counterview',[])
@@ -218,7 +225,7 @@ def run_one(path):
             if owner['state']!='running' or owner['lease_until']!=lease:raise ValueError('报告执行权已变化，结果未写入其他任务')
             scope_hash=digest({k:v for k,v in scope.items() if k!='observed_until'});parent=c.execute('SELECT id,revision FROM energy_period_report WHERE scope_hash=? ORDER BY rowid DESC LIMIT 1',(scope_hash,)).fetchone();rid=ident('period_report');version=parent['revision']+1 if parent else 1
             body['input_refs']=[{k:r[k] for k in ('plan_id','review_id','version','observed_until')} for r in selected]
-            content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {})})
+            content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {}),**({'business_plans':business_plans} if business_plans else {})})
             c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
             for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
             c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
@@ -268,7 +275,12 @@ def report_evidence(c,report):
     forecasts=report['body'].get('forecast_snapshot')
     expected_count=report['body'].get('adoption_hours',report['body']['covered_hours'])
     business=report['body'].get('business_records',[])
-    expected_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {})}) if forecasts is not None else digest(selected)
+    business_plans=report['body'].get('business_plans',[])
+    expected_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {}),**({'business_plans':business_plans} if business_plans else {})}) if forecasts is not None else digest(selected)
+    if business_plans:
+        from .energy_plan_business import verify_capture
+        try:verify_capture(c,business_plans)
+        except (ValueError,PermissionError):issues.append({'start':None,'reason':'业务方案或执行关联的固定版本未能核验'})
     if business:
         from .energy_business_records import _find
         for record in business:

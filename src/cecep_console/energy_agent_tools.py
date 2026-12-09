@@ -75,6 +75,8 @@ class Tools:
                 if any(p[k]!=scope[v] for k,v in [('source_id','source_id'),('day','day'),('mode','mode')]) or p['cutoff_at']!=self.ctx['cutoff']:
                     raise ValueError('所选方案与当前来源、日期或观察截止不一致')
                 self.plan=p
+                from .energy_plan_business import current as business_current
+                self.business=business_current(c,p['id'])['draft']
                 self.review=next((r for r in p['reviews'] if r['id']==scope.get('review_id')),None) if scope.get('review_id') else p['reviews'][0] if p['reviews'] else None
                 if scope.get('review_id') and not self.review:raise ValueError('所选复盘不属于当前归档方案，未改用最新记录')
             frozen=self.plan['runs'] if self.plan else scope.get('_forecast_runs')
@@ -296,6 +298,9 @@ class Tools:
     def read_plan(self):
         if not self.plan:return [self.fact('plan-missing','尚未选择固定方案',text='不自动选择另一个方案，也不替用户确认归档。',kind='gap')]
         p=self.plan;result=[self.fact('plan-version','所选研究方案版本',p['version'],'版',text='已归档只读。' if p['archive'] else '待人工核对，未归档。',kind='plan')]
+        if self.business:
+            from .energy_plan_business import grounding
+            result.append(self.fact('plan-business:'+self.business['content_hash'],'所选合同与申报草案',text=grounding(self.business),kind='plan_business',business_hash=self.business['content_hash']))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))

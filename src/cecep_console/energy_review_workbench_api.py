@@ -5,8 +5,8 @@ from fastapi import Request, Query
 def attach(app,path,scoped_access,actor,Command):
     from . import energy_business_records as records,energy_report_experiences as experiences
     @app.get('/api/v1/energy/business-records')
-    def directory(request:Request,source_id:str,day:str,page:int=Query(0,ge=0),kind:str=''):
-        a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind),'can_write':'editor' in a.roles}
+    def directory(request:Request,source_id:str,day:str,page:int=Query(0,ge=0),kind:str='',q:str=''):
+        a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind,q),'can_write':'editor' in a.roles}
     @app.get('/api/v1/energy/business-records/{rid}')
     def record(rid:str,request:Request,source_id:str,page:int=Query(0,ge=0)):
         scoped_access(request,source_id);return records.detail(path,source_id,rid,page)
