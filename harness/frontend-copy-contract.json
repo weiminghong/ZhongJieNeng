@@ -2331,14 +2331,6 @@
       "reviewedPurpose": "业务证据、结果判断、行动建议或人工理由"
     },
     {
-      "key": "3c6d42f0be10dd7f1486",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
-    },
-    {
       "key": "8645fc4f4e4306ccee79",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "p",
@@ -4851,22 +4843,6 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "9f252fb8e3375c5f0d46",
-      "file": "apps/web/src/EnergyWorkspace.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "自动调整关闭或本轮方案的实际生成状态"
-    },
-    {
-      "key": "e8cf1c4fe194544ebf60",
-      "file": "apps/web/src/EnergyWorkspace.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
       "key": "0368ca953f4189313d7f",
       "file": "apps/web/src/EnergyWorkspace.tsx",
       "kind": "sentence",
@@ -5019,6 +4995,7 @@
     {"key":"7de8ab7d85be03ac8227","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"经验操作保存的实际错误"},
     {"key":"667284088d5299cb6cd1","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"sentence","occurrences":1,"category":"content","reviewedPurpose":"既有改进台账中问题与措施字段的内容前缀"},
     {"key":"8e22b614a2fdfc2c4fd5","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"改进事项所依据报告的固定版本"},
-    {"key":"feff85d7dbe6497d8b1b","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"改进事项保存的实际错误"}
+    {"key":"feff85d7dbe6497d8b1b","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"改进事项保存的实际错误"},
+    {"key":"9e9c68062073198b77a0","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"报告读取、保存或默认版本查询的实际错误"}
   ]
 }
