@@ -6,6 +6,7 @@ import EnergyReviewImprovement from './EnergyReviewImprovement';
 import BusinessSelect from './BusinessSelect';
 import EnergyBusinessReport,{type BusinessCapture} from './EnergyBusinessReport';
 import EnergyReportInstances,{type InstanceReview,type ReportInstance} from './EnergyReportInstances';
+import EnergyReportEvidence from './EnergyReportEvidence';
 import type {ReactNode} from 'react';
 import type {EContext,ReviewSample} from './energyTypes';
 import './styles/energy-period-report.css';
@@ -39,7 +40,7 @@ function ReportSection({section:s,report:p,show,compact=false}:{section:Section;
  </section>;
 }
 const numeric=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
-const measure=(v:number|null|undefined)=>!numeric(v)?'—':v!==0&&Math.abs(v)<.005?'≈0':v.toLocaleString('zh-CN',{maximumFractionDigits:2});
+const measure=(v:number|null|undefined)=>!numeric(v)?'—':v!==0&&(Math.abs(v)<.001||Math.abs(v)>=1e8)?v.toExponential(4):v.toLocaleString('zh-CN',{maximumSignificantDigits:5});
 const signed=(v:number|null|undefined)=>numeric(v)?(v>0?'+':'')+measure(v):'—';
 const differenceName=(v:number|null)=>v===null?'未配对':v<0?'改善':v>0?'退化':'持平';
 function BusinessRecordEvidence({rows}:{rows:BusinessRecordSnapshot[]}){
@@ -91,19 +92,30 @@ function RiskResults({report:p}:{report:Report}){
  return <><EvidenceTable name="风险触发与处置快照" labels={['触发时段 · UTC','风险与触发依据','处置及已记录结果']} rows={items.map((r,i)=>({key:String(i),cells:[r.start?<>{r.start.slice(0,10)}<small>{r.start.slice(11,16)}{r.end?'–'+r.end.slice(11,16):''}</small></>:'时段待核对',<><b>{r.name}</b><p>{r.text}</p></>,r.handling?<><b>{r.handling.state_name}</b><p>{r.handling.reason||'未保存处理理由'}</p><small>{clock(r.handling.at)}</small></>:<><b>未登记处理</b><p>暂无处理措施与结果记录</p></>]}))}/></>;
 }
 type CompareMode='revision'|'manual'|'day';
-type Inspection={start:string;target:'pv'|'price';comparison:CompareMode;serial:number};
-function PeriodDiagnostics({report:p,inspection}:{report:Report;inspection:Inspection|null}){
- const [target,setTarget]=useState<'pv'|'price'>('pv'),[comparison,setComparison]=useState<CompareMode>('revision'),[chosen,setChosen]=useState('');
+type Inspection={start:string;target:'pv'|'price'|'spread';comparison:CompareMode;serial:number};
+function PeriodDiagnostics({report:p,inspection,choose}:{report:Report;inspection:Inspection|null;choose?:(start:string)=>void}){
+ const [target,setTarget]=useState<'pv'|'price'|'spread'>('pv'),[comparison,setComparison]=useState<CompareMode>('revision'),[chosen,setChosen]=useState('');
  useEffect(()=>{if(inspection){setTarget(inspection.target);setComparison(inspection.comparison);setChosen(inspection.start);}},[inspection]);
  if(p.evidence?.status!=='verified')return null;
- const manual=comparison==='manual',single=comparison==='day',points=(manual?fixedRows(p):forecastRows(p)).filter(r=>manual?!!r.manual?.[target]&&r.manual[target].value!==r.manual[target].original:single||r.purpose==='intraday'),power=target==='pv',unit=power?'MW':'美元/MWh',left:Measure=manual?(power?'model_pv':'model_price'):(power?'baseline_pv':'baseline_price'),right:Measure=single?left:manual?(power?'pv':'price'):(power?'updated_pv':'updated_price'),actual:Measure=power?'pv_actual':single?'day_price_actual':manual?'price_actual':'rt_price_actual';
+ const spread=target==='spread',manual=comparison==='manual'&&!spread,single=comparison==='day'||spread,points=(manual?fixedRows(p):forecastRows(p)).filter(r=>manual?!!r.manual?.[target]&&r.manual[target].value!==r.manual[target].original:single||r.purpose==='intraday'),power=target==='pv',unit=power?'MW':'美元/MWh',left:Measure=spread?'spread':manual?(power?'model_pv':'model_price'):(power?'baseline_pv':'baseline_price'),right:Measure=single?left:manual?(power?'pv':'price'):(power?'updated_pv':'updated_price'),actual:Measure=spread?'spread_actual':power?'pv_actual':single?'day_price_actual':manual?'price_actual':'rt_price_actual';
  const comparisons=paired(points,left,right,actual),mapped=new Map(comparisons.map(r=>[r.row.start,r]));
  const ordered=[...points].sort((a,b)=>{const x=mapped.get(a.start),y=mapped.get(b.start);return x&&y?y.change-x.change||Math.abs(y.after-y.actual)-Math.abs(x.after-x.actual)||a.start.localeCompare(b.start):x?-1:y?1:a.start.localeCompare(b.start);});
  const point=points.find(r=>r.start===chosen)||ordered[0],match=point?mapped.get(point.start):undefined;
- return <section className="epr-diagnostics" aria-label="重点偏差与当时依据"><header><div><h3>重点偏差与当时依据</h3></div><ChoiceButtons label="偏差明细评价目标" value={target} options={[{key:'pv',name:'功率'},{key:'price',name:'价格'}]} choose={v=>{setTarget(v as 'pv'|'price');setChosen('');}}/></header><ChoiceButtons label="偏差比较口径" value={comparison} choose={v=>{setComparison(v as CompareMode);setChosen('');}} options={[{key:'day',name:'日前预测与实绩'},{key:'revision',name:'日前与日内修正'},{key:'manual',name:'模型与人工采用'}]}/>
-  <EvidenceTable key={target+comparison} name="逐时偏差明细" selected={point?.start} locateVersion={inspection?.serial} labels={single?['时段 · UTC','日前预测','同目标实绩','有符号偏差','绝对偏差']:['时段 · UTC',manual?'原模型参考':'日前基线',manual?'人工采用':'日内修订','共同实际',manual?'模型误差 / 采用误差':'原误差 / 修订误差','绝对误差变化']} rows={ordered.map(r=>{const m=mapped.get(r.start),hour=<button type="button" aria-pressed={point?.start===r.start} onClick={()=>setChosen(r.start)}>{r.start.slice(0,10)}<small>{r.start.slice(11,16)}–{r.end.slice(11,16)}</small></button>;return {key:r.start,cells:single?[hour,measure(r[left]),measure(r[actual]),m?signed(m.before-m.actual):'未配对',m?measure(Math.abs(m.before-m.actual)):'未配对']:[hour,measure(r[left]),measure(r[right]),measure(r[actual]),m?<>{signed(m.before-m.actual)} / {signed(m.after-m.actual)}</>:'未配对',m?<>{signed(m.change)}<small>{differenceName(m.change)}</small></>:'未配对']};})}/>
+ return <section className="epr-diagnostics" aria-label="重点偏差与当时依据"><header><div><h3>重点偏差与当时依据</h3></div><ChoiceButtons label="偏差明细评价目标" value={target} options={[{key:'pv',name:'功率'},{key:'price',name:'价格'},{key:'spread',name:'价差'}]} choose={v=>{setTarget(v as 'pv'|'price'|'spread');setComparison(v==='spread'?'day':'revision');setChosen('');}}/></header><ChoiceButtons label="偏差比较口径" value={comparison} choose={v=>{setComparison(v as CompareMode);setChosen('');}} options={spread?[{key:'day',name:'价差预测与实绩'}]:[{key:'day',name:'日前预测与实绩'},{key:'revision',name:'日前与日内修正'},{key:'manual',name:'模型与人工采用'}]}/>
+  <EvidenceTable key={target+comparison} name="逐时偏差明细" selected={point?.start} locateVersion={inspection?.serial} labels={single?['时段 · UTC',spread?'价差预测':'日前预测','同目标实绩','有符号偏差','绝对偏差']:['时段 · UTC',manual?'原模型参考':'日前基线',manual?'人工采用':'日内修订','共同实际',manual?'模型误差 / 采用误差':'原误差 / 修订误差','绝对误差变化']} rows={ordered.map(r=>{const m=mapped.get(r.start),hour=<button type="button" aria-pressed={point?.start===r.start} onClick={()=>{setChosen(r.start);choose?.(r.start);}}>{r.start.slice(0,10)}<small>{r.start.slice(11,16)}–{r.end.slice(11,16)}</small></button>;return {key:r.start,cells:single?[hour,measure(r[left]),measure(r[actual]),m?signed(m.before-m.actual):'未配对',m?measure(Math.abs(m.before-m.actual)):'未配对']:[hour,measure(r[left]),measure(r[right]),measure(r[actual]),m?<>{signed(m.before-m.actual)} / {signed(m.after-m.actual)}</>:'未配对',m?<>{signed(m.change)}<small>{differenceName(m.change)}</small></>:'未配对']};})}/>
   {!ordered.length&&<p className="energy-empty">暂无对应时段</p>}
-  {point&&<div className="epr-point-details" aria-live="polite"><div><h4>{point.start.slice(0,10)} {point.start.slice(11,16)}–{point.end.slice(11,16)} UTC</h4><p>{point.sample_kind==='forecast'?'已保存模型预测':`固定方案第${point.plan_version}版`} · {match?single?'已配对':differenceName(match.change):'缺共同实际'}</p><dl><div><dt>核对结果</dt><dd>{match?single?`绝对偏差 ${measure(Math.abs(match.before-match.actual))} ${unit}`:`绝对误差 ${measure(Math.abs(match.before-match.actual))} → ${measure(Math.abs(match.after-match.actual))} ${unit}`:'预测或实际未齐，本时段不计入评价。'}</dd></div>{power&&<div><dt>原始功率实际</dt><dd>{measure(point.raw_pv_actual)} MW</dd></div>}{manual&&<div><dt>人工修改理由</dt><dd>{point.manual?.[power?'pv':'price']?.reason||'该分项未保存人工修改理由'}</dd></div>}</dl></div><div><h4>{power?'原因核对':'价格误差拆分'}</h4>{!power&&point.price_error_parts?<dl><div><dt>日前价误差</dt><dd>{signed(point.price_error_parts.day)} 美元/MWh</dd></div><div><dt>价差预测误差</dt><dd>{signed(point.price_error_parts.spread)} 美元/MWh</dd></div><div><dt>人工价格差量</dt><dd>{signed(point.price_error_parts.manual)} 美元/MWh</dd></div></dl>:<p className="energy-empty">缺天气、运行及事件证据</p>}</div></div>}
+  {point&&<div className="epr-point-details" aria-live="polite"><div><h4>{point.start.slice(0,10)} {point.start.slice(11,16)}–{point.end.slice(11,16)} UTC</h4><p>{point.sample_kind==='forecast'?'已保存模型预测':`固定方案第${point.plan_version}版`} · {match?single?'已配对':differenceName(match.change):'缺共同实际'}</p><dl><div><dt>核对结果</dt><dd>{match?single?`绝对偏差 ${measure(Math.abs(match.before-match.actual))} ${unit}`:`绝对误差 ${measure(Math.abs(match.before-match.actual))} → ${measure(Math.abs(match.after-match.actual))} ${unit}`:'预测或实际未齐，本时段不计入评价。'}</dd></div>{power&&<div><dt>原始功率实际</dt><dd>{measure(point.raw_pv_actual)} MW</dd></div>}{manual&&<div><dt>人工修改理由</dt><dd>{point.manual?.[power?'pv':'price']?.reason||'该分项未保存人工修改理由'}</dd></div>}</dl></div><div><h4>{power?'原因核对':spread?'价差依据':'价格误差拆分'}</h4>{!power&&!spread&&point.price_error_parts?<dl><div><dt>日前价误差</dt><dd>{signed(point.price_error_parts.day)} 美元/MWh</dd></div><div><dt>价差预测误差</dt><dd>{signed(point.price_error_parts.spread)} 美元/MWh</dd></div><div><dt>人工价格差量</dt><dd>{signed(point.price_error_parts.manual)} 美元/MWh</dd></div></dl>:<p className="energy-empty">缺天气、运行及事件证据</p>}</div></div>}
+ </section>;
+}
+type OriginalTarget='power'|'day_price'|'rt_price'|'spread';
+function OriginalReportRecords({report:p,selected,choose}:{report:Report;selected?:string;choose:(start:string,target:OriginalTarget)=>void}){
+ const [target,setTarget]=useState<OriginalTarget>('power');
+ if(p.evidence?.status!=='verified')return <EvidenceUnavailable report={p}/>;
+ const rows=[...forecastRows(p)].sort((a,b)=>a.start.localeCompare(b.start)),adoptions=new Map(fixedRows(p).map(r=>[Date.parse(r.start),r]));
+ const power=target==='power',day=target==='day_price',spread=target==='spread',unit=power?'MW':'美元/MWh';
+ const labels=power?['原始时段 · UTC','日前功率','日内功率修正','采用功率','原始实绩','评价实绩']:day?['原始时段 · UTC','日前预测价格','日前出清价格','采用价格']:spread?['原始时段 · UTC','预测价差','实际价差']:['原始时段 · UTC','日前价格参考','日内实时参考','采用价格','实时实绩'];
+ return <section className="report-original-records" aria-label="本报告原始记录"><div className="report-original-controls"><label>记录分项<select aria-label="原始记录分项" value={target} onChange={e=>setTarget(e.target.value as OriginalTarget)}><option value="power">功率</option><option value="day_price">日前价格</option><option value="rt_price">实时价格</option><option value="spread">实时减日前价差</option></select></label><span className="report-original-unit">单位：{unit}</span></div>
+  {rows.length?<EvidenceTable name="报告固定原始数值" selected={selected} labels={labels} rows={rows.map(r=>{const adopted=adoptions.get(Date.parse(r.start)),hour=<button type="button" aria-pressed={selected===r.start} onClick={()=>choose(r.start,target)}>{r.start.slice(0,10)}<small>{r.start.slice(11,16)}–{r.end.slice(11,16)}</small></button>;const values=power?[r.baseline_pv,r.updated_pv,adopted?.pv,r.raw_pv_actual,r.pv_actual]:day?[r.baseline_price,r.day_price_actual,adopted?.purpose==='day_ahead'?adopted.price:null]:spread?[r.spread,r.spread_actual]:[r.baseline_price,r.updated_price,adopted?.purpose==='intraday'?adopted.price:null,r.rt_price_actual];return {key:r.start,cells:[hour,...values.map(measure)]};})}/>:<p className="energy-empty">本报告未保存逐时原始记录</p>}
  </section>;
 }
 function ChoiceButtons({label,value,options,choose}:{label:string;value:string;options:{key:string;name:string;disabled?:boolean}[];choose:(key:string)=>void}){
@@ -154,7 +166,7 @@ export function PeriodReportToolbar({report:p,period,observed,pending=false,subm
   </div>
  </header>;
 }
-export function PeriodReportReader({report:p,children,relatedEvidence,changed,editingChanged}:{report:Report;children?:ReactNode;relatedEvidence?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void}){
+export function PeriodReportReader({report:p,children,changed,editingChanged}:{report:Report;children?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void}){
  const [view,setView]=useState(''),[inspection,setInspection]=useState<Inspection|null>(null),[chosen,setChosen]=useState('');
  function evidence(item:ReportInstance){
   if(item.section==='risk'){setView('risk');return;}
@@ -166,11 +178,14 @@ export function PeriodReportReader({report:p,children,relatedEvidence,changed,ed
   setView('results');
  }
  return <><EnergyReportInstances report={p} changed={changed} editingChanged={editingChanged} evidence={evidence}>{children}</EnergyReportInstances>
-  {view&&<EnergyDialog title="本报告固定依据" close={()=>setView('')}><div className="energy-period-report epr-evidence-dialog"><ChoiceButtons label="复盘依据内容" value={view} choose={setView} options={[{key:'results',name:'效果汇总'},{key:'records',name:'调整记录'},{key:'hours',name:'同点核对'},{key:'risk',name:'风险记录'},{key:'business',name:'业务原件'},...(relatedEvidence?[{key:'original',name:'原记录'}]:[])]}/>
-   {view==='results'&&<PredictionResults report={p}/>}{view==='records'&&<DecisionReview cases={decisionCases(p)} chosen={chosen} choose={setChosen} inspect={(start,target,comparison)=>{setInspection({start,target,comparison,serial:Date.now()});setView('hours');}}/>}{view==='hours'&&<PeriodDiagnostics report={p} inspection={inspection}/>}{view==='risk'&&<RiskResults report={p}/>}
-   {view==='business'&&<>{!!p.body.business_records?.length&&<BusinessRecordEvidence rows={p.body.business_records}/>} {!!p.body.business_plans?.length&&<EnergyBusinessReport items={p.body.business_plans} observedUntil={p.observed_until}/>} {!p.body.business_records?.length&&!p.body.business_plans?.length&&<p className="energy-empty">本报告未关联业务原件</p>}</>}
-   {view==='original'&&relatedEvidence}
-  </div></EnergyDialog>}
+  {view&&<EnergyReportEvidence reportId={p.id} scope={`${names[p.period]}报 · 第${p.revision}版 · ${reportRange(p)} · 观察截止 ${clock(p.observed_until)}`} view={view} choose={setView} close={()=>setView('')} panels={[
+   {key:'results',name:'效果汇总',content:<PredictionResults report={p}/>},
+   {key:'records',name:'调整记录',content:<DecisionReview cases={decisionCases(p)} chosen={chosen} choose={setChosen} inspect={(start,target,comparison)=>{setInspection({start,target,comparison,serial:Date.now()});setView('hours');}}/>},
+   {key:'hours',name:'同点核对',content:<PeriodDiagnostics report={p} inspection={inspection} choose={start=>setInspection(old=>({start,target:old?.target||'pv',comparison:old?.comparison||'revision',serial:Date.now()}))}/>},
+   {key:'risk',name:'风险记录',content:<RiskResults report={p}/>},
+   {key:'business',name:'业务原件',content:<>{!!p.body.business_records?.length&&<BusinessRecordEvidence rows={p.body.business_records}/>} {!!p.body.business_plans?.length&&<EnergyBusinessReport items={p.body.business_plans} observedUntil={p.observed_until}/>} {!p.body.business_records?.length&&!p.body.business_plans?.length&&<p className="energy-empty">本报告未关联业务原件</p>}</>},
+   {key:'original',name:'原始记录',content:<OriginalReportRecords report={p} selected={inspection?.start} choose={(start,target)=>setInspection(old=>({start,target:target==='power'?'pv':target==='spread'?'spread':'price',comparison:target==='day_price'||target==='spread'?'day':old?.comparison==='manual'?'manual':'revision',serial:Date.now()}))}/>}
+  ]}/>}
  </>;
 }
 function ReportApproval({report:p,opinion,setOpinion,confirmed,setConfirmed,pending,archive,openLesson}:{report:Report;opinion:string;setOpinion:(v:string)=>void;confirmed:boolean;setConfirmed:(v:boolean)=>void;pending:boolean;archive:()=>void;openLesson:()=>void}){
@@ -215,7 +230,7 @@ function ReportScope({ctx,relatedEvidence,dateControl,navigation}:{ctx:EContext;
   {notice&&<p role="status" className="energy-success">{notice}</p>}{(problem||task.error||report.error||available.error)&&<p role="alert" className="energy-error">{problem||task.error||report.error||available.error}</p>}
   {p?<>
    {p.body.analysis.status==='provider_failed'&&<p role="alert" className="energy-error">文字分析未完成，请重新生成。</p>}
-   <PeriodReportReader key={p.id} report={p} relatedEvidence={relatedEvidence} changed={()=>setRevision(n=>n+1)} editingChanged={setDirty}>
+   <PeriodReportReader key={p.id} report={p} changed={()=>setRevision(n=>n+1)} editingChanged={setDirty}>
     <footer className="epr-review-footer"><div><strong>{p.archive?'报告已归档':'待人工复核'}</strong><small>生成 {clock(p.created_at)}</small></div>{p.can_confirm&&p.source_id===ctx.source_id&&<button type="button" disabled={pending} onClick={()=>{setNotice('');setDialog('improvement');}}>登记改进</button>}<button type="button" disabled={!p.archive&&(dirty||!p.instance_review.can_archive)} className={p.archive?'':'primary-button'} onClick={()=>setDialog('approval')}>{p.archive?'归档与经验':'确认归档'}</button></footer>
    </PeriodReportReader>
   </>:<div className="epr-empty-state" role="status"><BookOpen size={20} aria-hidden="true"/><h3>{job?'正在生成本期复盘':report.loading||available.loading||!restored?'正在读取保存报告':available.error?'保存报告读取失败':'暂无已保存复盘'}</h3></div>}
