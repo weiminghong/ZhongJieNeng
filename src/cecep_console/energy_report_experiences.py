@@ -23,7 +23,7 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
         from .energy_simulation import get_state
         simulated=max(get_state(c,report['simulation_id'])['business_time'],report['observed_until'])
     action(c,actor,CONFIRMED,lid,{'report_id':report['id'],'content_hash':report['content_hash'],'source_id':report['source_id'],
-        'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'operator_name':actor_name,
+        'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'reason':body['reason'].strip(),'operator_name':actor_name,
         'conclusion':body['conclusion'],'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
         'observed_until':report['observed_until'],'simulation_id':report.get('simulation_id'),'simulated_confirmed_at':simulated})
 
@@ -62,7 +62,7 @@ def choices(c,ctx):
         state=_state(c,case['id'],ctx)
         eligible=state['state']=='active' and same_mode and purpose and (known or historical)
         reason='已撤回，后续分析排除，原引用保留' if state['state']=='withdrawn' else '研究模式不匹配' if not same_mode else '适用业务不匹配' if not purpose else '晚于本次信息截止或不属于本轮已知经验' if not known and not historical else '同源事后研究案例，非当时已知，仅供参考' if not known else '同源且截止前已确认，仅供参考'
-        result.append({'id':case['id'],'text':a['text'],'conditions':a['conditions'],'conclusion':a['conclusion'],'decision':'eligible' if eligible else 'excluded','reason':reason})
+        result.append({'id':case['id'],'text':a['text'] if eligible else '经验正文未带入本次分析。','conditions':a['conditions'] if eligible else '不适用于本次分析','conclusion':a['conclusion'] if eligible else 'uncertain','decision':'eligible' if eligible else 'excluded','reason':reason})
     return result
 
 
@@ -127,7 +127,7 @@ def change(path,sid,lid,body,actor,key,actor_name='已登记操作人员'):
         if body['action']=='activate':
             if case['approval']:raise ValueError('此经验已声明适用范围')
             from .energy_period_report import detail
-            register(c,detail(c,case['report_id']),lid,{**case,'purpose':body.get('purpose')},actor,actor_name)
+            register(c,detail(c,case['report_id']),lid,{**case,'purpose':body.get('purpose'),'reason':body['reason']},actor,actor_name)
         else:
             if not case['approval']:raise ValueError('请先确认经验适用范围')
             expected='active' if body['action']=='withdraw' else 'withdrawn'

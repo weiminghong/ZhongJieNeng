@@ -100,7 +100,8 @@ class ReviewWorkbenchTests(unittest.TestCase):
         self.assertEqual(refs['items'][0]['decision_name'],'已核对，未引用')
         self.post('/api/v1/energy/report-experiences/'+case['id']+'?source_id='+self.f.sid,{'action':'withdraw','reason':'显式撤回，后续排除','confirmed':True})
         second=run('report-case-excluded')
-        self.assertEqual(next(f for f in second['evidence'] if f.get('report_experience_id')==case['id'])['experience_decision'],'excluded')
+        excluded=next(f for f in second['evidence'] if f.get('report_experience_id')==case['id'])
+        self.assertEqual(excluded['experience_decision'],'excluded');self.assertNotIn(case['text'],excluded['text'])
         refs=self.get('/api/v1/energy/report-experiences/'+case['id']+'/references',{'source_id':self.f.sid})
         self.assertEqual(refs['total'],2);self.assertEqual(refs['items'][0]['decision_name'],'已排除')
         self.assertEqual(refs['items'][1]['decision_name'],'已核对，未引用')
@@ -113,5 +114,24 @@ class ReviewWorkbenchTests(unittest.TestCase):
         self.report()
         with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):result=energy_agent.execute(self.f.db,rid,access)
         self.assertFalse(any(f.get('report_experience_id') for f in result['evidence']))
+
+    def test_case_conditions_reject_other_purpose_and_unknown_simulation_content(self):
+        _,case,_=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
+        from cecep_console.energy_report_experiences import choices
+        with opened(self.f.db) as c:
+            wrong=choices(c,{**ctx,'purpose':'day_ahead'})[0]
+            future=choices(c,{**ctx,'purpose':'intraday','simulation':{'id':'explicit-other-round'}})[0]
+        for excluded in (wrong,future):
+            self.assertEqual(excluded['decision'],'excluded');self.assertNotIn(case['text'],excluded['text'])
+
+    def test_original_plan_experiences_remain_in_library_and_can_be_withdrawn(self):
+        pid=self.f.plan();root='/api/v1/energy/plans/'+pid;scope={k:self.f.body[k] for k in ('source_id','day','cutoff','mode')}
+        self.post(root+'/archive',{**scope,'confirmed':True,'reason':'显式原方案兼容核对'})
+        rid=self.post(root+'/review',{**scope,'observed_until':'2025-01-02T00:00:00Z'})['review_id']
+        self.post('/api/v1/energy/reviews/'+rid+'/confirm',{**scope,'confirmed':True,'reason':'显式原方案经验确认','text':'仅供本合成来源研究的原方案经验','kind':'uncertain'})
+        case=self.get('/api/v1/energy/report-experiences',{'source_id':self.f.sid})['items'][0]
+        self.assertIn('原方案复盘',case['report_name'])
+        self.post('/api/v1/energy/report-experiences/'+case['id']+'?source_id='+self.f.sid,{'action':'withdraw','reason':'显式原经验撤回兼容','confirmed':True})
+        self.assertEqual(self.get('/api/v1/energy/report-experiences',{'source_id':self.f.sid})['items'][0]['state'],'withdrawn')
 
 if __name__=='__main__':unittest.main()

@@ -323,12 +323,13 @@ class Tools:
             report_cases=choices(c,self.ctx)
         result=[]
         for case in report_cases[:4]:
-            result.append(self.fact('report-case:'+case['id'],'复盘经验 · '+{'supported':'本期样本支持','counterexample':'反例','uncertain':'仍需观察'}[case['conclusion']],
+            result.append(self.fact('report-case:'+case['id'],'已排除复盘经验' if case['decision']=='excluded' else '复盘经验 · '+{'supported':'本期样本支持','counterexample':'反例','uncertain':'仍需观察'}[case['conclusion']],
                 text=case['reason']+'；适用条件：'+case['conditions']+'；'+case['text'],kind='experience',
                 report_experience_id=case['id'],experience_decision=case['decision'],experience_reason=case['reason']))
         for u in uses[:4]:
             life=u.get('current_lifecycle') or u.get('lifecycle') or {}
             status=life.get('state',life.get('current_state','active'))
             prefix='原引用现已'+{'withdrawn':'撤回','needs_review':'列为待复核'}.get(status,'变更')+'，只解释原方案，不用于新建议。' if status!='active' else '可参考，非自动采纳。' if u['decision']=='used' else '排除。'
-            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=prefix+u['reason']+'；'+u['text'][:220],kind='experience'))
+            body=u['text'][:220] if u['decision']=='used' and status=='active' else '经验正文未带入本次分析。'
+            result.append(self.fact('case:'+u['experience_id'],'参考案例 · '+{'supported':'样本支持','counterexample':'反例','uncertain':'仍需观察'}[u['kind']],text=prefix+u['reason']+'；'+body,kind='experience'))
         return result or [self.fact('case-empty','当前没有已确认参考案例',text='不生成虚构经验，也不把本次模型文字自动登记为已确认经验。',kind='gap')]
