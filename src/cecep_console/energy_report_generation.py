@@ -1,5 +1,7 @@
 """Generate report-instance narratives in one grounded provider request."""
-import json,re
+import json,re,os
+from pathlib import Path
+from uuid import uuid4
 from urllib.request import Request
 from .model_settings import load_settings,validate_endpoint,provider_open
 from .energy_report_instances import FIELDS
@@ -38,6 +40,10 @@ def _batch(facts,context,settings):
             req=Request(validate_endpoint(settings.base_url)+'/chat/completions',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+settings.api_key,'Content-Type':'application/json'})
             with provider_open(req,timeout=settings.timeout_seconds) as response:data=json.loads(response.read(2*1024*1024))
             content=data['choices'][0]['message']['content'];parsed=json.loads(re.sub(r'^```(?:json)?\s*|\s*```$','',content.strip()))
+            if os.environ.get('CECEP_ENERGY_ANALYSIS_TRACE'):
+                directory=Path(os.environ['CECEP_ENERGY_ANALYSIS_TRACE']);directory.mkdir(parents=True,exist_ok=True)
+                fd=os.open(directory/(uuid4().hex+'.json'),os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                with os.fdopen(fd,'w',encoding='utf-8') as trace:json.dump({'attempt':attempt,'content':parsed,'finish_reason':data['choices'][0].get('finish_reason'),'usage':data.get('usage')},trace,ensure_ascii=False)
             if not isinstance(parsed,dict) or set(parsed)!={'summary','instances'} or not isinstance(parsed['summary'],str) or not 1<=len(parsed['summary'])<=420:raise ValueError('报告结构不完整')
             output=parsed['instances']
             if not isinstance(output,list) or len(output)!=len(items):raise ValueError('实例数量与输入不一致')
