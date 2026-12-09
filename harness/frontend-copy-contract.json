@@ -1979,14 +1979,6 @@
       "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
-      "key": "4835a1afd0138b36e39e",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
-    },
-    {
       "key": "461220edea5f9c1496d7",
       "file": "apps/web/src/EnergyPeriodReport.tsx",
       "kind": "p",
@@ -4732,6 +4724,16 @@
     {"key":"a256dddd532c064e5bc6","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"历史人工修订的人员时间及理由"},
     {"key":"2d6ad23e3fcb97bb9773","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"历史修订的实际字段正文"},
     {"key":"3bd1d60f91263e38e6bc","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告没有逐时原始记录时的真实空态"},
-    {"key":"75ebcc18d2cf0d49280a","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"依据窗体所绑定报告的日期版本和观察截止"}
+    {"key":"75ebcc18d2cf0d49280a","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"依据窗体所绑定报告的日期版本和观察截止"},
+    {"key":"a69191d56a67803a053c","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前核对口径没有人工调整的实际状态"},
+    {"key":"09e291a70d7e8018e272","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前核对口径没有固定样本的实际状态"},
+    {"key":"e8dd0e5bee4a134e992f","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有共同配对样本"},
+    {"key":"5fc8cd6ebc6c14d29bc8","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有调整实例"},
+    {"key":"bbf8406bb9589361800b","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"风险记录为空时显示真实状态"},
+    {"key":"448eed0bef31bf09ba8f","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"区分风险快照未保存与没有触发记录"},
+    {"key":"f8bdd3df1f2dba3250fb","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有绑定业务原件"},
+    {"key":"0dfa6767fe809a4bfe9e","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有保存逐时原值"},
+    {"key":"9aa1ebb6f0d649b056ee","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"固定依据核验不可用的错误状态"},
+    {"key":"e2392199e3a0cf45afa9","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"大窗体内由真实记录状态决定的空态说明"}
   ]
 }
