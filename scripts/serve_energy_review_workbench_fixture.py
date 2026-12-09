@@ -32,6 +32,10 @@ app=create_app(f.db,start_worker=False);first=len(app.router.routes)
 def meta():return {'source_id':f.sid,'production':False,'source_mode':'synthetic','model_calls':0,'llm_calls':0}
 @app.post('/__review_fixture_step')
 def step():return {'executed':reports.run_one(f.db),'model_calls':0,'llm_calls':0}
+@app.post('/api/v1/energy/__review_fixture_seed_plan')
+def seed_plan(request:Request):
+    f.actor=actor(request,False)
+    return {'plan_id':f.plan(key=ident('synthetic_plan_seed')),'source_mode':'synthetic','model_calls':0,'llm_calls':0}
 @app.post('/api/v1/energy/__review_fixture_probe')
 def probe(request:Request):
     who=actor(request,False);access=access_from_request(request)

@@ -35,11 +35,25 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         a=access(request,command.payload.get('source_id'),True)
         return reports.enqueue(path,command.payload,write_actor(request),command.key,a)
     @app.get('/api/v1/energy/period-reports')
-    def history(request:Request,source_id:str,page:int=Query(0,ge=0)):
+    def history(request:Request,source_id:str,page:int=Query(0,ge=0),period:str|None=None,date:str|None=None,mode:str|None=None,observed_until:str|None=None,simulation_id:str|None=None):
         access(request,source_id)
         with opened(path) as c:
-            source(c,source_id);count=c.execute('SELECT count(*) FROM energy_period_report WHERE source_id=?',(source_id,)).fetchone()[0]
-            rows=c.execute('SELECT r.id,r.period,r.period_start,r.period_end,r.observed_until,r.revision,r.created_at,a.confirmed_at FROM energy_period_report r LEFT JOIN energy_period_report_archive a ON a.report_id=r.id WHERE r.source_id=? ORDER BY r.rowid DESC LIMIT 5 OFFSET ?',(source_id,page*5)).fetchall()
+            source(c,source_id);where=['r.source_id=?'];values=[source_id]
+            if period is not None or date is not None:
+                start,end=reports.bounds(period,date);where.extend(['r.period=?','r.period_start=?','r.period_end=?']);values.extend([period,start,end])
+            if mode is not None:
+                if mode not in ('reconstruction','strict'):raise ValueError('复盘模式不正确')
+                where.append('r.mode=?');values.append(mode)
+            if observed_until is not None:
+                where.append('julianday(r.observed_until)<=julianday(?)');values.append(reports.instant(observed_until))
+            order='r.rowid DESC';order_values=[]
+            if simulation_id:
+                from .energy_simulation import get_session
+                if get_session(c,simulation_id)['source_id']!=source_id:raise PermissionError('模拟轮次与所选来源不一致')
+                order='CASE WHEN r.simulation_id=? THEN 0 ELSE 1 END,r.rowid DESC';order_values=[simulation_id]
+            condition=' AND '.join(where)
+            count=c.execute('SELECT count(*) FROM energy_period_report r WHERE '+condition,values).fetchone()[0]
+            rows=c.execute('SELECT r.id,r.period,r.period_start,r.period_end,r.observed_until,r.mode,r.simulation_id,r.revision,r.created_at,a.confirmed_at FROM energy_period_report r LEFT JOIN energy_period_report_archive a ON a.report_id=r.id WHERE '+condition+' ORDER BY '+order+' LIMIT 5 OFFSET ?',values+order_values+[page*5]).fetchall()
             return {'items':[dict(r) for r in rows],'total':count,'page':page,'page_size':5}
     @app.get('/api/v1/energy/period-reports/jobs/{jid}')
     def job(jid:str,request:Request):

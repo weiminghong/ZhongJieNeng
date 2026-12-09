@@ -85,6 +85,24 @@ class ReviewWorkbenchTests(unittest.TestCase):
             self.assertEqual(self.client.get('/api/v1/energy/business-records/'+first,params={'source_id':self.f.sid}).status_code,403)
             self.post('/api/v1/energy/business-records',self.record(),expected=403)
 
+    def test_saved_report_lookup_respects_period_mode_and_observation_cutoff(self):
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        created=[]
+        analysis={'mode':'deterministic_tools_only','status':'not_configured','summary':'显式查询范围软件验证','recommendations':[],'risks':[],'counterview':[]}
+        for day,period,cutoff in [('2025-01-01','day','2025-01-01T12:00:00Z'),('2025-01-01','day','2025-01-02T00:00:00Z'),('2025-01-02','day','2025-01-03T00:00:00Z'),('2025-01-01','week','2025-01-02T00:00:00Z')]:
+            job=self.post('/api/v1/energy/period-reports',{'source_id':self.f.sid,'period':period,'date':day,'observed_until':cutoff,'mode':'reconstruction'})
+            with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=who)),patch('cecep_console.energy_guidance.analyze',return_value=analysis):self.assertTrue(reports.run_one(self.f.db))
+            created.append(self.get('/api/v1/energy/period-reports/jobs/'+job['job_id'])['report_id'])
+        query={'source_id':self.f.sid,'period':'day','date':'2025-01-01','mode':'reconstruction'}
+        rows=self.get('/api/v1/energy/period-reports',query)
+        self.assertEqual([x['id'] for x in rows['items']],[created[1],created[0]])
+        rows=self.get('/api/v1/energy/period-reports',{**query,'observed_until':'2025-01-01T18:00:00Z'})
+        self.assertEqual([x['id'] for x in rows['items']],[created[0]])
+        self.assertEqual(self.get('/api/v1/energy/period-reports',{**query,'mode':'strict'})['total'],0)
+        self.assertEqual(self.get('/api/v1/energy/period-reports',{**query,'period':'week'})['items'][0]['id'],created[3])
+        self.assertEqual(self.get('/api/v1/energy/period-reports',{'source_id':self.f.sid})['total'],4)
+        self.assertEqual(self.client.get('/api/v1/energy/period-reports',params={**query,'period':'wrong'}).status_code,409)
+
     def report(self):
         with sqlite3.connect(self.f.root/'auth.sqlite3') as c:who='local:'+c.execute('SELECT user_id FROM auth_account').fetchone()[0]
         queued=self.post('/api/v1/energy/period-reports',{'source_id':self.f.sid,'period':'day','date':'2025-01-01','observed_until':'2025-01-02T00:00:00Z','mode':'reconstruction'})
