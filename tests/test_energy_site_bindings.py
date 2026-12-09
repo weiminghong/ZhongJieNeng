@@ -118,6 +118,12 @@ class PilotBindingsTests(unittest.TestCase):
             with self.assertRaises(ValueError):sites.context(c,sites.PILOT,expected_day='2020-01-01')
             self.assertEqual(c.execute('SELECT count(*) FROM energy_site_cycle c JOIN energy_site_source_binding b ON b.id=c.source_binding_id WHERE b.site_id<>?',(sites.PILOT,)).fetchone()[0],0)
 
+    def test_one_read_uses_one_wall_clock_snapshot(self):
+        self.register();self.start();expected=self.context()
+        with patch('cecep_console.energy_simulation.now',return_value='2026-12-10T02:30:00+00:00'),patch('cecep_console.energy_day_ahead_view.now',return_value='2026-12-10T02:30:00+00:00'):
+            actual=self.context();fixed=self.context('day_ahead')
+        self.assertEqual(actual['cutoff'],expected['cutoff']);self.assertTrue(actual['simulation']['wall_clock']['is_current_cycle']);self.assertEqual(actual['cutoff'],fixed['cutoff']);self.assertEqual(actual['site_binding'],fixed['site_binding'])
+
     def test_api_auth_scope_and_same_binding_for_both_views(self):
         self.register();self.start();access=Access(principal=self.f.actor,roles=('reader',),visibilities=('internal',),environments=('research',),scopes=('energy_project',))
         app=FastAPI();attach(app,self.f.db,lambda request:access,lambda request:self.f.actor)

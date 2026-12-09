@@ -85,11 +85,11 @@ def register(path,source_id,actor='system:pilot-binding',at=None):
         return result
 
 
-def _current(c):
+def _current(c,at=None):
     assignment=_source_binding(c)
     if not assignment:raise ValueError('试点数据绑定正在准备')
     day=c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?',(assignment['source_id'],)).fetchone()[0]
-    wall=clock(day,now())
+    wall=clock(day,at or now())
     cycle=c.execute('SELECT c.* FROM energy_site_cycle c JOIN energy_site_source_binding b ON b.id=c.source_binding_id WHERE b.site_id=? AND c.cycle_day=? ORDER BY c.session_action_id DESC LIMIT 1',(PILOT,wall['cycle_day'])).fetchone()
     if cycle:assignment=c.execute('SELECT * FROM energy_site_source_binding WHERE id=?',(cycle['source_binding_id'],)).fetchone()
     site=_site(c,PILOT,assignment['archive_version'])
@@ -102,22 +102,24 @@ def _current(c):
 
 
 def descriptor(c):
-    site,assignment,cycle,state,day=_current(c)
-    return {'site':site,'source_id':assignment['source_id'],'day':cycle['day'] if cycle else day,'session_id':cycle['session_id'] if cycle else None,'ready':bool(cycle),'binding_id':assignment['id'],'state_id':state['state_action_id'] if state else None}
+    stamp=now()
+    site,assignment,cycle,state,day=_current(c,stamp)
+    return {'site':site,'source_id':assignment['source_id'],'day':cycle['day'] if cycle else day,'session_id':cycle['session_id'] if cycle else None,'ready':bool(cycle),'binding_id':assignment['id'],'state_id':state['state_action_id'] if state else None,'read_at':stamp}
 
 
-def context(c,site_id,view='current',expected_source=None,expected_day=None):
+def context(c,site_id,view='current',expected_source=None,expected_day=None,at=None):
     if site_id!=PILOT:raise ValueError('该电厂仅提供展示数据')
     if view not in ('current','day_ahead'):raise ValueError('请选择有效的业务视图')
-    site,assignment,cycle,state,day=_current(c)
+    stamp=at or now()
+    site,assignment,cycle,state,day=_current(c,stamp)
     if expected_source and expected_source!=assignment['source_id'] or expected_day and expected_day!=(cycle['day'] if cycle else day):raise ValueError('请求范围与试点绑定不一致')
     if not cycle:raise ValueError('当天轮次正在准备')
     runs={key:state[key+'_run_id'] for key in MODULES}
     from .energy_simulation import get_session,get_state,current_context
     session=get_session(c,cycle['session_id'])
     from .energy_day_ahead_view import read
-    fixed=read(c,assignment['source_id'],cycle['day'],clock(cycle['day'],now())['source_batch'],bound_session=session,bound_runs=runs)
-    current=current_context(c,cycle['session_id'])
+    fixed=read(c,assignment['source_id'],cycle['day'],clock(cycle['day'],stamp)['source_batch'],bound_session=session,bound_runs=runs,wall_at=stamp)
+    current=current_context(c,cycle['session_id'],wall_at=stamp)
     result=fixed if view=='day_ahead' else current
     for point,baseline,live in zip(result['points'],fixed['points'],current['points']):
         if point['start']!=baseline['start'] or point['start']!=live['start']:raise ValueError('试点预测时段不一致')

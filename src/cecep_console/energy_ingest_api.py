@@ -68,7 +68,7 @@ def attach(app, path, read_access, write_actor):
         from .energy_store import opened
         with opened(path) as c:
             c.execute('BEGIN');binding=call(descriptor,c);access=site_access(request,binding['source_id'])
-            result=call(context,c,site_id,view,source_id,day)
+            result=call(context,c,site_id,view,source_id,day,binding['read_at'])
             if result.get('simulation'):result['simulation']['can_control']='editor' in access.roles
             return result
 

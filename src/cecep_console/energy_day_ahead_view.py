@@ -47,7 +47,7 @@ def _selected(c, sid, day, module, session, mode, policy, bound_runs=None):
     return None, 'missing'
 
 
-def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, bound_runs=None):
+def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, bound_runs=None,wall_at=None):
     from .energy_simulation import latest_session
     from .energy_observations import observation_values
     from .energy_wallclock import clock
@@ -57,7 +57,7 @@ def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, boun
     last = c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?', (sid,)).fetchone()[0]
     session = bound_session if bound_session is not None else latest_session(c, sid) if day == last else None
     policy = session['policy'] if session and session['day'] == day else make_policy(day)
-    wall = {**clock(day, now()), 'is_current_cycle':True} if day == last else None
+    wall = {**clock(day, wall_at or now()), 'is_current_cycle':True} if day == last else None
     observed = wall['source_batch'] if wall else min(instant(cutoff), policy['end'])
     observed = max(observed, policy['day_ahead_cutoff'])
     ctx = context(c, sid, day, observed, mode)
