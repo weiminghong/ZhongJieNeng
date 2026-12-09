@@ -40,6 +40,7 @@ def risks(p,body,contract):
     if not contract:result.append('尚未关联合同，合同覆盖和权益未核对')
     elif contract.get('verification')!='verified':result.append('合同为登记声明，原件与主体待核验')
     if not body['average_power_assumption']:result.append('未采用平均功率假设，不估算电量')
+    if contract and any(not contract.get('contract_details',{}).get(k) for k in ('name','counterparty','price_mode')):result.append('合同名称、对手方或价格方式尚有缺项')
     points={x['start']:x for x in p['points']}
     for row in body['rows']:
         q=points[row['start']];hours=(datetime.fromisoformat(q['end'])-datetime.fromisoformat(q['start'])).total_seconds()/3600
@@ -63,7 +64,8 @@ def current(c,pid):
 def save(path,pid,body,actor,key):
     allowed={'expected_revision','object_name','contract_id','quote_currency','average_power_assumption','rows','reason'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务草案含未登记字段')
-    why=body.get('reason','').strip()
+    if not isinstance(body.get('reason'),str) or not isinstance(body.get('object_name'),str):raise ValueError('请填写有效业务对象和保存理由')
+    why=body['reason'].strip()
     if not 3<=len(why)<=1200:raise ValueError('请填写保存业务草案的理由')
     name=body.get('object_name','').strip()
     if not 2<=len(name)<=120:raise ValueError('请填写业务对象名称')
@@ -76,7 +78,7 @@ def save(path,pid,body,actor,key):
         state=current(c,pid);p=_plan(c,pid);previous=state['draft']
         if not state['editable']:raise ValueError('此方案已归档或已有后续版本，业务资料只读')
         revision=previous['revision'] if previous else 0
-        if body.get('expected_revision')!=revision:raise ValueError('业务草案版本已变化，请核对当前保存版')
+        if type(body.get('expected_revision')) is not int or body['expected_revision']!=revision:raise ValueError('业务草案版本已变化，请核对当前保存版')
         if previous and previous['body']['object_name']!=name:raise ValueError('请保留本方案业务对象，选择同对象合同')
         contract=_find(c,body['contract_id'],p['source_id']) if body.get('contract_id') else None
         if contract:
@@ -91,6 +93,7 @@ def save(path,pid,body,actor,key):
             if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','reason'}:raise ValueError('分时草案含无效字段')
             start=instant(row.get('start'))
             if start not in points or start in seen:raise ValueError('请选择本方案内不重复的原生时段')
+            if not isinstance(row.get('reason',''),str):raise ValueError('请填写有效分时依据')
             seen.add(start);item={'start':start,'reason':row.get('reason','').strip()}
             for field in ('quantity','price','contract_quantity'):
                 if row.get(field) is not None:item[field]=_number(row[field],field!='price')
@@ -164,7 +167,7 @@ def verify_capture(c,items):
 
 def grounding(d):
     if not d:return ''
-    body=d['body'];contract=d['contract'];parts=['业务草案第'+str(d['revision'])+'版；对象：'+body['object_name']]
+    body=d['body'];contract=d['contract'];parts=['业务草案第'+str(d['revision'])+'版；对象：'+body['object_name'],'电量估算假设：'+('采用值作为区间平均功率' if body['average_power_assumption'] else '未采用')]
     if contract:
         names={'name':'合同名称','number':'合同编号','counterparty':'对手方','price_mode':'价格方式','price_basis':'计价基准','rights_holder':'电量归属','allocation_basis':'分配依据','quantity_unit':'电量单位','price_unit':'计价单位'}
         modes={'fixed':'固定价','indexed':'基准浮动','undisclosed':'原件待补'}

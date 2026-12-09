@@ -301,6 +301,8 @@ class Tools:
         if self.business:
             from .energy_plan_business import grounding
             result.append(self.fact('plan-business:'+self.business['content_hash'],'所选合同与申报草案',text=grounding(self.business),kind='plan_business',business_hash=self.business['content_hash']))
+            rows=sorted(self.business['body']['rows'],key=lambda r:r['start']!=self.selected)
+            for row in rows[:6]:result.append(self.fact('business-slot:'+self.business['content_hash']+':'+row['start'],row['start'][11:16]+' UTC · 合同与申报草案',row.get('quantity'),'MWh',text='计划报价 '+str(row.get('price','未填'))+' '+self.business['body']['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；填写依据 '+row['reason'],start=row['start'],kind='plan_business'))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))
