@@ -18,11 +18,13 @@ def candidates(body):
     labels={'power_day':'日前功率','power_revision':'日内功率修正','power_adoption':'功率人工采用','price_revision':'实时价格修正','price_adoption':'价格人工采用','day_price':'日前电价','spread':'日前—实时价差'}
     for key,v in body.get('metrics',{}).items():
         if not v.get('count'):continue
-        add('metric-'+key,'adoption' if 'adoption' in key else 'prediction',labels.get(key,'预测分项'),[
-            {'label':'共同样本','text':str(v['count'])+' 小时'},
-            {'label':'原值平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')},
-            {'label':'比较值平均绝对误差','text':number(v.get('after_mae'))+' '+v.get('unit','')},
-            {'label':'误差变化','text':number(v.get('change'))+' '+v.get('unit','')}],['report-'+key])
+        facts=[{'label':'共同样本','text':str(v['count'])+' 小时'}]
+        if 'revision' in key or 'adoption' in key:
+            facts.extend([{'label':'原模型平均绝对误差' if 'adoption' in key else '日前基线平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')},
+                {'label':'人工采用平均绝对误差' if 'adoption' in key else '日内修正平均绝对误差','text':number(v.get('after_mae'))+' '+v.get('unit','')},
+                {'label':'误差变化','text':number(v.get('change'))+' '+v.get('unit','')}])
+        else:facts.append({'label':'平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')})
+        add('metric-'+key,'adoption' if 'adoption' in key else 'prediction',labels.get(key,'预测分项'),facts,['report-'+key])
     grouped={}
     for r in body.get('risk_records',[]):grouped.setdefault(r['name'],[]).append(r)
     for i,(name,rows) in enumerate(grouped.items()):
@@ -117,7 +119,7 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             fields=payload.get('fields')
             if not isinstance(fields,dict) or set(fields)!=set(FIELDS) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订结论、原因分析和改进建议')
             fields={k:v.strip() for k,v in fields.items()}
-            if fields==item['fields']:raise ValueError('没有修改内容，不另存版本')
+            if fields=={k:v.strip() for k,v in item['fields'].items()}:raise ValueError('没有修改内容，不另存版本')
             if not any(fields.values()) or len(reason.strip())<3:raise ValueError('请保留有效分析并填写至少三个字的修订理由')
             d.update(fields=fields,revision=item['revision']+1);kind=KINDS[0]
         else:

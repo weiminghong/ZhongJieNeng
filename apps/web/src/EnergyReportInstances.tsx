@@ -37,7 +37,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
  }
  const readonly=!!p.archive||!p.can_confirm||p.evidence?.status!=='verified';
  return <div className="epr-reader report-instance-reader" data-report-id={p.id}>
-  {p.body.analysis.mode==='llm_assisted'&&p.body.analysis.status==='succeeded'&&p.body.summary&&<p className="report-instance-summary">{p.body.summary}</p>}
+  {!p.body.instance_protocol&&p.body.analysis.mode==='llm_assisted'&&p.body.analysis.status==='succeeded'&&p.body.summary&&<p className="report-instance-summary">{p.body.summary}</p>}
   {p.body.analysis.mode==='deterministic_tools_only'&&<p className="report-instance-mode" role="status">专业文字未生成</p>}
   {problem&&<p className="energy-error" role="alert">{problem}</p>}
   {Object.entries(sections).map(([key,name])=>{
