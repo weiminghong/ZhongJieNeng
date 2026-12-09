@@ -47,7 +47,11 @@ def normalize(c,body):
     if sid:
         from .energy_simulation import get_session,get_state
         session,state=get_session(c,sid),get_state(c,sid)
-        if session['source_id']!=src['id'] or observed>state['business_time']:raise ValueError('观察截止越过本轮模拟时钟或来源不一致')
+        from .energy_wallclock import metadata as wall_metadata
+        from .energy_simulation import now as simulation_now
+        wall=wall_metadata(session,simulation_now())
+        limit=(wall['source_now'] if wall['is_current_cycle'] else session['policy']['end']) if wall else state['business_time']
+        if session['source_id']!=src['id'] or observed>instant(limit):raise ValueError('观察截止越过本轮模拟时钟或来源不一致')
         if not a[:10]<=session['day']<b[:10]:raise ValueError('所选期间不包含本轮业务日')
     return {'source_id':src['id'],'period':body['period'],'period_start':a,'period_end':b,'observed_until':observed,'mode':mode,'simulation_id':sid}
 
