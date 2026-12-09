@@ -25,4 +25,5 @@ const map=render(regional,'map'),home=render({...dayAhead,points:regional.points
 for(const markup of [map,home]){assert.doesNotMatch(markup,/CAISO|NP15|模拟|已揭示至|负功率按0比较|不是电表计量/);assert.match(markup,/186\.71/,'区域出力不能被112MW项目容量截断或随意缩放');assert.doesNotMatch(markup,/项目装机|装机容量|112\s*MW/);assert.match(markup,/累计估算电量/);}
 const values=markup=>[...markup.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)].map(match=>match[1]);
 assert.deepEqual(values(map),values(home),'地图与最右详情必须渲染相同统计值');assert.match(home,/data-layout="detail"/);assert.match(home,/<time>/,'最新出力参考保留自身时段');
+assert.doesNotMatch(map,/<time>/,'地图摘要不重复展示时刻；最右详情保留最新参考的自身时段');
 console.log('通过：112MW项目装机不进入区域统计；186.71MW区域样例保留且范围明确；总览与地图共用计算、字段、时间和比较电量口径。');
