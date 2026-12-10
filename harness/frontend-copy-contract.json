@@ -4682,619 +4682,84 @@
       "category": "state",
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
-    {
-      "key": "5b36bba7f3bd943bd117",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "原件金额口径缺失的实际状态"
-    },
-    {
-      "key": "01fdb93d105669a2c338",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "列表请求的实际错误"
-    },
-    {
-      "key": "e8b015f3c736d01322f1",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "记录读取进度"
-    },
-    {
-      "key": "489b579ece631c52f2f2",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "当前业务日没有记录"
-    },
-    {
-      "key": "0963134f29c964cf5ef6",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "登记资料所属业务对象"
-    },
-    {
-      "key": "b27844e51c73b65c881b",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "固定保存版本及补充状态"
-    },
-    {
-      "key": "86ea6d25e1102f8ff525",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "原件覆盖结束时刻"
-    },
-    {
-      "key": "a0e77fe4ae91441f4642",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "人工登记的原件位置或单号"
-    },
-    {
-      "key": "eaa86183696ee6c7a6cf",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "所选记录详情的实际错误"
-    },
-    {
-      "key": "2dddbfa7eaf16ad8744f",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "所选原件的原始数值"
-    },
-    {
-      "key": "8d83b8cefa70894f8256",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "confirmation",
-      "reviewedPurpose": "接续登记前确认所关联原记录"
-    },
-    {
-      "key": "d90640874194f6fe8eea",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "confirmation",
-      "reviewedPurpose": "补充记录时确认原版本保留"
-    },
-    {
-      "key": "e5d0fb951342ce31fa7d",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "visible_sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "账单毛额净额的必要字段标签"
-    },
-    {
-      "key": "5ec58e1dcddc982c0c62",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "accessibility",
-      "reviewedPurpose": "账单口径选择控件的可读名称"
-    },
-    {
-      "key": "ba526d391453312da3a7",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "visible_sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "原件未声明金额口径的明确选项"
-    },
-    {
-      "key": "c6519d63c93bb7f92255",
-      "file": "apps/web/src/EnergyExecutionRecords.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "登记保存的实际错误"
-    },
-    {
-      "key": "1ebd25094e02f2465da6",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "固定报告资料的待核验状态"
-    },
-    {
-      "key": "3cc19fbcdeada7ef645c",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "报告固定记录的环节及版本"
-    },
-    {
-      "key": "0508de2bfd1081b4140d",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "固定资料覆盖结束时刻"
-    },
-    {
-      "key": "39623f864680acb92170",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "原账单声明的毛额净额及核验状态"
-    },
-    {
-      "key": "2521ea416ab10160a32f",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "固定报告原件依据"
-    },
-    {
-      "key": "6c7b620648386a6999d3",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "复盘操作的实际完成状态"
-    },
-    {
-      "key": "b59d91287efe0aaf11b7",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "改进事项已保存但仍待处理"
-    },
-    {
-      "key": "4b3a741e67608a3e9170",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "经验核对记录请求的实际错误"
-    },
-    {
-      "key": "13c6f6ceb8969b652dd3",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "尚无引用记录时避免显示已引用"
-    },
-    {
-      "key": "0e1e52fb202bde2eeab3",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "经验列表请求的实际错误"
-    },
-    {
-      "key": "23ea425762dd54af1273",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "经验列表读取进度"
-    },
-    {
-      "key": "3b6b3fa7d9a8ef301497",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "没有已确认经验的空状态"
-    },
-    {
-      "key": "2d429c405fa0ed87cc4e",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "已归档并人工确认的业务经验正文"
-    },
-    {
-      "key": "c67162cd7abf486f1dd0",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "经验操作所选报告的可读版本"
-    },
-    {
-      "key": "7de8ab7d85be03ac8227",
-      "file": "apps/web/src/EnergyReportExperiences.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "经验操作保存的实际错误"
-    },
-    {
-      "key": "667284088d5299cb6cd1",
-      "file": "apps/web/src/EnergyReviewImprovement.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "既有改进台账中问题与措施字段的内容前缀"
-    },
-    {
-      "key": "8e22b614a2fdfc2c4fd5",
-      "file": "apps/web/src/EnergyReviewImprovement.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "改进事项所依据报告的固定版本"
-    },
-    {
-      "key": "feff85d7dbe6497d8b1b",
-      "file": "apps/web/src/EnergyReviewImprovement.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "改进事项保存的实际错误"
-    },
-    {
-      "key": "9e9c68062073198b77a0",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "报告读取、保存或默认版本查询的实际错误"
-    },
-    {
-      "key": "e2744998b532b5a6abd9",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "业务资料读取失败时阻断归档"
-    },
-    {
-      "key": "6e8cff5a23c3072058bf",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "合同或申报草案已变更，原文字不再覆盖新业务条件"
-    },
-    {
-      "key": "746df519fdb86d158432",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "confirmation",
-      "reviewedPurpose": "整版采用前须人工核对当前业务草案和风险"
-    },
-    {
-      "key": "1b54b7c4b0fb4ace73a1",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "当前整版审核不可采用的实际原因"
-    },
-    {
-      "key": "d50162d979bf9f06d671",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "固定报告未关联业务原件的实际空态"
-    },
-    {
-      "key": "3d130e66f22537cb8f94",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "选定报告原生成摘要，不拼接前端结论"
-    },
-    {
-      "key": "2a08d375e5e0a1d2ec86",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "区分工具事实与尚未生成的专业文字"
-    },
-    {
-      "key": "677535e7310fffc62dd3",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "本条保存审核或并发版本错误"
-    },
-    {
-      "key": "7c0c309ee2447448b8f0",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "当前业务模块没有实例的空态"
-    },
-    {
-      "key": "389d0d0b355fad041681",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "实际生成或人工修订的实例字段正文"
-    },
-    {
-      "key": "08eae68c7b5f1d60bb4a",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "审核或退回的实际人员时间及理由"
-    },
-    {
-      "key": "abb007626bb6853f2416",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "对照不可改写的生成原稿字段"
-    },
-    {
-      "key": "a256dddd532c064e5bc6",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "历史人工修订的人员时间及理由"
-    },
-    {
-      "key": "2d6ad23e3fcb97bb9773",
-      "file": "apps/web/src/EnergyReportInstances.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "历史修订的实际字段正文"
-    },
-    {
-      "key": "3bd1d60f91263e38e6bc",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "固定报告没有逐时原始记录时的真实空态"
-    },
-    {
-      "key": "75ebcc18d2cf0d49280a",
-      "file": "apps/web/src/EnergyReportEvidence.tsx",
-      "kind": "description",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "依据窗体所绑定报告的日期版本和观察截止"
-    },
-    {
-      "key": "a69191d56a67803a053c",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "当前核对口径没有人工调整的实际状态"
-    },
-    {
-      "key": "09e291a70d7e8018e272",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "当前核对口径没有固定样本的实际状态"
-    },
-    {
-      "key": "e8dd0e5bee4a134e992f",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "所选报告没有共同配对样本"
-    },
-    {
-      "key": "5fc8cd6ebc6c14d29bc8",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "所选报告没有调整实例"
-    },
-    {
-      "key": "bbf8406bb9589361800b",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "风险记录为空时显示真实状态"
-    },
-    {
-      "key": "448eed0bef31bf09ba8f",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "区分风险快照未保存与没有触发记录"
-    },
-    {
-      "key": "f8bdd3df1f2dba3250fb",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "所选报告没有绑定业务原件"
-    },
-    {
-      "key": "0dfa6767fe809a4bfe9e",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "所选报告没有保存逐时原值"
-    },
-    {
-      "key": "9aa1ebb6f0d649b056ee",
-      "file": "apps/web/src/EnergyPeriodReport.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "固定依据核验不可用的错误状态"
-    },
-    {
-      "key": "e2392199e3a0cf45afa9",
-      "file": "apps/web/src/EnergyReportEvidence.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "大窗体内由真实记录状态决定的空态说明"
-    },
-    {
-      "key": "8b6ed31d0c1da73dc389",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "费用输入错误，告诉用户允许空值及非负数"
-    },
-    {
-      "key": "907c0a24403bfe7eb623",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "显示固定核算环节与完整区间分母"
-    },
-    {
-      "key": "ed0a74d31a0f4ea6e858",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "核算窗绑定业务日及明确量价版本"
-    },
-    {
-      "key": "41b6437b0627b0824c6c",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "区别研究程序和待接入的正式经营依据"
-    },
-    {
-      "key": "28e6e2be69a89aeb5fbb",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "无业务草案时给出唯一可执行的前置操作"
-    },
-    {
-      "key": "abde37ddd5e1d70a473b",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "核算窗标明当前业务对象与草案版本"
-    },
-    {
-      "key": "668bc1b75a84c25a7960",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "展示本次真实核算失败及处理提示"
-    },
-    {
-      "key": "b60373f80dce205b0ec2",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "金额单位与数值相邻"
-    },
-    {
-      "key": "179f61ef54e424b24e23",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "金额合计明确完整区间分母和费用缺项，防止把部分毛额当净额"
-    },
-    {
-      "key": "8662843a134e24d6a5dc",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "逐时显示实际阻断该项金额的缺失输入"
-    },
-    {
-      "key": "32496eb465f139f75c58",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "回读用户保存的计算假设与用途"
-    },
-    {
-      "key": "3fb2f470317916699793",
-      "file": "apps/web/src/EnergyImprovementValidation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "定位改进事项绑定的原报告实例"
-    },
-    {
-      "key": "68905a8e3f01eeab5293",
-      "file": "apps/web/src/EnergyImprovementValidation.tsx",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "显示同样本改前改后误差及已保存人工处理意见"
-    },
-    {
-      "key": "1378a0ac4eaeb592433e",
-      "file": "apps/web/src/EnergyImprovementValidation.tsx",
-      "occurrences": 1,
-      "category": "confirmation",
-      "reviewedPurpose": "提交改后报告前明确匹配范围及关闭与验证的区别"
-    },
-    {
-      "key": "9024bec6e536eaf7e6eb",
-      "file": "apps/web/src/EnergyImprovementValidation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "改后报告选项真实读取失败"
-    },
-    {
-      "key": "49e8cefb24e2a06e7576",
-      "file": "apps/web/src/EnergyImprovementValidation.tsx",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "同样本验证或处理操作真实失败"
-    },
-    {
-      "key": "49f6f12704082b3c7558",
-      "file": "apps/web/src/EnergyPlanBusinessFields.tsx",
-      "occurrences": 1,
-      "category": "internal",
-      "reviewedPurpose": "从所选方案填充分时草案时保存取数依据，不宣称市场申报"
-    },
-    {
-      "key": "1ae0c29d5d4b77dea804",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "occurrences": 1,
-      "category": "confirmation",
-      "reviewedPurpose": "整版采用前区别实际修订数量与未另外确认的沿用时段"
-    }
+    {"key":"5b36bba7f3bd943bd117","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"原件金额口径缺失的实际状态"},
+    {"key":"01fdb93d105669a2c338","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"列表请求的实际错误"},
+    {"key":"e8b015f3c736d01322f1","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"记录读取进度"},
+    {"key":"489b579ece631c52f2f2","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"当前业务日没有记录"},
+    {"key":"0963134f29c964cf5ef6","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"small","occurrences":1,"category":"content","reviewedPurpose":"登记资料所属业务对象"},
+    {"key":"b27844e51c73b65c881b","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"固定保存版本及补充状态"},
+    {"key":"86ea6d25e1102f8ff525","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"原件覆盖结束时刻"},
+    {"key":"a0e77fe4ae91441f4642","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"small","occurrences":1,"category":"content","reviewedPurpose":"人工登记的原件位置或单号"},
+    {"key":"eaa86183696ee6c7a6cf","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"所选记录详情的实际错误"},
+    {"key":"2dddbfa7eaf16ad8744f","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"所选原件的原始数值"},
+    {"key":"8d83b8cefa70894f8256","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"confirmation","reviewedPurpose":"接续登记前确认所关联原记录"},
+    {"key":"d90640874194f6fe8eea","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"confirmation","reviewedPurpose":"补充记录时确认原版本保留"},
+    {"key":"e5d0fb951342ce31fa7d","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"账单毛额净额的必要字段标签"},
+    {"key":"5ec58e1dcddc982c0c62","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"sentence","occurrences":1,"category":"accessibility","reviewedPurpose":"账单口径选择控件的可读名称"},
+    {"key":"ba526d391453312da3a7","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"visible_sentence","occurrences":1,"category":"state","reviewedPurpose":"原件未声明金额口径的明确选项"},
+    {"key":"c6519d63c93bb7f92255","file":"apps/web/src/EnergyExecutionRecords.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"登记保存的实际错误"},
+    {"key":"1ebd25094e02f2465da6","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告资料的待核验状态"},
+    {"key":"3cc19fbcdeada7ef645c","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"报告固定记录的环节及版本"},
+    {"key":"0508de2bfd1081b4140d","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"固定资料覆盖结束时刻"},
+    {"key":"39623f864680acb92170","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"原账单声明的毛额净额及核验状态"},
+    {"key":"2521ea416ab10160a32f","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"small","occurrences":1,"category":"content","reviewedPurpose":"固定报告原件依据"},
+    {"key":"6c7b620648386a6999d3","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"复盘操作的实际完成状态"},
+    {"key":"b59d91287efe0aaf11b7","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"改进事项已保存但仍待处理"},
+    {"key":"4b3a741e67608a3e9170","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"经验核对记录请求的实际错误"},
+    {"key":"13c6f6ceb8969b652dd3","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"尚无引用记录时避免显示已引用"},
+    {"key":"0e1e52fb202bde2eeab3","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"经验列表请求的实际错误"},
+    {"key":"23ea425762dd54af1273","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"经验列表读取进度"},
+    {"key":"3b6b3fa7d9a8ef301497","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"没有已确认经验的空状态"},
+    {"key":"2d429c405fa0ed87cc4e","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"已归档并人工确认的业务经验正文"},
+    {"key":"c67162cd7abf486f1dd0","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"经验操作所选报告的可读版本"},
+    {"key":"7de8ab7d85be03ac8227","file":"apps/web/src/EnergyReportExperiences.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"经验操作保存的实际错误"},
+    {"key":"667284088d5299cb6cd1","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"sentence","occurrences":1,"category":"content","reviewedPurpose":"既有改进台账中问题与措施字段的内容前缀"},
+    {"key":"8e22b614a2fdfc2c4fd5","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"改进事项所依据报告的固定版本"},
+    {"key":"feff85d7dbe6497d8b1b","file":"apps/web/src/EnergyReviewImprovement.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"改进事项保存的实际错误"},
+    {"key":"9e9c68062073198b77a0","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"报告读取、保存或默认版本查询的实际错误"},
+    {"key":"e2744998b532b5a6abd9","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"业务资料读取失败时阻断归档"},
+    {"key":"6e8cff5a23c3072058bf","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"合同或申报草案已变更，原文字不再覆盖新业务条件"},
+    {"key":"746df519fdb86d158432","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"confirmation","reviewedPurpose":"整版采用前须人工核对当前业务草案和风险"},
+    {"key":"1b54b7c4b0fb4ace73a1","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前整版审核不可采用的实际原因"},
+    {"key":"d50162d979bf9f06d671","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告未关联业务原件的实际空态"},
+    {"key":"3d130e66f22537cb8f94","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"选定报告原生成摘要，不拼接前端结论"},
+    {"key":"2a08d375e5e0a1d2ec86","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"区分工具事实与尚未生成的专业文字"},
+    {"key":"677535e7310fffc62dd3","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"本条保存审核或并发版本错误"},
+    {"key":"7c0c309ee2447448b8f0","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"当前业务模块没有实例的空态"},
+    {"key":"389d0d0b355fad041681","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"实际生成或人工修订的实例字段正文"},
+    {"key":"08eae68c7b5f1d60bb4a","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"审核或退回的实际人员时间及理由"},
+    {"key":"abb007626bb6853f2416","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"对照不可改写的生成原稿字段"},
+    {"key":"a256dddd532c064e5bc6","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"历史人工修订的人员时间及理由"},
+    {"key":"2d6ad23e3fcb97bb9773","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"历史修订的实际字段正文"},
+    {"key":"3bd1d60f91263e38e6bc","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"固定报告没有逐时原始记录时的真实空态"},
+    {"key":"75ebcc18d2cf0d49280a","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"依据窗体所绑定报告的日期版本和观察截止"},
+    {"key":"a69191d56a67803a053c","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前核对口径没有人工调整的实际状态"},
+    {"key":"09e291a70d7e8018e272","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前核对口径没有固定样本的实际状态"},
+    {"key":"e8dd0e5bee4a134e992f","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有共同配对样本"},
+    {"key":"5fc8cd6ebc6c14d29bc8","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有调整实例"},
+    {"key":"bbf8406bb9589361800b","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"风险记录为空时显示真实状态"},
+    {"key":"448eed0bef31bf09ba8f","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"区分风险快照未保存与没有触发记录"},
+    {"key":"f8bdd3df1f2dba3250fb","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有绑定业务原件"},
+    {"key":"0dfa6767fe809a4bfe9e","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"所选报告没有保存逐时原值"},
+    {"key":"9aa1ebb6f0d649b056ee","file":"apps/web/src/EnergyPeriodReport.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"固定依据核验不可用的错误状态"},
+    {"key":"e2392199e3a0cf45afa9","file":"apps/web/src/EnergyReportEvidence.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"大窗体内由真实记录状态决定的空态说明"},
+    {"key":"8b6ed31d0c1da73dc389","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"费用输入错误，告诉用户允许空值及非负数"},
+    {"key":"907c0a24403bfe7eb623","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"显示固定核算环节与完整区间分母"},
+    {"key":"ed0a74d31a0f4ea6e858","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"核算窗绑定业务日及明确量价版本"},
+    {"key":"41b6437b0627b0824c6c","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"区别研究程序和待接入的正式经营依据"},
+    {"key":"28e6e2be69a89aeb5fbb","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"无业务草案时给出唯一可执行的前置操作"},
+    {"key":"abde37ddd5e1d70a473b","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"核算窗标明当前业务对象与草案版本"},
+    {"key":"668bc1b75a84c25a7960","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"展示本次真实核算失败及处理提示"},
+    {"key":"b60373f80dce205b0ec2","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"金额单位与数值相邻"},
+    {"key":"179f61ef54e424b24e23","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"金额合计明确完整区间分母和费用缺项，防止把部分毛额当净额"},
+    {"key":"8662843a134e24d6a5dc","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"逐时显示实际阻断该项金额的缺失输入"},
+    {"key":"32496eb465f139f75c58","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"content","reviewedPurpose":"回读用户保存的计算假设与用途"},
+    {"key":"3fb2f470317916699793","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"value","reviewedPurpose":"定位改进事项绑定的原报告实例"},
+    {"key":"68905a8e3f01eeab5293","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"value","reviewedPurpose":"显示同样本改前改后误差及已保存人工处理意见"},
+    {"key":"1378a0ac4eaeb592433e","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"提交改后报告前明确匹配范围及关闭与验证的区别"},
+    {"key":"9024bec6e536eaf7e6eb","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"改后报告选项真实读取失败"},
+    {"key":"49e8cefb24e2a06e7576","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"同样本验证或处理操作真实失败"},
+    {"key":"49f6f12704082b3c7558","file":"apps/web/src/EnergyPlanBusinessFields.tsx","occurrences":1,"category":"internal","reviewedPurpose":"从所选方案填充分时草案时保存取数依据，不宣称市场申报"},
+    {"key":"1ae0c29d5d4b77dea804","file":"apps/web/src/EnergyPlanWorkbench.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"整版采用前区别实际修订数量与未另外确认的沿用时段"}
   ]
 }
