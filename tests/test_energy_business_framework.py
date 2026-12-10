@@ -16,6 +16,9 @@ class LedgerTests(unittest.TestCase):
         item={'title':'当前待核对','text':'不能视为已申报或结算','evidence':['fact']}
         report={'summary':'本版待人工核对','recommendations':[item],'risks':[item],'counterview':[item]}
         self.assertEqual(validate_report(report,{'fact'})['summary'],'本版待人工核对')
+        for text in ('不能推定已申报或收益成立','不能据此证明已经成交','不得直接声称已取得收益'):
+            negative=deepcopy(report);negative['recommendations'][0]['text']=text
+            validate_report(negative,{'fact'})
         for text in ('已申报','已经成交','不能视为已申报，但本次已成交','不得声称已成交；保证收益','不能视为已申报，收益增加5%'):
             bad=deepcopy(report);bad['recommendations'][0]['text']=text
             with self.assertRaises(ValueError):validate_report(bad,{'fact'})
