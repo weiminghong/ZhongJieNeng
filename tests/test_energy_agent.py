@@ -18,6 +18,12 @@ class AgentTests(unittest.TestCase):
         points=[{'start':'2025-01-02T'+hour+':00:00+00:00','predictions':{'pv_update':{'value':1},'price_update':{'value':1},'pv_day':{'value':0}}} for hour in ['11','12','13','14']]
         ctx={'cutoff':'2025-01-02T12:00:00+00:00','points':points,'simulation':{'id':'software-round'}}
         self.assertEqual(analysis_start(ctx,'intraday'),points[2]['start'])
+    def test_clock_feedback_identifies_the_unsupported_time_and_keeps_citation_guard(self):
+        fact={'id':'future-price','kind':'prediction','name':'价格参考','value':12,'unit':'美元/MWh','start':'2025-01-02T13:00:00+00:00'}
+        item={'title':'核对价格参考','text':'核对12时价格。','evidence':[fact['id']]}
+        report={'summary':'核对当前价格参考','recommendations':[item],'risks':[item],'counterview':[item]}
+        with self.assertRaises(ValueError) as error:agent.validate_answer(report,[fact],{})
+        self.assertIn('12:00',str(error.exception));self.assertIn('13:00',str(error.exception))
     def test_quantity_feedback_reports_all_offending_tokens_without_weakening_guard(self):
         fact={'id':'counted-window','kind':'coverage','name':'共同样本','value':4,'unit':'小时','start':None}
         item={'title':'核对覆盖范围','text':'共同覆盖仅四小时，历史误差95分位较高。','evidence':[fact['id']]}

@@ -15,7 +15,7 @@ from .energy_business_materials import business_result,business_facts
 from .knowledge_core import require_role
 from .model_settings import load_settings,validate_endpoint,provider_open
 
-PROTOCOL='business_tool_agent_v4'
+PROTOCOL='business_tool_agent_v5'
 
 
 def source_access(access,source_id):
@@ -40,7 +40,7 @@ def validate_answer(value,facts,scope):
             text=re.sub(r'缺(?:少)?(?:冻结)?权重(?:登记)?导致(?:无法|不能)(?:形成|生成|执行)(?:新)?(?:预测曲线|修正曲线|预测|推理)','工具确认权重登记缺项，未产生新推理',text)
         allowed={f['start'][11:16] for oid in ids if (f:=byid.get(oid)) and f.get('start')}
         def check(hour,minute=0):
-            if f'{int(hour):02d}:{int(minute):02d}' not in allowed:raise ValueError('正文时刻没有对应引用的同点事实支持')
+            if f'{int(hour):02d}:{int(minute):02d}' not in allowed:raise ValueError('正文时刻'+f'{int(hour):02d}:{int(minute):02d}'+'未获本条引用支持；请删除该时刻或补齐对应事实引用。本条已引用时刻：'+('、'.join(sorted(allowed)) or '无'))
             return '所引时段'
         text=re.sub(r'(?<!\d)(\d{1,2}):([0-5]\d)(?:\s*UTC)?',lambda m:check(m[1],m[2]),text)
         return re.sub(r'(?<!\d)(\d{1,2})(?:点|时)',lambda m:check(m[1]),text)
@@ -218,6 +218,7 @@ def execute(path,rid,access):
 先inspect_context，再按任务选择数据/预测/输入/原文/案例工具。看到异常可继续补查工具，不要仅复述范围边界。工具会给事实id；正文只用业务名称，具体时间数字由页面依据标签呈现，不能把内部id、代码或自由数字写进正文。只引用本次已执行工具返回的事实id。没有依据的分项明确缺项，不编造阈值、费率、申报比例或天气因果。
 人工采用值和原模型值必须分开；read_plan返回非零人工差量时，不得声称采用值与原模型一致，误差与收益也不得混同。
 正文禁止统计数量、时长、分位数，包括汉字数词。“四小时”“95分位”应分别写成“修订覆盖范围有限”“历史误差较大”；具体数量由引用的事实字段展示。修正模块返回的采用功率是绝对功率，原始残差是独立事实，不能将零功率说成零残差。先完成当前用途的必要核查，再针对重点形成建议，保留文字校验时间，不为凑完整而穷举工具。
+正文和标题也不写时刻或小时范围，包括“十三至十五时”等写法；用“所选时段”“修订覆盖区间”表达，具体时点由引用事实展示。保留的较早预测只作背景，不作为尚未开始区间的新推理。
 完成必要核查后仅输出JSON：summary简短一句，recommendations为两项数组，risks与counterview各一项数组。每项仅title、text、evidence，text不超过七十汉字，evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
             if row['skill']=='prediction_execution':
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
