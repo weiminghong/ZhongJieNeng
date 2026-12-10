@@ -49,6 +49,15 @@ class PlanItemChecksTests(unittest.TestCase):
         self.check(root, scope, before['items'][0]['key'], expected=409)
         self.assertEqual(self.get(root)['points'], p['points'])
 
+    def test_failed_llm_cannot_bypass_item_checks_via_archive_api(self):
+        failed={'mode':'llm_assisted','status':'provider_failed','summary':'显式失败夹具，验证归档守卫','recommendations':[],'risks':[],'counterview':[]}
+        with patch('cecep_console.energy_workflow.analyze',return_value=failed):pid=self.f.plan()
+        root='/api/v1/energy/plans/'+pid;scope={k:self.f.body[k] for k in ('source_id','day','cutoff','mode')}
+        before=self.get(root);self.assertTrue(before['points'])
+        self.assertFalse(self.get(root+'/checks')['ready'])
+        response=self.post(root+'/archive',{**scope,'confirmed':True,'reason':'不能将失败输出当作已完成方案'},expected=409)
+        self.assertIn('研判尚未完成',response['error']);self.assertIsNone(self.get(root)['archive'])
+
     def test_server_identity_retry_and_no_client_actor(self):
         _, root, scope = self.selected(); report = self.get(root + '/checks')
         body = {**scope, 'digest': report['digest'], 'item_key': report['items'][0]['key'], 'state': 'verified', 'reason': '', 'confirmed': True}

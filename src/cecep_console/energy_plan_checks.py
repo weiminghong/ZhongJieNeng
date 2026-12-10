@@ -97,6 +97,8 @@ def save(path, pid, body, actor, key, actor_name):
 def require_adoption_checks(c, pid):
     """Completed professional advice requires checks through every archive entry."""
     p, report, _ = snapshot(c, pid)
+    if p['analysis'].get('mode')=='llm_assisted' and p['analysis'].get('status')!='succeeded':
+        raise ValueError('本版研判尚未完成，不能采用归档；请完成重新研判后逐条核对')
     # Older tools-only research archives remain research records, not advice approval.
     if p['analysis'].get('mode') == 'llm_assisted' and p['analysis'].get('status') == 'succeeded' and not report['all_passed']:
         raise ValueError('本版方案尚有未通过的条目，请完成逐条人工校验后再采用归档')
