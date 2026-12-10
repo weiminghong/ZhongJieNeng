@@ -106,6 +106,9 @@ def _enqueue(c, session, state, at, phase):
     revision = state['revision']+1
     visible = _visible_version(c, session, at)
     request = {'kind': PROTOCOL, 'session_id': session['id'], 'revision': revision, 'at': at, 'phase': phase, 'visible_version': visible}
+    if phase=='intraday':
+        from .energy_intraday_forecaster import ROLLING_PROTOCOL
+        request.update(rolling_protocol=ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4))
     key = 'last-day-step:'+digest(request)
     prior = c.execute('SELECT id FROM energy_job WHERE request_key=?', (key,)).fetchone()
     job_id, stamp = (prior['id'] if prior else ident('job')), now()
@@ -121,10 +124,12 @@ def _enqueue(c, session, state, at, phase):
 
 def start(path, body, actor, key):
     actor = require_actor(actor)
-    if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds'} or not isinstance(body.get('source_id'), str):
+    if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds','rolling_window_hours'} or not isinstance(body.get('source_id'), str):
         raise ValueError('仿真只接受既有来源和明确的新轮次操作，不接受模型输出或任意截止')
     if 'restart' in body and type(body['restart']) is not bool: raise ValueError('新轮次选项格式不正确')
     seconds = body.get('step_seconds', 3600)
+    window=body.get('rolling_window_hours',4)
+    if type(window) is not int or window not in (1,4):raise ValueError('当前原生小时窗口只支持一小时或四小时')
     if type(seconds) is not int or not 1 <= seconds <= 3600: raise ValueError('模拟时钟推进间隔必须为一至三千六百秒')
     payload = {'operation': PROTOCOL, 'body': body}
     with opened(path, write=True) as c:
@@ -139,6 +144,7 @@ def start(path, body, actor, key):
         cycle=wall_clock(day,stamp)['cycle_day']
         reusable=prior and ((accelerated and prior.get('clock_policy')=='accelerated_replay_v1') or (not accelerated and prior.get('clock_policy')==WALL_POLICY and prior.get('cycle_day')==cycle))
         if reusable and not body.get('restart'):
+            if 'rolling_window_hours' in body and prior.get('rolling_window_hours',4)!=window:raise ValueError('改变预测窗口须明确创建新轮次，旧轮次及结果保留')
             result = {'session_id': prior['id'], 'reused': True}
             remember(c, key, actor, payload, result); return result
         models = {}
@@ -155,6 +161,7 @@ def start(path, body, actor, key):
         session = {'protocol': PROTOCOL, 'id': session_id, 'actor': actor, 'created_at': stamp,
                    'source_id': src['id'], 'source_hash': src['content_hash'], 'day': day,
                    'model_ids': models, 'policy': make_policy(day, static_fields=static), 'step_seconds': seconds,
+                   'rolling_window_hours':window,
                    'previous_session_id':prior['id'] if prior and prior['source_hash']==src['content_hash'] and prior['day']==day else None,
                    'clock_policy':'accelerated_replay_v1' if accelerated else WALL_POLICY, 'cycle_day':cycle,
                    'round': c.execute("SELECT count(*) FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=?", (SESSION, src['id'])).fetchone()[0]+1}
@@ -278,6 +285,12 @@ def run_step(path, job, lease):
                                   'input_issue_count':1,'execution_contract':issue}
                 continue
             selected = targets if module.endswith('day') else [r for r in targets if r['start_at'] == at]
+            from .energy_intraday_forecaster import ROLLING_PROTOCOL,future_targets
+            if model['manifest'].get('original_multivariate_protocol') and request.get('rolling_protocol')==ROLLING_PROTOCOL:
+                selected=future_targets(targets,at,request['rolling_window_hours'])
+                if not selected:
+                    outcomes[module]={'state':'succeeded','run_id':runs.get(module),'execution_kind':'no_future_window','new_inference':False,'native_points':0,'target_starts':[]}
+                    continue
             reasons = []
             baseline_id = runs.get('pv_day' if module == 'pv_update' else 'price_day') if module.endswith('update') else None
             if module.endswith('update') and not baseline_id: reasons.append('本轮缺少真实计算的日前基线，未借历史曲线')
@@ -308,7 +321,7 @@ def run_step(path, job, lease):
             key = 'last-day-model:'+digest([session['id'], module, model['id'], baseline_id, prepared['values_hash']])
             prior = c.execute('SELECT id FROM energy_run WHERE request_key=?', (key,)).fetchone()
             if prior:
-                runs[module] = prior['id']; outcomes[module] = {'state': 'succeeded', 'run_id': prior['id'], 'reused': True}; continue
+                runs[module] = prior['id']; outcomes[module] = {'state': 'succeeded', 'run_id': prior['id'], 'reused': True,'native_points':len(selected),'target_starts':[r['start_at'] for r in selected],'rolling_contract':prepared.get('rolling_contract')}; continue
             root = source(c, session['source_id'])['metadata']['asset_root']
             retained = [dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (runs.get(module),)) if r['start_at'] not in {t['start_at'] for t in selected}] if module.endswith('update') else []
         # File/hash/feature order are verified by the original native caller.
@@ -325,6 +338,7 @@ def run_step(path, job, lease):
                       'simulated_available_at': at, 'actual_started_at':started, 'actual_finished_at': stamp,
                       'policy_hash': session['policy']['policy_hash'], 'snapshots': prepared['snapshots'],
                       'baseline_run_id': baseline_id, 'native_call_points': len(selected),
+                      'rolling_contract':prepared.get('rolling_contract'),
                       'native_output': model.get('_native_output'), 'clock_policy':session.get('clock_policy'), 'wall_cycle_day':session.get('cycle_day'),
                       'retained_run_id': runs.get(module) if module.endswith('update') else None}
             c.execute('INSERT INTO energy_run VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (rid, stamp, session['source_id'], model['id'], module, session['day'], at, 'reconstruction', 'inference', baseline_id, prepared['input_hash'], encoded(inputs), encoded(['本轮仿真输入政策，不证明真实历史发布时间']), key))
@@ -342,7 +356,7 @@ def run_step(path, job, lease):
                 c.execute('INSERT INTO energy_prediction VALUES(?,?,?,?,?,?,?,?,?)', (rid, row['start_at'], row['end_at'], raw, b, raw if baseline else None, value, lower, upper))
             runs[module] = rid; new_calls += 1
             outcomes[module] = {'state': 'succeeded', 'run_id': rid, 'native_points': len(selected), 'input_qualified':True,
-                                'input_issues':prepared['issues'],'input_issue_count':len(prepared['issues'])}
+                                'input_issues':prepared['issues'],'input_issue_count':len(prepared['issues']),'target_starts':[r['start_at'] for r in selected],'rolling_contract':prepared.get('rolling_contract')}
     with opened(path, write=True) as c:
         _lease(c, job, lease)
         current = get_state(c, session['id'])
@@ -355,6 +369,8 @@ def run_step(path, job, lease):
                  'successful_model_calls': calls, 'output_counts': counts,
                  'processed_at': now(), 'prediction_complete': complete, 'historical_outputs_used': False}
         final['new_predictions']=new_calls>0
+        final['current_window_complete']=all(outcomes.get(m,{}).get('state')=='succeeded' for m in active)
+        final['forecast_window_changed']=runs!=current.get('runs',{}) and any(any(start>at for start in outcomes.get(m,{}).get('target_starts',[])) for m in active)
         _save_state(c,session,final,job['actor'])
         c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?", (now(), encoded({'session_id': session['id'], 'revision': final['revision'], 'model_results_complete': complete}), job['id']))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)', (job['id'], now(), 'succeeded', '本轮揭示与资格处理已保存；预测是否完成按各模型实际回执判断'))

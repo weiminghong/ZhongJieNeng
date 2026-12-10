@@ -17,6 +17,8 @@ import subprocess
 import sys
 
 PROTOCOL = 'original_timesfm3_multivariate_intraday_v1'
+ROLLING_PROTOCOL = 'original_timesfm3_multivariate_future_hours_v2'
+ROLLING_HOURS = (1,4)
 WEIGHT_SHA = 'a7592b0a8432baee54483254e5647856911ce69e09d09a9bb65904b2d98f17da'
 REVISION = '43046b85ec22d584a13f8098c2ed39c889e129c2'
 BASELINE_SHA = 'dddbb2339486e39f3bccdda9fb6a9ca74655ad54d82edeaa4f28096858a5f396'
@@ -142,6 +144,15 @@ def _filled(frame):
     return frame.replace([np.inf,-np.inf],np.nan).interpolate(limit_direction='both').fillna(0.).to_numpy(dtype=np.float32)
 
 
+def future_targets(targets,cutoff,hours=4):
+    """Complete native intervals strictly after the fixed information cutoff."""
+    from datetime import datetime,timedelta
+    from .energy_contracts import instant
+    if type(hours) is not int or hours not in ROLLING_HOURS:raise ValueError('原生小时研究窗口只支持一小时或四小时')
+    at=datetime.fromisoformat(instant(cutoff));last=at+timedelta(hours=hours)
+    return [r for r in targets if at<datetime.fromisoformat(instant(r['start_at']))<=last]
+
+
 def prepare(c,sid,model,targets,cutoff,policy,baseline=None):
     import numpy as np
     import pandas as pd
@@ -150,32 +161,44 @@ def prepare(c,sid,model,targets,cutoff,policy,baseline=None):
     validate_policy(policy);cutoff=instant(cutoff);m=model['manifest']
     problem=contract_issue(model)
     if problem:raise ValueError(problem)
-    if model['module'] not in FEATURES or len(targets)!=1 or instant(targets[0]['start_at'])!=cutoff:
-        raise ValueError('原日内模型每次仅预测信息截止开始的下一个原生小时')
-    frame,root=_frame(c,sid,model,cutoff,policy);target=targets[0];at=pd.Timestamp(cutoff);names=m['feature_names'];target_name=m['output_target']
+    at=pd.Timestamp(cutoff)
+    leads=[(pd.Timestamp(instant(t['start_at']))-at).total_seconds()/3600 for t in targets]
+    monitoring=leads==[0]
+    if model['module'] not in FEATURES or not leads or leads!=sorted(set(leads)) or any(h!=int(h) or h<0 or h>4 for h in leads) or (not monitoring and (min(leads)<1 or len(leads)>4)):
+        raise ValueError('日内窗口须为截止后连续的原生未来小时；当前小时仅保留独立监测用途')
+    if any(pd.Timestamp(t['end_at'])-pd.Timestamp(t['start_at'])!=pd.Timedelta(hours=1) for t in targets):raise ValueError('日内输出保持原生小时，不复制或插值成季度点')
+    horizon=int(max(leads))+1
+    frame,root=_frame(c,sid,model,cutoff,policy);names=m['feature_names'];target_name=m['output_target']
     if any(n not in frame for n in names) or target_name not in frame:raise ValueError('原纯特征工序未产生完整的日内输入和目标')
     historical=frame.loc[frame.index<at];first=historical[target_name].first_valid_index()
     if first is None or historical[target_name].notna().sum()<168:raise ValueError('本轮信息截止前不足一周有效目标历史')
     historical=historical.loc[first:].tail(15360)
-    base=(baseline or {}).get('values',{}).get(target['start_at'])
-    if not finite(base):raise ValueError('本次修正缺少同目标的固定日前基线')
-    if model['module']=='pv_update' and base!=baseline_values(root,m).get(target['start_at']):raise ValueError('功率修正必须使用原K10任务对应的同点日前基线')
-    horizon=frame.loc[at,names]
-    future=[n for n in names if _future_eligible(n) and finite(float(horizon[n]))]
+    future_index=pd.date_range(at,periods=horizon,freq='h')
+    ahead=frame.reindex(future_index)[names]
+    future=[n for n in names if _future_eligible(n) and ahead[n].map(lambda v:finite(float(v))).all()]
     past=[n for n in names if n not in future]
     # Filling follows the existing original caller and is restricted to past
     # samples. No unavailable horizon covariate or future actual is filled.
     history=_filled(historical[target_name]).tolist()
     past_values=_filled(historical[past]).T.tolist() if past else []
-    future_values=np.concatenate([_filled(historical[future]),horizon[future].to_numpy(dtype=np.float32).reshape(1,-1)],axis=0).T.tolist() if future else []
-    vector={'target_context':history,'past_only':past_values,'past_future':future_values,'past_names':past,'future_names':future,'baseline':base}
-    values=[float(horizon[n]) if n in future else None for n in names]
-    evidence=[{'feature':n,'placement':'known_future' if n in future else 'historical_only','window_start':historical.index[0].isoformat(),'window_end':cutoff,'value':values[i],
-               'historical_sample_count':len(historical),'raw_missing_count':int(historical[n].isna().sum()),'simulated_available_at':cutoff,'original_publication_verified':False} for i,n in enumerate(names)]
-    snapshot={'start':target['start_at'],'end':target['end_at'],'feature_names':names,'values':values,'evidence':evidence,'input_kind':'original_multivariate',
-              'native_input':vector,'history_start':historical.index[0].isoformat(),'policy_hash':policy['policy_hash'],'baseline_run_id':baseline['run_id'],'protocol':PROTOCOL}
-    return {'ready':True,'matrix':[vector],'snapshots':[snapshot],'issues':[],'policy_hash':policy['policy_hash'],'input_hash':digest(snapshot),
-            'values_hash':digest({'target':target['start_at'],'native_input':vector}),'historical_publication_verified':False}
+    future_values=np.concatenate([_filled(historical[future]),ahead[future].to_numpy(dtype=np.float32)],axis=0).T.tolist() if future else []
+    protocol=PROTOCOL if monitoring else ROLLING_PROTOCOL;matrix=[];snapshots=[]
+    original_baselines=baseline_values(root,m) if model['module']=='pv_update' else {}
+    for target,lead in zip(targets,leads):
+        base=(baseline or {}).get('values',{}).get(target['start_at'])
+        if not finite(base):raise ValueError('本次修正缺少同目标的固定日前基线')
+        if model['module']=='pv_update' and base!=original_baselines.get(target['start_at']):raise ValueError('功率修正必须使用原K10任务对应的同点日前基线')
+        vector={'target_context':history,'past_only':past_values,'past_future':future_values,'past_names':past,'future_names':future,'baseline':base,
+                'horizon':horizon,'target_index':int(lead),'horizon_end':(at+pd.Timedelta(hours=horizon)).isoformat(),'protocol':protocol}
+        row=ahead.loc[pd.Timestamp(target['start_at'])];values=[float(row[n]) if n in future else None for n in names]
+        evidence=[{'feature':n,'placement':'known_future' if n in future else 'historical_only','window_start':historical.index[0].isoformat(),'window_end':cutoff,'value':values[i],
+                   'historical_sample_count':len(historical),'raw_missing_count':int(historical[n].isna().sum()),'simulated_available_at':cutoff,'original_publication_verified':False} for i,n in enumerate(names)]
+        snapshots.append({'start':target['start_at'],'end':target['end_at'],'feature_names':names,'values':values,'evidence':evidence,'input_kind':'original_multivariate',
+              'native_input':vector,'history_start':historical.index[0].isoformat(),'policy_hash':policy['policy_hash'],'baseline_run_id':baseline['run_id'],'protocol':protocol,'monitoring_only':monitoring})
+        matrix.append(vector)
+    return {'ready':True,'matrix':matrix,'snapshots':snapshots,'issues':[],'policy_hash':policy['policy_hash'],'input_hash':digest(snapshots),
+            'values_hash':digest({'targets':[t['start_at'] for t in targets],'native_input':matrix}),'historical_publication_verified':False,
+            'rolling_contract':{'protocol':protocol,'target_lead_hours':leads,'native_horizon_hours':horizon,'monitoring_only':monitoring}}
 
 
 def artifact(c,src,model):
@@ -215,8 +238,9 @@ def predict(model,root,matrix):
     power=model['module']=='pv_update';bounds=[]
     for row,vector in zip(rows,matrix):
         lo,hi=vector['baseline']+row['lower'],vector['baseline']+row['upper'];bounds.append([max(0.,lo),max(0.,hi)] if power else [lo,hi])
-    model['_native_output']={'protocol':PROTOCOL,'checkpoint_revision':REVISION,'bounds':bounds,'feature_count':len(m['feature_names']),
+    model['_native_output']={'protocol':matrix[0].get('protocol',PROTOCOL),'checkpoint_revision':REVISION,'bounds':bounds,'feature_count':len(m['feature_names']),
                              'target':m['output_target'],'past_only_names':matrix[0]['past_names'],'future_names':matrix[0]['future_names'],'model_load_count':data['model_load_count'],'training_called':False}
+    model['_native_output'].update(native_batch_count=data.get('native_batch_count'),target_lead_hours=[x.get('target_index',0) for x in matrix])
     return [r['value'] for r in rows]
 
 
@@ -338,7 +362,7 @@ def input_detail(model,snapshot,start,cutoff,index=None):
         if type(index) is not int or not 0<=index<len(names):raise ValueError('所选输入不属于此固定预测')
         name=names[index];past=name in native['past_names'];values=native['past_only'][native['past_names'].index(name)] if past else native['past_future'][native['future_names'].index(name)]
         first=datetime.fromisoformat(snapshot['history_start']);points=[{'start':(first+timedelta(hours=i)).isoformat(),'value':v} for i,v in enumerate(values)][-168:]
-        result['window']={'item':items[index],'start':snapshot['history_start'],'end':cutoff if past else snapshot['end'],'points':points,'sample_count':len(values),'source_available':True,'source_field':'','source_kind':'sequence','baseline_run_id':snapshot['baseline_run_id'],
+        result['window']={'item':items[index],'start':snapshot['history_start'],'end':cutoff if past else native.get('horizon_end',snapshot['end']),'points':points,'sample_count':len(values),'source_available':True,'source_field':'','source_kind':'sequence','baseline_run_id':snapshot['baseline_run_id'],
                           'note':'显示本次实际使用序列的最后168点。完整序列和处理方式已随原预测固定保存。'}
     return result
 
@@ -350,15 +374,20 @@ def _worker():
     torch.set_num_threads(4)
     from timesfm3 import ModelConfig,TimesFM3Evaluator
     model=TimesFM3Evaluator(ModelConfig(checkpoint_path=data['checkpoint'],device='cpu',per_core_batch_size=1,local_files_only=True))
-    output=[]
+    output=[];cache={}
     for row in data['rows']:
         context=np.asarray(row['target_context'],dtype=np.float32)
         past=np.asarray(row['past_only'],dtype=np.float32) if row['past_only'] else None
         future=np.asarray(row['past_future'],dtype=np.float32) if row['past_future'] else None
-        predictions=list(model.predict_batch(contexts=[context],horizon=1,past_only_covariates=[past],past_future_covariates=[future],return_quantiles=True,
-                           use_symmetric_averaging=True,make_positive=False,sort_quantiles=True,use_znorm=False,padding_mode='none'))
-        p=predictions[0];output.append({'value':float(p.forecast[0]),'lower':float(p.quantiles[0,0]),'upper':float(p.quantiles[0,8])})
-    print(json.dumps({'rows':output,'model_load_count':1},allow_nan=False))
+        horizon=row.get('horizon',1);index=row.get('target_index',0)
+        if type(horizon) is not int or not 1<=horizon<=5 or type(index) is not int or not 0<=index<horizon:raise ValueError('Invalid native forecast horizon')
+        key=json.dumps({k:row.get(k) for k in ('target_context','past_only','past_future','horizon')},sort_keys=True)
+        if key not in cache:
+            predictions=list(model.predict_batch(contexts=[context],horizon=horizon,past_only_covariates=[past],past_future_covariates=[future],return_quantiles=True,
+                               use_symmetric_averaging=True,make_positive=False,sort_quantiles=True,use_znorm=False,padding_mode='none'))
+            cache[key]=predictions[0]
+        p=cache[key];output.append({'value':float(p.forecast[index]),'lower':float(p.quantiles[index,0]),'upper':float(p.quantiles[index,8])})
+    print(json.dumps({'rows':output,'model_load_count':1,'native_batch_count':len(cache)},allow_nan=False))
 
 
 if __name__=='__main__' and '--native-worker' in sys.argv:_worker()

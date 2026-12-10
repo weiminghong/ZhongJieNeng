@@ -77,12 +77,16 @@ def project_bundle(c, bundle_id, ctx):
         point.update(field_availability=revealed['evidence'], simulation_disclosure=True, actual_visible=any(v is not None for v in point['observation_values'].values()),
                      pv_comparison=max(0.,pv) if pv is not None else None)
     for coverage in ctx['coverage']:
-        run = c.execute('SELECT created_at FROM energy_run WHERE id=?',(coverage.get('run_id'),)).fetchone()
+        run = c.execute('SELECT * FROM energy_run WHERE id=?',(coverage.get('run_id'),)).fetchone()
         outcome=bound.get('model_results',{}).get(coverage['key'],{})
         coverage['prediction_generated_at'] = run['created_at'] if run else None
         coverage['status'] = '已固定日前基线（历史研究）' if coverage['key'] in session.get('fixed_day_ahead_runs',{}) else '本轮真实模型预测' if run else '本轮此项尚未完成'
         coverage['reason']='；'.join(outcome.get('reasons',[])) or ('本轮输入与模型回执已固定' if run else '此项尚未完成本轮真实模型调用')
         coverage['callable']=outcome.get('state')=='succeeded' and coverage['key'] not in session.get('fixed_day_ahead_runs',{})
+        from .energy_intraday_forecaster import fixed_reference
+        coverage['origin']=run['origin'] if run else None
+        coverage['fixed_saved_reference']=bool(run and fixed_reference(session,run))
+        coverage['current_window']=outcome.get('rolling_contract')
     state=get_state(c,session['id'])
     if state['state']=='queued':
         job=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
@@ -141,9 +145,11 @@ def finish_event(path, session, expected_revision):
             action(c,session['actor'],RISK,session['id'],{'bundle_id':bid,'risk_signature':report_signature,'report':report})
         # Numeric updates do not wait for the language provider. Text jobs keep
         # their own fixed bundle even if the next source hour arrives meanwhile.
-        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision']
-        jid=state.get('report_job_id')
-        if automatic['enabled'] and meaningful and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
+        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision'] or state.get('forecast_window_changed',False)
+        has_future=any(p['start']>at for p in ctx['points'])
+        prior_effect=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bid,)).fetchone()
+        jid=json.loads(prior_effect['detail']).get('report_job_id') if prior_effect else None
+        if automatic['enabled'] and meaningful and has_future and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
             key='simulation-advice:'+digest([session['id'],bid,automatic['revision']] if automatic['revision'] else [session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
             jid=saved['id'] if saved else ident('job')
             if not saved:

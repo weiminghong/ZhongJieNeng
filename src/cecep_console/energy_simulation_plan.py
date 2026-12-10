@@ -10,7 +10,7 @@ import math
 
 from .energy_contracts import MODULES, digest, finite, instant
 
-PROTOCOL = "simulation_plan_input_v1"
+PROTOCOL = "simulation_plan_input_v2"
 
 
 def make_plan_input(ctx, purpose):
@@ -55,7 +55,7 @@ def make_plan_input(ctx, purpose):
         if start[:10] != day or datetime.fromisoformat(end)-dt != timedelta(hours=1) or dt.minute or dt.second or dt.microsecond or start in seen:
             raise ValueError("方案目标须为同一UTC业务日中不重复的原生小时")
         seen.add(start)
-        if purpose == "counterfactual" or start >= cutoff:
+        if purpose == "counterfactual" or (start>cutoff if purpose=='intraday' else start>=cutoff):
             selected.append((start, end, row))
     selected.sort(key=lambda x: x[0])
     if not selected: raise ValueError("本轮已无未执行区间；事后研究须明确选择反事实用途")
@@ -73,7 +73,8 @@ def make_plan_input(ctx, purpose):
             gap("unbound-"+module, MODULES[module]["name"]+"缺运行依据", "孤立数值没有本轮真实运行引用，未当作已执行预测采用。", start, module); return None
         if not isinstance(item, dict):
             gap("invalid-"+module, MODULES[module]["name"]+"结果结构缺项", "此分项没有可核对的本轮输出结构。", start, module); return None
-        if contracts[module].get("origin") not in (None, "inference") or item.get("origin") not in (None, "inference"):
+        fixed=module.endswith('day') and contracts[module].get('fixed_saved_reference') is True and sim.get('fixed_day_ahead_references') is True
+        if not fixed and (contracts[module].get("origin") not in (None, "inference") or item.get("origin") not in (None, "inference")):
             gap("recorded-"+module, MODULES[module]["name"]+"不是本轮新预测", "历史保存输出不能替代本轮真实调用。", start, module); return None
         try:
             for k in ("value", "raw", "baseline", "correction"):
@@ -170,7 +171,7 @@ def make_plan_input(ctx, purpose):
     scope = {"source_id": ctx["source_id"], "day": day, "cutoff": cutoff, "mode": ctx.get("mode", "reconstruction"), "context_key": ctx["context_key"], "purpose": purpose,
              "intent": "retrospective" if purpose == "counterfactual" else "decision", "simulation_id": sim["id"], "round": sim.get("round"), "revision": sim.get("revision"), "policy_hash": sim.get("policy_hash"),
              "coverage_start": points[0]["start"], "coverage_end": points[-1]["end"], "business_time": cutoff, "timezone": "UTC", "native_interval_minutes": 60}
-    basis = {"protocol": PROTOCOL, "scope": scope, "run_refs": refs, "historical_outputs_used": False, "manual_changes_performed": False, "declaring_or_trading_performed": False,
+    basis = {"protocol": PROTOCOL, "scope": scope, "run_refs": refs, "historical_outputs_used":bool(sim.get('fixed_day_ahead_references')),"historical_intraday_outputs_used":False, "manual_changes_performed": False, "declaring_or_trading_performed": False,
              "pv_adoption": "同点本轮基线＋真实残差，按原PV更新合同截零；无容量上限资料不补上限", "price_model": "本轮模型日前价＋真实预测价差保持原值", "price_business": "已揭示日前出清价＋同点真实预测价差独立派生；来源差量不是人工修改",
              "publication_status": ctx.get("publication_status", "模拟揭示政策，不补造真实历史发布时间"),
              "objective": {"day_ahead": "形成目标日未执行区间的日前量价候选", "intraday": "沿原日前基线核对未来区间的量价调整", "counterfactual": "明确事后用途的固定量价研究，不作为当时采用决定"}[purpose],
