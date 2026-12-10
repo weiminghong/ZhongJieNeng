@@ -8,6 +8,20 @@ BINDING = 'simulation_bundle_bound'
 RISK = 'simulation_risk_assessed_v1'
 
 
+def adoption_window(points,purpose,decision):
+    from datetime import datetime
+    at=datetime.fromisoformat(decision)
+    unstarted=[x for x in points if datetime.fromisoformat(x['start'])>=at]
+    future=[x for x in unstarted if x.get('pv') is not None or x.get('price') is not None]
+    def revised(point):return point.get('updated_pv') is not None or point.get('updated_price') is not None or bool(point.get('manual'))
+    updated=[x['start'] for x in future if revised(x)]
+    reason=''
+    if not unstarted:reason='本轮已经没有未来可采用时段；不能将末版追认到过去'
+    elif not future:reason='未来时段暂无有效量价参考，不能确认采用空值'
+    elif purpose=='intraday' and any(revised(x) for x in points) and not updated:reason='本版日内修正已过可采用窗口，请按当前结果生成新方案；旧原稿保留'
+    return {'allowed':not reason,'starts':[x['start'] for x in future],'revised_starts':updated,'excluded_starts':[x['start'] for x in points if x not in future],'reason':reason}
+
+
 def plan_scope(c,plan):
     row=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id LIMIT 1',(BINDING,plan['bundle_id'])).fetchone()
     if not row:return None
@@ -20,6 +34,7 @@ def plan_scope(c,plan):
     decision=(real['source_now'] if real['is_current_cycle'] else session['policy']['end']) if real else state['business_time']
     return {'id':session['id'],'round':session['round'],'business_time':bound['cutoff'],
             'current_business_time':decision,'current_revision':state['revision'],
+            'adoption_window':adoption_window(plan['points'],plan['purpose'],decision),
             'input_batch':state['business_time'],'phase':state['phase'],'state':state['state'],
             'historical_outputs_used':False,'decision_time':decision,'wall_clock':real}
 

@@ -14,6 +14,14 @@ class PlanBusinessTests(unittest.TestCase):
     post=base.ReviewWorkbenchTests.post
     context=base.ReviewWorkbenchTests.context
 
+    def test_unfinished_metering_and_bill_are_not_report_facts(self):
+        from cecep_console.energy_business_records import capture
+        for kind,values in [('metering',{'quantity':5}),('settlement',{'amount':0,'currency':'USD','amount_basis':'gross'}),('submission',{'quantity':5})]:
+            self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'合成观察对象','kind':kind,'start':'2025-01-01T12:00:00Z','end':'2025-01-01T13:00:00Z','origin':'research','basis':'隔离软件时点检查','values':values})
+        scope={'source_id':self.f.sid,'mode':'reconstruction','period_start':'2025-01-01T00:00:00+00:00','observed_until':'2025-01-01T12:20:00+00:00'}
+        with opened(self.f.db) as c:items=capture(c,scope)
+        self.assertEqual([x['kind'] for x in items],['submission'])
+
     def test_adopted_plan_without_contract_draft_links_execution_and_freezes_variance(self):
         pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid)
         self.post('/api/v1/energy/plans/'+pid+'/archive',{**self.scope(p),'confirmed':True,'reason':'显式隔离量价研究采用，无合同草案'})

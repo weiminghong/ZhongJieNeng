@@ -13,7 +13,7 @@ const sections:Record<string,string>={prediction:'预测与修正',adoption:'方
 const fields:Record<keyof Fields,string>={conclusion:'复盘结论',cause:'原因分析',action:'改进建议'};
 const time=(value:string)=>value.replace('T',' ').slice(0,16)+' UTC';
 
-export default function EnergyReportInstances({report:p,children,changed,editingChanged,evidence}:{report:PeriodReportData;children?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void;evidence:(item:ReportInstance)=>void}){
+export default function EnergyReportInstances({report:p,children,changed,editingChanged,evidence,keepExperience}:{report:PeriodReportData;children?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void;evidence:(item:ReportInstance)=>void;keepExperience?:(item:ReportInstance)=>void}){
  const storageKey='period-instance-draft:'+p.id;
  const [draft,setDraft]=useState<Draft|null>(()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{return null;}});
  const [override,setOverride]=useState<InstanceReview|null>(null),[busy,setBusy]=useState(false),[problem,setProblem]=useState(''),[history,setHistory]=useState<ReportInstance|null>(null),[pages,setPages]=useState<Record<string,number>>({});
@@ -55,6 +55,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
       {item.review&&<p className="report-instance-review-record">{item.state==='approved'?'审核':'补充要求'} {item.review.operator_name} · {time(item.review.at)}{item.review.reason&&' · '+item.review.reason}</p>}
       {active&&<label className="report-instance-reason">{edit?'修订理由':'补充要求'}<textarea aria-label={edit?'修订理由':'补充要求'} value={active.reason} maxLength={1200} rows={2} disabled={busy} onChange={e=>setDraft({...active,reason:e.target.value})}/></label>}
       {!readonly&&<div className="report-instance-actions">{active?<><button type="button" className="primary-button" disabled={busy||active.reason.trim().length<3||!!edit&&!!unchanged} onClick={()=>void save(item,active.operation)}>{edit?'保存修订':'提交补充要求'}</button><button type="button" disabled={busy} onClick={()=>{setDraft(null);setProblem('');}}>取消</button></>:<>{item.state!=='approved'&&<button type="button" disabled={busy||!!draft||p.body.analysis.status==='provider_failed'} onClick={()=>void save(item,'approve')}>通过本条</button>}<button type="button" disabled={busy||!!draft} onClick={()=>start(item,'edit')}>人工修订</button>{item.state!=='needs_info'&&<button type="button" className="energy-text-button" disabled={busy||!!draft} onClick={()=>start(item,'needs_info')}>需补充</button>}</>}</div>}
+      {p.archive&&p.can_confirm&&item.state==='approved'&&item.fields.conclusion.trim()&&!p.lessons.some(l=>l.instance_id===item.id)&&keepExperience&&<div className="report-instance-actions"><button type="button" onClick={()=>keepExperience(item)}>留存本条经验</button></div>}
      </article>;
     })}
     {items.length>5&&<nav className="epr-pages" aria-label={name+'实例分页'}><button type="button" disabled={!page||!!draft} onClick={()=>setPages({...pages,[key]:page-1})}>上一页</button><span>{page+1} / {Math.ceil(items.length/5)}</span><button type="button" disabled={(page+1)*5>=items.length||!!draft} onClick={()=>setPages({...pages,[key]:page+1})}>下一页</button></nav>}

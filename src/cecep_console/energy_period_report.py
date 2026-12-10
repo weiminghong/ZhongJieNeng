@@ -183,10 +183,11 @@ def _stage(path,job,lease,stage,message):
         if not changed:raise ValueError('报告任务执行权已变化')
         c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,?,?,?)',(job['id'],now(),stage,'running',message))
 
-def run_one(path):
+def run_one(path,*,job_id=None):
     from .energy_runtime import task_access
     with opened(path,write=True) as c:
-        row=c.execute("SELECT * FROM energy_period_report_job WHERE state='pending' OR (state='running' AND lease_until<?) ORDER BY rowid LIMIT 1",(now(),)).fetchone()
+        requested=' AND id=?' if job_id is not None else ''
+        row=c.execute("SELECT * FROM energy_period_report_job WHERE (state='pending' OR (state='running' AND lease_until<?))"+requested+" ORDER BY rowid LIMIT 1",(now(),job_id) if job_id is not None else (now(),)).fetchone()
         if not row:return False
         job=dict(row);lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
         c.execute("UPDATE energy_period_report_job SET state='running',lease_until=? WHERE id=?",(lease,job['id']))
@@ -261,6 +262,8 @@ def detail(c,rid):
     if not row:raise ValueError('复盘报告不存在')
     d=dict(row);d['body']=json.loads(d.pop('body_json'));a=c.execute('SELECT * FROM energy_period_report_archive WHERE report_id=?',(rid,)).fetchone();d['archive']=dict(a) if a else None
     d['lessons']=[dict(r) for r in c.execute('SELECT * FROM energy_period_report_lesson WHERE report_id=?',(rid,))]
+    for row in c.execute("SELECT at,actor,detail FROM energy_action WHERE kind='period_instance_lesson_confirmed_v1' AND object_id=? ORDER BY id",(rid,)):
+        item=json.loads(row['detail']);d['lessons'].append({**item['body'],'id':item['lesson_id'],'report_id':rid,'confirmed_at':row['at'],'actor':row['actor']})
     return d
 
 def report_evidence(c,report):
@@ -349,7 +352,7 @@ def confirm(path,rid,body,actor,key,access):
         return {'report_id':rid,'archived':True}
 
 def keep_lesson(path,rid,body,actor,key,access,*,actor_name='已登记操作人员'):
-    if set(body)-{'section_key','conclusion','conditions','reason','confirmed','purpose'} or not {'section_key','conclusion','conditions','reason','confirmed'}<=set(body) or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
+    if set(body)-{'section_key','conclusion','conditions','reason','confirmed','purpose','instance_id'} or not {'section_key','conclusion','conditions','reason','confirmed'}<=set(body) or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
     if 'purpose' in body and body['purpose'] not in ('day_ahead','intraday','both'):raise ValueError('请选择经验适用业务')
     if body.get('section_key') not in SECTIONS or body.get('conclusion') not in ('supported','counterexample','uncertain'):raise ValueError('请选择有效报告模块及结论类型')
     if any(not isinstance(body.get(k),str) or not 3<=len(body[k].strip())<=1200 for k in ('conditions','reason')):raise ValueError('请填写适用条件与确认理由，三个字以上且不超过允许长度')
@@ -357,6 +360,18 @@ def keep_lesson(path,rid,body,actor,key,access,*,actor_name='已登记操作人�
         report=detail(c,rid);authorize(access,report['source_id'],True)
         if actor!=access.principal:raise PermissionError('确认身份不一致')
         if not report['archive']:raise ValueError('报告须先人工复核归档，再选择留存结论')
+        if 'instance_id' in body:
+            if not isinstance(body['instance_id'],str) or not body['instance_id'] or body.get('purpose') not in ('day_ahead','intraday','both'):raise ValueError('请选择明确实例及适用业务')
+            for row in c.execute("SELECT actor,detail FROM energy_action WHERE kind='period_instance_lesson_confirmed_v1' AND object_id=?",(rid,)):
+                d=json.loads(row['detail'])
+                if d['request_key']==key:
+                    if row['actor']!=actor or d['body']!=body:raise ValueError('操作标记已用于其他实例')
+                    return {'saved':True,'lesson_id':d['lesson_id']}
+                if d['body']['instance_id']==body['instance_id']:raise ValueError('此实例已确认经验，请保留原记录或撤回')
+            from .energy_report_experiences import register
+            lid=ident('report_lesson');register(c,report,lid,body,actor,actor_name)
+            action(c,actor,'period_instance_lesson_confirmed_v1',rid,{'lesson_id':lid,'body':body,'request_key':key})
+            return {'saved':True,'lesson_id':lid}
         old=c.execute('SELECT * FROM energy_period_report_lesson WHERE request_key=?',(key,)).fetchone()
         if old:
             if old['report_id']!=rid or old['actor']!=actor or any(old[k]!=body[k].strip() for k in ('section_key','conclusion','conditions','reason')):raise ValueError('操作标记已用于其他结论')

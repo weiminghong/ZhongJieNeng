@@ -18,6 +18,16 @@ class FutureWindowTests(unittest.TestCase):
         self.assertEqual(late,[])
         with self.assertRaises(ValueError):native.future_targets([],cutoff,15)
 
+    def test_old_current_hour_correction_cannot_silently_become_baseline_adoption(self):
+        from cecep_console.energy_simulation_effects import adoption_window
+        points=[{'start':'2025-01-09T09:00:00+00:00','pv':12,'price':0,'updated_pv':12,'updated_price':0,'manual':{}},
+                {'start':'2025-01-09T10:00:00+00:00','pv':0,'price':0,'updated_pv':None,'updated_price':None,'manual':{}}]
+        old=adoption_window(points,'intraday','2025-01-09T09:00:01+00:00')
+        self.assertFalse(old['allowed']);self.assertEqual(old['revised_starts'],[])
+        points[1]['updated_pv']=0
+        new=adoption_window(points,'intraday','2025-01-09T09:20:00+00:00')
+        self.assertTrue(new['allowed']);self.assertEqual(new['revised_starts'],['2025-01-09T10:00:00+00:00'])
+
     def test_multistep_inputs_keep_unknown_covariates_historical(self):
         import numpy as np
         import pandas as pd

@@ -22,8 +22,11 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
         from .energy_report_instances import FIELDS,workspace
         state=workspace(c,report)
         items=[x for x in state['items'] if x['section']==body['section_key'] and x['state']=='approved']
+        if body.get('instance_id'):items=[x for x in items if x['id']==body['instance_id']]
         if not items:raise ValueError('所选模块没有已审核实例，不能确认经验')
-        text='；'.join(x['title']+'：'+'；'.join(f['label']+'：'+f['text'] for f in x['facts'])+'；'+'；'.join(FIELDS[k]+'：'+v for k,v in x['fields'].items() if v) for x in items)
+        if body.get('instance_id') and not items[0]['fields']['conclusion'].strip():raise ValueError('此实例没有可留存结论，请先完成修订和审核')
+        text='；'.join(x['title']+'：'+x['fields']['conclusion'] for x in items) if body.get('instance_id') else '；'.join(x['title']+'：'+'；'.join(f['label']+'：'+f['text'] for f in x['facts'])+'；'+'；'.join(FIELDS[k]+'：'+v for k,v in x['fields'].items() if v) for x in items)
+        if not text.strip('；： '):raise ValueError('此实例尚无可留存结论，请先完成实例修订和审核')
     if len(text)>4000:raise ValueError('所选模块内容过长，请先形成更具体的复盘结论')
     simulated=None
     if report.get('simulation_id'):
@@ -31,7 +34,7 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
         simulated=max(get_state(c,report['simulation_id'])['business_time'],report['observed_until'])
     action(c,actor,CONFIRMED,lid,{'report_id':report['id'],'content_hash':report['content_hash'],'source_id':report['source_id'],
         'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'reason':body['reason'].strip(),'operator_name':actor_name,
-        'conclusion':body['conclusion'],'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
+        'conclusion':body['conclusion'],'instance_id':body.get('instance_id'),'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
         'observed_until':report['observed_until'],'simulation_id':report.get('simulation_id'),'simulated_confirmed_at':simulated})
 
 
@@ -54,6 +57,10 @@ def _cases(c,sid):
         r=dict(row);event=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,r['id'])).fetchone()
         content=json.loads(event['detail']) if event else None
         cases.append({**r,'approval':content,'state':_state(c,r['id']) if content else {'state':'unscoped','reason':'尚未确认适用业务，不参与后续分析'}})
+    for row in c.execute("SELECT a.at,a.actor,a.detail,r.period_start,r.revision FROM energy_action a JOIN energy_period_report r ON r.id=a.object_id WHERE a.kind='period_instance_lesson_confirmed_v1' AND r.source_id=? ORDER BY a.id DESC",(sid,)):
+        d=json.loads(row['detail']);event=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,d['lesson_id'])).fetchone()
+        if not event:continue
+        content=json.loads(event['detail']);cases.append({**d['body'],'id':d['lesson_id'],'report_id':content['report_id'],'source_id':sid,'period_start':row['period_start'],'revision':row['revision'],'confirmed_at':row['at'],'actor':row['actor'],'approval':content,'state':_state(c,d['lesson_id'])})
     return cases
 
 

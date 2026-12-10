@@ -183,7 +183,7 @@ def register_frozen_model(path, source_id, module, artifact, snapshot_ids, actor
         return {"model_id":mid,"status":"callable_verified"}
 
 
-def run_one(path, *, lane='all'):
+def run_one(path, *, lane='all',job_id=None):
     if lane not in ('all','forecasts','analysis'):
         raise ValueError('未知的业务执行队列')
     t = now()
@@ -191,7 +191,8 @@ def run_one(path, *, lane='all'):
     with opened(path, write=True) as c:
         forecast_kind="(json_extract(payload_json,'$.kind') IS NULL OR json_extract(payload_json,'$.kind') IN ('last_day_online_v1','bound_model_inference','source_driven_native_v1'))"
         selection='1' if lane=='all' else forecast_kind if lane=='forecasts' else 'NOT '+forecast_kind
-        job = c.execute("SELECT * FROM energy_job WHERE (state='pending' OR (state='running' AND lease_until<?)) AND "+selection+" ORDER BY rowid LIMIT 1", (t,)).fetchone()
+        requested=' AND id=?' if job_id is not None else ''
+        job = c.execute("SELECT * FROM energy_job WHERE (state='pending' OR (state='running' AND lease_until<?)) AND "+selection+requested+" ORDER BY rowid LIMIT 1", (t,job_id) if job_id is not None else (t,)).fetchone()
         if not job:
             return False
         job = dict(job)

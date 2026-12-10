@@ -383,11 +383,10 @@ def archive(c, pid, body, actor):
     business_draft=require_archive(c,p,body)
     future=None
     if simulation_scope:
-        future=[x['start'] for x in p['points'] if x['start']>=simulation_scope['current_business_time']]
-        if not future:raise ValueError('本轮已经没有未来可采用时段；不能将末版追认到过去')
-        def changed(point):return point.get('updated_pv') is not None or point.get('updated_price') is not None or bool(point.get('manual'))
-        if p['purpose']=='intraday' and any(changed(x) for x in p['points']) and not any(changed(x) and x['start'] in future for x in p['points']):
-            raise ValueError('本版日内修正已过可采用窗口，请按当前结果生成新方案；旧原稿保留')
+        from .energy_simulation_effects import adoption_window
+        window=adoption_window(p['points'],p['purpose'],simulation_scope['current_business_time'])
+        if not window['allowed']:raise ValueError(window['reason'])
+        future=window['starts']
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
     archived(c,pid,business_draft,actor,why)
     action(c, actor, "plan_archived", pid, {"reason": why})
