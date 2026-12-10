@@ -172,15 +172,14 @@ class ReviewWorkbenchTests(unittest.TestCase):
         self.assertEqual(new['experience_decision'],'excluded');self.assertNotIn(case['text'],new['text'])
 
     def test_simulation_experience_knowledge_clock_is_separate_from_model_batch(self):
-        from cecep_console.energy_report_experiences import CONFIRMED,STATE,capture
+        from cecep_console.energy_report_experiences import STATE,capture,_cases
         from cecep_console.energy_store import action
         _,case,_=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
         with opened(self.f.db,write=True) as c:
-            original=json.loads(c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,case['id'])).fetchone()[0])
-            c.execute('DELETE FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,case['id']))
-            action(c,'software-clock',CONFIRMED,case['id'],{**original,'simulation_id':'explicit-clock-round','simulated_confirmed_at':'2025-01-02T12:10:00+00:00'})
+            cases=_cases(c,self.f.sid)
+            cases[0]['approval']={**cases[0]['approval'],'simulation_id':'explicit-clock-round','simulated_confirmed_at':'2025-01-02T12:10:00+00:00'}
             context={**ctx,'purpose':'intraday','simulation':{'id':'explicit-clock-round'}}
-            with patch('cecep_console.energy_report_experiences.business_now',return_value='2025-01-02T12:20:00+00:00'):
+            with patch('cecep_console.energy_report_experiences._cases',return_value=cases),patch('cecep_console.energy_report_experiences.business_now',return_value='2025-01-02T12:20:00+00:00'):
                 before=capture(c,context)
                 action(c,'software-clock',STATE,case['id'],{'state':'withdrawn','reason':'人工撤回','simulation_id':'explicit-clock-round','simulated_at':'2025-01-02T12:19:00+00:00'})
                 after=capture(c,context)
