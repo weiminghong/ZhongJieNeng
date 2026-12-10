@@ -95,9 +95,14 @@ def choices(c,ctx):
             known=same_round and bool(a.get('simulated_confirmed_at')) and a['simulated_confirmed_at']<=instant(ctx.get('_experience_business_cutoff',ctx['cutoff'])) and a['observed_until']<=instant(ctx['cutoff'])
             if not same_round and ctx['mode']=='reconstruction' and a.get('reuse_protocol')=='source_chronology_v2':
                 from .energy_store import source
+                from .energy_simulation import get_session
+                try:
+                    session=get_session(c,sim['id'])
+                    valid_session=session['source_id']==ctx['source_id']
+                except ValueError:valid_session=False
                 # A replay of the last source day is not a new data day. Its
                 # later outcomes must never become earlier decision knowledge.
-                cross_round=(a.get('source_hash')==source(c,ctx['source_id'])['content_hash']
+                cross_round=(valid_session and a.get('source_hash')==source(c,ctx['source_id'])['content_hash']
                              and a['observed_until']<=instant(ctx['cutoff'])
                              and a['known_at']<=ctx.get('_experience_captured_at',now()))
                 known=known or cross_round

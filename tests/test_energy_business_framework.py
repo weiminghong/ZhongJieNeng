@@ -61,7 +61,8 @@ class BusinessFrameworkTests(unittest.TestCase):
         for extra in ({'fee_per_mwh':0},{'fee_per_mwh':True,'fixed_fee':0},{'fee_per_mwh':-1,'fixed_fee':0},{'program':'unknown'}):
             self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,**extra},expected=409)
         r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,'fee_per_mwh':0,'fixed_fee':0})
-        self.assertTrue(r['totals']['complete']);self.assertEqual(r['totals']['cost'],0)
+        self.assertFalse(r['totals']['complete']);self.assertIsNone(r['totals']['cost'])
+        self.assertEqual(r['rows'][12]['outputs']['cost'],0)
 
     def test_observed_research_is_closed_interval_only_and_does_not_forge_execution(self):
         pid,p,_,_=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
@@ -81,7 +82,7 @@ class BusinessFrameworkTests(unittest.TestCase):
                 'source_hash':h,'reuse_protocol':'source_chronology_v2','text':'合成前轮经验','conditions':'核对相同来源','conclusion':'uncertain'}
             ctx={'source_id':self.f.sid,'mode':'reconstruction','purpose':'intraday','simulation':{'id':'next-round'},
                  'cutoff':'2025-01-02T12:00:00+00:00','_experience_event_max':0,'_experience_captured_at':'2026-01-02T00:00:00+00:00'}
-            with patch.object(cases,'_cases',return_value=[{'id':'software-case','approval':approval}]),patch.object(cases,'_state',return_value={'state':'active'}):
+            with patch.object(cases,'_cases',return_value=[{'id':'software-case','approval':approval}]),patch.object(cases,'_state',return_value={'state':'active'}),patch('cecep_console.energy_simulation.get_session',return_value={'source_id':self.f.sid}):
                 self.assertEqual(cases.choices(c,ctx)[0]['decision'],'eligible')
                 self.assertEqual(cases.choices(c,{**ctx,'cutoff':'2025-01-01T09:00:00+00:00'})[0]['decision'],'excluded')
                 self.assertEqual(cases.choices(c,{**ctx,'mode':'strict'})[0]['decision'],'excluded')
