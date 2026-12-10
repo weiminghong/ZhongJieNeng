@@ -98,7 +98,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   <p className="plan-clean-scope">覆盖 {slot({start:plan.coverage_start,end:plan.coverage_end})} UTC · 信息截止 {fullTime(plan.cutoff_at)} · {plan.simulation?'本轮保存方案':plan.mode==='strict'?'固定截止研究':'历史研究记录'}</p>
   {primary&&<p className="plan-clean-primary"><strong>主建议</strong>{businessText(primary.title)}</p>}
   <EnergyPlanBusinessFields plan={plan} ctx={ctx} data={business.data} error={business.error} editable={editable&&!locked} changed={()=>{setBusinessConfirmed(false);refresh();}}/>
-  <EnergyBusinessCalculation key={plan.id} plan={plan} business={business.data} changed={refresh}/>
+  <EnergyBusinessCalculation key={'calculation:'+plan.id} plan={plan} business={business.data} changed={refresh}/>
   <EnergyPlanFocus plan={plan} point={point} choose={choose} detailsOpen={adjustmentsOpen} closeDetails={()=>setAdjustmentsOpen(false)} openEvidence={()=>showOverlay('detail','evidence')} openChanges={()=>showOverlay('detail','changes')} openReferences={()=>showOverlay('references')} openSupport={()=>showOverlay('detail','support')}/>
   <div className="plan-clean-detail-entry"><button type="button" onClick={()=>showOverlay('adjustments')}>调整详情</button></div>
   <EnergyPlanImprovements key={plan.id} plan={plan} selectedStart={point.start} choose={choose} open={opinionsOpen} close={()=>setOpinionsOpen(false)} openEvidence={()=>showOverlay('detail','evidence')}/>
