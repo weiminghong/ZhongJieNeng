@@ -17,12 +17,12 @@ type Props = {ctx: EContext; start: string; module: Module; kind: InputRecordKin
 const intervalNumber=(v:number)=>v!==0&&(Math.abs(v)<.001||Math.abs(v)>=1e8)?v.toExponential(4):v.toLocaleString('zh-CN',{maximumSignificantDigits:5});
 const signed = (value: number | null | undefined) => (value !== null && value !== undefined && value > 0 ? '+' : '') + fmt(value);
 
-function Comparison({name, unit, baseline, value, change, actual, intraday, historical,retained=false,currentName,actualName='实际',interval}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean;retained?:boolean;currentName?:string;actualName?:string;interval?:{lower?:number|null;upper?:number|null}|null}) {
+function Comparison({name, unit, baseline, value, change, actual, intraday, historical,retained=false,currentName,actualName='实际',interval}: {name: string; unit: string; baseline: number|null; value: number|null; change: number|null; actual: string; intraday: boolean; historical:boolean;retained?:boolean;currentName?:string;actualName?:string;interval?:{lower?:number|null;upper?:number|null;interval_kind?:string}|null}) {
   return <section className="energy-slot-metric" aria-label={'所选时段' + name}><header><h3>{name}</h3><span>{unit}</span></header>
     <table className="energy-slot-comparison"><thead><tr>{intraday && <th>日前</th>}<th>{currentName??(intraday ? retained?'沿用日前':historical?'历史修订':'日内预测' : '日前预测')}</th>{intraday && <th>修订幅度</th>}</tr></thead>
       <tbody><tr>{intraday && <td>{fmt(baseline)}</td>}<td className="energy-slot-adopted">{fmt(value)}</td>{intraday && <td>{signed(change)}</td>}</tr></tbody></table>
     <p className="energy-slot-actual"><span>{actualName}</span><strong>{actual}</strong></p>
-    {typeof interval?.lower==='number'&&typeof interval?.upper==='number'&&<p className="energy-slot-actual"><span>模型10%—90%区间</span><strong>{intervalNumber(interval.lower)}—{intervalNumber(interval.upper)}</strong></p>}
+    {typeof interval?.lower==='number'&&typeof interval?.upper==='number'&&<p className="energy-slot-actual"><span>{interval.interval_kind==='conditional_quantiles_10_90'?'模型10%—90%区间':'模型区间'}</span><strong>{intervalNumber(interval.lower)}—{intervalNumber(interval.upper)}</strong></p>}
   </section>;
 }
 

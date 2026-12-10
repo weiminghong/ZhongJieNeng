@@ -35,12 +35,13 @@ def bundle_context(c, bundle_id):
     qualified={k for k,r in runs.items() if ctx['mode']!='strict' or qualified_run(c,r,ctx['cutoff'])}
     points = {module: {p["start_at"]: dict(p) for p in c.execute("SELECT * FROM energy_prediction WHERE run_id=?", (r["id"],))}
               for module, r in runs.items()}
+    joint_modules={module for module,r in runs.items() if json.loads(r['input_json']).get('joint_protocol')}
     for p in ctx["points"]:
         p["predictions"] = {}
         for module in MODULES:
             saved = points.get(module, {}).get(p["start"])
             p["predictions"][module] = {"value": saved["predicted"], "raw": saved["raw_prediction"], "baseline": saved["baseline_value"], "correction": saved["correction"],
-                                         'lower':saved['lower_value'],'upper':saved['upper_value'],'interval_target':'adopted'} if saved and module in qualified else None
+                                         'lower':saved['lower_value'],'upper':saved['upper_value'],'interval_target':'adopted','interval_kind':'conditional_quantiles_10_90' if module in joint_modules else 'saved_range'} if saved and module in qualified else None
     for coverage in ctx["coverage"]:
         module = coverage["key"]
         # Keep the exact reference for diagnostic tools; qualification controls

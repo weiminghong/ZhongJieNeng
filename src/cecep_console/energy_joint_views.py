@@ -35,6 +35,8 @@ def input_detail(model,snapshot,data,start,cutoff,index=None):
     for item,name in zip(result['items'],snapshot['feature_names']):
         if name in labels:item['name']=labels[name]
         if name in LABELS:item['group']='同轮协同模型输入'
+        if name=='coupled_day_ahead_price':item['name']='日前电价初算反馈'
+        if name=='coupled_solar_supply_mw':item['name']='日前出力协同终值'
         if model['module'].endswith('day'):item['unit']='W/m²' if 'radiation' in name else '无量纲' if name in ('hour','hour_sin','hour_cos','dayofweek') else 'MW' if '_mw' in name or name=='solar_actual_mw_clean' else '美元/MWh'
     result.update(input_kind='joint_multivariate',input_summary='冻结量价协同模型实际输入',groups=list(dict.fromkeys(i['group'] for i in result['items'])),
                   input_notice='上游预测、原来源字段与历史观测分别保留。',protocol=PROTOCOL)

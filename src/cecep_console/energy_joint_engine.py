@@ -55,6 +55,7 @@ def _batch(path,job,lease,session,entries,stage):
                 inputs={**p['provenance'],'protocol':PROTOCOL,'joint_protocol':PROTOCOL,'joint_role':m['manifest']['joint_role'],
                         'session_id':session['id'],'joint_graph_key':m['manifest']['joint_graph_key'],'stage':stage,'input_hash':p['input_hash'],
                         'model_id':m['id'],'native_output':out,'native_execution_id':batch_id,'native_call_points':len(p['snapshots']),
+                        'baseline_run_id':p['provenance']['baseline_id'],
                         'actual_started_at':started,'actual_finished_at':stamp,'simulated_available_at':entry['cutoff'],
                         'clock_policy':session.get('clock_policy'),'wall_cycle_day':session.get('cycle_day'),
                         'forecast_use':'current_day' if entry['day']==session['day'] else 'residual_history_input',

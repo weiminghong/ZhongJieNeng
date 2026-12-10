@@ -250,7 +250,7 @@ def tick(path, *, bootstrap=False):
             from .energy_joint_registry import current as current_joint
             selected=current_joint(c,session['source_id']);state=get_state(c,session['id'])
             task=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
-            ready=bool(selected and session.get('joint_graph_key')!=selected['graph_key'] and not paused(c,session['id']) and not (task and task['state'] in ('pending','running')))
+            ready=bool(selected and (session.get('joint_graph_key')!=selected['graph_key'] or session['model_ids']!=selected['models']) and not paused(c,session['id']) and not (task and task['state'] in ('pending','running')))
         if ready:
             result=start(path,{'source_id':session['source_id'],'restart':True},session['actor'],'joint-graph-round:'+digest([session['id'],selected['graph_key']]))
             with opened(path) as c:latest[session['source_id']]=get_session(c,result['session_id'])
@@ -451,7 +451,7 @@ def current_context(c, session_id, *, wall_at=None):
         for module in MODULES:
             p = predictions.get(module, {}).get(raw['start_at'])
             point['predictions'][module] = {'value': p['predicted'], 'raw': p['raw_prediction'], 'baseline': p['baseline_value'], 'correction': p['correction'],
-                                             'lower':p['lower_value'],'upper':p['upper_value'],'interval_target':'adopted'} if p else None
+                                             'lower':p['lower_value'],'upper':p['upper_value'],'interval_target':'adopted','interval_kind':'conditional_quantiles_10_90' if session.get('joint_protocol') else 'saved_range'} if p else None
     for coverage in ctx['coverage']:
         module = coverage['key']; outcome = state['modules'].get(module, {})
         coverage.update(run_id=state['runs'].get(module), count=len(predictions.get(module, {})), status='已固定日前基线（历史研究）' if outcome.get('execution_kind')=='fixed_saved_reference' else '本轮真实推理结果' if module in state['runs'] else '本轮尚无新预测',
