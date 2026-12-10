@@ -1,0 +1,66 @@
+"""Explicit software contracts. Actual frozen-model calls have separate receipts."""
+import json,unittest
+from copy import deepcopy
+from unittest.mock import Mock,patch
+from cecep_console import energy_joint_contract as contract
+from cecep_console import energy_joint_inputs as inputs
+from cecep_console.energy_simulation_time import make_policy
+from cecep_console.energy_contracts import hours
+
+
+def model(role):
+    return {'module':'pv_day' if role=='pv_seed' else role,'manifest':{'joint_protocol':contract.PROTOCOL,'joint_role':role,
+            'feature_names':list(contract.FEATURES[role]),'output_target':contract.TARGETS[role],'checkpoint_revision':contract.REVISION,
+            'native_artifact':{'sha256':contract.WEIGHT_SHA},'day_context':contract.DAY_CONTEXT,'update_context':contract.UPDATE_CONTEXT,
+            'baseline_history_days':contract.BASELINE_DAYS,'future_input_policy':'known_or_frozen_upstream_otherwise_historical',
+            'builder_sources':{k:{} for k in contract.BUILDERS}}}
+
+
+class JointInputTests(unittest.TestCase):
+    def test_original_features_and_new_feedback_channels_have_distinct_contracts(self):
+        for role,count in [('pv_seed',10),('pv_day',11),('price_day',19),('pv_update',10),('price_update',19)]:
+            m=model(role);self.assertIsNone(contract.contract_issue(m));self.assertEqual(len(m['manifest']['feature_names']),count)
+            bad=deepcopy(m);bad['manifest']['feature_names']=bad['manifest']['feature_names'][:-1]
+            self.assertIsNotNone(contract.contract_issue(bad))
+        self.assertEqual(model('price_day')['manifest']['feature_names'][:-1],contract.DAY_PRICE)
+
+    def test_day_ahead_has_real_gap_indices_and_actual_upstream_price_path(self):
+        import pandas as pd
+        import numpy as np
+        cutoff='2025-12-30T12:00:00+00:00';at=pd.Timestamp(cutoff);index=pd.date_range(at-pd.Timedelta(hours=336),periods=372,freq='h')
+        names=set(contract.DAY_POWER+contract.DAY_PRICE)
+        frame=pd.DataFrame({n:np.arange(372,dtype=float)+1 for n in names},index=index)
+        frame['solar_actual_mw_clean']=np.arange(372,dtype=float)
+        frame['dam_lmp']=10.
+        frame.loc[frame.index>=at,['direct_radiation','shortwave_radiation']]=np.nan
+        cache={'generation':frame.copy(),'price':frame.copy(),'spread':frame.copy()}
+        path={t.isoformat():-3.+i/10 for i,t in enumerate(pd.date_range(at,periods=36,freq='h'))}
+        reference={'run_id':'isolated-new-price','source_id':'synthetic','cutoff':cutoff,'values':path,'content_hash':'software-source-hash'}
+        targets=[{'start_at':p['start'],'end_at':p['end']} for p in hours('2025-12-31')]
+        def prepare():
+            with patch.object(inputs,'reference',return_value=reference),patch.object(inputs,'source',return_value={'content_hash':'synthetic-source'}):
+                return inputs.prepare(None,'synthetic',model('pv_day'),targets,cutoff,make_policy('2025-12-31'),cache=cache,dependency_id=reference['run_id'])
+        result=prepare();native=result['native_input'];self.assertEqual(native['horizon'],36);self.assertEqual(native['indices'],list(range(12,36)))
+        self.assertEqual(len(native['target_context']),336);self.assertIn(contract.PRICE,native['future_names']);self.assertIn('direct_radiation',native['past_names'])
+        position=native['future_names'].index(contract.PRICE);self.assertEqual(native['past_future'][position][-36:],list(path.values()))
+        before=deepcopy(native);cache['generation'].loc[index>=at,'solar_actual_mw_clean']=1e12
+        self.assertEqual(prepare()['native_input'],before)
+
+    def test_unknown_history_never_becomes_default_zero_but_real_zero_is_valid(self):
+        import pandas as pd
+        import numpy as np
+        with self.assertRaises(ValueError):inputs._filled(pd.Series([np.nan,np.nan]))
+        self.assertEqual(inputs._filled(pd.Series([0.,0.])).tolist(),[0.,0.])
+
+    def test_recorded_wrong_source_and_wrong_cutoff_cannot_be_coupling(self):
+        c=Mock();record={'source_id':'one','origin':'recorded','module':'pv_day','day':'2025-12-31','cutoff_at':'2025-12-30T12:00:00+00:00',
+                        'input_json':json.dumps({'joint_protocol':contract.PROTOCOL,'native_output':{'future_points':[{'start':'2025-12-31T00:00:00+00:00','value':0.}]}})}
+        c.execute.return_value.fetchone.return_value=record
+        with self.assertRaises(ValueError):inputs.reference(c,'recorded','one')
+        record['origin']='inference'
+        with self.assertRaises(ValueError):inputs.reference(c,'new','other')
+        with self.assertRaises(ValueError):inputs.reference(c,'new','one',cutoff='2025-12-30T13:00:00Z')
+        ref=inputs.reference(c,'new','one',cutoff='2025-12-30T12:00:00Z',module='pv_day')
+        self.assertEqual(list(ref['values'].values()),[0.])
+
+if __name__=='__main__':unittest.main()

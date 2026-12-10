@@ -29,6 +29,7 @@ def _selected(c, sid, day, module, session, mode, policy, bound_runs=None):
             if (run['source_id'], run['day'], run['module']) == (sid, day, module) and run['mode'] == mode and run['origin'] == 'inference' and bound.get('session_id') == session['id'] and instant(run['cutoff_at']) <= policy['day_ahead_cutoff'] and model and not route_issue({'module':module, 'manifest':json.loads(model['manifest'])}) and (mode != 'strict' or qualified_run(c,run,policy['day_ahead_cutoff'])):
                 return run, 'fixed_model'
     if bound_runs is not None:return None,'missing'
+    if session and session.get('joint_protocol'):return None,'missing'
     if mode == 'strict':
         for row in c.execute('SELECT * FROM energy_run WHERE source_id=? AND day=? AND module=? AND mode=? ORDER BY rowid', (sid, day, module, mode)):
             run = dict(row)
@@ -79,10 +80,10 @@ def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, boun
     for item in ctx['coverage']:
         module = item['key']; run, kind = selected.get(module, (None, 'intraday'))
         item.update(count=len(predictions.get(module, {})), run_id=run['id'] if run else None, callable=False,
-                    status='已保存日前预测（历史研究）' if kind=='saved_research' else '已固定日前基线' if kind=='fixed_model' else '未保存该日日前结果' if kind=='missing' else '日内滚动结果在对应功能查看',
+                    status='已保存日前预测（历史研究）' if kind=='saved_research' else '本轮日前模型预测' if kind=='fixed_model' else '未保存该日日前结果' if kind=='missing' else '日内滚动结果在对应功能查看',
                     reason='固定保存版，不随日内时点重新计算；原发布时间未留存，不作为严格事前证明。' if kind=='saved_research' else '读取已固定版本，不调用预测任务。')
     baseline_key = digest({m:run['id'] if run else None for m,(run,_) in selected.items()})
     ctx.update(plans=[], context_key=digest([sid,day,observed,baseline_key]),
-               day_ahead_baseline={'name':'日前固定基线 · 原保存预测（历史研究）' if 'saved_research' in kinds.values() else '日前固定基线', 'information_cutoff':policy['day_ahead_cutoff'], 'observation_cutoff':observed, 'baseline_key':baseline_key, 'kinds':kinds, 'wall_clock':wall, 'new_inference_performed':False, 'historical_publication_verified':False},
+               day_ahead_baseline={'name':'日前固定基线 · 原保存预测（历史研究）' if 'saved_research' in kinds.values() else '本轮日前量价预测', 'information_cutoff':policy['day_ahead_cutoff'], 'observation_cutoff':observed, 'baseline_key':baseline_key, 'kinds':kinds, 'wall_clock':wall, 'new_inference_performed':False, 'current_model_inference':all(k=='fixed_model' for k in kinds.values()),'historical_publication_verified':False},
                publication_status='原保存日前预测与当前可见观测分别展示；不声明历史预测实际发布时点。')
     return ctx

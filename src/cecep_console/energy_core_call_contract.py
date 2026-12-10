@@ -20,6 +20,11 @@ ORIGINAL_TASKS = {
 def route_issue(model):
     """Recognize the withdrawn substitution, not estimator file availability."""
     manifest = model.get('manifest') or {}
+    if manifest.get('joint_protocol'):
+        from .energy_joint_contract import contract_issue
+        reason=contract_issue(model)
+        if not reason:return None
+        return {'module':model.get('module'),'name':'量价协同预测','code':'joint_contract_mismatch','reason':reason,'actual_route':manifest['joint_protocol']}
     if manifest.get('original_multivariate_protocol'):
         from .energy_intraday_forecaster import contract_issue
         reason=contract_issue(model)

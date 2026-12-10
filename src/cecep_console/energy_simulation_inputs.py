@@ -27,6 +27,8 @@ def build_matrix(c, source_id, model, targets, cutoff, policy, *, baseline=None)
     validate_policy(policy)
     cutoff = instant(cutoff)
     manifest = model['manifest']
+    if manifest.get('joint_protocol'):
+        raise ValueError('协同任务须沿本轮固定的上游预测统一执行，不能绕过依赖单独调用')
     if manifest.get('original_sequence_protocol') == 'original_timesfm3_causal_history_v1':
         from .energy_original_forecaster import prepare
         return prepare(c, source_id, model, targets, cutoff, policy, baseline)

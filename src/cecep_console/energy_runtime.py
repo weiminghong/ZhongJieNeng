@@ -196,6 +196,8 @@ def run_one(path, *, lane='all',job_id=None):
         if not job:
             return False
         job = dict(job)
+        if json.loads(job['payload_json']).get('joint_protocol'):
+            lease=instant(datetime.now(timezone.utc)+timedelta(minutes=12))
         c.execute("UPDATE energy_job SET state='running',updated_at=?,lease_until=?,attempt=attempt+1 WHERE id=?", (t, lease, job["id"]))
         c.execute("INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)", (job["id"], t, "running", "已取得独占执行租期，核对原权重和输入快照"))
     try:

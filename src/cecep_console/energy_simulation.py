@@ -106,6 +106,7 @@ def _enqueue(c, session, state, at, phase):
     revision = state['revision']+1
     visible = _visible_version(c, session, at)
     request = {'kind': PROTOCOL, 'session_id': session['id'], 'revision': revision, 'at': at, 'phase': phase, 'visible_version': visible}
+    if session.get('joint_protocol'):request['joint_protocol']=session['joint_protocol']
     if phase=='intraday':
         from .energy_intraday_forecaster import ROLLING_PROTOCOL
         from .energy_simulation_effects import ADVICE_PROTOCOL
@@ -124,7 +125,7 @@ def _enqueue(c, session, state, at, phase):
     return state
 
 
-def start(path, body, actor, key):
+def start(path, body, actor, key, *, model_ids=None):
     actor = require_actor(actor)
     if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds','rolling_window_hours'} or not isinstance(body.get('source_id'), str):
         raise ValueError('仿真只接受既有来源和明确的新轮次操作，不接受模型输出或任意截止')
@@ -152,8 +153,16 @@ def start(path, body, actor, key):
         models = {}
         for row in c.execute('SELECT id,module,status FROM energy_model WHERE source_id=? ORDER BY rowid', (src['id'],)):
             if row['module'] not in models or row['status'] == 'callable_verified': models[row['module']] = row['id']
+        from .energy_joint_registry import current as current_joint
+        configured=current_joint(c,src['id'])
+        if model_ids is not None:
+            if set(model_ids)!=set(ORDER):raise ValueError('内部资格验证须固定四项同源模型')
+            models=dict(model_ids)
+        elif configured:models=configured['models']
+        from .energy_joint_contract import active as joint_active,PROTOCOL as JOINT_PROTOCOL
+        joint=joint_active(c,models)
         from .energy_intraday_forecaster import session_references
-        fixed_day_ahead_runs=session_references(c,models)
+        fixed_day_ahead_runs=None if joint else session_references(c,models)
         session_id = ident('simulation')
         static = {}
         for field in src['metadata'].get('fields', []):
@@ -168,6 +177,7 @@ def start(path, body, actor, key):
                    'clock_policy':'accelerated_replay_v1' if accelerated else WALL_POLICY, 'cycle_day':cycle,
                    'round': c.execute("SELECT count(*) FROM energy_action WHERE kind=? AND json_extract(detail,'$.source_id')=?", (SESSION, src['id'])).fetchone()[0]+1}
         if fixed_day_ahead_runs:session['fixed_day_ahead_runs']=fixed_day_ahead_runs
+        if joint:session.update(joint_protocol=JOINT_PROTOCOL,joint_graph_key=json.loads(c.execute('SELECT manifest FROM energy_model WHERE id=?',(models['pv_day'],)).fetchone()[0])['joint_graph_key'])
         targets = _targets(c, session)
         if len(targets) != 24 or any(_time(r['end_at'])-_time(r['start_at']) != timedelta(hours=1) for r in targets):
             raise ValueError('当前仿真合同要求原生UTC二十四小时，不能插值或复制时段适配')
@@ -231,6 +241,17 @@ def tick(path, *, bootstrap=False):
             result=start(path,{'source_id':session['source_id']},session['actor'],
                          'beijing-cycle:'+digest([session['source_id'],session['source_hash'],real['cycle_day'],WALL_POLICY]))
             with opened(path) as c:latest[session['source_id']]=get_session(c,result['session_id'])
+    # Activating an admitted graph starts a new immutable round. Running work
+    # and explicitly paused rounds are preserved until they can safely yield.
+    for session in list(latest.values()):
+        with opened(path) as c:
+            from .energy_joint_registry import current as current_joint
+            selected=current_joint(c,session['source_id']);state=get_state(c,session['id'])
+            task=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
+            ready=bool(selected and session.get('joint_graph_key')!=selected['graph_key'] and not paused(c,session['id']) and not (task and task['state'] in ('pending','running')))
+        if ready:
+            result=start(path,{'source_id':session['source_id'],'restart':True},session['actor'],'joint-graph-round:'+digest([session['id'],selected['graph_key']]))
+            with opened(path) as c:latest[session['source_id']]=get_session(c,result['session_id'])
     submitted=0
     with opened(path,write=True) as c:
         # End the old cycle only after its own outstanding task terminates.
@@ -268,6 +289,9 @@ def run_step(path, job, lease):
     from .energy_runtime import native_predict, task_access
     from .energy_simulation_inputs import build_matrix
     request = json.loads(job['payload_json'])
+    if request.get('joint_protocol'):
+        from .energy_joint_engine import run_event
+        return run_event(path,job,lease)
     task_access(job['actor'])
     with opened(path) as c:
         _lease(c, job, lease)

@@ -32,6 +32,7 @@ PURE = {
  'train_and_evaluate.py': ('add_time_features',),
  'train_modular_pipeline.py': ('add_supply_demand_features',),
  'spread_deep_dive.py': ('add_spread_features',),
+ 'price_spread_retrain_gpu.py': ('add_time_features','add_supply_features','add_lag_roll_features','build_frame'),
 }
 
 
@@ -87,7 +88,7 @@ def _pure(root,manifest,script,namespace):
     exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),str(file),'exec'),namespace)
 
 
-def _frame(c,sid,model,cutoff,policy):
+def disclosed_source(c,sid,model,cutoff,policy):
     import numpy as np
     import pandas as pd
     import warnings
@@ -118,6 +119,14 @@ def _frame(c,sid,model,cutoff,policy):
             if timing.get('basis') in ('verified_source','source_publication') and timing.get('available_at'):
                 late=late or instant(timing['available_at'])>cutoff
             if late:raw.at[at,field]=np.nan
+    return raw,root
+
+
+def _frame(c,sid,model,cutoff,policy):
+    import numpy as np
+    import pandas as pd
+    import warnings
+    raw,root=disclosed_source(c,sid,model,cutoff,policy);m=model['manifest']
     ns={'pd':pd,'np':np}
     with warnings.catch_warnings():
         warnings.simplefilter('ignore',pd.errors.PerformanceWarning)
