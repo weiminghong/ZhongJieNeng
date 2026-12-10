@@ -107,11 +107,14 @@ def start(path,body,actor,key,access):
         scope['bundle_id']=freeze(path,selection,actor,'agent-selection:'+digest([actor,key]))['bundle_id']
     scope['_request_fingerprint']=request_fingerprint
     scope['_forecast_runs']=env.plan['runs'] if env.plan else {c['key']:c['run_id'] for c in env.ctx['coverage']}
+    from .energy_report_experiences import capture as capture_report_experiences
+    from .energy_workflow import experience_choices
+    with opened(path) as c:
+        scope['_report_experience_choices']=capture_report_experiences(c,env.ctx)
+        scope['_experience_choices']=experience_choices(c,env.ctx)
     required_checks=skill.required
     if body['skill'] in ('day_ahead','intraday','plan_research') and 'read_experiences' not in required_checks:
-        from .energy_report_experiences import _cases
-        with opened(path) as c:has_report_cases=any(x['approval'] for x in _cases(c,scope['source_id']))
-        if has_report_cases:required_checks=(*required_checks,'read_experiences')
+        if scope['_report_experience_choices']:required_checks=(*required_checks,'read_experiences')
     protocol={'name':PROTOCOL,'skill_version':skill.version,'tools':definitions(skill),'required':required_checks,'max_turns':skill.max_turns,'max_calls':skill.max_calls,'max_seconds':skill.max_seconds,'max_attempts':3,'business_writes':'user_confirmation_in_existing_pages'}
     request_hash=digest({'actor':actor,'scope':scope,'skill':body['skill'],'question':question.strip(),'protocol':protocol})
     with opened(path,write=True) as c:

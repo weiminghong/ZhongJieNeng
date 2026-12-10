@@ -158,6 +158,35 @@ class ReviewWorkbenchTests(unittest.TestCase):
         with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):result=energy_agent.execute(self.f.db,rid,access)
         self.assertFalse(any(f.get('report_experience_id') for f in result['evidence']))
 
+    def test_pending_task_keeps_its_case_snapshot_new_task_excludes_withdrawn_text(self):
+        from cecep_console import energy_agent
+        _,case,who=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
+        scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')};scope.update(purpose='intraday',skill='plan_research',question='核对固定时点的经验适用状态')
+        access=Access(principal=who);rid=energy_agent.start(self.f.db,scope,who,'before-case-withdrawal',access)
+        self.post('/api/v1/energy/report-experiences/'+case['id']+'?source_id='+self.f.sid,{'action':'withdraw','reason':'后续分析停止使用此条','confirmed':True})
+        later=energy_agent.start(self.f.db,scope,who,'after-case-withdrawal',access)
+        with patch('cecep_console.energy_agent.load_settings',return_value=ModelSettings()):
+            before=energy_agent.execute(self.f.db,rid,access);after=energy_agent.execute(self.f.db,later,access)
+        old=next(f for f in before['evidence'] if f.get('report_experience_id')==case['id']);new=next(f for f in after['evidence'] if f.get('report_experience_id')==case['id'])
+        self.assertEqual(old['experience_decision'],'eligible');self.assertIn(case['text'],old['text'])
+        self.assertEqual(new['experience_decision'],'excluded');self.assertNotIn(case['text'],new['text'])
+
+    def test_simulation_experience_knowledge_clock_is_separate_from_model_batch(self):
+        from cecep_console.energy_report_experiences import CONFIRMED,STATE,capture
+        from cecep_console.energy_store import action
+        _,case,_=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
+        with opened(self.f.db,write=True) as c:
+            original=json.loads(c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,case['id'])).fetchone()[0])
+            c.execute('DELETE FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,case['id']))
+            action(c,'software-clock',CONFIRMED,case['id'],{**original,'simulation_id':'explicit-clock-round','simulated_confirmed_at':'2025-01-02T12:10:00+00:00'})
+            context={**ctx,'purpose':'intraday','simulation':{'id':'explicit-clock-round'}}
+            with patch('cecep_console.energy_report_experiences.business_now',return_value='2025-01-02T12:20:00+00:00'):
+                before=capture(c,context)
+                action(c,'software-clock',STATE,case['id'],{'state':'withdrawn','reason':'人工撤回','simulation_id':'explicit-clock-round','simulated_at':'2025-01-02T12:19:00+00:00'})
+                after=capture(c,context)
+        self.assertEqual(before[0]['decision'],'eligible');self.assertEqual(after[0]['decision'],'excluded')
+        self.assertNotIn(case['text'],after[0]['text'])
+
     def test_final_answer_citation_is_distinct_from_tool_check(self):
         _,case,who=self.report();ctx=self.context('2025-01-02','2025-01-02T12:00:00Z')
         from cecep_console import energy_agent

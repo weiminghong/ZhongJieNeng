@@ -8,6 +8,20 @@ STATE='report_experience_state_v1'
 PURPOSES={'day_ahead':'日前量价','intraday':'日内调整','both':'日前与日内'}
 
 
+def business_now(c,simulation_id):
+    from .energy_simulation import get_session,get_state,now as simulation_now
+    from .energy_wallclock import metadata
+    session=get_session(c,simulation_id);wall=metadata(session,simulation_now())
+    return (wall['source_now'] if wall['is_current_cycle'] else session['policy']['end']) if wall else get_state(c,simulation_id)['business_time']
+
+
+def capture(c,ctx):
+    """Freeze knowledge at task creation, separately from model input cutoff."""
+    scope={**ctx,'_experience_event_max':c.execute('SELECT COALESCE(max(id),0) FROM energy_action').fetchone()[0]}
+    if ctx.get('simulation'):scope['_experience_business_cutoff']=business_now(c,ctx['simulation']['id'])
+    return choices(c,scope)
+
+
 def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     if body.get('purpose') not in PURPOSES:raise ValueError('请选择经验适用业务')
     section=next((s for s in report['body']['sections'] if s['key']==body['section_key']),None)
@@ -30,8 +44,7 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     if len(text)>4000:raise ValueError('所选模块内容过长，请先形成更具体的复盘结论')
     simulated=None
     if report.get('simulation_id'):
-        from .energy_simulation import get_state
-        simulated=max(get_state(c,report['simulation_id'])['business_time'],report['observed_until'])
+        simulated=max(business_now(c,report['simulation_id']),report['observed_until'])
     action(c,actor,CONFIRMED,lid,{'report_id':report['id'],'content_hash':report['content_hash'],'source_id':report['source_id'],
         'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'reason':body['reason'].strip(),'operator_name':actor_name,
         'conclusion':body['conclusion'],'instance_id':body.get('instance_id'),'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
@@ -39,10 +52,12 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
 
 
 def _state(c,lid,ctx=None):
-    rows=c.execute('SELECT at,detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(STATE,lid))
+    rows=c.execute('SELECT id,at,detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(STATE,lid))
     for row in rows:
         value=json.loads(row['detail'])
-        if ctx and ctx.get('simulation'):
+        if ctx and '_experience_event_max' in ctx:
+            if row['id']>ctx['_experience_event_max']:continue
+        elif ctx and ctx.get('simulation'):
             if value.get('simulation_id')!=ctx['simulation']['id'] or not value.get('simulated_at') or value['simulated_at']>instant(ctx['cutoff']):continue
         elif ctx and ctx['mode']=='strict' and row['at']>instant(ctx['cutoff']):continue
         return value
@@ -60,7 +75,7 @@ def _cases(c,sid):
     for row in c.execute("SELECT a.at,a.actor,a.detail,r.period_start,r.revision FROM energy_action a JOIN energy_period_report r ON r.id=a.object_id WHERE a.kind='period_instance_lesson_confirmed_v1' AND r.source_id=? ORDER BY a.id DESC",(sid,)):
         d=json.loads(row['detail']);event=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=?',(CONFIRMED,d['lesson_id'])).fetchone()
         if not event:continue
-        content=json.loads(event['detail']);cases.append({**d['body'],'id':d['lesson_id'],'report_id':content['report_id'],'source_id':sid,'period_start':row['period_start'],'revision':row['revision'],'confirmed_at':row['at'],'actor':row['actor'],'approval':content,'state':_state(c,d['lesson_id'])})
+        content=json.loads(event['detail']);cases.append({**d['body'],'id':d['lesson_id'],'report_id':content['report_id'],'source_id':sid,'period_start':row['period_start'],'revision':row['revision'],'created_at':row['at'],'confirmed_at':row['at'],'actor':row['actor'],'approval':content,'state':_state(c,d['lesson_id'])})
     return cases
 
 
@@ -71,7 +86,7 @@ def choices(c,ctx):
         if not a:continue
         same_mode=a['mode']==ctx['mode'];purpose=a['purpose'] in ('both',ctx['purpose']);sim=ctx.get('simulation')
         known=a['known_at']<=instant(ctx['cutoff'])
-        if sim:known=a.get('simulation_id')==sim['id'] and bool(a.get('simulated_confirmed_at')) and a['simulated_confirmed_at']<=instant(ctx['cutoff']) and a['observed_until']<=instant(ctx['cutoff'])
+        if sim:known=a.get('simulation_id')==sim['id'] and bool(a.get('simulated_confirmed_at')) and a['simulated_confirmed_at']<=instant(ctx.get('_experience_business_cutoff',ctx['cutoff'])) and a['observed_until']<=instant(ctx['cutoff'])
         historical=ctx['mode']=='reconstruction' and not sim
         state=_state(c,case['id'],ctx)
         eligible=state['state']=='active' and same_mode and purpose and (known or historical)
@@ -150,8 +165,7 @@ def change(path,sid,lid,body,actor,key,actor_name='已登记操作人员'):
             if case['state']['state']!=expected:raise ValueError('经验状态已变化，请核对后再操作')
             extra={}
             if case['approval'].get('simulation_id'):
-                from .energy_simulation import get_state
-                extra={'simulation_id':case['approval']['simulation_id'],'simulated_at':get_state(c,case['approval']['simulation_id'])['business_time']}
+                extra={'simulation_id':case['approval']['simulation_id'],'simulated_at':business_now(c,case['approval']['simulation_id'])}
             action(c,actor,STATE,lid,{'state':'withdrawn' if body['action']=='withdraw' else 'active','reason':body['reason'].strip(),**extra})
         result={'message':'经验状态已保存；只影响后续核对，旧分析引用保留'}
         remember(c,key,actor,payload,result);return result

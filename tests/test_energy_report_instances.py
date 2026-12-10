@@ -57,6 +57,24 @@ class InstanceTests(unittest.TestCase):
         with opened(self.path) as c:
             texts=[json.loads(r[0])['text'] for r in c.execute("SELECT detail FROM energy_action WHERE kind='report_experience_confirmed_v1'")]
         self.assertTrue(any('独立实例确认的人工经验文本' in t for t in texts))
+    def test_each_approved_instance_can_be_confirmed_once_and_listed(self):
+        from cecep_console.energy_report_experiences import listing
+        items=[x for x in self.state()['items'] if x['section']=='prediction'][:2]
+        self.assertEqual(len(items),2)
+        for index,item in enumerate(items):
+            self.command(item,'edit','specific-case-edit-'+str(index),fields={'conclusion':'仅属于实例'+str(index)+'的人工结论','cause':'待核实原因','action':'核对原始资料'},reason='逐条核对后留存')
+        token=approve_all(self.path,self.p,self.actor,self.access)
+        reports.confirm(self.path,self.p['id'],{'confirmed':True,'opinion':'逐条复核后归档','content_hash':self.p['content_hash'],'workspace_hash':token},self.actor,'specific-cases-archive',self.access)
+        body={'section_key':'prediction','instance_id':items[0]['id'],'conclusion':'uncertain','conditions':'只在本研究来源下核对','reason':'人工确认此条结论','confirmed':True,'purpose':'intraday'}
+        first=reports.keep_lesson(self.path,self.p['id'],body,self.actor,'specific-case-first',self.access)
+        self.assertEqual(first,reports.keep_lesson(self.path,self.p['id'],body,self.actor,'specific-case-first',self.access))
+        with self.assertRaisesRegex(ValueError,'已确认经验'):reports.keep_lesson(self.path,self.p['id'],body,self.actor,'specific-case-duplicate',self.access)
+        with self.assertRaisesRegex(ValueError,'其他实例'):reports.keep_lesson(self.path,self.p['id'],{**body,'instance_id':items[1]['id']},self.actor,'specific-case-first',self.access)
+        reports.keep_lesson(self.path,self.p['id'],{**body,'instance_id':items[1]['id']},self.actor,'specific-case-second',self.access)
+        cases=listing(self.path,self.p['source_id'])['items'];self.assertEqual(len(cases),2)
+        for index in range(2):
+            case=next(x for x in cases if '仅属于实例'+str(index) in x['text'])
+            self.assertNotIn('仅属于实例'+str(1-index),case['text']);self.assertEqual(case['state'],'active')
     def test_authenticated_editor_revision_and_review_have_server_identity(self):
         import os
         from unittest.mock import patch

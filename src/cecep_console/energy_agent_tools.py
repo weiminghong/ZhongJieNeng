@@ -325,9 +325,9 @@ class Tools:
 
     def read_experiences(self):
         with opened(self.path) as c:
-            uses=experience_choices(c,self.ctx)
+            uses=self.scope['_experience_choices'] if '_experience_choices' in self.scope else experience_choices(c,self.ctx)
             from .energy_report_experiences import choices
-            report_cases=choices(c,self.ctx)
+            report_cases=self.scope['_report_experience_choices'] if '_report_experience_choices' in self.scope else choices(c,self.ctx)
         result=[]
         for case in report_cases[:4]:
             result.append(self.fact('report-case:'+case['id'],'已排除复盘经验' if case['decision']=='excluded' else '复盘经验 · '+{'supported':'本期样本支持','counterexample':'反例','uncertain':'仍需观察'}[case['conclusion']],
