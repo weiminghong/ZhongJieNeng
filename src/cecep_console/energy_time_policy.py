@@ -47,8 +47,11 @@ def qualify_field(value, definition, timing, *, target_start, target_end, cutoff
         cutoff=cutoff,published_at=timing.get('issued_at'),arrived_at=timing.get('available_at'),released_result=released)
 
 
-def stage_modules(purpose):
-    if purpose=="day_ahead":return ("pv_day","price_day")
+def stage_modules(purpose,ctx=None):
+    if purpose=="day_ahead":
+        pre=next((x for x in (ctx or {}).get('coverage',[]) if x['key']=='price_update'),{})
+        qualified=(ctx or {}).get('mode')=='reconstruction' and pre.get('stage')=='pre_declaration' and pre.get('pre_declaration_qualified') is True and pre.get('input_qualified') is True and bool(pre.get('run_id'))
+        return ('pv_day','price_day','price_update') if qualified else ('pv_day','price_day')
     if purpose=="intraday":return ("pv_day","price_day","pv_update","price_update")
     raise ValueError("请选择已登记的日前或日内用途")
 
@@ -68,7 +71,7 @@ def guard_edit(start, decision_at, *, intent, purpose):
 
 
 def restrict_stage(ctx, purpose):
-    allowed=stage_modules(purpose)
+    allowed=stage_modules(purpose,ctx)
     for point in ctx["points"]:
         for module in point["predictions"]:
             if module not in allowed:point["predictions"][module]=None

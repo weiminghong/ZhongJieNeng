@@ -75,7 +75,12 @@ class Tools:
         self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None;self.interval_assets={};self.business=None;self.business_calculation=None
         if scope.get('review_id') and not scope.get('plan_id'):raise ValueError('复盘核查必须同时选择原归档方案')
         with opened(path) as c:
-            self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,{k:v for k,v in scope.items() if k!='prediction_request'})
+            if '_forecast_runs' in scope and scope.get('bundle_id'):
+                from .energy_context import bundle_context
+                self.ctx=bundle_context(c,scope['bundle_id'])
+                if any(self.ctx[k]!=scope[k] for k in ('source_id','day','cutoff','mode')):raise ValueError('固定预测包与任务来源、日期或截止不同')
+            else:
+                self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,{k:v for k,v in scope.items() if k!='prediction_request'})
             self.ctx['context_key']=scope['context_key'];self.src=source(c,scope['source_id'])
             if scope.get('plan_id'):
                 p=plan_detail(c,scope['plan_id'])
@@ -169,7 +174,7 @@ class Tools:
 
     def model_intervals(self,module,hour=None,family='registered_supervised'):
         from .energy_time_policy import stage_modules
-        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('当前业务阶段不能借用日内任务的区间')
+        if module not in stage_modules(self.ctx['purpose'],self.ctx):raise PermissionError('当前业务阶段不能借用日内任务的区间')
         if self.plan and family=='original_timesfm3':
             return [self.fact('interval-unbound:'+module,'该方案未绑定共享模型区间',text='不能把另一模型或新查到的原资产区间贴到当前固定方案；独立预测研究可另作对照。',kind='gap')]
         from . import energy_model_services as services
@@ -227,7 +232,7 @@ class Tools:
 
     def read_forecasts(self,module,hours):
         from .energy_time_policy import stage_modules
-        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('日前任务不能读取日内修订；请进入对应日内范围核查')
+        if module not in stage_modules(self.ctx['purpose'],self.ctx):raise PermissionError('日前任务不能读取日内修订；请进入对应日内范围核查')
         rows=self.choose_hours(hours) if hours else []
         if not rows:
             valid=[p for p in self.ctx['points'] if p['predictions'][module] and (not self.ctx.get('simulation') or self.plan or self.ctx['purpose']!='intraday' or p['start']>self.ctx['cutoff'])]
@@ -247,7 +252,8 @@ class Tools:
             pred=p['predictions'][module]
             if not pred:continue
             point_description='本轮保留的较早预测，不是此次新增预测；原截止和输入仍沿原记录核对。' if retained_targets is not None and p['start'] not in retained_targets else description
-            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text=point_description,start=p['start'],kind='prediction',module=module))
+            pre=module=='price_update' and any(x['key']==module and x.get('stage')=='pre_declaration' for x in self.ctx['coverage'])
+            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+('申报前价差加回参考' if pre else MODULES[module]['name']),pred['value'],MODULES[module]['unit'],text=point_description,start=p['start'],kind='prediction',module=module))
             if module.endswith('update') and pred.get('baseline') is not None:
                 result.append(self.fact(module+':baseline:'+p['start'],p['hour']+' UTC · 绑定的日前'+('功率' if module=='pv_update' else '价格')+'基线',pred['baseline'],MODULES[module]['unit'],text='该修订实际绑定的同小时基线；不以源预报或当前实际值替代。',start=p['start'],kind='prediction',module=module))
             if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('新预测减本轮日前基线' if module=='pv_update' and level_difference else '原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
@@ -274,7 +280,7 @@ class Tools:
 
     def model_inputs(self,module,hour,index):
         from .energy_time_policy import stage_modules
-        if module not in stage_modules(self.ctx['purpose']):raise PermissionError('此阶段不能读取日内模型输入')
+        if module not in stage_modules(self.ctx['purpose'],self.ctx):raise PermissionError('此阶段不能读取日内模型输入')
         if self.ctx['mode']=='strict':
             return [self.fact('input-time-unverified:'+module,'输入时点证据未具备',text='原矩阵是事后重建；未通过逐值可得性核验，不向事前任务提供其数值。',kind='gap')]
         p=next(p for p in self.ctx['points'] if int(p['hour'][:2])==hour)

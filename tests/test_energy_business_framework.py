@@ -11,6 +11,14 @@ from cecep_console.energy_business_calculation import ledger,PROGRAM
 
 
 class LedgerTests(unittest.TestCase):
+    def test_only_separate_qualified_research_predeclaration_can_enter_day_ahead_stage(self):
+        from cecep_console.energy_time_policy import stage_modules
+        ctx={'mode':'reconstruction','coverage':[{'key':'price_update','stage':'pre_declaration','input_qualified':True,'pre_declaration_qualified':True,'run_id':'actual-bound-run'}]}
+        self.assertIn('price_update',stage_modules('day_ahead',ctx))
+        self.assertNotIn('price_update',stage_modules('day_ahead',{**ctx,'mode':'strict'}))
+        other=deepcopy(ctx);other['coverage'][0]['stage']='intraday'
+        self.assertNotIn('price_update',stage_modules('day_ahead',other))
+
     def test_explicit_negative_execution_is_not_an_affirmative_claim(self):
         from cecep_console.energy_guidance import validate_report
         item={'title':'当前待核对','text':'不能视为已申报或结算','evidence':['fact']}

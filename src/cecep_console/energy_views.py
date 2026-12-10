@@ -24,7 +24,9 @@ def rows_for_day(c, sid, day):
 def models(c, sid):
     latest = {}
     for r in c.execute("SELECT * FROM energy_model WHERE source_id=? ORDER BY rowid", (sid,)):
-        latest[r["module"]] = {**dict(r), "manifest": json.loads(r["manifest"])}
+        manifest=json.loads(r['manifest'])
+        if manifest.get('joint_role')=='price_predeclaration':continue
+        latest[r["module"]] = {**dict(r), "manifest": manifest}
     return [latest[k] for k in MODULES if k in latest]
 
 
