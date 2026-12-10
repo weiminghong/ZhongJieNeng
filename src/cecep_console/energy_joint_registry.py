@@ -35,7 +35,7 @@ def register(path,sid,actor,*,proof=None):
                 raise ValueError('协同模型缺同版本真实执行资格回执')
             if proof.get('native_executed') is not True or proof.get('training_called') is not False or proof.get('day_ahead_points')!=24 or proof.get('coupling_consumed') is not True or proof.get('baseline_history_consistent') is not True:
                 raise ValueError('日前新推理、协同消费或同口径残差历史尚未验证')
-        status='callable_verified' if activated else 'candidate';result={}
+        status='callable_verified' if activated else 'unverified';result={}
         labels={'pv_seed':'日前出力初算','pv_day':'日前出力协同预测','price_day':'日前电价协同预测','pv_update':'日内出力残差修正','price_update':'日内价差量价联动'}
         for role,names in FEATURES.items():
             module='pv_day' if role=='pv_seed' else role
