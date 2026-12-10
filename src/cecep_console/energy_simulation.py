@@ -110,7 +110,7 @@ def _enqueue(c, session, state, at, phase):
     if phase=='intraday':
         from .energy_intraday_forecaster import ROLLING_PROTOCOL
         from .energy_simulation_effects import ADVICE_PROTOCOL
-        request.update(rolling_protocol=ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4),advice_protocol=ADVICE_PROTOCOL)
+        request.update(rolling_protocol=session.get('joint_protocol') or ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4),advice_protocol=ADVICE_PROTOCOL)
     key = 'last-day-step:'+digest(request)
     prior = c.execute('SELECT id FROM energy_job WHERE request_key=?', (key,)).fetchone()
     job_id, stamp = (prior['id'] if prior else ident('job')), now()
@@ -215,6 +215,7 @@ def _window_upgrade_due(c,session,state,at):
     from .energy_simulation_effects import ADVICE_PROTOCOL
     if state['phase']!='intraday' or state['business_time']!=at:return False
     window=session.get('rolling_window_hours',4)
+    if session.get('joint_protocol'):return state.get('rolling_protocol')!=session['joint_protocol'] or state.get('advice_protocol')!=ADVICE_PROTOCOL
     if state.get('rolling_protocol')==ROLLING_PROTOCOL and state.get('rolling_window_hours')==window:return state.get('advice_protocol')!=ADVICE_PROTOCOL
     native=[]
     for module in ('pv_update','price_update'):

@@ -32,7 +32,7 @@ PURE = {
  'train_and_evaluate.py': ('add_time_features',),
  'train_modular_pipeline.py': ('add_supply_demand_features',),
  'spread_deep_dive.py': ('add_spread_features',),
- 'price_spread_retrain_gpu.py': ('add_time_features','add_supply_features','add_lag_roll_features','build_frame'),
+ 'price_spread_retrain_gpu.py': ('unique_present','add_time_features','add_supply_features','add_lag_roll_features','build_frame'),
 }
 
 

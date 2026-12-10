@@ -42,7 +42,7 @@ class JointInputTests(unittest.TestCase):
                 return inputs.prepare(None,'synthetic',model('pv_day'),targets,cutoff,make_policy('2025-12-31'),cache=cache,dependency_id=reference['run_id'])
         result=prepare();native=result['native_input'];self.assertEqual(native['horizon'],36);self.assertEqual(native['indices'],list(range(12,36)))
         self.assertEqual(len(native['target_context']),336);self.assertIn(contract.PRICE,native['future_names']);self.assertIn('direct_radiation',native['past_names'])
-        position=native['future_names'].index(contract.PRICE);self.assertEqual(native['past_future'][position][-36:],list(path.values()))
+        position=native['future_names'].index(contract.PRICE);self.assertEqual(native['past_future'][position][-36:],np.asarray(list(path.values()),dtype=np.float32).tolist())
         before=deepcopy(native);cache['generation'].loc[index>=at,'solar_actual_mw_clean']=1e12
         self.assertEqual(prepare()['native_input'],before)
 

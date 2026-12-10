@@ -12,7 +12,7 @@ SUPPLY='coupled_solar_supply_mw'
 PRICE='coupled_day_ahead_price'
 REVISION_SIGNAL='coupled_power_revision_mw'
 DAY_POWER=['solar_actual_mw_clean_lag_24h','solar_actual_mw_clean_lag_72h','solar_actual_mw_clean_roll_24h_std','direct_radiation','solar_actual_mw_clean_lag_48h','solar_actual_mw_clean_lag_168h','solar_actual_mw_clean_roll_24h_mean','shortwave_radiation','hour_sin','hour']
-DAY_PRICE=['dam_lmp_lag_24h','net_load_da_forecast_mw','dam_lmp_roll_24h_mean','renewable_da_forecast_mw','dayofweek','solar_da_forecast_mw','net_load_actual_mw_lag_24h','hour','dam_lmp_roll_24h_std','load_da_forecast_mw','dam_lmp_energy_lag_24h','wind_da_forecast_mw','load_actual_mw_roll_48h_mean','load_actual_mw_lag_24h','dam_lmp_lag_168h','shortwave_radiation','dam_lmp_congestion_roll_24h_std']
+DAY_PRICE=['dam_lmp_lag_24h','net_load_da_forecast_mw','dam_lmp_roll_24h_mean','renewable_da_forecast_mw','dayofweek','solar_da_forecast_mw','net_load_actual_mw_lag_24h','hour','dam_lmp_roll_24h_std','load_da_forecast_mw','dam_lmp_energy_lag_24h','wind_da_forecast_mw','dam_lmp_congestion_roll_24h_mean','load_actual_mw_roll_48h_mean','load_actual_mw_lag_24h','dam_lmp_lag_168h','shortwave_radiation','dam_lmp_congestion_roll_24h_std']
 FEATURES={'pv_seed':DAY_POWER,'pv_day':DAY_POWER+[PRICE],'price_day':DAY_PRICE+[SUPPLY],
           'pv_update':INTRADAY['pv_update'],'price_update':INTRADAY['price_update']+[REVISION_SIGNAL]}
 TARGETS={'pv_seed':'solar_actual_mw_clean','pv_day':'solar_actual_mw_clean','price_day':'dam_lmp',
@@ -20,7 +20,7 @@ TARGETS={'pv_seed':'solar_actual_mw_clean','pv_day':'solar_actual_mw_clean','pri
 LABELS={SUPPLY:'协同光伏供给预测',PRICE:'协同日前价格反馈',REVISION_SIGNAL:'协同出力修订差量'}
 BUILDERS={
  'generation_two_stage_gpu.py':('present','add_time_features','add_lag_and_roll_features','build_frame'),
- 'price_spread_retrain_gpu.py':('add_time_features','add_supply_features','add_lag_roll_features','build_frame'),
+ 'price_spread_retrain_gpu.py':('unique_present','add_time_features','add_supply_features','add_lag_roll_features','build_frame'),
  'train_and_evaluate.py':('add_time_features',),
  'train_modular_pipeline.py':('add_supply_demand_features',),
  'spread_deep_dive.py':('add_spread_features',),
