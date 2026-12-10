@@ -364,6 +364,9 @@ def read_results(path,body,access=None):
             if scope.get('selected_start') and r['start_at']!=scope['selected_start']:continue
             actual=_actual(raw[r['start_at']],body['module'],measure,r['baseline_value'],selected_source['metadata'])
             points.append({'start':r['start_at'],'end':r['end_at'],'value':r['correction'] if measure=='correction' else r['predicted'],'adopted_value':r['predicted'],'raw_prediction':r['raw_prediction'],'baseline':r['baseline_value'],'correction':r['correction'],'lower':r['lower_value'],'upper':r['upper_value'],'actual':actual,'actual_visible':raw[r['start_at']]['actual_visible'],'unit':MODULES[body['module']]['unit']})
+            if model['manifest'].get('joint_protocol'):
+                from .energy_joint_views import interval
+                points[-1]['display_interval']=interval(c,run,r['start_at'],measure)
         return {'scope':scope,'measure':body.get('measure','adopted'),'state':'available' if points else 'missing','origin':run['origin'] if run else None,'run_id':run['id'] if run else None,'model_id':model['id'],'points':points,'new_inference':False,'reason':'读取固定保存结果；没有重新调用模型' if points else '此固定范围没有保存结果'}
 
 

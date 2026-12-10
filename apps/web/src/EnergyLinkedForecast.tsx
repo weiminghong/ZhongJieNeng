@@ -17,7 +17,7 @@ export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:Linke
  const errorRows=forecastErrorRows(ctx,forecastErrorTarget(intraday?'pv_update':'pv_day',quantity));
  const rows=ctx.points.map((point,index)=>{const v=intraday?linkedValues(point,quantity):(()=>{const x=forecastReading(point,power?'pv_day':'price_day');return {baseline:x.current,updated:null,correction:null,actual:x.actual};})();return {...v,actual:errorRows[index].actual};});
  const lines:Line[]=[
-  ...(!spread?[{name:intraday?'日前基线':ctx.day_ahead_baseline?'固定日前预测':'日前预测',style:intraday?'reference' as const:'model' as const,tone:intraday?undefined:power?'power' as const:'price' as const,values:rows.map(r=>r.baseline)}]:[]),
+  ...(!spread?[{name:intraday?'日前基线':ctx.day_ahead_baseline?.current_model_inference?'本轮日前预测':ctx.day_ahead_baseline?'固定日前预测':'日前预测',style:intraday?'reference' as const:'model' as const,tone:intraday?undefined:power?'power' as const:'price' as const,values:rows.map(r=>r.baseline)}]:[]),
   ...(intraday?[{name:spread?'预测价差':historical?power?'历史日内修订':'历史实时价格参考':power?'修正后预测':'实时价格预测',style:'model' as const,tone:spread?'spread' as const:'update' as const,values:rows.map(r=>r.updated)}]:[]),
   ...(intraday&&!power&&!spread?[{name:'日前出清价',style:'reference' as const,tone:'price' as const,values:ctx.points.map(p=>forecastReading(p,'price_day').actual)}]:[]),
   ...(!rows.some(r=>r.baseline!==null)&&!spread&&ctx.display_reference?[{name:'上轮已计算基线（仅参考）',style:'reference' as const,values:ctx.points.map(p=>p.reference_predictions?.[power?'pv_day':'price_day']??null)}]:[]),

@@ -62,5 +62,18 @@ class JointInputTests(unittest.TestCase):
         with self.assertRaises(ValueError):inputs.reference(c,'new','one',cutoff='2025-12-30T13:00:00Z')
         ref=inputs.reference(c,'new','one',cutoff='2025-12-30T12:00:00Z',module='pv_day')
         self.assertEqual(list(ref['values'].values()),[0.])
+        with self.assertRaises(ValueError):inputs.reference(c,'new','one',graph_key='another-code-version')
+        with self.assertRaises(ValueError):inputs.reference(c,'new','one',role='pv_day',stage='day_power_feedback')
+
+    def test_residual_interval_is_not_reverse_derived_from_clipped_power_interval(self):
+        from cecep_console.energy_joint_views import interval
+        start='2025-12-31T12:00:00+00:00'
+        run={'id':'software-run','origin':'inference','source_id':'synthetic','day':'2025-12-31','module':'pv_update','model_id':'software-model',
+             'input_json':json.dumps({'joint_protocol':contract.PROTOCOL,'session_id':'software-round','native_output':{'future_points':[
+                 {'start':start,'lower':0.,'q50':0.,'upper':5.,'raw_lower':-100.,'raw_q50':-30.,'raw_upper':-15.}]}})}
+        raw=interval(None,run,start,'correction');level=interval(None,run,start)
+        self.assertEqual((raw['q10'],raw['q50'],raw['q90']),(-100.,-30.,-15.))
+        self.assertEqual((level['q10'],level['q50'],level['q90']),(0.,0.,5.))
+        self.assertFalse(raw['joint_calibration_claimed'])
 
 if __name__=='__main__':unittest.main()

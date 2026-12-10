@@ -7,10 +7,14 @@ from .energy_store import opened, source
 
 
 PARTNER_STREAMS = [
+    dict(name='场站运行与调度',purpose='设备、限电和调度信息按实际有效时段接续',model_input=True,
+         state='接入预留',missing=['真实场站与设备','字段与单位','有效及到达时间','指令与回执版本']),
     dict(name='天空视频与图像', purpose='统一服务器存储、基础查看与管理', model_input=False,
          state='接入预留', missing=['站点与设备','媒体格式与规模','传输方式','存储及访问授权']),
     dict(name='日照与辐照预测产品', purpose='经核验后供功率预测及日内修正使用', model_input=True,
          state='待产品与接口确认', missing=['物理量与单位','时间粒度','起报、有效与到达时间','地点与质量标识','历史覆盖及样例']),
+    dict(name='正式规则与经营原件',purpose='规则适用、合同权益及正式结算按真实原件核对',model_input=False,
+         state='接入预留',missing=['规则原文及版本','适用市场和主体','合同与权益','出清计量账单','明确费用口径']),
 ]
 
 

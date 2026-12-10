@@ -75,7 +75,7 @@ def read(c, sid, day, cutoff, mode='reconstruction', *, bound_session=None, boun
         for module in DAY_MODULES:
             p = predictions[module].get(point['start'])
             if p:
-                point['predictions'][module] = {'value':p['predicted'], 'raw':p['raw_prediction'], 'baseline':p['baseline_value'], 'correction':p['correction']}
+                point['predictions'][module] = {'value':p['predicted'], 'raw':p['raw_prediction'], 'baseline':p['baseline_value'], 'correction':p['correction'],'lower':p['lower_value'],'upper':p['upper_value'],'interval_target':'adopted'}
     kinds = {m:kind for m, (_, kind) in selected.items()}
     for item in ctx['coverage']:
         module = item['key']; run, kind = selected.get(module, (None, 'intraday'))

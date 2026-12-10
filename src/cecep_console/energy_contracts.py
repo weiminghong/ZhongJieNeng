@@ -37,6 +37,9 @@ FIELD_GROUPS = [
 ]
 EXTENSIONS = [
     dict(name="浙江场站实测与设备", status="预留", purpose="后续场站适配，不参与当前原型"),
+    dict(name="场站调度与限电", status="预留", purpose="接入真实指令、有效时段与执行回执"),
+    dict(name="NWP与云图产品", status="预留", purpose="接入起报、有效与到达时间及地点明确的气象产品"),
+    dict(name="正式交易规则与费用", status="预留", purpose="接入原文版本、适用条件、主体权益及核算口径"),
     dict(name="合同与正式申报", status="预留", purpose="接入真实权益、申报与回执"),
     dict(name="出清、计量与账单", status="预留", purpose="正式经营核算与对账"),
     dict(name="精度训练与RSI", status="独立任务", purpose="本轮不运行训练或自我改进"),

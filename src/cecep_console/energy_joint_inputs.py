@@ -37,7 +37,7 @@ def _filled(values):
     return result
 
 
-def reference(c,rid,sid,*,cutoff=None,day=None,module=None):
+def reference(c,rid,sid,*,cutoff=None,day=None,module=None,graph_key=None,role=None,stage=None):
     row=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
     if not row or row['source_id']!=sid or row['origin']!='inference':raise ValueError('协同输入必须引用同来源真实新推理')
     if module and row['module']!=module:raise ValueError('协同输入的任务角色不匹配')
@@ -45,16 +45,19 @@ def reference(c,rid,sid,*,cutoff=None,day=None,module=None):
     if cutoff and instant(row['cutoff_at'])!=instant(cutoff):raise ValueError('协同输入的起报截止不一致')
     data=json.loads(row['input_json'])
     if data.get('joint_protocol')!=PROTOCOL:raise ValueError('协同输入属于另一数值协议，不能混用')
+    if graph_key and data.get('joint_graph_key')!=graph_key:raise ValueError('协同输入属于另一调用版本，不能混用')
+    if role and data.get('joint_role') not in ((role,) if isinstance(role,str) else role):raise ValueError('协同输入没有对应的模型角色')
+    if stage and data.get('stage')!=stage:raise ValueError('协同输入不是所需阶段的最终结果')
     points=(data.get('native_output') or {}).get('future_points',[])
     if not points or any(not finite(p.get('value')) for p in points):raise ValueError('协同上游未保存完整真实预测路径')
-    return {'run_id':rid,'source_id':sid,'cutoff':row['cutoff_at'],'day':row['day'],'module':row['module'],
+    return {'run_id':rid,'source_id':sid,'cutoff':row['cutoff_at'],'day':row['day'],'module':row['module'],'role':data.get('joint_role'),'stage':data.get('stage'),'graph_key':data.get('joint_graph_key'),
             'values':{p['start']:p['value'] for p in points},'content_hash':digest(points)}
 
 
-def baseline_history(c,sid,run_ids):
+def baseline_history(c,sid,run_ids,*,graph_key=None):
     values={};proof=[]
     for rid in run_ids:
-        ref=reference(c,rid,sid,module='pv_day')
+        ref=reference(c,rid,sid,module='pv_day',graph_key=graph_key,role='pv_day',stage='day_power_feedback')
         row=c.execute('SELECT cutoff_at,day,input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
         origin=json.loads(row['input_json'])
         if origin.get('joint_role')!='pv_day' or instant(row['cutoff_at'])>=row['day']+'T00:00:00+00:00':raise ValueError('残差历史必须使用同协议、各自日前起报的最终功率预测')
@@ -82,12 +85,12 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
     frame=data['generation' if role.startswith('pv') else 'price' if role=='price_day' else 'spread'].copy()
     refs=[];history_values={}
     if role=='pv_update' or role=='price_update':
-        base=reference(c,baseline_id,sid,day=policy['day'],module='pv_day' if role=='pv_update' else 'price_day')
+        base=reference(c,baseline_id,sid,day=policy['day'],module='pv_day' if role=='pv_update' else 'price_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day' if role=='pv_update' else 'price_day',stage='day_power_feedback' if role=='pv_update' else 'day_price_final')
         if instant(base['cutoff'])>=policy['start']:raise ValueError('日内不能绑定运行日才起报的日前基线')
         refs.append({**base,'values':None})
         if any(t['start_at'] not in base['values'] for t in targets):raise ValueError('新日前基线缺少同目标时段')
         if role=='pv_update' or role=='price_update':
-            history_values,history_proof=baseline_history(c,sid,history_ids)
+            history_values,history_proof=baseline_history(c,sid,history_ids,graph_key=model['manifest'].get('joint_graph_key'))
             refs.extend(history_proof)
         if role=='pv_update':
             series=pd.Series(history_values,dtype=float);series.index=pd.to_datetime(series.index,utc=True)
@@ -101,9 +104,10 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
     if coupling==REVISION_SIGNAL:
         pv_base=next((x for x in history_ids if c.execute('SELECT day FROM energy_run WHERE id=?',(x,)).fetchone()[0]==policy['day']),None)
         if pv_base is None:raise ValueError('出力修订传递缺本日最终日前功率基线')
-        pv_values=reference(c,pv_base,sid,module='pv_day')['values']
+        pv_values=reference(c,pv_base,sid,module='pv_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day',stage='day_power_feedback')['values']
     if coupling:
-        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='price_day' if role=='pv_day' else 'pv_day' if role=='price_day' else 'pv_update')
+        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='price_day' if role=='pv_day' else 'pv_day' if role=='price_day' else 'pv_update',graph_key=model['manifest'].get('joint_graph_key'),
+            role='price_day' if role=='pv_day' else ('pv_seed','pv_day') if role=='price_day' else 'pv_update',stage='day_price_seed' if role=='pv_day' else 'intraday_power' if role=='price_update' else None)
         refs.append({**upstream,'values':None})
         if any(t.isoformat() not in upstream['values'] for t in index):raise ValueError('协同上游未覆盖本次完整原生时距，不能用旧曲线补齐')
         if coupling==PRICE:frame[coupling]=data['price']['dam_lmp']

@@ -1,6 +1,27 @@
 """Business input labels and immutable dependency inspection for joint runs."""
 from datetime import datetime,timedelta
 from .energy_joint_contract import LABELS,PROTOCOL
+import json
+
+
+def interval(c,run,start,measure='adopted'):
+    original=run;seen=set()
+    while run:
+        if run['origin']!='inference':return {'available':False,'reason':'当前区间没有同版本真实推理分位'}
+        if run['id'] in seen:raise ValueError('分位区间来源链异常')
+        seen.add(run['id']);data=json.loads(run['input_json'])
+        original_data=json.loads(original['input_json'])
+        if data.get('joint_protocol')!=PROTOCOL or data.get('session_id')!=original_data.get('session_id') or (run['source_id'],run['day'],run['module'],run['model_id'])!=(original['source_id'],original['day'],original['module'],original['model_id']):raise ValueError('分位区间与固定运行不一致')
+        point=next((p for p in data.get('native_output',{}).get('future_points',[]) if p['start']==start),None)
+        if point and 'q50' in point:
+            keys=('raw_lower','raw_q50','raw_upper') if measure=='correction' else ('lower','q50','upper')
+            if any(point.get(k) is None for k in keys):return {'available':False,'reason':'该目标未保存完整原生分位'}
+            return {'available':True,'q10':point[keys[0]],'q50':point[keys[1]],'q90':point[keys[2]],
+                    'target':('功率残差' if run['module']=='pv_update' else '实时减日前价差') if measure=='correction' else '功率预测' if run['module'].startswith('pv') else '日前电价' if run['module']=='price_day' else '模型实时价格参考',
+                    'conditional_on_upstream':True,'joint_calibration_claimed':False,'source_run_id':run['id']}
+        rid=data.get('retained_run_id')
+        run=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone() if rid else None
+    return {'available':False,'reason':'该固定运行未保存此时段原生分位'}
 
 
 def input_detail(model,snapshot,data,start,cutoff,index=None):
