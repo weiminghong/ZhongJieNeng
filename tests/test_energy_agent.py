@@ -13,6 +13,11 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_answer_must_select_relevant_citations_instead_of_overflowing_output(self):
+        facts=[{'id':'fact-'+str(i),'kind':'prediction','name':'固定参考','value':1,'start':None} for i in range(4)]
+        item={'title':'核对固定参考','text':'核对适用范围后再采用。','evidence':[f['id'] for f in facts]};report={'summary':'核对当前参考','recommendations':[item],'risks':[item],'counterview':[item]}
+        with self.assertRaisesRegex(ValueError,'最多引用三个'):agent.validate_answer(report,facts,{})
+        item['evidence']=item['evidence'][:3];self.assertEqual(agent.validate_answer(report,facts,{})['summary'],report['summary'])
     def test_rolling_analysis_focuses_on_unstarted_revision_not_retained_current_hour(self):
         from cecep_console.energy_agent_tools import analysis_start
         points=[{'start':'2025-01-02T'+hour+':00:00+00:00','predictions':{'pv_update':{'value':1},'price_update':{'value':1},'pv_day':{'value':0}}} for hour in ['11','12','13','14']]
