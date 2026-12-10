@@ -121,6 +121,13 @@ def context(c,site_id,view='current',expected_source=None,expected_day=None,at=N
     fixed=read(c,assignment['source_id'],cycle['day'],clock(cycle['day'],stamp)['source_batch'],bound_session=session,bound_runs=runs,wall_at=stamp)
     current=current_context(c,cycle['session_id'],wall_at=stamp)
     result=fixed if view=='day_ahead' else current
+    if view=='day_ahead' and session.get('joint_protocol'):
+        # Current model outputs remain a current round even though their
+        # day-ahead values are frozen. History stays a separate read path.
+        result['simulation']=dict(current['simulation'])
+        result['context_key']=current['context_key']
+        for key in ('bundle_id','binding'):
+            if key in current:result[key]=current[key]
     for point,baseline,live in zip(result['points'],fixed['points'],current['points']):
         if point['start']!=baseline['start'] or point['start']!=live['start']:raise ValueError('试点预测时段不一致')
         point['predictions']={**point['predictions'],**{m:baseline['predictions'].get(m) for m in ('pv_day','price_day')},**{m:live['predictions'].get(m) for m in ('pv_update','price_update')}}
