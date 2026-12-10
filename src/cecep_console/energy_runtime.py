@@ -210,13 +210,14 @@ def run_one(path, *, lane='all',job_id=None):
             task_access(job['actor'])
             answer=process_source(path,b['source_id'],job['actor'],day=b.get('day'),job_id=job['id'],lease=lease)
             complete=answer['state']=='completed'
+            handoff=answer.get('protocol')=='source_driven_joint_handoff_v1'
             problems=list(dict.fromkeys(v['message'] for v in answer['modules'].values() if v.get('message')))
             problem='；'.join(problems)[:900] if problems else None
             with opened(path,write=True) as c:
                 changed=c.execute("UPDATE energy_job SET state=?,updated_at=?,result_json=?,error=?,lease_until=NULL WHERE id=? AND state='running' AND lease_until=?",
-                    ('succeeded' if complete else 'failed',now(),encoded(answer),problem,job['id'],lease)).rowcount
+                    ('succeeded' if complete or handoff else 'failed',now(),encoded(answer),problem,job['id'],lease)).rowcount
                 if changed:c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',
-                    (job['id'],now(),'succeeded' if complete else 'failed','新推理、风险与方案任务已接续' if complete else '数据已接入，部分模型未完成；已保存真实结果与具体缺项'))
+                    (job['id'],now(),'succeeded' if complete or handoff else 'failed','来源批次已交给同一量价链，模型完成状态按独立任务核对' if handoff else '新推理、风险与方案任务已接续' if complete else '数据已接入，部分模型未完成；已保存真实结果与具体缺项'))
             return True
         if b.get('kind')=='plan_reassessment':
             from .energy_reassessment import reassess

@@ -248,7 +248,7 @@ def process_source(path, source_id, actor, *, day=None, job_id=None, lease=None)
     if joint:
         # A source event and the wall-clock controller must share one durable
         # graph. Do not replay a second generic caller across the whole day.
-        from .energy_simulation import start,get_session,get_state
+        from .energy_simulation import start,get_session,get_state,latest_session
         from .energy_simulation import tick
         if day is not None:
             with opened(path) as c:
@@ -256,10 +256,10 @@ def process_source(path, source_id, actor, *, day=None, job_id=None, lease=None)
         bound=start(path,{'source_id':source_id},actor,'source-joint:'+digest([source_id,joint['graph_key']]))
         tick(path)
         with opened(path) as c:
-            session=get_session(c,bound['session_id']);state=get_state(c,session['id'])
+            session=latest_session(c,source_id) or get_session(c,bound['session_id']);state=get_state(c,session['id'])
         return {'protocol':'source_driven_joint_handoff_v1','source_id':source_id,'day':session['day'],
                 'session_id':session['id'],'state':state['state'],'business_time':state['business_time'],
-                'job_id':state.get('job_id'),'runs':state['runs'],'model_execution_count':state.get('successful_model_calls',0),
+                'job_id':state.get('job_id'),'runs':state['runs'],'modules':state['modules'],'model_execution_count':state.get('successful_model_calls',0),
                 'historical_outputs_used':False,'completed':False,
                 'message':'来源事件已交给同一量价协同链；任务完成状态与已生成结果分别查询，未把入队当完成'}
     with opened(path) as c:
