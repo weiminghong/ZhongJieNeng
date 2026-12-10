@@ -13,6 +13,14 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_forecast_tool_keeps_bound_baseline_separate_from_adopted_level_and_residual(self):
+        tools=Tools(self.f.db,self.body,self.access)
+        facts=tools.execute('read_forecasts',{'module':'pv_update','hours':[12]},spec('plan_research'))['facts']
+        point=next(p for p in tools.ctx['points'] if p['start'][11:16]=='12:00')['predictions']['pv_update']
+        baseline=next(f for f in facts if '绑定的日前功率基线' in f['name'])
+        self.assertEqual(baseline['value'],point['baseline'])
+        self.assertTrue(any(f['value']==point['value'] and '绑定的日前' not in f['name'] for f in facts))
+        self.assertTrue(any(f['value']==point['correction'] and '残差' in f['name'] for f in facts))
     def test_answer_must_select_relevant_citations_instead_of_overflowing_output(self):
         facts=[{'id':'fact-'+str(i),'kind':'prediction','name':'固定参考','value':1,'start':None} for i in range(4)]
         item={'title':'核对固定参考','text':'核对适用范围后再采用。','evidence':[f['id'] for f in facts]};report={'summary':'核对当前参考','recommendations':[item],'risks':[item],'counterview':[item]}

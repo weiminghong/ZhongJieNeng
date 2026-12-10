@@ -245,6 +245,8 @@ class Tools:
             if not pred:continue
             point_description='本轮保留的较早预测，不是此次新增预测；原截止和输入仍沿原记录核对。' if retained_targets is not None and p['start'] not in retained_targets else description
             result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text=point_description,start=p['start'],kind='prediction',module=module))
+            if module.endswith('update') and pred.get('baseline') is not None:
+                result.append(self.fact(module+':baseline:'+p['start'],p['hour']+' UTC · 绑定的日前'+('功率' if module=='pv_update' else '价格')+'基线',pred['baseline'],MODULES[module]['unit'],text='该修订实际绑定的同小时基线；不以源预报或当前实际值替代。',start=p['start'],kind='prediction',module=module))
             if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('新预测减本轮日前基线' if module=='pv_update' and level_difference else '原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
         return result or [self.fact('forecast-empty:'+module,'对应小时没有保存预测',text='不补造预测点。',kind='gap')]
 
