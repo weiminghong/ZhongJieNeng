@@ -52,8 +52,9 @@ def validate_report(value, evidence, facts=None):
                     raise ValueError("文字时刻未由所引用的同点事实支持，请由依据标签显示")
     # “同一小时” identifies a shared interval, rather than claiming a duration.
     quantities=texts.replace("同一小时","同一时段")
-    if re.search(r"[零〇一二三四五六七八九十百千万两]+(?:小时|分钟)",quantities):
-        raise ValueError("自由数量未验证，请由依据标签显示")
+    unverified=re.findall(r"[零〇一二三四五六七八九十百千万两]+(?:小时|分钟)|\d+(?:\.\d+)?(?:[%％])?",quantities.replace('NP15','NP市场'))
+    if unverified:
+        raise ValueError("自由数量未验证："+'、'.join(dict.fromkeys(unverified))[:80]+"。请将这些数量改成定性描述，具体数值由依据标签显示")
     if re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", texts.replace("NP15","NP市场")):
         raise ValueError("分析含未验证数字、因果或执行承诺")
     return value

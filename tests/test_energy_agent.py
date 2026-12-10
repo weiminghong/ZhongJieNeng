@@ -13,6 +13,14 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_quantity_feedback_reports_all_offending_tokens_without_weakening_guard(self):
+        fact={'id':'counted-window','kind':'coverage','name':'共同样本','value':4,'unit':'小时','start':None}
+        item={'title':'核对覆盖范围','text':'共同覆盖仅四小时，历史误差95分位较高。','evidence':[fact['id']]}
+        report={'summary':'核对当前量价参考','recommendations':[item],'risks':[item],'counterview':[item]}
+        with self.assertRaises(ValueError) as failure:agent.validate_answer(report,[fact],{})
+        self.assertIn('四小时',str(failure.exception));self.assertIn('95',str(failure.exception))
+        item['text']='共同覆盖范围有限，历史误差较大。'
+        self.assertEqual(agent.validate_answer(report,[fact],{})['summary'],report['summary'])
     def test_revoked_source_scope_cannot_reuse_completed_task_or_read_report(self):
         rid=agent.start(self.f.db,self.body,self.actor,'scoped-task-result',self.access)
         self.execute(rid)
