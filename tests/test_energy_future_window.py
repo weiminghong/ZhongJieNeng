@@ -2,12 +2,24 @@
 import unittest
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 from cecep_console import energy_intraday_forecaster as native
 from cecep_console.energy_contracts import hours
 from cecep_console.energy_simulation_time import make_policy
 
 class FutureWindowTests(unittest.TestCase):
+    def test_existing_current_batch_upgrades_once_and_preserves_new_window(self):
+        import json
+        from cecep_console.energy_simulation import _window_upgrade_due
+        c=Mock();c.execute.return_value.fetchone.return_value={'manifest':json.dumps({'original_multivariate_protocol':native.PROTOCOL})}
+        at='2025-01-09T09:00:00+00:00';session={'model_ids':{'pv_update':'fixed-power','price_update':'fixed-price'},'rolling_window_hours':4}
+        old={'phase':'intraday','business_time':at,'modules':{'pv_update':{'state':'succeeded'},'price_update':{'state':'succeeded'}}}
+        self.assertTrue(_window_upgrade_due(c,session,old,at))
+        submitted={**old,'rolling_protocol':native.ROLLING_PROTOCOL,'rolling_window_hours':4}
+        self.assertFalse(_window_upgrade_due(c,session,submitted,at))
+        completed={**old,'modules':{m:{'rolling_contract':{'protocol':native.ROLLING_PROTOCOL}} for m in ('pv_update','price_update')}}
+        self.assertFalse(_window_upgrade_due(c,session,completed,at))
+        self.assertFalse(_window_upgrade_due(c,session,old,'2025-01-09T10:00:00+00:00'))
     def test_review_delay_still_leaves_new_forecasts_for_adoption(self):
         cutoff='2025-01-09T09:00:00+00:00';targets=hours('2025-01-09')
         selected=native.future_targets([{'start_at':r['start'],'end_at':r['end']} for r in targets],cutoff,4)

@@ -118,6 +118,7 @@ def _enqueue(c, session, state, at, phase):
     state = {**state, 'revision': revision, 'business_time': at, 'phase': phase,
              'state': 'queued', 'visible_version': visible, 'job_id': job_id,
              'queued_at': stamp, 'prediction_complete': False}
+    if phase=='intraday':state.update(rolling_protocol=request['rolling_protocol'],rolling_window_hours=request['rolling_window_hours'])
     _save_state(c,session,state)
     return state
 
@@ -197,6 +198,19 @@ def _bootstrap(path):
     start(path, {'source_id':source_id}, actor, 'simulation-bootstrap:'+digest([PROTOCOL,source_id,original['content_hash']]))
 
 
+def _window_upgrade_due(c,session,state,at):
+    from .energy_intraday_forecaster import PROTOCOL,ROLLING_PROTOCOL
+    if state['phase']!='intraday' or state['business_time']!=at:return False
+    window=session.get('rolling_window_hours',4)
+    if state.get('rolling_protocol')==ROLLING_PROTOCOL and state.get('rolling_window_hours')==window:return False
+    native=[]
+    for module in ('pv_update','price_update'):
+        row=c.execute('SELECT manifest FROM energy_model WHERE id=?',(session['model_ids'].get(module),)).fetchone()
+        if row and json.loads(row['manifest']).get('original_multivariate_protocol')==PROTOCOL:native.append(module)
+    if not native:return False
+    return not all((state.get('modules',{}).get(module,{}).get('rolling_contract') or {}).get('protocol')==ROLLING_PROTOCOL for module in native)
+
+
 def tick(path, *, bootstrap=False):
     """Real Beijing hourly batches and midnight cycles; no elapsed-speed replay."""
     if bootstrap: _bootstrap(path)
@@ -233,7 +247,7 @@ def tick(path, *, bootstrap=False):
             if state['state']=='queued':continue
             if session.get('clock_policy')==WALL_POLICY:
                 at=wall_clock(session['day'],now())['source_batch']
-                if state['phase']!='day_ahead' and state['business_time']>=at:continue
+                if state['phase']!='day_ahead' and state['business_time']>=at and not _window_upgrade_due(c,session,state,at):continue
             else:
                 if state['business_time']>=session['policy']['end']:continue
                 if (_time(now())-_time(state.get('processed_at') or session['created_at'])).total_seconds()<session['step_seconds']:continue
