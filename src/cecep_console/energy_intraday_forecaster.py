@@ -164,7 +164,7 @@ def prepare(c,sid,model,targets,cutoff,policy,baseline=None):
     at=pd.Timestamp(cutoff)
     leads=[(pd.Timestamp(instant(t['start_at']))-at).total_seconds()/3600 for t in targets]
     monitoring=leads==[0]
-    if model['module'] not in FEATURES or not leads or leads!=sorted(set(leads)) or any(h!=int(h) or h<0 or h>4 for h in leads) or (not monitoring and (min(leads)<1 or len(leads)>4)):
+    if model['module'] not in FEATURES or not leads or leads!=sorted(set(leads)) or any(h!=int(h) or h<0 or h>4 for h in leads) or (not monitoring and (min(leads)<1 or len(leads)>4 or leads!=list(range(int(min(leads)),int(max(leads))+1)))):
         raise ValueError('日内窗口须为截止后连续的原生未来小时；当前小时仅保留独立监测用途')
     if any(pd.Timestamp(t['end_at'])-pd.Timestamp(t['start_at'])!=pd.Timedelta(hours=1) for t in targets):raise ValueError('日内输出保持原生小时，不复制或插值成季度点')
     horizon=int(max(leads))+1

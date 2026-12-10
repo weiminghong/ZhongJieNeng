@@ -46,7 +46,8 @@ def capture(c,scope,asof=None):
     if asof:rows=[r for r in rows if r['created_at']<=asof]
     if scope['mode']=='strict':rows=[r for r in rows if r['origin']=='document' and r['created_at']<=scope['observed_until']]
     replaced={r['replaces'] for r in rows if r.get('replaces')}
-    return [_dto(r,rows) for r in rows if r['id'] not in replaced and r['start']<scope['observed_until'] and r['end']>scope['period_start']]
+    return [_dto(r,rows) for r in rows if r['id'] not in replaced and r['start']<scope['observed_until'] and r['end']>scope['period_start']
+            and (r['kind'] not in ('metering','settlement') or r['end']<=scope['observed_until'])]
 
 
 def save(path,body,actor,key,actor_name):

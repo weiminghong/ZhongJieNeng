@@ -225,7 +225,7 @@ def run_one(path):
         body['instance_protocol']='structured_review_v1'
         if business:
             body['business_records']=business
-            body['business_record_policy']='fixed_declarations_not_verified_v1'
+            body['business_record_policy']='fixed_declarations_closed_measurement_intervals_v2'
             section=next(s for s in body['sections'] if s['key']=='settlement')
             section['rows'].insert(0,{'label':'已登记参考资料','text':str(len(business))+'条固定记录；原件、对象与可用性待核验，不参与正式收益计算'})
         if business_plans:body['business_plans']=business_plans

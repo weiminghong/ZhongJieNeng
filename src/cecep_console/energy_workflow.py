@@ -381,12 +381,17 @@ def archive(c, pid, body, actor):
     require_adoption_checks(c, pid)
     from .energy_plan_business import require_archive,archived
     business_draft=require_archive(c,p,body)
+    future=None
+    if simulation_scope:
+        future=[x['start'] for x in p['points'] if x['start']>=simulation_scope['current_business_time']]
+        if not future:raise ValueError('本轮已经没有未来可采用时段；不能将末版追认到过去')
+        def changed(point):return point.get('updated_pv') is not None or point.get('updated_price') is not None or bool(point.get('manual'))
+        if p['purpose']=='intraday' and any(changed(x) for x in p['points']) and not any(changed(x) and x['start'] in future for x in p['points']):
+            raise ValueError('本版日内修正已过可采用窗口，请按当前结果生成新方案；旧原稿保留')
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
     archived(c,pid,business_draft,actor,why)
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
-        future=[x['start'] for x in p['points'] if x['start']>=simulation_scope['current_business_time']]
-        if not future:raise ValueError('本轮已经没有未来可采用时段；不能将末版追认到过去')
         action(c,actor,'simulation_adoption_confirmed_v1',pid,{'session_id':simulation_scope['id'],'plan_id':pid,'starts':future,
             'simulated_confirmed_at':simulation_scope['current_business_time'],'actual_confirmed_at':now(),'reason':why,'market_submission_confirmed':False})
     return {"plan_id": pid, "message": "当前版本已确认归档，可进行同区间复盘"}
