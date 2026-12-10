@@ -11,13 +11,14 @@ class FutureWindowTests(unittest.TestCase):
     def test_existing_current_batch_upgrades_once_and_preserves_new_window(self):
         import json
         from cecep_console.energy_simulation import _window_upgrade_due
+        from cecep_console.energy_simulation_effects import ADVICE_PROTOCOL
         c=Mock();c.execute.return_value.fetchone.return_value={'manifest':json.dumps({'original_multivariate_protocol':native.PROTOCOL})}
         at='2025-01-09T09:00:00+00:00';session={'model_ids':{'pv_update':'fixed-power','price_update':'fixed-price'},'rolling_window_hours':4}
         old={'phase':'intraday','business_time':at,'modules':{'pv_update':{'state':'succeeded'},'price_update':{'state':'succeeded'}}}
         self.assertTrue(_window_upgrade_due(c,session,old,at))
-        submitted={**old,'rolling_protocol':native.ROLLING_PROTOCOL,'rolling_window_hours':4}
+        submitted={**old,'rolling_protocol':native.ROLLING_PROTOCOL,'rolling_window_hours':4,'advice_protocol':ADVICE_PROTOCOL}
         self.assertFalse(_window_upgrade_due(c,session,submitted,at))
-        completed={**old,'modules':{m:{'rolling_contract':{'protocol':native.ROLLING_PROTOCOL}} for m in ('pv_update','price_update')}}
+        completed={**old,'advice_protocol':ADVICE_PROTOCOL,'modules':{m:{'rolling_contract':{'protocol':native.ROLLING_PROTOCOL}} for m in ('pv_update','price_update')}}
         self.assertFalse(_window_upgrade_due(c,session,completed,at))
         self.assertFalse(_window_upgrade_due(c,session,old,'2025-01-09T10:00:00+00:00'))
     def test_review_delay_still_leaves_new_forecasts_for_adoption(self):

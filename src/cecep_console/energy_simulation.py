@@ -108,7 +108,8 @@ def _enqueue(c, session, state, at, phase):
     request = {'kind': PROTOCOL, 'session_id': session['id'], 'revision': revision, 'at': at, 'phase': phase, 'visible_version': visible}
     if phase=='intraday':
         from .energy_intraday_forecaster import ROLLING_PROTOCOL
-        request.update(rolling_protocol=ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4))
+        from .energy_simulation_effects import ADVICE_PROTOCOL
+        request.update(rolling_protocol=ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4),advice_protocol=ADVICE_PROTOCOL)
     key = 'last-day-step:'+digest(request)
     prior = c.execute('SELECT id FROM energy_job WHERE request_key=?', (key,)).fetchone()
     job_id, stamp = (prior['id'] if prior else ident('job')), now()
@@ -118,7 +119,7 @@ def _enqueue(c, session, state, at, phase):
     state = {**state, 'revision': revision, 'business_time': at, 'phase': phase,
              'state': 'queued', 'visible_version': visible, 'job_id': job_id,
              'queued_at': stamp, 'prediction_complete': False}
-    if phase=='intraday':state.update(rolling_protocol=request['rolling_protocol'],rolling_window_hours=request['rolling_window_hours'])
+    if phase=='intraday':state.update(rolling_protocol=request['rolling_protocol'],rolling_window_hours=request['rolling_window_hours'],advice_protocol=request['advice_protocol'])
     _save_state(c,session,state)
     return state
 
@@ -200,15 +201,16 @@ def _bootstrap(path):
 
 def _window_upgrade_due(c,session,state,at):
     from .energy_intraday_forecaster import PROTOCOL,ROLLING_PROTOCOL
+    from .energy_simulation_effects import ADVICE_PROTOCOL
     if state['phase']!='intraday' or state['business_time']!=at:return False
     window=session.get('rolling_window_hours',4)
-    if state.get('rolling_protocol')==ROLLING_PROTOCOL and state.get('rolling_window_hours')==window:return False
+    if state.get('rolling_protocol')==ROLLING_PROTOCOL and state.get('rolling_window_hours')==window:return state.get('advice_protocol')!=ADVICE_PROTOCOL
     native=[]
     for module in ('pv_update','price_update'):
         row=c.execute('SELECT manifest FROM energy_model WHERE id=?',(session['model_ids'].get(module),)).fetchone()
         if row and json.loads(row['manifest']).get('original_multivariate_protocol')==PROTOCOL:native.append(module)
     if not native:return False
-    return not all((state.get('modules',{}).get(module,{}).get('rolling_contract') or {}).get('protocol')==ROLLING_PROTOCOL for module in native)
+    return state.get('advice_protocol')!=ADVICE_PROTOCOL or not all((state.get('modules',{}).get(module,{}).get('rolling_contract') or {}).get('protocol')==ROLLING_PROTOCOL for module in native)
 
 
 def tick(path, *, bootstrap=False):

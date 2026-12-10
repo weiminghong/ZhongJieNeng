@@ -6,6 +6,7 @@ from .energy_contracts import MODULES
 
 BINDING = 'simulation_bundle_bound'
 RISK = 'simulation_risk_assessed_v1'
+ADVICE_PROTOCOL='future_window_advice_v2'
 
 
 def adoption_window(points,purpose,decision):
@@ -160,12 +161,13 @@ def finish_event(path, session, expected_revision):
             action(c,session['actor'],RISK,session['id'],{'bundle_id':bid,'risk_signature':report_signature,'report':report})
         # Numeric updates do not wait for the language provider. Text jobs keep
         # their own fixed bundle even if the next source hour arrives meanwhile.
-        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision'] or state.get('forecast_window_changed',False)
-        has_future=any(p['start']>at for p in ctx['points'])
         prior_effect=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bid,)).fetchone()
-        jid=json.loads(prior_effect['detail']).get('report_job_id') if prior_effect else None
+        same_advice=bool(prior_effect and json.loads(prior_effect['detail']).get('advice_protocol')==ADVICE_PROTOCOL)
+        meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision'] or state.get('forecast_window_changed',False) or not same_advice
+        has_future=any(p['start']>at for p in ctx['points'])
+        jid=json.loads(prior_effect['detail']).get('report_job_id') if same_advice else None
         if automatic['enabled'] and meaningful and has_future and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:
-            key='simulation-advice:'+digest([session['id'],bid,automatic['revision']] if automatic['revision'] else [session['id'],bid]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
+            key='simulation-advice:'+digest([session['id'],bid,automatic['revision'],ADVICE_PROTOCOL]);saved=c.execute('SELECT id FROM energy_job WHERE request_key=?',(key,)).fetchone()
             jid=saved['id'] if saved else ident('job')
             if not saved:
                 body={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key','bundle_id')}
@@ -174,7 +176,7 @@ def finish_event(path, session, expected_revision):
                 stamp=now();c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)",(jid,stamp,stamp,session['actor'],key,encoded({'kind':'report','body':body})))
                 c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(jid,stamp,'pending','本轮量价结果和风险已固定，正在形成方案建议'))
             state = {**state, 'auto_plan_revision': automatic['revision']}
-        action(c,session['actor'],'simulation_event_effects',bid,{'report_job_id':jid,'risk_reference':bid})
+        action(c,session['actor'],'simulation_event_effects',bid,{'report_job_id':jid,'risk_reference':bid,'advice_protocol':ADVICE_PROTOCOL})
         from .energy_simulation import _save_state
         _save_state(c,session,{**state,'bundle_id':bid,'risk_reference':bid,'report_job_id':jid})
         return bid

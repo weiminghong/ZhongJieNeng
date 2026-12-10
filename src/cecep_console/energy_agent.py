@@ -15,7 +15,7 @@ from .energy_business_materials import business_result,business_facts
 from .knowledge_core import require_role
 from .model_settings import load_settings,validate_endpoint,provider_open
 
-PROTOCOL='business_tool_agent_v3'
+PROTOCOL='business_tool_agent_v4'
 
 
 def source_access(access,source_id):

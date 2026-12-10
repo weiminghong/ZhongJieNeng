@@ -206,10 +206,8 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
             if ctx.get('bundle_id'):scope['bundle_id']=ctx['bundle_id']
             scope.update(purpose=body['purpose'],skill='plan_research',question=why)
             if ctx.get('simulation'):
-                updated=[p for p in ctx['points'] if p['predictions'].get('pv_update') or p['predictions'].get('price_update')]
-                future=[p for p in updated if p['start']>=ctx['cutoff']]
-                chosen=(future[0] if future else updated[-1]) if body['purpose']=='intraday' and updated else max(ctx['points'],key=lambda p:(p['predictions'].get('pv_day') or {}).get('value',0))
-                scope['selected_start']=chosen['start']
+                from .energy_agent_tools import analysis_start
+                scope['selected_start']=analysis_start(ctx,body['purpose'])
             rid=energy_agent.start(path,scope,actor,'plan-agent:'+key,agent_access)
             result=energy_agent.execute(path,rid,agent_access)
         require_business_facts(result.get('evidence'))

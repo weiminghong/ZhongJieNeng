@@ -13,6 +13,11 @@ from cecep_console.model_settings import ModelSettings
 
 
 class AgentTests(unittest.TestCase):
+    def test_rolling_analysis_focuses_on_unstarted_revision_not_retained_current_hour(self):
+        from cecep_console.energy_agent_tools import analysis_start
+        points=[{'start':'2025-01-02T'+hour+':00:00+00:00','predictions':{'pv_update':{'value':1},'price_update':{'value':1},'pv_day':{'value':0}}} for hour in ['11','12','13','14']]
+        ctx={'cutoff':'2025-01-02T12:00:00+00:00','points':points,'simulation':{'id':'software-round'}}
+        self.assertEqual(analysis_start(ctx,'intraday'),points[2]['start'])
     def test_quantity_feedback_reports_all_offending_tokens_without_weakening_guard(self):
         fact={'id':'counted-window','kind':'coverage','name':'共同样本','value':4,'unit':'小时','start':None}
         item={'title':'核对覆盖范围','text':'共同覆盖仅四小时，历史误差95分位较高。','evidence':[fact['id']]}

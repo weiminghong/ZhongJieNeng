@@ -59,6 +59,13 @@ def definitions(skill):
     return [{'type':'function','function':{'name':k,'description':CATALOG[k][2],'parameters':CATALOG[k][1].model_json_schema()}} for k in skill.tools]
 
 
+def analysis_start(ctx,purpose):
+    if ctx.get('simulation') and purpose=='intraday':
+        future=[p for p in ctx['points'] if p['start']>ctx['cutoff'] and (p['predictions'].get('pv_update') or p['predictions'].get('price_update'))]
+        if future:return future[0]['start']
+    return max(ctx['points'],key=lambda p:(p['predictions'].get('pv_day') or {}).get('value',0))['start']
+
+
 class Tools:
     def __init__(self,path,scope,access):
         from .knowledge_core import require_role
@@ -99,7 +106,7 @@ class Tools:
                     coverage['run_id']=frozen.get(coverage['key'])
                     coverage['count']=sum(p['predictions'][coverage['key']] is not None for p in self.ctx['points'])
             self.ctx['purpose']=p['purpose'] if self.plan else scope['purpose']
-        self.selected=scope.get('selected_start') or self.ctx['points'][12]['start']
+        self.selected=scope.get('selected_start') or (analysis_start(self.ctx,self.ctx['purpose']) if self.ctx.get('simulation') and not self.plan else self.ctx['points'][12]['start'])
         from .energy_time_policy import restrict_stage
         restrict_stage(self.ctx,self.ctx['purpose'])
         if self.selected not in {p['start'] for p in self.ctx['points']}:raise ValueError('选中小时不属于当前业务日')
@@ -220,20 +227,24 @@ class Tools:
         if module not in stage_modules(self.ctx['purpose']):raise PermissionError('日前任务不能读取日内修订；请进入对应日内范围核查')
         rows=self.choose_hours(hours) if hours else []
         if not rows:
-            valid=[p for p in self.ctx['points'] if p['predictions'][module]]
+            valid=[p for p in self.ctx['points'] if p['predictions'][module] and (not self.ctx.get('simulation') or self.plan or self.ctx['purpose']!='intraday' or p['start']>self.ctx['cutoff'])]
             if not valid:return [self.fact('forecast-gap:'+module,MODULES[module]['name']+' · 当前缺项',text='没有符合当前模式的保存结果；严格模式缺时点证明，不用源预报或真实值冒充模型输出。',kind='gap')]
             selected=next((p for p in valid if p['start']==self.selected),valid[0]);rows=list({p['start']:p for p in [selected,max(valid,key=lambda p:p['predictions'][module]['value']),min(valid,key=lambda p:p['predictions'][module]['value'])]}.values())
         result=[]
         with opened(self.path) as c:
             rid=next((x['run_id'] for x in self.ctx['coverage'] if x['key']==module),None)
-            execution=c.execute('SELECT r.origin,m.manifest FROM energy_run r JOIN energy_model m ON m.id=r.model_id WHERE r.id=?',(rid,)).fetchone() if rid else None
+            execution=c.execute('SELECT r.origin,r.input_json,m.manifest FROM energy_run r JOIN energy_model m ON m.id=r.model_id WHERE r.id=?',(rid,)).fetchone() if rid else None
         fresh=bool(execution and execution['origin']=='inference')
         description='本轮已真实调用固定模型生成，输入截止及模型版本可追溯。' if fresh else '原保存结果用于当前研究，不代表本次重新推理或当时可得。'
+        retained_targets=None
+        if fresh and json.loads(execution['manifest']).get('original_multivariate_protocol'):
+            inputs=json.loads(execution['input_json']);retained_targets={x['start'] for x in inputs.get('snapshots',[]) if x.get('start')}
         level_difference=bool(execution and json.loads(execution['manifest']).get('output',{}).get('kind')=='native_absolute_level_difference')
         for p in rows:
             pred=p['predictions'][module]
             if not pred:continue
-            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text=description,start=p['start'],kind='prediction',module=module))
+            point_description='本轮保留的较早预测，不是此次新增预测；原截止和输入仍沿原记录核对。' if retained_targets is not None and p['start'] not in retained_targets else description
+            result.append(self.fact(module+':'+p['start'],p['hour']+' UTC · '+MODULES[module]['name'],pred['value'],MODULES[module]['unit'],text=point_description,start=p['start'],kind='prediction',module=module))
             if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('新预测减本轮日前基线' if module=='pv_update' and level_difference else '原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
         return result or [self.fact('forecast-empty:'+module,'对应小时没有保存预测',text='不补造预测点。',kind='gap')]
 
