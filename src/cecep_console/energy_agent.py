@@ -15,7 +15,7 @@ from .energy_business_materials import business_result,business_facts
 from .knowledge_core import require_role
 from .model_settings import load_settings,validate_endpoint,provider_open
 
-PROTOCOL='business_tool_agent_v6'
+PROTOCOL='business_tool_agent_v7'
 
 
 def source_access(access,source_id):
@@ -159,6 +159,8 @@ def execute(path,rid,access):
     required_checks=tuple(json.loads(row['protocol_json']).get('required',skill.required))
     if not set(skill.required)<=set(required_checks) or not set(required_checks)<=set(skill.tools):raise ValueError('任务固定核对合同与当前授权工具不一致')
     scope=json.loads(row['context_json']);tools=Tools(path,scope,access);tools.execution_key=rid;settings=load_settings();ordinal=0;calls=[];call_args=[];checks=[];started=time.monotonic();seen_ids=set()
+    from .energy_agent_references import References
+    references=References()
     def step(kind,label,payload):
         nonlocal ordinal
         ordinal+=1;append_step(path,rid,attempt,ordinal,kind,label,payload)
@@ -252,7 +254,7 @@ def execute(path,rid,access):
                         except (ValueError,TypeError):args={'invalid_arguments':True}
                         value=call(name,args,item['id'],'llm_native')
                         if len(tools.facts)>180:raise ValueError('事实数量达到本次范围上限，请缩小问题')
-                        messages.append({'role':'tool','tool_call_id':item['id'],'name':name,'content':encoded(value)})
+                        messages.append({'role':'tool','tool_call_id':item['id'],'name':name,'content':encoded(references.wire(value))})
                     continue
                 completed={n for n,a,status in call_args if status!='denied'}
                 missing=[n for n in required_checks if n not in completed]
@@ -264,13 +266,13 @@ def execute(path,rid,access):
                 try:
                     if data['choices'][0].get('finish_reason')=='length':raise ValueError('输出达到长度限制，JSON未完整结束；请缩短文字，每条evidence最多三个最相关引用，重新输出完整JSON')
                     parsed=json.loads(re.sub(r'^```(?:json)?\s*|\s*```$','',content.strip()))
-                    answer=validate_answer(parsed,list(tools.facts.values()),scope)
+                    answer=validate_answer(references.restore(parsed),list(tools.facts.values()),scope)
                     text=answer['summary']+' '.join(x['text'] for key in ('recommendations','risks','counterview') for x in answer[key])
                     if re.search(r'[A-Za-z]+_[A-Za-z_]+|```',text):raise ValueError('正文必须使用业务名称，不展示工具名或字段代码')
                     if re.search(r'已(?:重新)?(?:运行|调用).{0,5}(?:小模型|预测模型)|已(?:修改|归档|确认经验)',text):raise ValueError('研判文字声明了并未执行的业务动作')
                     result={'status':'succeeded','analysis':{**answer,'mode':'llm_assisted','status':'succeeded','model':settings.model},'evidence':list(tools.facts.values())};break
                 except (ValueError,TypeError,KeyError) as exc:
-                    checks.append(str(exc)[:180]);messages.append({'role':'assistant','content':content[:6000]});messages.append({'role':'user','content':'结论未通过校验：'+str(exc)[:180]+'。只修改文字或引用，不编造事实，必要时补查工具。evidence仅可逐字复制下列已执行事实id：'+encoded([{'id':f['id'],'name':f['name']} for f in tools.facts.values()])})
+                    checks.append(str(exc)[:180]);messages.append({'role':'assistant','content':content[:6000]});messages.append({'role':'user','content':'结论未通过校验：'+str(exc)[:180]+'。只修改文字或引用，不编造事实，必要时补查工具。evidence仅可逐字复制下列已执行事实id：'+encoded([{'id':references.label(f['id']),'name':f['name']} for f in tools.facts.values()])})
             if result is None:raise ValueError('已达到本次研判步骤上限，结论尚未完整通过校验')
     except Exception as exc:
         safe=str(exc) if isinstance(exc,(ValueError,PermissionError)) else '智能体服务未完成，已保留实际工具核查和资料，请稍后重试'

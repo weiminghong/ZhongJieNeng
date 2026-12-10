@@ -11,6 +11,15 @@ from cecep_console.energy_business_calculation import ledger,PROGRAM
 
 
 class LedgerTests(unittest.TestCase):
+    def test_short_citations_restore_only_actually_executed_fact_ids(self):
+        from cecep_console.energy_agent_references import References
+        refs=References();original={'facts':[{'id':'saved-long-fact-one','name':'研究毛额'}]}
+        wire=refs.wire(original);self.assertEqual(wire['facts'][0]['id'],'E0001')
+        self.assertEqual(original['facts'][0]['id'],'saved-long-fact-one')
+        answer={'recommendations':[{'evidence':['E0001','E9999']}], 'risks':[], 'counterview':[]}
+        restored=refs.restore(answer);self.assertEqual(restored['recommendations'][0]['evidence'],['saved-long-fact-one','E9999'])
+        self.assertEqual(answer['recommendations'][0]['evidence'][0],'E0001')
+
     def test_components_zero_negative_price_and_no_default_fees(self):
         r=ledger(0,2,-4,0,contract_q=1,contract_price=-6,contract_applies=True)
         self.assertEqual((r['day_ahead'],r['real_time_difference'],r['contract_difference'],r['gross']),(0,0,-2,-2))
