@@ -13,6 +13,7 @@ def artifact(c,src,model):
     try:
         problem=contract_issue(model)
         if problem:raise ValueError(problem)
+        if m.get('source_hash')!=src['content_hash']:raise ValueError('协同模型与当前来源版本不一致')
         if m.get('implementation_hash')!=implementation_hash():raise ValueError('协同调用代码与已登记版本不一致，请沿新版本重新核验')
         _file(root,m['native_artifact']);_file(root,{'path':m['native_artifact']['config_path'],'sha256':m['native_artifact']['config_sha256']})
         sdk_verified(root,m['sdk_manifest'])

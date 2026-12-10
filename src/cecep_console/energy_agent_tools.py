@@ -237,7 +237,7 @@ class Tools:
         fresh=bool(execution and execution['origin']=='inference')
         description='本轮已真实调用固定模型生成，输入截止及模型版本可追溯。' if fresh else '原保存结果用于当前研究，不代表本次重新推理或当时可得。'
         retained_targets=None
-        if fresh and json.loads(execution['manifest']).get('original_multivariate_protocol'):
+        if fresh and (json.loads(execution['manifest']).get('original_multivariate_protocol') or json.loads(execution['manifest']).get('joint_protocol')):
             inputs=json.loads(execution['input_json']);retained_targets={x['start'] for x in inputs.get('snapshots',[]) if x.get('start')}
         level_difference=bool(execution and json.loads(execution['manifest']).get('output',{}).get('kind')=='native_absolute_level_difference')
         for p in rows:
@@ -248,6 +248,13 @@ class Tools:
             if module.endswith('update') and pred.get('baseline') is not None:
                 result.append(self.fact(module+':baseline:'+p['start'],p['hour']+' UTC · 绑定的日前'+('功率' if module=='pv_update' else '价格')+'基线',pred['baseline'],MODULES[module]['unit'],text='该修订实际绑定的同小时基线；不以源预报或当前实际值替代。',start=p['start'],kind='prediction',module=module))
             if pred['correction'] is not None:result.append(self.fact(module+':correction:'+p['start'],p['hour']+' UTC · '+('新预测减本轮日前基线' if module=='pv_update' and level_difference else '原始功率残差' if module=='pv_update' else '价差模型输出'),pred['correction'],MODULES[module]['unit'],start=p['start'],kind='prediction',module=module))
+        if execution and json.loads(execution['manifest']).get('joint_protocol'):
+            data=json.loads(execution['input_json']);role=data.get('joint_role');native=data.get('native_input',{})
+            relation={'pv_day':('coupled_day_ahead_price','日前价格新预测已作为出力预测的协同输入'),
+                      'price_day':('coupled_solar_supply_mw','日前出力新预测已作为电价预测的协同输入'),
+                      'price_update':('coupled_power_revision_mw','本轮出力修订已作为价差预测的协同输入')}.get(role)
+            if relation and relation[0] in native.get('future_names',[]) and data.get('dependencies'):
+                result.append(self.fact('coupling:'+module,'本轮模型间实际传递',text=relation[1]+'；依赖绑定同源、同截止的新推理，未改变原市场源字段。',kind='relationship'))
         return result or [self.fact('forecast-empty:'+module,'对应小时没有保存预测',text='不补造预测点。',kind='gap')]
 
     def read_series(self,field,hours):

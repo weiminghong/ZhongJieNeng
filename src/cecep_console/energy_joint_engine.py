@@ -158,5 +158,5 @@ def run_event(path,job,lease):
         c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?",(now(),encoded({'session_id':session['id'],'revision':final['revision'],'joint_protocol':PROTOCOL}),job['id']))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(job['id'],now(),'succeeded','本次量价协同真实推理已完成，输入与上游依赖已固定'))
     from .energy_simulation_effects import finish_event
-    finish_event(path,session['id'],at)
+    finish_event(path,session,final['revision'])
     return True

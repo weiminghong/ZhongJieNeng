@@ -48,7 +48,8 @@ def register(path,sid,actor,*,proof=None):
             prior=c.execute('SELECT id FROM energy_model WHERE source_id=? AND module=? AND status=? AND manifest=?',(sid,module,status,encoded(manifest))).fetchone()
             mid=prior['id'] if prior else ident('model')
             if not prior:
-                c.execute('INSERT INTO energy_model VALUES(?,?,?,?,?,?,?)',(mid,now(),module,sid,labels[role]+' · TimesFM3冻结多变量协同版',status,encoded(manifest)))
+                label=labels[role]+' · TimesFM3冻结多变量协同版'+('（资格验证）' if not activated else '')
+                c.execute('INSERT INTO energy_model VALUES(?,?,?,?,?,?,?)',(mid,now(),module,sid,label,status,encoded(manifest)))
                 action(c,actor,'joint_model_registered_v1',mid,{'source_id':sid,'protocol':PROTOCOL,'graph_key':graph_key,'role':role,'activation':activated,'qualification':proof,'training_called':False})
             result[role]=mid
         if activated:action(c,actor,'joint_graph_activated_v1',graph_key,{'source_id':sid,'models':result,'protocol':PROTOCOL,'qualification':proof,'old_records_preserved':True})
