@@ -259,6 +259,9 @@ def execute(path,rid,access):
                 completed={n for n,a,status in call_args if status!='denied'}
                 missing=[n for n in required_checks if n not in completed]
                 required_modules=({'pv_day','price_day'} if scope['purpose']=='day_ahead' else {'pv_update','price_update'}) if row['skill'] in ('day_ahead','intraday','plan_research') else set()
+                if required_modules and scope['purpose']=='day_ahead':
+                    from .energy_time_policy import stage_modules
+                    required_modules=set(stage_modules('day_ahead',tools.ctx))
                 read_modules={a.get('module') for n,a,status in call_args if n=='read_forecasts' and status!='denied'}
                 missing_modules=required_modules-read_modules
                 if missing or missing_modules:
