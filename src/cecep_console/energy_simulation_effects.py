@@ -6,7 +6,7 @@ from .energy_contracts import MODULES
 
 BINDING = 'simulation_bundle_bound'
 RISK = 'simulation_risk_assessed_v1'
-ADVICE_PROTOCOL='future_window_advice_v2'
+ADVICE_PROTOCOL='future_window_advice_v3'
 
 
 def adoption_window(points,purpose,decision):
@@ -20,7 +20,13 @@ def adoption_window(points,purpose,decision):
     if not unstarted:reason='本轮已经没有未来可采用时段；不能将末版追认到过去'
     elif not future:reason='未来时段暂无有效量价参考，不能确认采用空值'
     elif purpose=='intraday' and any(revised(x) for x in points) and not updated:reason='本版日内修正已过可采用窗口，请按当前结果生成新方案；旧原稿保留'
-    return {'allowed':not reason,'starts':[x['start'] for x in future],'revised_starts':updated,'excluded_starts':[x['start'] for x in points if x not in future],'reason':reason}
+    retained=[x['start'] for x in future if not revised(x)]
+    starts=updated if purpose=='intraday' else [x['start'] for x in future]
+    if not reason and purpose=='intraday' and not starts:
+        reason='未来时段尚无本次修订；日前参考保留，但不能标作日内调整采用'
+    return {'allowed':not reason,'starts':starts,'eligible_starts':[x['start'] for x in future],
+            'revised_starts':updated,'retained_starts':retained,
+            'excluded_starts':[x['start'] for x in points if x not in future],'reason':reason}
 
 
 def plan_scope(c,plan):
@@ -69,7 +75,9 @@ def adoption_map(c,session_id):
         record=json.loads(row['detail'])
         for start in record['starts']:
             if start in result and record['simulated_confirmed_at']<=start:
-                result[start]={'plan_id':record['plan_id'],'simulated_confirmed_at':record['simulated_confirmed_at'],'confirmation_kind':'workbench_simulated_adoption'}
+                result[start]={'plan_id':record['plan_id'],'simulated_confirmed_at':record['simulated_confirmed_at'],
+                               'confirmation_kind':'workbench_simulated_adoption',
+                               'adoption_kind':'retained_day_ahead' if start in record.get('retained_starts',[]) else 'revised' if start in record.get('revised_starts',[]) else 'legacy_unspecified'}
     return result
 
 
@@ -103,6 +111,10 @@ def project_bundle(c, bundle_id, ctx):
         coverage['origin']=run['origin'] if run else None
         coverage['fixed_saved_reference']=bool(run and fixed_reference(session,run))
         coverage['current_window']=outcome.get('rolling_contract')
+        saved_inputs=json.loads(run['input_json']) if run else {}
+        if saved_inputs.get('stage')=='pre_declaration':
+            coverage.update(stage='pre_declaration',pre_declaration_qualified=True,input_qualified=True,
+                            qualification_scope='reconstruction',strict_pit_supported=False)
     state=get_state(c,session['id'])
     if state['state']=='queued':
         job=c.execute('SELECT state FROM energy_job WHERE id=?',(state.get('job_id'),)).fetchone()
@@ -111,6 +123,11 @@ def project_bundle(c, bundle_id, ctx):
                          'current_business_time':state['business_time'],'current_revision':state['revision'],
                          'current_state':state['state'],'paused':paused(c,session['id']),
                          **reference_metadata(session), 'policy_hash':session['policy']['policy_hash']}
+    pre=next((x for x in ctx['coverage'] if x['key']=='price_update' and x.get('stage')=='pre_declaration'),None)
+    if pre:
+        ctx['simulation']['pre_declaration_spread']={'qualified':True,'state':'succeeded','forecast_count':pre['count'],
+                                                   'cutoff':bound['cutoff'],'strict_pit_supported':False,
+                                                   'scope':'declared_reconstruction_policy'}
     valid={r['object_id'] for r in c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.session_id')=?",(BINDING,session['id']))}
     ctx['plans']=[p for p in ctx['plans'] if c.execute('SELECT bundle_id FROM energy_plan WHERE id=?',(p['id'],)).fetchone()['bundle_id'] in valid]
     from .energy_wallclock import metadata as wall_metadata

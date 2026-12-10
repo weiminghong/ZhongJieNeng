@@ -99,15 +99,21 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
             for stamp,value in base['values'].items():
                 if stamp[:10]==policy['day'] and pd.Timestamp(stamp) in frame.index:frame.at[pd.Timestamp(stamp),'solar_da_model_pred_mw']=value
     else:base=None
-    coupling=PRICE if role=='pv_day' else SUPPLY if role=='price_day' else REVISION_SIGNAL if role=='price_update' else None
+    if role=='price_predeclaration':
+        base=reference(c,baseline_id,sid,cutoff=cutoff,day=policy['day'],module='price_day',
+                       graph_key=model['manifest'].get('joint_graph_key'),role='price_day',stage='day_price_final')
+        if cutoff!=policy['day_ahead_cutoff'] or cutoff>=policy['da_clearing_batch']:
+            raise ValueError('申报前预测须独立绑定出清前的日前决策截止')
+        refs.append({**base,'values':None})
+    coupling=PRICE if role=='pv_day' else SUPPLY if role in ('price_day','price_predeclaration') else REVISION_SIGNAL if role=='price_update' else None
     pv_values=None
     if coupling==REVISION_SIGNAL:
         pv_base=next((x for x in history_ids if c.execute('SELECT day FROM energy_run WHERE id=?',(x,)).fetchone()[0]==policy['day']),None)
         if pv_base is None:raise ValueError('出力修订传递缺本日最终日前功率基线')
         pv_values=reference(c,pv_base,sid,module='pv_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day',stage='day_power_feedback')['values']
     if coupling:
-        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='price_day' if role=='pv_day' else 'pv_day' if role=='price_day' else 'pv_update',graph_key=model['manifest'].get('joint_graph_key'),
-            role='price_day' if role=='pv_day' else ('pv_seed','pv_day') if role=='price_day' else 'pv_update',stage='day_price_seed' if role=='pv_day' else 'intraday_power' if role=='price_update' else None)
+        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='price_day' if role=='pv_day' else 'pv_day' if role in ('price_day','price_predeclaration') else 'pv_update',graph_key=model['manifest'].get('joint_graph_key'),
+            role='price_day' if role=='pv_day' else ('pv_seed','pv_day') if role=='price_day' else 'pv_day' if role=='price_predeclaration' else 'pv_update',stage='day_price_seed' if role=='pv_day' else 'intraday_power' if role=='price_update' else 'day_power_feedback' if role=='price_predeclaration' else None)
         refs.append({**upstream,'values':None})
         if any(t.isoformat() not in upstream['values'] for t in index):raise ValueError('协同上游未覆盖本次完整原生时距，不能用旧曲线补齐')
         if coupling==PRICE:frame[coupling]=data['price']['dam_lmp']

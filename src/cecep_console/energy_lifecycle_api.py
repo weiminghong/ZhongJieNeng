@@ -54,3 +54,10 @@ def attach(app,path,read_access,write_actor):
         with opened(path) as c:item=lifecycle.improvement_detail(c,oid)
         improvement_access(request,item["source_id"])
         return lifecycle.transition(path,oid,b.payload,write_actor(request),b.key)
+
+    @app.post('/api/v1/energy/improvements/{oid}/validations')
+    def validate(oid:str,b:Command,request:Request):
+        with opened(path) as c:item=lifecycle.improvement_detail(c,oid)
+        improvement_access(request,item['source_id'])
+        from .energy_improvement_validation import save
+        return save(path,oid,b.payload,write_actor(request),b.key)

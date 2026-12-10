@@ -74,7 +74,11 @@ def current(c,pid,draft_id=None):
         if not draft:raise ValueError('此业务版本不属于所选方案')
     latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
     execution=_execution_scope(c,p)
+    from .energy_business_calculation import saved as saved_calculations
+    calculations=saved_calculations(c,pid)
+    compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash']]
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
+        'calculation':compatible[0] if compatible else None,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
@@ -82,7 +86,7 @@ def current(c,pid,draft_id=None):
         'risks':risks(p,draft['body'],draft['contract']) if draft else [],'formal_settlement':False}
 
 def save(path,pid,body,actor,key):
-    allowed={'expected_revision','object_name','contract_id','quote_currency','average_power_assumption','rows','reason'}
+    allowed={'expected_revision','object_name','contract_id','quote_currency','average_power_assumption','rows','reason','fill_from_plan'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务草案含未登记字段')
     if not isinstance(body.get('reason'),str) or not isinstance(body.get('object_name'),str):raise ValueError('请填写有效业务对象和保存理由')
     why=body['reason'].strip()
@@ -106,6 +110,18 @@ def save(path,pid,body,actor,key):
             if not contract['start']<p['coverage_end'] or not contract['end']>p['coverage_start']:raise ValueError('合同有效期与方案无重叠')
             if p['mode']=='strict' and (contract['origin']!='document' or contract['created_at']>p['cutoff_at']):raise ValueError('严格截止不能引用事后登记或研究合同')
         rows=body.get('rows')
+        if body.get('fill_from_plan') is not None:
+            if body['fill_from_plan']!='adopted_power_and_price' or body['average_power_assumption'] is not True or body.get('quote_currency')!='USD':
+                raise ValueError('从所选方案取数须明确平均功率假设及美元报价口径')
+            if rows:raise ValueError('从方案取数不能同时夹带人工分时数值，请保存后另行修改')
+            rows=[]
+            for point in p['points']:
+                if p.get('simulation') and point['start']<p['simulation']['current_business_time']:continue
+                hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
+                item={'start':point['start'],'reason':'所选方案采用值；明确区间平均功率假设'}
+                if point.get('pv') is not None:item['quantity']=point['pv']*hours
+                if point.get('price') is not None:item['price']=point['price']
+                rows.append(item)
         if not isinstance(rows,list) or len(rows)>len(p['points']):raise ValueError('分时草案范围无效')
         points={x['start']:x for x in p['points']};clean=[];seen=set()
         old_rows={x['start']:x for x in previous['body']['rows']} if previous else {}
@@ -189,10 +205,20 @@ def capture(c,scope):
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive_kind':'adoption_only','archive':_plain_archive(p),
                        'execution_context':_execution_scope(c,p,event_max),'captured_event_id':event_max,'executions':links,'observed_until':scope['observed_until'],
                        'adopted_starts':starts,'comparisons':reconcile(p,None,links,scope['observed_until'],starts)})
+    from .energy_business_calculation import saved as saved_calculations
+    for item in result:
+        draft=item['archive'].get('draft')
+        item['calculations']=[x for x in saved_calculations(c,item['plan_id'],event_max)
+                              if draft and x['business_hash']==draft['content_hash']
+                              and (not x.get('observed_until') or x['observed_until']<=scope['observed_until'])]
     return result
 
 def verify_capture(c,items):
     for item in items:
+        if 'calculations' in item:
+            from .energy_business_calculation import saved as saved_calculations
+            originals={x['id']:x for x in saved_calculations(c,item['plan_id'],item['captured_event_id'])}
+            if any(originals.get(x['id'])!=x for x in item['calculations']):raise ValueError('研究核算回执无法与原保存输入核对')
         if item.get('archive_kind')=='adoption_only':
             p=_plan(c,item['plan_id'])
             if item['archive']!=_plain_archive(p) or item['execution_context']!=_execution_scope(c,p,item['captured_event_id']):raise ValueError('采用方案的执行关联范围无法核验')

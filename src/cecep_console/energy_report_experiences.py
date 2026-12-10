@@ -17,7 +17,8 @@ def business_now(c,simulation_id):
 
 def capture(c,ctx):
     """Freeze knowledge at task creation, separately from model input cutoff."""
-    scope={**ctx,'_experience_event_max':c.execute('SELECT COALESCE(max(id),0) FROM energy_action').fetchone()[0]}
+    scope={**ctx,'_experience_event_max':c.execute('SELECT COALESCE(max(id),0) FROM energy_action').fetchone()[0],
+           '_experience_captured_at':now()}
     if ctx.get('simulation'):scope['_experience_business_cutoff']=business_now(c,ctx['simulation']['id'])
     return choices(c,scope)
 
@@ -45,7 +46,9 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     simulated=None
     if report.get('simulation_id'):
         simulated=max(business_now(c,report['simulation_id']),report['observed_until'])
+    from .energy_store import source
     action(c,actor,CONFIRMED,lid,{'report_id':report['id'],'content_hash':report['content_hash'],'source_id':report['source_id'],
+        'source_hash':source(c,report['source_id'])['content_hash'],'reuse_protocol':'source_chronology_v2',
         'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'reason':body['reason'].strip(),'operator_name':actor_name,
         'conclusion':body['conclusion'],'instance_id':body.get('instance_id'),'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
         'observed_until':report['observed_until'],'simulation_id':report.get('simulation_id'),'simulated_confirmed_at':simulated})
@@ -86,11 +89,22 @@ def choices(c,ctx):
         if not a:continue
         same_mode=a['mode']==ctx['mode'];purpose=a['purpose'] in ('both',ctx['purpose']);sim=ctx.get('simulation')
         known=a['known_at']<=instant(ctx['cutoff'])
-        if sim:known=a.get('simulation_id')==sim['id'] and bool(a.get('simulated_confirmed_at')) and a['simulated_confirmed_at']<=instant(ctx.get('_experience_business_cutoff',ctx['cutoff'])) and a['observed_until']<=instant(ctx['cutoff'])
+        cross_round=False
+        if sim:
+            same_round=a.get('simulation_id')==sim['id']
+            known=same_round and bool(a.get('simulated_confirmed_at')) and a['simulated_confirmed_at']<=instant(ctx.get('_experience_business_cutoff',ctx['cutoff'])) and a['observed_until']<=instant(ctx['cutoff'])
+            if not same_round and ctx['mode']=='reconstruction' and a.get('reuse_protocol')=='source_chronology_v2':
+                from .energy_store import source
+                # A replay of the last source day is not a new data day. Its
+                # later outcomes must never become earlier decision knowledge.
+                cross_round=(a.get('source_hash')==source(c,ctx['source_id'])['content_hash']
+                             and a['observed_until']<=instant(ctx['cutoff'])
+                             and a['known_at']<=ctx.get('_experience_captured_at',now()))
+                known=known or cross_round
         historical=ctx['mode']=='reconstruction' and not sim
         state=_state(c,case['id'],ctx)
         eligible=state['state']=='active' and same_mode and purpose and (known or historical)
-        reason='已撤回，后续分析排除，原引用保留' if state['state']=='withdrawn' else '研究模式不匹配' if not same_mode else '适用业务不匹配' if not purpose else '晚于本次信息截止或不属于本轮已知经验' if not known and not historical else '同源事后研究案例，非当时已知，仅供参考' if not known else '同源且截止前已确认，仅供参考'
+        reason='已撤回，后续分析排除，原引用保留' if state['state']=='withdrawn' else '研究模式不匹配' if not same_mode else '适用业务不匹配' if not purpose else '原样本结果晚于本次截止，或来源版本不匹配，未带入正文' if not known and not historical else '同源事后研究案例，非当时已知，仅供参考' if not known else '前轮已确认经验；原样本已结束，供本轮核对适用条件' if cross_round else '同源且截止前已确认，仅供参考'
         result.append({'id':case['id'],'text':a['text'] if eligible else '经验正文未带入本次分析。','conditions':a['conditions'] if eligible else '不适用于本次分析','conclusion':a['conclusion'] if eligible else 'uncertain','decision':'eligible' if eligible else 'excluded','reason':reason})
     return result
 

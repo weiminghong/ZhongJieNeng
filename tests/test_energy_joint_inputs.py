@@ -9,7 +9,7 @@ from cecep_console.energy_contracts import hours
 
 
 def model(role):
-    return {'module':'pv_day' if role=='pv_seed' else role,'manifest':{'joint_protocol':contract.PROTOCOL,'joint_role':role,
+    return {'module':'pv_day' if role=='pv_seed' else 'price_update' if role=='price_predeclaration' else role,'manifest':{'joint_protocol':contract.PROTOCOL,'joint_role':role,
             'feature_names':list(contract.FEATURES[role]),'output_target':contract.TARGETS[role],'checkpoint_revision':contract.REVISION,
             'native_artifact':{'sha256':contract.WEIGHT_SHA},'day_context':contract.DAY_CONTEXT,'update_context':contract.UPDATE_CONTEXT,
             'baseline_history_days':contract.BASELINE_DAYS,'future_input_policy':'known_or_frozen_upstream_otherwise_historical',
@@ -17,6 +17,27 @@ def model(role):
 
 
 class JointInputTests(unittest.TestCase):
+    def test_predeclaration_uses_new_supply_and_excludes_unknown_target_day_prices(self):
+        import pandas as pd
+        import numpy as np
+        cutoff='2025-12-30T12:00:00+00:00';at=pd.Timestamp(cutoff)
+        index=pd.date_range(at-pd.Timedelta(hours=336),periods=372,freq='h')
+        names=contract.FEATURES['price_predeclaration']
+        frame=pd.DataFrame({n:np.arange(372,dtype=float)+1 for n in names if n!=contract.SUPPLY},index=index)
+        frame['rt_minus_da_lmp']=1.;frame['dam_lmp']=2.
+        frame.loc[index>=at,['dam_lmp']]=np.nan
+        generation=pd.DataFrame({'solar_actual_mw_clean':np.arange(372,dtype=float)},index=index)
+        generation.loc[index>=at,'solar_actual_mw_clean']=np.nan
+        cache={'spread':frame,'generation':generation,'price':frame.copy()}
+        path={t.isoformat():10.+i for i,t in enumerate(pd.date_range(at,periods=36,freq='h'))}
+        def ref(c,rid,*args,**kwargs):return {'run_id':rid,'values':path,'cutoff':cutoff,'content_hash':rid}
+        targets=[{'start_at':p['start'],'end_at':p['end']} for p in hours('2025-12-31')]
+        with patch.object(inputs,'reference',side_effect=ref),patch.object(inputs,'source',return_value={'content_hash':'synthetic'}):
+            result=inputs.prepare(None,'synthetic',model('price_predeclaration'),targets,cutoff,make_policy('2025-12-31'),cache=cache,dependency_id='new-power',baseline_id='new-price')
+        native=result['native_input'];self.assertEqual(native['indices'],list(range(12,36)))
+        self.assertIn(contract.SUPPLY,native['future_names']);self.assertIn('dam_lmp',native['past_names'])
+        self.assertEqual(result['baseline_values'],path)
+
     def test_original_features_and_new_feedback_channels_have_distinct_contracts(self):
         for role,count in [('pv_seed',10),('pv_day',11),('price_day',19),('pv_update',10),('price_update',19)]:
             m=model(role);self.assertIsNone(contract.contract_issue(m));self.assertEqual(len(m['manifest']['feature_names']),count)

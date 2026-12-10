@@ -1,0 +1,108 @@
+"""Isolated API and numerical contracts, never production trading evidence."""
+from copy import deepcopy
+import json
+import unittest
+from unittest.mock import patch
+
+from tests import test_energy_plan_business as business_base
+from tests import test_energy_review_workbench as report_base
+from cecep_console.energy_store import opened
+from cecep_console.energy_business_calculation import ledger,PROGRAM
+
+
+class LedgerTests(unittest.TestCase):
+    def test_components_zero_negative_price_and_no_default_fees(self):
+        r=ledger(0,2,-4,0,contract_q=1,contract_price=-6,contract_applies=True)
+        self.assertEqual((r['day_ahead'],r['real_time_difference'],r['contract_difference'],r['gross']),(0,0,-2,-2))
+        self.assertIsNone(r['net_reference'])
+        self.assertEqual(ledger(0,2,-4,0,fee_per_mwh=0,fixed_fee=0)['net_reference'],0)
+        self.assertIsNone(ledger(None,2,1,1)['gross'])
+        self.assertIsNone(ledger(1,2,1,1,contract_applies=True)['gross'])
+
+    def test_intraday_only_revised_hours_and_retained_hours_are_separate(self):
+        from cecep_console.energy_simulation_effects import adoption_window
+        points=[{'start':'2025-01-01T10:00:00+00:00','pv':0,'price':0,'updated_pv':0},
+                {'start':'2025-01-01T11:00:00+00:00','pv':1,'price':1,'updated_pv':None}]
+        w=adoption_window(points,'intraday','2025-01-01T09:00:00+00:00')
+        self.assertEqual(w['starts'],[points[0]['start']]);self.assertEqual(w['retained_starts'],[points[1]['start']])
+        self.assertFalse(adoption_window(points,'intraday','2025-01-01T10:30:00+00:00')['allowed'])
+
+
+class BusinessFrameworkTests(unittest.TestCase):
+    setUp=report_base.ReviewWorkbenchTests.setUp
+    tearDown=report_base.ReviewWorkbenchTests.tearDown
+    get=report_base.ReviewWorkbenchTests.get
+    post=report_base.ReviewWorkbenchTests.post
+    context=report_base.ReviewWorkbenchTests.context
+    seed=business_base.PlanBusinessTests.seed
+
+    def test_selected_plan_fill_retries_without_retyping_and_old_values_stay_fixed(self):
+        pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid)
+        b={'expected_revision':0,'object_name':'合成闭环对象','quote_currency':'USD','average_power_assumption':True,
+           'rows':[],'fill_from_plan':'adopted_power_and_price','reason':'从固定方案生成软件业务草案'}
+        first=self.post('/api/v1/energy/plans/'+pid+'/business',b,key='framework-fill-retry')
+        self.assertEqual(first,self.post('/api/v1/energy/plans/'+pid+'/business',b,key='framework-fill-retry'))
+        state=self.get('/api/v1/energy/plans/'+pid+'/business');d=state['draft']
+        self.assertEqual(d['body']['rows'][12]['quantity'],p['points'][12]['pv'])
+        self.assertEqual(d['body']['rows'][12]['price'],p['points'][12]['price'])
+        payload={'business_draft_id':d['id'],'phase':'expected','program':PROGRAM,'reason':'隔离业务估算，不是正式结算'}
+        r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',payload,key='framework-calc-retry')
+        self.assertEqual(r,self.post('/api/v1/energy/plans/'+pid+'/business/calculations',payload,key='framework-calc-retry'))
+        self.assertGreater(r['totals']['covered'],0);self.assertIsNone(r['totals']['net_reference']);self.assertIsNone(r['formal_net'])
+        self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
+        changed={**b,'expected_revision':1,'fill_from_plan':None,'rows':[{**d['body']['rows'][12],'quantity':0}],'reason':'明确更改隔离申报电量'}
+        self.post('/api/v1/energy/plans/'+pid+'/business',changed)
+        latest=self.get('/api/v1/energy/plans/'+pid+'/business');self.assertIsNone(latest['calculation'])
+        self.assertEqual(latest['calculation_versions'][0]['id'],r['id'])
+
+    def test_fees_currency_and_assumption_require_explicit_choices(self):
+        pid,p,_,_=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        base={'business_draft_id':d['id'],'phase':'expected','program':PROGRAM,'reason':'隔离研究核算逐项校验'}
+        for extra in ({'fee_per_mwh':0},{'fee_per_mwh':True,'fixed_fee':0},{'fee_per_mwh':-1,'fixed_fee':0},{'program':'unknown'}):
+            self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,**extra},expected=409)
+        r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,'fee_per_mwh':0,'fixed_fee':0})
+        self.assertTrue(r['totals']['complete']);self.assertEqual(r['totals']['cost'],0)
+
+    def test_observed_research_is_closed_interval_only_and_does_not_forge_execution(self):
+        pid,p,_,_=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{'business_draft_id':d['id'],'phase':'observed',
+            'observed_until':p['points'][12]['start'],'program':PROGRAM,'reason':'只核对已结束时段的软件样本'})
+        self.assertTrue(all(x['end']<=r['observed_until'] for x in r['rows']))
+        self.assertEqual(self.get('/api/v1/energy/plans/'+pid+'/business')['executions'],[])
+        self.assertIsNone(r['formal_net'])
+
+    def test_cross_round_experience_requires_ended_source_samples_and_preserves_withdrawal(self):
+        from cecep_console import energy_report_experiences as cases
+        with opened(self.f.db) as c:
+            from cecep_console.energy_store import source
+            h=source(c,self.f.sid)['content_hash']
+            approval={'mode':'reconstruction','purpose':'intraday','simulation_id':'old-round','known_at':'2026-01-01T00:00:00+00:00',
+                'observed_until':'2025-01-02T00:00:00+00:00','simulated_confirmed_at':'2025-01-02T00:00:00+00:00',
+                'source_hash':h,'reuse_protocol':'source_chronology_v2','text':'合成前轮经验','conditions':'核对相同来源','conclusion':'uncertain'}
+            ctx={'source_id':self.f.sid,'mode':'reconstruction','purpose':'intraday','simulation':{'id':'next-round'},
+                 'cutoff':'2025-01-02T12:00:00+00:00','_experience_event_max':0,'_experience_captured_at':'2026-01-02T00:00:00+00:00'}
+            with patch.object(cases,'_cases',return_value=[{'id':'software-case','approval':approval}]),patch.object(cases,'_state',return_value={'state':'active'}):
+                self.assertEqual(cases.choices(c,ctx)[0]['decision'],'eligible')
+                self.assertEqual(cases.choices(c,{**ctx,'cutoff':'2025-01-01T09:00:00+00:00'})[0]['decision'],'excluded')
+                self.assertEqual(cases.choices(c,{**ctx,'mode':'strict'})[0]['decision'],'excluded')
+            with patch.object(cases,'_cases',return_value=[{'id':'software-case','approval':approval}]),patch.object(cases,'_state',return_value={'state':'withdrawn'}):
+                self.assertNotIn('合成前轮经验',cases.choices(c,ctx)[0]['text'])
+
+
+class MatchedImprovementTests(unittest.TestCase):
+    def test_same_actual_same_cutoff_and_real_version_are_required(self):
+        from cecep_console.energy_improvement_validation import evaluate
+        from unittest.mock import Mock
+        point={'start':'2025-01-01T12:00:00+00:00','end':'2025-01-01T13:00:00+00:00','updated_pv':3.,'pv_actual':1.,'prediction_refs':{'pv_update':'one'}}
+        run={'id':'one','model_id':'model','module':'pv_update','cutoff_at':'2025-01-01T11:00:00+00:00'}
+        a={'id':'report-one','source_id':'synthetic','period_start':'2025-01-01','period_end':'2025-01-02','mode':'reconstruction',
+           'observed_until':'2025-01-02T00:00:00+00:00','content_hash':'one','body':{'forecast_snapshot':{'runs':[run],'points':[point]}}}
+        b=deepcopy(a);b['id']='report-two';b['content_hash']='two';b['body']['forecast_snapshot']['points'][0]['updated_pv']=2.
+        c=Mock();c.execute.return_value.fetchone.return_value=None
+        with patch('cecep_console.energy_period_report.report_evidence',return_value={'status':'verified'}):
+            r=evaluate(c,a,b,'updated_pv');self.assertEqual(r['count'],1);self.assertEqual(r['result'],'improved')
+            b['body']['forecast_snapshot']['points'][0]['pv_actual']=10
+            with self.assertRaises(ValueError):evaluate(c,a,b,'updated_pv')
+            b['body']['forecast_snapshot']['points'][0]['pv_actual']=1
+            b['body']['forecast_snapshot']['runs'][0]['cutoff_at']='2025-01-01T12:00:00+00:00'
+            with self.assertRaises(ValueError):evaluate(c,a,b,'updated_pv')

@@ -137,7 +137,7 @@ def case_event(path, case_id, body, actor, key):
 
 def create_improvement(path, body, actor, key):
     actor=require_actor(actor)
-    if set(body)-{"source_id","category","title","description","plan_id","review_id","details"}:raise ValueError("改进事项含未登记字段")
+    if set(body)-{"source_id","category","title","description","plan_id","review_id","details","report_id","instance_id"}:raise ValueError("改进事项含未登记字段")
     payload={"kind":"create_improvement","body":body}
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
@@ -159,7 +159,19 @@ def create_improvement(path, body, actor, key):
             if not isinstance(ids,list) or len(ids)>8 or any(not isinstance(i,str) or i not in allowed for i in ids) or len(set(ids))!=len(ids):raise ValueError("引用依据不属于当前方案")
             details["evidence_ids"]=ids
         description=details["problem"]+"\n建议："+details["recommendation"] if details else body.get("description")
-        oid=_item(c,body.get("source_id"),body.get("category"),body.get("title"),description,actor,plan_id=body.get("plan_id"),review_id=body.get("review_id"))
+        links=[]
+        if body.get('report_id'):
+            from .energy_period_report import detail,report_evidence
+            from .energy_report_instances import workspace
+            report=detail(c,body['report_id'])
+            if report['source_id']!=body.get('source_id'):raise ValueError('改进事项与复盘报告来源不同')
+            if report_evidence(c,report)['status']!='verified':raise ValueError('原复盘依据无法核验，不能登记固定实例改进')
+            item=next((x for x in workspace(c,report)['items'] if x['id']==body.get('instance_id')),None)
+            if not item:raise ValueError('请选择本报告中的具体复盘实例')
+            links=[{'kind':'period_report_instance','report_id':report['id'],'instance_id':item['id'],
+                    'report_hash':report['content_hash'],'instance_hash':item['token'],'title':item['title']}]
+        elif body.get('instance_id'):raise ValueError('复盘实例须关联明确的原报告')
+        oid=_item(c,body.get("source_id"),body.get("category"),body.get("title"),description,actor,plan_id=body.get("plan_id"),review_id=body.get("review_id"),links=links)
         action(c,actor,"improvement_proposed",oid,{"source_id":body["source_id"],"category":body["category"],"training_started":False,**({"details":details} if details else {})})
         result={"improvement_id":oid,"message":"改进事项已保存待人工处理，没有触发训练或自动修改规则"}
         remember(c,key,actor,payload,result);return result
@@ -172,7 +184,8 @@ def improvement_detail(c, oid):
     for event in events:event.pop("evidence_json");event.pop("actor")
     proposed=c.execute("SELECT detail FROM energy_action WHERE kind='improvement_proposed' AND object_id=? ORDER BY id DESC LIMIT 1",(oid,)).fetchone()
     details=json.loads(proposed["detail"]).get("details") if proposed else None
-    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"details":details,"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"closure_is_effectiveness_claim":False}
+    validations=[json.loads(r['detail']) for r in c.execute("SELECT detail FROM energy_action WHERE kind='improvement_matched_validation_v1' AND object_id=? ORDER BY id DESC",(oid,))]
+    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"details":details,"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"validations":validations,"closure_is_effectiveness_claim":False}
 
 
 def transition(path, oid, body, actor, key):

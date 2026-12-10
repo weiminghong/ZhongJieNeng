@@ -102,6 +102,7 @@ def start(path,body,actor,key,access):
     env=Tools(path,scope,access) # Scope and saved object validation precede task creation.
     if env.plan:
         scope['bundle_id']=env.plan['bundle_id']
+        scope['_business_calculation']=env.business_calculation
     elif not scope.get('bundle_id') and any(x['count'] for x in env.ctx['coverage']):
         from .energy_context import freeze
         selection={k:scope[k] for k in ('source_id','day','cutoff','mode','context_key','purpose')}

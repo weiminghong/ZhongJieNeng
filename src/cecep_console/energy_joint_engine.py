@@ -109,8 +109,16 @@ def run_day_ahead(path,job,lease,session):
     final_power=_batch(path,job,lease,session,entries(power,price_seed),'day_power_feedback')
     _progress(path,job,lease,session,'price_final','正在计算最终日前电价并核对联合依赖')
     final_price=_batch(path,job,lease,session,entries(price,final_power),'day_price_final')
+    from .energy_joint_registry import predeclaration_model
+    with opened(path) as c:
+        pre=predeclaration_model(c,session)
+        cutoff=policies[session['day']]['day_ahead_cutoff']
+        prepared=prepare(c,session['source_id'],pre,targets[session['day']],cutoff,policies[session['day']],
+                         cache=cache[session['day']],baseline_id=final_price[session['day']],dependency_id=final_power[session['day']])
+    _progress(path,job,lease,session,'predeclaration','正在独立预测申报前价差，未读取目标日出清或实时实际')
+    pre_id=_batch(path,job,lease,session,[{'model':pre,'prepared':prepared,'day':session['day'],'cutoff':cutoff}],'pre_declaration')[session['day']]
     history_ids=[final_power[d] for d in days]
-    return {'pv_day':final_power[session['day']],'price_day':final_price[session['day']]},history_ids
+    return {'pv_day':final_power[session['day']],'price_day':final_price[session['day']],'price_update':pre_id},history_ids
 
 
 def run_intraday(path,job,lease,session,state,at):
@@ -127,7 +135,10 @@ def run_intraday(path,job,lease,session,state,at):
     power_id=_batch(path,job,lease,session,[{'model':power,'prepared':p,'day':session['day'],'cutoff':at,'retained_run_id':state['runs'].get('pv_update')}],'intraday_power')[session['day']]
     with opened(path) as c:q=prepare(c,session['source_id'],price,selected,at,session['policy'],cache=cache,baseline_id=state['runs']['price_day'],dependency_id=power_id,history_ids=history_ids)
     _progress(path,job,lease,session,'spread_update','正在将本轮出力修订送入价差模型')
-    price_id=_batch(path,job,lease,session,[{'model':price,'prepared':q,'day':session['day'],'cutoff':at,'retained_run_id':state['runs'].get('price_update')}],'intraday_price')[session['day']]
+    with opened(path) as c:
+        previous=c.execute('SELECT input_json FROM energy_run WHERE id=?',(state['runs'].get('price_update'),)).fetchone()
+        retained=state['runs'].get('price_update') if previous and json.loads(previous['input_json']).get('stage')=='intraday_price' else None
+    price_id=_batch(path,job,lease,session,[{'model':price,'prepared':q,'day':session['day'],'cutoff':at,'retained_run_id':retained}],'intraday_price')[session['day']]
     return {'pv_update':power_id,'price_update':price_id},{m:{'state':'succeeded','run_id':rid,'input_qualified':True,'input_issues':[],
               'native_points':len(selected),'target_starts':[r['start_at'] for r in selected],'rolling_contract':(p if m=='pv_update' else q)['rolling_contract']} for m,rid in [('pv_update',power_id),('price_update',price_id)]}
 
@@ -142,6 +153,8 @@ def run_event(path,job,lease):
     if request['phase']=='day_ahead':
         fresh,history=run_day_ahead(path,job,lease,session);runs.update(fresh)
         for module,rid in fresh.items():outcomes[module]={'state':'succeeded','run_id':rid,'new_inference':True,'input_qualified':True,'native_points':24,'execution_kind':'joint_native_inference','input_issues':[]}
+        outcomes['price_update'].update(stage='pre_declaration',pre_declaration_qualified=True,
+                                       qualification_scope='reconstruction',strict_pit_supported=False)
     elif request['phase']=='intraday':
         fresh,updated=run_intraday(path,job,lease,session,state,at);runs.update(fresh);outcomes.update(updated)
     else:fresh={}

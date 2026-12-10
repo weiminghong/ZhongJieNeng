@@ -50,17 +50,18 @@ def predict_batch(models,root,prepared):
         native=inputs['native_input'];horizon=native['horizon']
         if any(len(out.get(k,[]))!=horizon or any(not finite(v) for v in out[k]) for k in ('value','lower','median','upper')):raise ValueError('协同输出的原生时距或数值不合法')
         role=model['manifest']['joint_role'];clip=role in ('pv_seed','pv_day','pv_update');base=inputs.get('baseline_values',{})
+        additive=role.endswith('update') or role=='price_predeclaration'
         full=[];selected=[];bounds=[];raw_values=[]
         origin=datetime.fromisoformat(native['horizon_start'])
         for i,(raw,lo,hi) in enumerate(zip(out['value'],out['lower'],out['upper'])):
             if not lo<=raw<=hi:raise ValueError('协同分位数次序不合法')
             stamp=(origin+timedelta(hours=i)).isoformat();b=base.get(stamp)
-            if role.endswith('update'):
+            if additive:
                 if not finite(b):raise ValueError('协同日内输出缺本次同小时日前基线')
                 value,lower,upper=b+raw,b+lo,b+hi
             else:value,lower,upper=raw,lo,hi
             if clip:value,lower,upper=max(0.,value),max(0.,lower),max(0.,upper)
-            median=out['median'][i]+b if role.endswith('update') else out['median'][i]
+            median=out['median'][i]+b if additive else out['median'][i]
             if clip:median=max(0.,median)
             full.append({'start':stamp,'value':value,'raw':raw,'lower':lower,'q50':median,'upper':upper,'baseline':b,'raw_lower':lo,'raw_q50':out['median'][i],'raw_upper':hi})
         for i in native['indices']:

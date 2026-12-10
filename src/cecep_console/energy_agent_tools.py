@@ -72,7 +72,7 @@ class Tools:
         require_role(access,'reader')
         if 'internal' not in access.visibilities or 'research' not in access.environments or not ({'*','energy_project',scope.get('source_id')} & set(access.scopes)):
             raise PermissionError('当前身份无权在此来源范围调用内部研究工具')
-        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None;self.interval_assets={}
+        self.path=path;self.scope=scope;self.access=access;self.facts={};self.plan=None;self.review=None;self.interval_assets={};self.business=None;self.business_calculation=None
         if scope.get('review_id') and not scope.get('plan_id'):raise ValueError('复盘核查必须同时选择原归档方案')
         with opened(path) as c:
             self.ctx=views.context(c,scope['source_id'],scope['day'],scope['cutoff'],scope['mode']) if '_forecast_runs' in scope else check_context(c,{k:v for k,v in scope.items() if k!='prediction_request'})
@@ -83,7 +83,10 @@ class Tools:
                     raise ValueError('所选方案与当前来源、日期或观察截止不一致')
                 self.plan=p
                 from .energy_plan_business import current as business_current
-                self.business=business_current(c,p['id'])['draft']
+                business_state=business_current(c,p['id']);self.business=business_state['draft']
+                self.business_calculation=scope.get('_business_calculation') if '_business_calculation' in scope else business_state['calculation']
+                if self.business_calculation and (not self.business or self.business_calculation['business_hash']!=self.business['content_hash']):
+                    raise ValueError('固定核算回执与所选业务草案不同，未换用另一版计算')
                 self.review=next((r for r in p['reviews'] if r['id']==scope.get('review_id')),None) if scope.get('review_id') else p['reviews'][0] if p['reviews'] else None
                 if scope.get('review_id') and not self.review:raise ValueError('所选复盘不属于当前归档方案，未改用最新记录')
             frozen=self.plan['runs'] if self.plan else scope.get('_forecast_runs')
@@ -323,6 +326,12 @@ class Tools:
             result.append(self.fact('plan-business:'+self.business['content_hash'],'所选合同与申报草案',text=grounding(self.business),kind='plan_business',business_hash=self.business['content_hash']))
             rows=sorted(self.business['body']['rows'],key=lambda r:r['start']!=self.selected)
             for row in rows[:6]:result.append(self.fact('business-slot:'+self.business['content_hash']+':'+row['start'],row['start'][11:16]+' UTC · 合同与申报草案',row.get('quantity'),'MWh',text='计划报价 '+str(row.get('price','未填'))+' '+self.business['body']['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；填写依据 '+row['reason'],start=row['start'],kind='plan_business'))
+        if self.business_calculation:
+            calculation=self.business_calculation
+            result.append(self.fact('business-calculation:'+calculation['id'],'所选业务核算回执',text=encoded({
+                'program':calculation['program'],'phase':calculation['phase'],'totals':calculation['totals'],
+                'parameters':calculation['parameters'],'qualification':calculation['qualification'],'formal_net':None}),
+                kind='research_calculation',calculation_id=calculation['id'],business_hash=calculation['business_hash']))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))

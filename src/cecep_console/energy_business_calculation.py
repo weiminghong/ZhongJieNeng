@@ -1,0 +1,154 @@
+"""Versioned research ledger over exact saved plan and execution intervals.
+
+The program is deterministic. It neither supplies missing fees nor certifies a
+market rule. Expected, observed research and original bill amounts stay apart.
+"""
+from datetime import datetime
+import json
+import math
+
+from .energy_store import action, command_result, digest, ident, now, opened, remember, source
+from .energy_contracts import instant
+
+KIND = 'business_calculation_v1'
+PROGRAM = 'two_settlement_contract_difference_v1'
+FORMULA = 'Q×D + (A−Q)×R + C×(K−D) − A×f − F'
+
+
+def number(value):
+    return value if type(value) in (int, float) and math.isfinite(value) else None
+
+
+def ledger(q, actual, day_price, rt_price, *, contract_q=None, contract_price=None,
+           contract_applies=False, fee_per_mwh=None, fixed_fee=None):
+    """No tolerance band, penalty percentage or fee is implicitly selected."""
+    required={'申报电量':q,'目标电量':actual,'日前价格':day_price,'实时价格':rt_price}
+    missing=[name for name,value in required.items() if number(value) is None]
+    if missing:
+        return {'state':'missing','missing':missing,'day_ahead':None,'real_time_difference':None,
+                'contract_difference':None,'gross':None,'cost':None,'net_reference':None}
+    day=q*day_price
+    rt=(actual-q)*rt_price
+    contract=0. if not contract_applies else contract_q*(contract_price-day_price) if number(contract_q) is not None and number(contract_price) is not None else None
+    if contract is None:missing.append('合同分时电量或固定价格')
+    gross=day+rt+contract if contract is not None else None
+    cost=actual*fee_per_mwh+fixed_fee if number(fee_per_mwh) is not None and number(fixed_fee) is not None else None
+    return {'state':'partial' if missing or cost is None else 'calculated','missing':missing+(['完整费用假设'] if cost is None else []),
+            'day_ahead':day,'real_time_difference':rt,'contract_difference':contract,'gross':gross,
+            'cost':cost,'net_reference':gross-cost if gross is not None and cost is not None else None}
+
+
+def saved(c,pid,event_max=None):
+    boundary=event_max if event_max is not None else c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
+    return [{**json.loads(r['detail']),'event_id':r['id']} for r in c.execute(
+        'SELECT id,detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id DESC', (KIND,pid,boundary))]
+
+
+def _observations(c,p,observed,point):
+    if point['end']>observed:return None
+    row=c.execute('SELECT * FROM energy_interval WHERE source_id=? AND start_at=? AND end_at=?',
+                  (p['source_id'],point['start'],point['end'])).fetchone()
+    if not row:return None
+    if p.get('simulation'):
+        from .energy_simulation import get_session
+        from .energy_simulation_time import disclose
+        values=disclose(dict(row),observed,get_session(c,p['simulation']['id'])['policy'])['values']
+    elif p['mode']=='strict':
+        raise ValueError('严格经营核算须使用已核验的执行原件；原型历史发布时间尚未证实')
+    else:values=json.loads(row['values_json'])
+    return {'power':number(values.get('solar_actual_mw')),'day_price':number(values.get('dam_lmp')),
+            'rt_price':number(values.get('rt_lmp')),'source_interval_id':row['id']}
+
+
+def calculate(c,p,state,body):
+    draft=state['draft']
+    if not draft or draft['id']!=body.get('business_draft_id'):raise ValueError('请先保存并固定本版合同与申报草案')
+    if draft['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率假设；不把功率直接当电量')
+    if draft['body']['quote_currency']!='USD':raise ValueError('当前原型的量价输入为美元口径，不能与其他币种混算')
+    phase=body.get('phase')
+    if phase not in ('expected','observed','execution'):raise ValueError('请选择方案预估、已揭示研究核对或执行原件核对')
+    observed=instant(body['observed_until']) if phase!='expected' and body.get('observed_until') else None
+    if phase!='expected' and not observed:raise ValueError('请固定本次观察截止')
+    if p.get('simulation') and observed and observed>p['simulation']['current_business_time']:raise ValueError('观察截止不能超过本轮已揭示时刻')
+    if phase=='execution' and not p['archive']:raise ValueError('请先确认采用本版方案，再核对执行原件')
+    fee=body.get('fee_per_mwh');fixed=body.get('fixed_fee')
+    for v in (fee,fixed):
+        if v is not None and (number(v) is None or v<0):raise ValueError('费用须为空或明确非负数值；明确零值可以保留')
+    if (fee is None)!=(fixed is None):raise ValueError('计算费用时请同时明确单位费用和固定费用；否则两项留空只算毛额')
+    contract=draft.get('contract');details=(contract or {}).get('contract_details') or {}
+    applies=contract is not None
+    if applies and (details.get('price_mode')!='fixed' or contract['values'].get('currency')!='USD'):
+        raise ValueError('当前程序只支持同币种固定价合同差额；浮动价公式须后续登记，不能自动套用')
+    contract_price=number((contract or {}).get('values',{}).get('price'))
+    if contract_price is not None and details.get('price_unit')=='kWh':contract_price*=1000
+    planned={r['start']:r for r in draft['body']['rows']}
+    starts=None
+    if phase=='execution':
+        from .energy_plan_business import reconcile,_adopted_starts
+        maximum=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
+        starts=_adopted_starts(c,p,maximum)
+        executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)}
+    else:executions={}
+    rows=[]
+    for point in p['points']:
+        if phase!='expected' and (point['end']>observed or starts is not None and point['start'] not in starts):continue
+        plan=planned.get(point['start'],{})
+        hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
+        inputs={'quantity':plan.get('quantity'),'contract_quantity':plan.get('contract_quantity'),
+                'day_price':point.get('baseline_price'),'rt_price':point.get('pre_declaration_price_reference') if p['purpose']=='day_ahead' else point.get('price'),
+                'target_quantity':point['pv']*hours if number(point.get('pv')) is not None else None,
+                'origin':'selected_plan_forecasts','record_ids':[]}
+        if phase=='observed':
+            data=_observations(c,p,observed,point)
+            if data:inputs.update(target_quantity=max(0.,data['power'])*hours if data['power'] is not None else None,
+                                  day_price=data['day_price'],rt_price=data['rt_price'],origin='disclosed_public_research',source_interval_id=data['source_interval_id'])
+            else:inputs.update(target_quantity=None,day_price=None,rt_price=None,origin='missing_observation')
+        elif phase=='execution':
+            data=executions.get(point['start'],{})
+            currency_ok=data.get('day_ahead_currency')=='USD' and data.get('real_time_currency')=='USD'
+            inputs.update(quantity=data.get('day_ahead_cleared_quantity'),target_quantity=data.get('metered_quantity'),
+                          day_price=data.get('day_ahead_cleared_price') if currency_ok else None,
+                          rt_price=data.get('real_time_cleared_price') if currency_ok else None,origin='linked_execution_declarations',record_ids=data.get('record_ids',[]))
+        output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],
+                      contract_q=inputs['contract_quantity'],contract_price=contract_price,contract_applies=applies,
+                      fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
+        comparisons=[]
+        for key,label,power in [('day_ahead','日前出力参考',point.get('baseline_pv')),('adopted','本版采用参考',point.get('pv'))]:
+            candidate=ledger(power*hours if number(power) is not None else None,inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],
+                             contract_q=inputs['contract_quantity'],contract_price=contract_price,contract_applies=applies)
+            comparisons.append({'key':key,'name':label,'gross':candidate['gross']})
+        rows.append({'start':point['start'],'end':point['end'],'inputs':inputs,'outputs':output,'comparisons':comparisons})
+    valid=[r for r in rows if r['outputs']['gross'] is not None]
+    gross=sum(r['outputs']['gross'] for r in valid) if valid else None
+    complete=bool(rows) and len(valid)==len(rows)
+    cost=sum(r['inputs']['target_quantity']*fee for r in valid)+fixed if complete and fee is not None else None
+    matched=[r for r in valid if all(x['gross'] is not None for x in r['comparisons'])]
+    totals={'gross':gross,'cost':cost,'net_reference':gross-cost if gross is not None and cost is not None else None,
+            'covered':len(valid),'expected':len(rows),'complete':complete,
+            'comparison_count':len(matched),'comparisons':[{'name':label,'gross':sum(r['comparisons'][i]['gross'] for r in matched) if matched else None}
+                  for i,label in enumerate(('日前出力参考','本版采用参考'))]}
+    return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'observed_until':observed,'rows':rows,'totals':totals,
+            'parameters':{'average_power_assumption':True,'fee_per_mwh':fee,'fixed_fee':fixed,'contract_applies':applies,'contract_price':contract_price},
+            'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],
+            'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'currency':'USD',
+            'research_only':True,'formal_net':None,'qualification':'当前原型研究公式；权益、适用市场规则和原件核验未齐，不是正式净收益',
+            'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
+
+
+def execute(path,pid,body,actor,key):
+    allowed={'business_draft_id','phase','observed_until','fee_per_mwh','fixed_fee','reason','program'}
+    if not isinstance(body,dict) or set(body)-allowed or body.get('program')!=PROGRAM:raise ValueError('请明确选用已登记的研究核算程序')
+    why=body.get('reason')
+    if not isinstance(why,str) or not 3<=len(why.strip())<=1200:raise ValueError('请说明本次计算假设和用途')
+    payload={'operation':KIND,'plan_id':pid,'body':body}
+    with opened(path,write=True) as c:
+        prior=command_result(c,key,actor,payload)
+        if prior:return prior
+        from .energy_plan_business import current,_plan
+        p=_plan(c,pid);state=current(c,pid)
+        result=calculate(c,p,state,body)
+        receipt={'id':ident('calculation'),'created_at':now(),'reason':why.strip(),**result}
+        receipt['content_hash']=digest(receipt)
+        action(c,actor,KIND,pid,receipt)
+        remember(c,key,actor,payload,receipt)
+        return receipt

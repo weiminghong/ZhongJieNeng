@@ -35,12 +35,14 @@ def register(path,sid,actor,*,proof=None):
                 raise ValueError('协同模型缺同版本真实执行资格回执')
             if proof.get('native_executed') is not True or proof.get('training_called') is not False or proof.get('day_ahead_points')!=24 or proof.get('coupling_consumed') is not True or proof.get('baseline_history_consistent') is not True:
                 raise ValueError('日前新推理、协同消费或同口径残差历史尚未验证')
+            if proof.get('predeclaration_native_executed') is not True or proof.get('predeclaration_future_actual_excluded') is not True:
+                raise ValueError('独立申报前价差及其未来实际隔离尚未验证')
         status='callable_verified' if activated else 'unverified';result={}
-        labels={'pv_seed':'日前出力初算','pv_day':'日前出力协同预测','price_day':'日前电价协同预测','pv_update':'日内出力残差修正','price_update':'日内价差量价联动'}
+        labels={'pv_seed':'日前出力初算','pv_day':'日前出力协同预测','price_day':'日前电价协同预测','pv_update':'日内出力残差修正','price_update':'日内价差量价联动','price_predeclaration':'申报前价差独立预测'}
         for role,names in FEATURES.items():
-            module='pv_day' if role=='pv_seed' else role
+            module='pv_day' if role=='pv_seed' else 'price_update' if role=='price_predeclaration' else role
             manifest={**common,'joint_role':role,'feature_names':names,'feature_count':len(names),'output_target':TARGETS[role],
-                      'output':{'kind':'residual' if role=='pv_update' else 'rt_minus_da_spread' if role=='price_update' else 'level','adopted_clip_min':0 if role.startswith('pv') else None},
+                      'output':{'kind':'residual' if role=='pv_update' else 'rt_minus_da_spread' if role in ('price_update','price_predeclaration') else 'level','adopted_clip_min':0 if role.startswith('pv') else None},
                       'model_dependencies':[] if role=='pv_seed' else ['price_day'] if role=='pv_day' else ['pv_day'] if role in ('price_day','pv_update') else ['price_day','pv_day','pv_update']}
             from .energy_joint_native import artifact
             ready=artifact(c,src,{'module':module,'manifest':manifest})
@@ -54,6 +56,14 @@ def register(path,sid,actor,*,proof=None):
             result[role]=mid
         if activated:action(c,actor,'joint_graph_activated_v1',graph_key,{'source_id':sid,'models':result,'protocol':PROTOCOL,'qualification':proof,'old_records_preserved':True})
         return {'models':result,'graph_key':graph_key,'source_hash':src['content_hash'],'protocol':PROTOCOL,'activated':activated}
+
+
+def predeclaration_model(c,session):
+    parent=model(c,session['model_ids']['price_day'])
+    row=c.execute("SELECT id FROM energy_model WHERE source_id=? AND json_extract(manifest,'$.joint_graph_key')=? AND json_extract(manifest,'$.joint_role')='price_predeclaration' AND status=? ORDER BY rowid DESC LIMIT 1",
+                  (session['source_id'],parent['manifest']['joint_graph_key'],parent['status'])).fetchone()
+    if not row:raise ValueError('当前量价图尚未登记独立申报前价差模型')
+    return model(c,row['id'])
 
 
 def model(c,mid):

@@ -34,6 +34,16 @@ def candidates(body):
             {'label':'对应时段','text':'、'.join((r.get('start') or '范围条件').replace('T',' ')[:16] for r in rows)}],['report-scope'])
     for i,item in enumerate(body.get('business_plans',[])):
         draft=item['archive'].get('draft')
+        for calculation in item.get('calculations',[])[:3]:
+            totals=calculation['totals'];phase={'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]
+            add('calculation-'+calculation['id'],'settlement',phase,[
+                {'label':'固定版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
+                {'label':'完整区间','text':str(totals['covered'])+' / '+str(totals['expected'])},
+                {'label':'研究毛额','text':number(totals['gross'])+' 美元'},
+                {'label':'明确费用','text':number(totals['cost'])+' 美元'},
+                {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' 美元'},
+                {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
+                ['report-business-'+str(i)] if i<6 else ['report-scope'])
         comparisons=item.get('comparisons',[])
         if comparisons:
             obj=draft['body']['object_name'] if draft else item.get('execution_context',{}).get('object_name') or '固定采用方案'

@@ -1,0 +1,74 @@
+"""Match report versions by interval, target actual and forecast cutoff."""
+import json
+from .energy_store import opened,action,command_result,remember,digest,ident,now
+from .energy_business_calculation import number
+
+TARGETS={'baseline_pv':('pv_actual','pv_day','日前出力'),
+         'updated_pv':('pv_actual','pv_update','日内出力'),
+         'baseline_price':('day_price_actual','price_day','日前电价'),
+         'updated_price':('rt_price_actual','price_update','实时价格'),
+         'spread':('spread_actual','price_update','价差')}
+
+
+def evaluate(c,original,candidate,target):
+    from .energy_period_report import report_evidence
+    if target not in TARGETS:raise ValueError('请选择同一预测目标')
+    if original['id']==candidate['id']:raise ValueError('请选另一份实际保存的复盘报告')
+    if any(original[k]!=candidate[k] for k in ('source_id','period_start','period_end','mode','observed_until')):
+        raise ValueError('对照报告须同来源、同期间、同观察截止和同研究模式')
+    if any(report_evidence(c,r)['status']!='verified' for r in (original,candidate)):
+        raise ValueError('两版报告均须保留可核验的固定输入')
+    actual,module,name=TARGETS[target]
+    snapshots=[r['body'].get('forecast_snapshot',{}) for r in (original,candidate)]
+    if not all(snapshots):raise ValueError('原报告缺逐时预测快照，不能只用汇总指标宣称改进')
+    refs=[{r['id']:r for r in s['runs']} for s in snapshots]
+    rows=[{p['start']:p for p in s['points']} for s in snapshots]
+    matched=[];excluded=[]
+    for start in sorted(set(rows[0])|set(rows[1])):
+        left,right=rows[0].get(start),rows[1].get(start)
+        reason=''
+        if not left or not right or any(number(r.get(k)) is None for r in (left,right) for k in (target,actual)):
+            reason='缺同目标完整预测或实际'
+        elif left['end']!=right['end'] or left[actual]!=right[actual]:reason='原生区间或实际版本不同'
+        else:
+            runs=[refs[i].get(row.get('prediction_refs',{}).get(module)) for i,row in enumerate((left,right))]
+            if any(r is None for r in runs) or runs[0]['cutoff_at']!=runs[1]['cutoff_at']:reason='模型输入信息截止不同或缺运行依据'
+        if reason:
+            excluded.append({'start':start,'reason':reason});continue
+        matched.append({'start':start,'end':left['end'],'actual':left[actual],'before':left[target],'after':right[target],
+                        'before_run_id':runs[0]['id'],'after_run_id':runs[1]['id']})
+    if not matched:raise ValueError('没有同区间、同实际及同信息截止的共同样本')
+    before=sum(abs(r['before']-r['actual']) for r in matched)/len(matched)
+    after=sum(abs(r['after']-r['actual']) for r in matched)/len(matched)
+    versions=[]
+    for mid in sorted({r['model_id'] for s in refs for r in s.values() if r['module']==module}):
+        row=c.execute('SELECT id,name,status,manifest FROM energy_model WHERE id=?',(mid,)).fetchone()
+        if row:versions.append({'id':mid,'name':row['name'],'status':row['status'],'manifest_hash':digest(json.loads(row['manifest']))})
+    return {'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,
+            'result':'improved' if after<before-1e-9 else 'degraded' if after>before+1e-9 else 'unchanged',
+            'matched':matched,'excluded':excluded,'candidate_versions':versions,'scope_hash':digest([(r['start'],r['end'],r['actual']) for r in matched]),
+            'original_report_id':original['id'],'candidate_report_id':candidate['id'],
+            'original_report_hash':original['content_hash'],'candidate_report_hash':candidate['content_hash'],
+            'training_started':False,'automatic_activation':False,'generalization_claimed':False}
+
+
+def save(path,oid,body,actor,key):
+    if set(body)-{'source_id','candidate_report_id','target','decision','reason'} or body.get('decision') not in ('accept_for_scope','reject','observe'):
+        raise ValueError('请选择当前样本采用、退回或继续观察，并固定对照报告')
+    if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写验证处理意见')
+    payload={'operation':'improvement_matched_validation_v1','id':oid,'body':body}
+    with opened(path,write=True) as c:
+        prior=command_result(c,key,actor,payload)
+        if prior:return prior
+        from .energy_lifecycle import improvement_detail
+        from .energy_period_report import detail
+        item=improvement_detail(c,oid)
+        if item['source_id']!=body.get('source_id'):raise PermissionError('改进验证来源不同')
+        link=next((x for x in item['links'] if x['kind']=='period_report_instance'),None)
+        if not link:raise ValueError('此事项未关联原复盘实例，请从具体报告登记改进')
+        result=evaluate(c,detail(c,link['report_id']),detail(c,body.get('candidate_report_id')),body.get('target'))
+        if body['decision']=='accept_for_scope' and result['result']!='improved':raise ValueError('当前共同样本未改善，请退回或继续观察')
+        receipt={'id':ident('improvement_validation'),'created_at':now(),'reason':body['reason'].strip(),'decision':body['decision'],**result}
+        action(c,actor,'improvement_matched_validation_v1',oid,receipt)
+        remember(c,key,actor,payload,receipt)
+        return receipt

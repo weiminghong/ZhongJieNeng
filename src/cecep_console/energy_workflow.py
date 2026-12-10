@@ -384,12 +384,20 @@ def archive(c, pid, body, actor):
         from .energy_simulation_effects import adoption_window
         window=adoption_window(p['points'],p['purpose'],simulation_scope['current_business_time'])
         if not window['allowed']:raise ValueError(window['reason'])
-        future=window['starts']
+        selection=body.get('adoption_scope','revised_only' if p['purpose']=='intraday' else 'day_ahead')
+        if selection not in (('revised_only','with_retained') if p['purpose']=='intraday' else ('day_ahead',)):
+            raise ValueError('请选择本次实际采用范围')
+        if selection=='with_retained' and body.get('retained_confirmed') is not True:
+            raise ValueError('请明确确认：修订范围外沿用日前参考，不计为新的日内预测')
+        future=window['eligible_starts'] if selection=='with_retained' else window['starts']
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
     archived(c,pid,business_draft,actor,why)
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
         action(c,actor,'simulation_adoption_confirmed_v1',pid,{'session_id':simulation_scope['id'],'plan_id':pid,'starts':future,
+            'scope_protocol':'explicit_revision_and_retention_v1','adoption_scope':selection,
+            'revised_starts':[s for s in window['revised_starts'] if s in future],
+            'retained_starts':[s for s in window['retained_starts'] if s in future] if p['purpose']=='intraday' else [],
             'simulated_confirmed_at':simulation_scope['current_business_time'],'actual_confirmed_at':now(),'reason':why,'market_submission_confirmed':False})
     return {"plan_id": pid, "message": "当前版本已确认归档，可进行同区间复盘"}
 
