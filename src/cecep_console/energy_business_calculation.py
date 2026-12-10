@@ -83,11 +83,11 @@ def calculate(c,p,state,body):
     if contract_price is not None and details.get('price_unit')=='kWh':contract_price*=1000
     planned={r['start']:r for r in draft['body']['rows']}
     starts=None
-    if phase=='execution':
+    if phase=='execution' or phase=='observed' and p['archive']:
         from .energy_plan_business import reconcile,_adopted_starts
         maximum=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
         starts=_adopted_starts(c,p,maximum)
-        executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)}
+        executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)} if phase=='execution' else {}
     else:executions={}
     rows=[]
     for point in p['points']:
@@ -95,7 +95,7 @@ def calculate(c,p,state,body):
         plan=planned.get(point['start'],{})
         hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
         inputs={'quantity':plan.get('quantity'),'contract_quantity':plan.get('contract_quantity'),
-                'day_price':point.get('baseline_price'),'rt_price':point.get('pre_declaration_price_reference') if p['purpose']=='day_ahead' else point.get('price'),
+                'day_price':point.get('baseline_price'),'rt_price':point.get('pre_declaration_price_reference') if p['purpose']=='day_ahead' else point.get('price') if point.get('updated_price') is not None or point.get('manual',{}).get('price') else None,
                 'target_quantity':point['pv']*hours if number(point.get('pv')) is not None else None,
                 'origin':'selected_plan_forecasts','record_ids':[]}
         if phase=='observed':
