@@ -90,7 +90,7 @@ def _rows(ctx,purpose,points):
         model_price=business_rt if business_rt is not None else original_rt if purpose=='intraday' and original_rt is not None else baseline_price
         p={'start':start,'end':instant(base['end']),'baseline_pv':baseline_pv,'baseline_price':baseline_price,
            'model_pv':model_pv,'model_price':model_price,'pv':model_pv,'price':model_price,'manual':{},
-           'spread':raw_spread if purpose=='intraday' else None,'price_anchor':anchor,
+           'spread':raw_spread if purpose=='intraday' or (ctx.get('simulation') or {}).get('pre_declaration_spread',{}).get('qualified') is True else None,'price_anchor':anchor,
            'original_model_rt':original_rt if purpose=='intraday' else None,'business_rt':business_rt if purpose=='intraday' else None}
         if supplied:
             for key in ('baseline_pv','baseline_price','model_pv','model_price','pv','price','spread'):
@@ -228,7 +228,7 @@ def report(ctx,purpose,previous=None,points=None):
             if p['pv'] is not None and p['pv']>0:add(p,'generation_at_negative_price','正出力与负价格同点','同一小时存在正功率参考与负价格参考，应核对量价采用及约束，不能只看价格或直接换算收益。',module='combined',values={'功率参考':{'value':p['pv'],'unit':'MW'},'价格参考':{'value':p['price'],'unit':'美元/MWh'}})
         if purpose=='intraday' and p['original_model_rt'] is not None and p['business_rt'] is not None and not _same(p['original_model_rt'],p['business_rt']):
             add(p,'price_reference_gap','两种价格加回参考不同','已知出清价加价差的业务参考，与原模型日前价加价差的原采用值分别保留；差异不是独立模型逻辑冲突。',module='price_update',values={'原模型实时采用值':{'value':p['original_model_rt'],'unit':'美元/MWh'},'业务锚定参考':{'value':p['business_rt'],'unit':'美元/MWh'},'两者差量':{'value':p['business_rt']-p['original_model_rt'],'unit':'美元/MWh'}})
-        if purpose=='intraday' and p['spread'] is not None and p['spread']<0 and p['pv'] is not None and p['pv']>0:
+        if p['spread'] is not None and p['spread']<0 and p['pv'] is not None and p['pv']>0:
             add(p,'negative_spread_with_generation','正出力对应负向价差','同一小时有正功率参考和负向实时减日前价差，应核对采用目的与交易权益，不直接推断收益或损失。',module='price_update',values={'功率参考':{'value':p['pv'],'unit':'MW'},'预测价差':{'value':p['spread'],'unit':'美元/MWh'}})
         for module in required:
             prediction=_prediction(base,module)

@@ -63,6 +63,14 @@ def _input(c, session_id, module, start, run_id=None):
     if not target: raise ValueError('输入目标不属于本轮原生时段')
     rid = run_id or state['runs'].get(module)
     selected_model_id = session['model_ids'].get(module)
+    if module=='price_update' and rid:
+        candidate=c.execute('SELECT r.*,m.manifest FROM energy_run r JOIN energy_model m ON m.id=r.model_id WHERE r.id=?',(rid,)).fetchone()
+        if candidate:
+            manifest=json.loads(candidate['manifest']);inputs=json.loads(candidate['input_json'])
+            if (manifest.get('joint_role')=='price_predeclaration' and manifest.get('joint_graph_key')==session.get('joint_graph_key')
+                and inputs.get('stage')=='pre_declaration' and inputs.get('session_id')==session_id
+                and candidate['source_id']==session['source_id'] and candidate['cutoff_at']==session['policy']['day_ahead_cutoff']):
+                selected_model_id=candidate['model_id']
     model_row = c.execute('SELECT * FROM energy_model WHERE id=?', (selected_model_id,)).fetchone()
     if not model_row: raise ValueError('本轮没有冻结此任务的模型')
     model = {**dict(model_row), 'manifest': json.loads(model_row['manifest'])}
