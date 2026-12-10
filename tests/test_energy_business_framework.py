@@ -87,7 +87,8 @@ class BusinessFrameworkTests(unittest.TestCase):
         queued=self.post('/api/v1/energy/plans/'+pid+'/reassess',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],
             'mode':p['mode'],'selected_start':p['points'][12]['start'],'reason':'固定原费用条件的隔离研判'})
         self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**body,'fee_per_mwh':1,'reason':'排队后明确改变隔离费用假设'})
-        with patch('cecep_console.energy_runtime.task_access',return_value=Access()):run_one(self.f.db,job_id=queued['job_id'])
+        with opened(self.f.db) as c:actor=c.execute('SELECT actor FROM energy_job WHERE id=?',(queued['job_id'],)).fetchone()[0]
+        with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=actor)):run_one(self.f.db,job_id=queued['job_id'])
         task=self.get('/api/v1/energy/tasks/'+queued['job_id'])
         self.assertEqual(task['state'],'failed');self.assertIn('核算假设',task['message'])
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
