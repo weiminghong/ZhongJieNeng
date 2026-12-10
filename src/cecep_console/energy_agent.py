@@ -15,7 +15,7 @@ from .energy_business_materials import business_result,business_facts
 from .knowledge_core import require_role
 from .model_settings import load_settings,validate_endpoint,provider_open
 
-PROTOCOL='business_tool_agent_v7'
+PROTOCOL='business_tool_agent_v8'
 
 
 def source_access(access,source_id):
@@ -228,6 +228,7 @@ def execute(path,rid,access):
 完成必要核查后仅输出JSON：summary简短一句，recommendations为两项数组，risks与counterview各一项数组。每项仅title、text、evidence，text不超过七十汉字，evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
             if row['skill']=='prediction_execution':
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
+            system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'
             required='、'.join(CATALOG[k][0] for k in required_checks)
             messages=[{'role':'system','content':system+'\n当前业务技能：'+skill.name+'。任务：'+skill.purpose+'。必要核查：'+required},
                       {'role':'user','content':encoded({'question':row['question'],'context':{'source':tools.src['metadata']['name'],'day':scope['day'],'cutoff':scope['cutoff'],'mode':scope['mode'],'purpose':scope['purpose'],'selected_hour':tools.selected[11:16],'saved_plan_selected':bool(tools.plan)}})}]
