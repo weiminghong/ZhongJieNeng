@@ -26,7 +26,9 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
             raise ValueError('此方案已有新版本，请明确选择当前版本重新研判')
         original_digest=digest(p['points'])
         from .energy_plan_business import current as business_current
-        business=business_current(c,pid)['draft']
+        business_state=business_current(c,pid);business=business_state['draft'];calculation=business_state['expected_calculation']
+        calculation_hash=calculation.get('input_hash') if calculation else None
+        if body.get('_calculation_hash')!=calculation_hash:raise ValueError('费用或研究核算假设在排队期间变化，请按当前版本重新研判')
         business_hash=business['content_hash'] if business else None
         if job_id and '_business_hash' not in body and business:raise ValueError('原任务未绑定后来加入的业务草案，请重新提交研判')
         if '_business_hash' in body and body['_business_hash']!=business_hash:raise ValueError('业务资料在排队期间变化，请按当前草案重新研判')
@@ -45,6 +47,9 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
               'risk_snapshot':p['analysis'].get('risk_snapshot'),
               'risk_scope':'原模型风险，人工采用值通过当前方案工具独立读取'}
     if business:analysis['business_hash']=business_hash
+    if calculation:
+        if not any(x.get('calculation_id')==calculation['id'] for x in result['evidence']):raise ValueError('研判未实际读取所选核算回执，不能标为已核对')
+        analysis['calculation_input_hash']=calculation_hash
     for annotation in ('counterfactual','adjustment_kind','clock_revision','clock_event_id','anchor_plan_id','original_bundle_id','business_time','adjustment_cutoff','publication_evidence_created','decision_eligible','simulation_basis','simulated_adoption','missing_items'):
         if annotation in p['analysis']:analysis[annotation]=p['analysis'][annotation]
     from .energy_plan_risk import evaluate as evaluate_plan_risk, facts as plan_risk_facts
@@ -64,6 +69,8 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
         if current['archive']:
             raise ValueError('此版本在研判期间已归档，新文字未写入归档；已完成的核查记录保留')
         latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
+        latest_calculation=business_current(c,pid)['expected_calculation']
+        if (latest_calculation or {}).get('input_hash')!=calculation_hash:raise ValueError('核算假设在研判期间变化，新结果未贴到另一版费用条件')
         if latest!=p['version'] or digest(current['points'])!=original_digest:
             raise ValueError('原方案已有后续版本，研判结果未贴到其他版本；请核对原任务记录')
         oid=ident('plan')
@@ -95,12 +102,14 @@ def enqueue(path,pid,body,actor,key):
         prior=c.execute('SELECT * FROM energy_job WHERE request_key=?',(key,)).fetchone()
         if prior:
             saved=json.loads(prior['payload_json']);saved['body'].pop('_business_hash',None)
+            saved['body'].pop('_calculation_hash',None)
             if prior['actor']!=actor or saved!=payload:raise ValueError('此任务标记已用于其他内容')
             return {'job_id':prior['id'],'state':prior['state']}
         oid=ident('job');stamp=now()
         from .energy_plan_business import current as business_current
-        business=business_current(c,pid)['draft']
+        business_state=business_current(c,pid);business=business_state['draft'];calculation=business_state['expected_calculation']
         if business:payload['body']={**body,'_business_hash':business['content_hash']}
+        if calculation:payload['body']={**payload['body'],'_calculation_hash':calculation.get('input_hash')}
         c.execute("INSERT INTO energy_job VALUES(?,?,?,?,?,?,'pending',NULL,NULL,0,NULL)",(oid,stamp,stamp,actor,key,encoded(payload)))
         c.execute('INSERT INTO energy_job_event(job_id,at,state,message) VALUES(?,?,?,?)',(oid,stamp,'pending','已固定人工版本，等待重新核查采用值与依据'))
         return {'job_id':oid,'state':'pending'}

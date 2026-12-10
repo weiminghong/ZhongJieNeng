@@ -148,6 +148,7 @@ def execute(path,pid,body,actor,key):
         p=_plan(c,pid);state=current(c,pid)
         result=calculate(c,p,state,body)
         receipt={'id':ident('calculation'),'created_at':now(),'reason':why.strip(),**result}
+        receipt['input_hash']=digest({k:receipt[k] for k in ('program','phase','observed_until','parameters','rows','business_hash','source_hash')})
         receipt['content_hash']=digest(receipt)
         action(c,actor,KIND,pid,receipt)
         remember(c,key,actor,payload,receipt)

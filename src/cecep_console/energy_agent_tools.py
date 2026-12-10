@@ -84,7 +84,7 @@ class Tools:
                 self.plan=p
                 from .energy_plan_business import current as business_current
                 business_state=business_current(c,p['id']);self.business=business_state['draft']
-                self.business_calculation=scope.get('_business_calculation') if '_business_calculation' in scope else business_state['calculation']
+                self.business_calculation=scope.get('_business_calculation') if '_business_calculation' in scope else business_state['expected_calculation'] if not p['archive'] else business_state['calculation']
                 if self.business_calculation and (not self.business or self.business_calculation['business_hash']!=self.business['content_hash']):
                     raise ValueError('固定核算回执与所选业务草案不同，未换用另一版计算')
                 self.review=next((r for r in p['reviews'] if r['id']==scope.get('review_id')),None) if scope.get('review_id') else p['reviews'][0] if p['reviews'] else None

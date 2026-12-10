@@ -77,12 +77,13 @@ def current(c,pid,draft_id=None):
     from .energy_business_calculation import saved as saved_calculations
     calculations=saved_calculations(c,pid)
     compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash']]
+    expected=next((x for x in compatible if x['phase']=='expected'),None)
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
-        'calculation':compatible[0] if compatible else None,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
+        'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
-        'analysis_current':not draft or p['analysis'].get('business_hash')==draft['content_hash'],
+        'analysis_current':not draft or p['analysis'].get('business_hash')==draft['content_hash'] and (not expected or p['analysis'].get('calculation_input_hash')==expected.get('input_hash')),
         'risks':risks(p,draft['body'],draft['contract']) if draft else [],'formal_settlement':False}
 
 def save(path,pid,body,actor,key):
@@ -163,6 +164,13 @@ def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     p=_plan(c,new_pid);copy={k:v for k,v in d.items() if k not in ('event_id','at')}
     copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,d['body'],d['contract'],d.get('site_binding')))
     action(c,actor,DRAFT,new_pid,copy)
+    from .energy_business_calculation import saved as saved_calculations,KIND
+    expected=next((x for x in saved_calculations(c,old_pid) if x['phase']=='expected' and x['business_hash']==copy['content_hash']),None)
+    if expected:
+        inherited={k:v for k,v in expected.items() if k not in ('event_id','content_hash')}
+        inherited.update(id=ident('calculation'),plan_id=new_pid,plan_version=p['version'],business_draft_id=copy['id'],created_at=now(),inherited_from=expected['id'],inherited_not_recomputed=True)
+        inherited['content_hash']=digest(inherited)
+        action(c,actor,KIND,new_pid,inherited)
 
 def link(path,pid,body,actor,key):
     if set(body)-{'record_id','business_draft_id','object_name'}:raise ValueError('执行关联含无效字段')
