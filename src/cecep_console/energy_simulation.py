@@ -135,6 +135,7 @@ def start(path, body, actor, key, *, model_ids=None):
     if type(window) is not int or window not in (1,4):raise ValueError('当前原生小时窗口只支持一小时或四小时')
     if type(seconds) is not int or not 1 <= seconds <= 3600: raise ValueError('模拟时钟推进间隔必须为一至三千六百秒')
     payload = {'operation': PROTOCOL, 'body': body}
+    if model_ids is not None:payload['internal_models']=dict(model_ids)
     with opened(path, write=True) as c:
         old = command_result(c, key, actor, payload)
         if old: return old

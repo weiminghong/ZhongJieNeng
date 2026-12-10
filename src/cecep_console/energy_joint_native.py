@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,timedelta
 import json,os,subprocess,sys
 if __name__!='__main__':
-    from .energy_joint_contract import PROTOCOL,REVISION,WEIGHT_SHA,contract_issue
+    from .energy_joint_contract import PROTOCOL,REVISION,WEIGHT_SHA,contract_issue,implementation_hash
     from .energy_intraday_forecaster import _file,finite
     from .energy_original_forecaster import sdk_verified
 
@@ -13,6 +13,7 @@ def artifact(c,src,model):
     try:
         problem=contract_issue(model)
         if problem:raise ValueError(problem)
+        if m.get('implementation_hash')!=implementation_hash():raise ValueError('协同调用代码与已登记版本不一致，请沿新版本重新核验')
         _file(root,m['native_artifact']);_file(root,{'path':m['native_artifact']['config_path'],'sha256':m['native_artifact']['config_sha256']})
         sdk_verified(root,m['sdk_manifest'])
         for ref in m['builder_sources'].values():_file(root,ref)

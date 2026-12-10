@@ -1,5 +1,7 @@
 """Versioned, frozen multivariate quantity/price graph over the approved source."""
 import json
+import hashlib
+from pathlib import Path
 from .energy_intraday_forecaster import FEATURES as INTRADAY,WEIGHT_SHA,REVISION
 
 PROTOCOL='timesfm3_causal_quantity_price_graph_v1'
@@ -23,6 +25,11 @@ BUILDERS={
  'train_modular_pipeline.py':('add_supply_demand_features',),
  'spread_deep_dive.py':('add_spread_features',),
 }
+
+def implementation_hash():
+    root=Path(__file__).parent
+    files=('energy_joint_contract.py','energy_joint_inputs.py','energy_joint_native.py','energy_joint_registry.py','energy_joint_engine.py')
+    return hashlib.sha256(''.join(hashlib.sha256((root/name).read_bytes()).hexdigest() for name in files).encode()).hexdigest()
 
 def contract_issue(model):
     m=model.get('manifest',{});role=m.get('joint_role')

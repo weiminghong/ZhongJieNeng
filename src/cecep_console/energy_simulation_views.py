@@ -96,6 +96,12 @@ def input_detail(c, session_id, module, start, run_id=None, index=None):
     session,model,snapshot,cutoff,baseline,used_run=_input(c,session_id,module,start,run_id)
     target=next(r for r in _targets(c,session) if r['start_at']==start)
     rules = model['manifest'].get('feature_sources') or {}
+    if model['manifest'].get('joint_protocol') and used_run:
+        from .energy_joint_views import input_detail as joint_detail
+        data=json.loads(used_run['input_json'])
+        result=joint_detail(model,snapshot,data,start,cutoff,index)
+        result.update(simulation_id=session_id,run_id=used_run['id'])
+        return result
     if model['manifest'].get('original_multivariate_protocol') and snapshot.get('native_input'):
         from .energy_intraday_forecaster import input_detail as multivariate_detail
         result=multivariate_detail(model,snapshot,start,cutoff,index)

@@ -3,7 +3,7 @@ from pathlib import Path
 import json,hashlib
 from .energy_store import opened,source,digest,encoded,ident,now,action
 from .energy_joint_contract import (PROTOCOL,FEATURES,TARGETS,BUILDERS,DAY_CONTEXT,UPDATE_CONTEXT,BASELINE_DAYS,
-    DAY_POWER,DAY_PRICE,WEIGHT_SHA,REVISION)
+    DAY_POWER,DAY_PRICE,WEIGHT_SHA,REVISION,implementation_hash)
 
 
 def register(path,sid,actor,*,proof=None):
@@ -21,7 +21,7 @@ def register(path,sid,actor,*,proof=None):
         for name in BUILDERS:
             p=root/'source_project/energy_poc'/name
             builders[name]={'path':str(p.relative_to(root)),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
-        common={'joint_protocol':PROTOCOL,'feature_dtype':'float32','source_hash':src['content_hash'],
+        common={'joint_protocol':PROTOCOL,'implementation_hash':implementation_hash(),'feature_dtype':'float32','source_hash':src['content_hash'],
                 'native_artifact':previous['native_artifact'],'native_python':previous['native_python'],'sdk_manifest':previous['sdk_manifest'],
                 'checkpoint_revision':REVISION,'checkpoint_repository':'google/timesfm-3.0-pytorch','builder_sources':builders,
                 'original_registry':{'path':str(registry.relative_to(root)),'sha256':hashlib.sha256(registry.read_bytes()).hexdigest()},
