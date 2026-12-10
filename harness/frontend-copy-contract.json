@@ -4243,6 +4243,14 @@
       "reviewedPurpose": "对象、时段、单位、数值或来源类别"
     },
     {
+      "key": "c33743d98adccd625906",
+      "file": "apps/web/src/EnergySelectedMetrics.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "所选模型实际保存的区间数值；仅明确原生分位协议使用10%—90%标签，未知层级保持普通区间标签"
+    },
+    {
       "key": "32860731ad42de94210e",
       "file": "apps/web/src/EnergySelectedMetrics.tsx",
       "kind": "small",
