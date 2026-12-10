@@ -5,7 +5,7 @@ from datetime import datetime
 import json
 from pydantic import BaseModel,ConfigDict,Field,ValidationError
 from typing import Literal
-from .energy_store import opened,source,digest
+from .energy_store import opened,source,digest,encoded
 from . import energy_views as views
 from .energy_workflow import check_context,plan_detail,evidence_for,experience_choices
 from .energy_knowledge import retrieve

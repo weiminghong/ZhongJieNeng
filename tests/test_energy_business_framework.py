@@ -72,6 +72,26 @@ class BusinessFrameworkTests(unittest.TestCase):
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid+'/business')['executions'],[])
         self.assertIsNone(r['formal_net'])
 
+    def test_calculation_is_real_tool_input_and_fee_change_invalidates_queued_analysis(self):
+        from cecep_console.energy_agent_tools import Tools
+        from cecep_console.knowledge_core import Access
+        from cecep_console.energy_runtime import run_one
+        pid,p,_,_=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        body={'business_draft_id':d['id'],'phase':'expected','program':PROGRAM,'fee_per_mwh':0,'fixed_fee':0,'reason':'明确隔离软件费用假设'}
+        first=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',body)
+        ctx=self.context(p['day'],p['cutoff_at'])
+        scope={k:ctx[k] for k in ('source_id','day','cutoff','mode','context_key')}
+        scope.update(plan_id=pid,bundle_id=p['bundle_id'],purpose=p['purpose'])
+        facts=Tools(self.f.db,scope,Access()).read_plan()
+        self.assertTrue(any(x.get('calculation_id')==first['id'] for x in facts))
+        queued=self.post('/api/v1/energy/plans/'+pid+'/reassess',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],
+            'mode':p['mode'],'selected_start':p['points'][12]['start'],'reason':'固定原费用条件的隔离研判'})
+        self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**body,'fee_per_mwh':1,'reason':'排队后明确改变隔离费用假设'})
+        with patch('cecep_console.energy_runtime.task_access',return_value=Access()):run_one(self.f.db,job_id=queued['job_id'])
+        task=self.get('/api/v1/energy/tasks/'+queued['job_id'])
+        self.assertEqual(task['state'],'failed');self.assertIn('核算假设',task['message'])
+        self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
+
     def test_cross_round_experience_requires_ended_source_samples_and_preserves_withdrawal(self):
         from cecep_console import energy_report_experiences as cases
         with opened(self.f.db) as c:
