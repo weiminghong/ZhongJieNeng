@@ -55,7 +55,11 @@ def validate_report(value, evidence, facts=None):
     unverified=re.findall(r"[零〇一二三四五六七八九十百千万两]+(?:小时|分钟)|\d+(?:\.\d+)?(?:[%％])?",quantities.replace('NP15','NP市场'))
     if unverified:
         raise ValueError("自由数量未验证："+'、'.join(dict.fromkeys(unverified))[:80]+"。请将这些数量改成定性描述，具体数值由依据标签显示")
-    if re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", texts.replace("NP15","NP市场")):
+    # An explicit prohibition is not a claim of execution. Mask only this
+    # adjacent phrase; a later affirmative clause must still fail validation.
+    claims=re.sub(r"(?:不能|不可|不得|不应)(?:直接)?(?:视为|当作|认定为|声称)(?:已经|已)(?:申报|成交|提交交易|取得收益)",
+                  "尚无对应执行确认",texts.replace("NP15","NP市场"))
+    if re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", claims):
         raise ValueError("分析含未验证数字、因果或执行承诺")
     return value
 

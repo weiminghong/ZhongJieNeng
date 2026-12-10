@@ -11,6 +11,15 @@ from cecep_console.energy_business_calculation import ledger,PROGRAM
 
 
 class LedgerTests(unittest.TestCase):
+    def test_explicit_negative_execution_is_not_an_affirmative_claim(self):
+        from cecep_console.energy_guidance import validate_report
+        item={'title':'当前待核对','text':'不能视为已申报或结算','evidence':['fact']}
+        report={'summary':'本版待人工核对','recommendations':[item],'risks':[item],'counterview':[item]}
+        self.assertEqual(validate_report(report,{'fact'})['summary'],'本版待人工核对')
+        for text in ('已申报','已经成交','不能视为已申报，但本次已成交','不得声称已成交；保证收益','不能视为已申报，收益增加5%'):
+            bad=deepcopy(report);bad['recommendations'][0]['text']=text
+            with self.assertRaises(ValueError):validate_report(bad,{'fact'})
+
     def test_short_citations_restore_only_actually_executed_fact_ids(self):
         from cecep_console.energy_agent_references import References
         refs=References();original={'facts':[{'id':'saved-long-fact-one','name':'研究毛额'}]}
