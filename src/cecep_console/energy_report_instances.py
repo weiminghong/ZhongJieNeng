@@ -33,7 +33,23 @@ def candidates(body):
             {'label':'已登记处理','text':str(sum(bool(r.get('handling')) for r in rows))+' 项'},
             {'label':'对应时段','text':'、'.join((r.get('start') or '范围条件').replace('T',' ')[:16] for r in rows)}],['report-scope'])
     for i,item in enumerate(body.get('business_plans',[])):
-        draft=item['archive']['draft'];b=draft['body'];contract=draft.get('contract') or {}
+        draft=item['archive'].get('draft')
+        comparisons=item.get('comparisons',[])
+        if comparisons:
+            obj=draft['body']['object_name'] if draft else item.get('execution_context',{}).get('object_name') or '固定采用方案'
+            for j,row in enumerate(comparisons):
+                facts=[{'label':'采用版本','text':'量价第'+str(item['plan_version'])+'版'},{'label':'原始时段','text':row['start'].replace('T',' ')[:16]+' 至 '+row['end'][11:16]+' UTC'}]
+                for key,label in [('planned_quantity','计划申报量'),('submitted_quantity','登记申报量'),('day_ahead_cleared_quantity','日前出清量'),('real_time_cleared_quantity','实时出清量'),('metered_quantity','登记计量'),('estimated_adopted_energy','采用功率估算电量'),('submission_difference','申报较计划量差'),('clearing_difference','日前出清较申报量差'),('metering_difference','计量较日前出清量差')]:facts.append({'label':label,'text':number(row.get(key))+' MWh'})
+                facts.append({'label':'核验状态','text':'登记原件待核验；不计算正式净额'})
+                add('business-'+str(i)+'-'+str(j),'settlement',obj+'执行对照',facts,['report-business-'+str(i)] if i<6 else ['report-scope'])
+            continue
+        if draft is None:
+            add('business-'+str(i),'settlement',item.get('execution_context',{}).get('object_name') or '固定采用方案',[
+                {'label':'采用版本','text':'量价第'+str(item['plan_version'])+'版'},
+                {'label':'经营草案','text':'采用时未登记独立合同与申报草案'},
+                {'label':'执行原件','text':str(len(item.get('executions',[])))+' 份'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
+            continue
+        b=draft['body'];contract=draft.get('contract') or {}
         add('business-'+str(i),'settlement',b.get('object_name') or '固定业务方案',[
             {'label':'方案版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
             {'label':'合同','text':(contract.get('contract_details') or {}).get('name') or '未关联'},

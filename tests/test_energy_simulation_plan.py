@@ -25,10 +25,10 @@ def context():
 class SimulationPlanTests(unittest.TestCase):
     def test_automatic_update_and_cleared_anchor_do_not_create_human_changes(self):
         ctx=context();before=deepcopy(ctx);result=make_plan_input(ctx,'intraday');p=result['points'][0]
-        self.assertEqual(p['start'][11:16],'06:00');self.assertEqual(p['baseline_pv'],100);self.assertEqual(p['pv_correction'],-12);self.assertEqual(p['updated_pv'],88);self.assertEqual(p['pv'],88)
+        self.assertEqual(p['start'][11:16],'07:00');self.assertTrue(all(row['start']>ctx['cutoff'] for row in result['points']));self.assertEqual(p['baseline_pv'],100);self.assertEqual(p['pv_correction'],-12);self.assertEqual(p['updated_pv'],88);self.assertEqual(p['pv'],88)
         self.assertEqual(p['baseline_price'],60);self.assertEqual(p['spread'],-20);self.assertEqual(p['updated_price'],40);self.assertEqual(p['model_price'],40)
         self.assertEqual(p['price'],35);self.assertEqual(p['price_anchor']['automatic_delta'],-5);self.assertEqual(p['manual'],{});self.assertFalse(p['price_anchor']['is_manual'])
-        self.assertEqual(result['scope']['coverage_start'],'2025-12-31T06:00:00+00:00');self.assertEqual(result['adoption_state'],'draft');self.assertEqual(result['analysis_state'],'pending');self.assertTrue(result['risk_recalculation_required']);self.assertEqual(ctx,before)
+        self.assertEqual(result['scope']['coverage_start'],'2025-12-31T07:00:00+00:00');self.assertEqual(result['adoption_state'],'draft');self.assertEqual(result['analysis_state'],'pending');self.assertTrue(result['risk_recalculation_required']);self.assertEqual(ctx,before)
         self.assertEqual(result['basis']['decision_variables'][0]['unit'],'MW');self.assertTrue(result['basis']['next_actions']);self.assertEqual(p['business_reference']['automatic_price_delta'],-5)
 
     def test_hidden_actuals_and_unreleased_clearing_never_enter_plan(self):
@@ -52,8 +52,8 @@ class SimulationPlanTests(unittest.TestCase):
 
     def test_partial_supported_window_retains_baseline_without_inventing_updates(self):
         ctx=context()
-        for p in ctx['points'][2:]:p['predictions']['pv_update']=None;p['predictions']['price_update']=None
-        result=make_plan_input(ctx,'intraday');self.assertEqual([p['pv'] for p in result['points']],[88,100,100]);self.assertEqual([p['price'] for p in result['points']],[35,60,60]);self.assertIsNone(result['points'][1]['spread'])
+        for p in ctx['points'][3:]:p['predictions']['pv_update']=None;p['predictions']['price_update']=None
+        result=make_plan_input(ctx,'intraday');self.assertEqual([p['pv'] for p in result['points']],[88,100]);self.assertEqual([p['price'] for p in result['points']],[35,60]);self.assertIsNone(result['points'][1]['spread'])
         coverage={c['key']:c for c in result['coverage']};self.assertEqual(coverage['pv_update']['count'],1);self.assertEqual(coverage['pv_update']['state'],'partial');self.assertEqual(result['points'][1]['price_anchor']['kind'],'retained_day_ahead')
 
     def test_day_ahead_does_not_borrow_intraday_spread_as_pre_declaration(self):

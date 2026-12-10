@@ -189,7 +189,7 @@ def prepare(c,sid,model,targets,cutoff,policy,baseline=None):
         if not finite(base):raise ValueError('本次修正缺少同目标的固定日前基线')
         if model['module']=='pv_update' and base!=original_baselines.get(target['start_at']):raise ValueError('功率修正必须使用原K10任务对应的同点日前基线')
         vector={'target_context':history,'past_only':past_values,'past_future':future_values,'past_names':past,'future_names':future,'baseline':base,
-                'horizon':horizon,'target_index':int(lead),'horizon_end':(at+pd.Timedelta(hours=horizon)).isoformat(),'protocol':protocol}
+                'horizon':horizon,'window_target_count':len(targets),'target_index':int(lead),'horizon_end':(at+pd.Timedelta(hours=horizon)).isoformat(),'protocol':protocol}
         row=ahead.loc[pd.Timestamp(target['start_at'])];values=[float(row[n]) if n in future else None for n in names]
         evidence=[{'feature':n,'placement':'known_future' if n in future else 'historical_only','window_start':historical.index[0].isoformat(),'window_end':cutoff,'value':values[i],
                    'historical_sample_count':len(historical),'raw_missing_count':int(historical[n].isna().sum()),'simulated_available_at':cutoff,'original_publication_verified':False} for i,n in enumerate(names)]
@@ -356,7 +356,7 @@ def input_detail(model,snapshot,start,cutoff,index=None):
         unit='W/m²' if name=='shortwave_radiation' else '无量纲' if name in ('hour','hour_cos','hour_sin') else 'MW' if model['module']=='pv_update' or '_mw' in name else '美元/MWh' if 'lmp' in name else '原生单位'
         items.append({'index':i,'name':label,'group':'历史协变量' if past else '本时点已知输入','unit':unit,'value':value,'display_value':'历史序列' if past else None,'transform':{'kind':'historical_sequence' if past else 'direct'}})
     result={'name':model['name'],'start':start,'feature_count':len(names),'items':items,'groups':list(dict.fromkeys(i['group'] for i in items)),
-            'status':'本轮原多变量模型实际使用输入','input_kind':'original_multivariate','input_summary':'原模型多变量滚动输入','input_count_label':str(len(names))+'项协变量 · 1小时未来窗口',
+            'status':'本轮原多变量模型实际使用输入','input_kind':'original_multivariate','input_summary':'原模型多变量滚动输入','input_count_label':str(len(names))+'项协变量 · '+(str(native.get('window_target_count',1))+'个原生未来区间' if native.get('target_index',0)>0 else '当前区间监测'),
             'input_notice':'所有已选特征均保留。未揭示的未来信息只使用历史侧序列；缺测处理限定在过去数据，原值不覆盖。','window':None,'dependencies':model['manifest']['model_dependencies']}
     if index is not None:
         if type(index) is not int or not 0<=index<len(names):raise ValueError('所选输入不属于此固定预测')

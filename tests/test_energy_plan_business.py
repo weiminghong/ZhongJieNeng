@@ -14,6 +14,30 @@ class PlanBusinessTests(unittest.TestCase):
     post=base.ReviewWorkbenchTests.post
     context=base.ReviewWorkbenchTests.context
 
+    def test_adopted_plan_without_contract_draft_links_execution_and_freezes_variance(self):
+        pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid)
+        self.post('/api/v1/energy/plans/'+pid+'/archive',{**self.scope(p),'confirmed':True,'reason':'显式隔离量价研究采用，无合同草案'})
+        state=self.get('/api/v1/energy/plans/'+pid+'/business');self.assertTrue(state['adopted']);self.assertIsNone(state['draft'])
+        def record(kind,values,**extra):
+            return self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'合成执行对象','kind':kind,'start':p['points'][12]['start'],'end':p['points'][12]['end'],'origin':'research','basis':'隔离软件执行记录，非真实交易原件','values':values,**extra})['id']
+        refs=[record('submission',{'quantity':10,'price':30,'currency':'USD'}),record('clearing',{'quantity':9,'price':-1,'currency':'USD','stage':'day_ahead'}),record('clearing',{'quantity':8,'price':0,'currency':'USD','stage':'real_time'})]
+        meter=record('metering',{'quantity':8.5});refs.append(meter)
+        for rid in refs:self.post('/api/v1/energy/plans/'+pid+'/business/executions',{'record_id':rid,'object_name':'合成执行对象'})
+        body={'source_id':self.f.sid,'period':'day','date':p['day'],'observed_until':'2025-01-02T00:00:00Z','mode':'reconstruction'}
+        first=self.post('/api/v1/energy/period-reports',body,key='execution-without-contract')
+        newer=record('metering',{'quantity':8},replaces=meter,reason='补充合成计量版本')
+        self.post('/api/v1/energy/plans/'+pid+'/business/executions',{'record_id':newer,'object_name':'合成执行对象'})
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as db:who='local:'+db.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        analysis={'mode':'deterministic_tools_only','status':'not_configured','summary':'隔离固定执行对照','recommendations':[],'risks':[],'counterview':[]}
+        with patch('cecep_console.energy_runtime.task_access',return_value=Access(principal=who)),patch('cecep_console.energy_guidance.analyze',return_value=analysis):self.assertTrue(reports.run_one(self.f.db))
+        saved=self.get('/api/v1/energy/period-reports/'+self.get('/api/v1/energy/period-reports/jobs/'+first['job_id'])['report_id'])
+        self.assertEqual(saved['evidence']['status'],'verified');item=saved['body']['business_plans'][0]
+        self.assertEqual(item['archive_kind'],'adoption_only');self.assertNotIn('draft',item['archive'])
+        row=item['comparisons'][0];self.assertIsNone(row['planned_quantity']);self.assertEqual(row['submitted_quantity'],10);self.assertEqual(row['day_ahead_cleared_quantity'],9)
+        self.assertEqual(row['real_time_cleared_quantity'],8);self.assertEqual(row['metered_quantity'],8.5);self.assertEqual(row['clearing_difference'],-1);self.assertEqual(row['metering_difference'],-.5)
+        self.assertIsNone(row['formal_net']);self.assertEqual(len(self.get('/api/v1/energy/plans/'+pid+'/business')['executions']),4)
+        self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
+
     def seed(self):
         pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid)
         contract=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'合成研究对象','kind':'contract','start':'2025-01-01T00:00:00Z','end':'2025-01-02T00:00:00Z','origin':'research','basis':'合成合同原件声明，非正式资料','values':{'quantity':100,'price':-2,'currency':'USD'},'contract_details':{'name':'合成研究合同','number':'SYN-001','counterparty':'合成对手方','price_mode':'fixed','rights_holder':'合成主体','allocation_basis':'合成原件分配条款'}})['id']

@@ -8,6 +8,7 @@ from .energy_business_records import _find
 DRAFT='plan_business_draft_v1'
 ARCHIVE='plan_business_archive_v1'
 LINK='plan_business_execution_v1'
+EXECUTION_SCOPE='plan_execution_scope_v1'
 _UNSET=object()
 
 def _last(c,kind,pid):
@@ -72,7 +73,8 @@ def current(c,pid,draft_id=None):
         draft=next((d for d in versions if d['id']==draft_id),None)
         if not draft:raise ValueError('此业务版本不属于所选方案')
     latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
-    return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),
+    execution=_execution_scope(c,p)
+    return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
@@ -147,22 +149,26 @@ def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     action(c,actor,DRAFT,new_pid,copy)
 
 def link(path,pid,body,actor,key):
-    if set(body)-{'record_id','business_draft_id'}:raise ValueError('执行关联含无效字段')
+    if set(body)-{'record_id','business_draft_id','object_name'}:raise ValueError('执行关联含无效字段')
     payload={'operation':LINK,'plan_id':pid,'body':body}
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
         if prior:return prior
         state=current(c,pid);p=_plan(c,pid)
-        if not state['archive'] or body.get('business_draft_id')!=state['draft']['id']:raise ValueError('请先审核归档对应业务方案')
+        if not p['archive']:raise ValueError('请先明确确认采用对应方案，再关联执行记录')
+        if state['draft'] and (not state['archive'] or body.get('business_draft_id')!=state['draft']['id']):raise ValueError('请核对归档的业务草案版本')
+        if not state['draft'] and body.get('business_draft_id'):raise ValueError('此采用方案没有该业务草案版本')
         record=_find(c,body.get('record_id'),p['source_id'])
-        if record['kind']=='contract' or record['object_name']!=state['draft']['body']['object_name']:raise ValueError('请选择同一业务对象的执行记录')
+        expected=state['execution_object_name'] or body.get('object_name')
+        if not isinstance(expected,str) or not expected.strip() or record['kind']=='contract' or record['object_name']!=expected or body.get('object_name',expected)!=expected:raise ValueError('请明确选择同一业务对象的执行记录')
         if not record['start']<p['coverage_end'] or not record['end']>p['coverage_start']:raise ValueError('执行记录与方案时段无重叠')
         if any(x['record']['id']==record['id'] for x in state['executions']):raise ValueError('此执行版本已关联')
-        action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'],'record':record});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
+        if not _last(c,EXECUTION_SCOPE,pid):action(c,actor,EXECUTION_SCOPE,pid,{'object_name':expected,'source_id':p['source_id'],'plan_id':pid,'archive_hash':p['archive']['snapshot_hash'],'object_qualification':'declared_not_verified'})
+        action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'] if state['draft'] else None,'record':record});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
         remember(c,key,actor,payload,result);return result
 
 def capture(c,scope):
-    result=[]
+    result=[];event_max=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
     rows=c.execute('SELECT a.object_id,a.at,p.source_id,p.day,p.mode FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? ORDER BY a.id',(ARCHIVE,scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10])).fetchall()
     for row in rows:
         p=_plan(c,row['object_id'])
@@ -170,18 +176,84 @@ def capture(c,scope):
         a=_last(c,ARCHIVE,p['id'])
         if scope['mode']=='strict' and a['at']>scope['observed_until']:continue
         links=[x for x in _links(c,p['id']) if x['record']['end']<=scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
-        result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive':a,'executions':links})
+        starts=_adopted_starts(c,p,event_max)
+        result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive':a,'executions':links,'captured_event_id':event_max,'observed_until':scope['observed_until'],
+                       'adopted_starts':starts,'comparisons':reconcile(p,a['draft'],links,scope['observed_until'],starts)})
+    plain=c.execute('SELECT p.id FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? AND NOT EXISTS (SELECT 1 FROM energy_action b WHERE b.kind=? AND b.object_id=p.id)',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10],ARCHIVE)).fetchall()
+    for row in plain:
+        p=_plan(c,row['id'])
+        if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
+        if scope['mode']=='strict' and p['archive']['created_at']>scope['observed_until']:continue
+        links=[x for x in _links(c,p['id']) if x['record']['end']<=scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        starts=_adopted_starts(c,p,event_max)
+        result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive_kind':'adoption_only','archive':_plain_archive(p),
+                       'execution_context':_execution_scope(c,p,event_max),'captured_event_id':event_max,'executions':links,'observed_until':scope['observed_until'],
+                       'adopted_starts':starts,'comparisons':reconcile(p,None,links,scope['observed_until'],starts)})
     return result
 
 def verify_capture(c,items):
     for item in items:
-        if item['archive']!=_last(c,ARCHIVE,item['plan_id']):raise ValueError('业务归档版本无法核验')
+        if item.get('archive_kind')=='adoption_only':
+            p=_plan(c,item['plan_id'])
+            if item['archive']!=_plain_archive(p) or item['execution_context']!=_execution_scope(c,p,item['captured_event_id']):raise ValueError('采用方案的执行关联范围无法核验')
+        elif item['archive']!=_last(c,ARCHIVE,item['plan_id']):raise ValueError('业务归档版本无法核验')
         if item['points']!=_plan(c,item['plan_id'])['points']:raise ValueError('业务方案的原量价版本无法核验')
+        if 'comparisons' in item:
+            p=_plan(c,item['plan_id']);starts=_adopted_starts(c,p,item['captured_event_id'])
+            if starts!=item['adopted_starts'] or item['comparisons']!=reconcile(p,item['archive'].get('draft'),item['executions'],item['observed_until'],starts):raise ValueError('计划与执行的固定对照无法核验')
         for link in item['executions']:
             row=c.execute('SELECT detail FROM energy_action WHERE id=? AND kind=? AND object_id=?',(link['event_id'],LINK,item['plan_id'])).fetchone()
             if not row or any(json.loads(row['detail']).get(k)!=v for k,v in link.items() if k not in ('event_id','at')):raise ValueError('执行关联原版本无法核验')
-            original=_find(c,link['record']['id'],item['archive']['draft']['contract']['source_id'] if item['archive']['draft']['contract'] else _plan(c,item['plan_id'])['source_id'])
+            original=_find(c,link['record']['id'],_plan(c,item['plan_id'])['source_id'])
             if original!=link['record']:raise ValueError('执行原件保存值已改变')
+
+
+def _plain_archive(p):
+    return {'confirmed_at':p['archive']['created_at'],'reason':p['archive']['reason'],'snapshot_hash':p['archive']['snapshot_hash']}
+
+
+def _adopted_starts(c,p,event_max):
+    simulation=p.get('simulation')
+    if not simulation:return [row['start'] for row in p['points']]
+    effective={}
+    for row in c.execute("SELECT detail FROM energy_action WHERE kind='simulation_adoption_confirmed_v1' AND id<=? AND json_extract(detail,'$.session_id')=? ORDER BY id",(event_max,simulation['id'])):
+        d=json.loads(row['detail'])
+        for start in d['starts']:effective[start]=d['plan_id']
+    return sorted(start for start,pid in effective.items() if pid==p['id'])
+
+
+def reconcile(p,draft,links,observed,adopted_starts):
+    """Compare exact intervals and unique linked receipts; never allocate totals."""
+    planned={x['start']:x for x in draft['body']['rows']} if draft else {};result=[]
+    for point in p['points']:
+        if point['start'] not in adopted_starts or point['end']>observed:continue
+        records=[x['record'] for x in links if x['record']['start']==point['start'] and x['record']['end']==point['end']]
+        plan=planned.get(point['start'],{})
+        if not records and not plan:continue
+        def value(kind,key,stage=None):
+            selected=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
+            return selected[0]['values'].get(key) if len(selected)==1 else None
+        def delta(left,right):return right-left if type(left) in (int,float) and type(right) in (int,float) else None
+        submitted=value('submission','quantity');cleared=value('clearing','quantity','day_ahead');meter=value('metering','quantity')
+        estimated=point['pv']*(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600 if draft and draft['body']['average_power_assumption'] and point['pv'] is not None else None
+        result.append({'start':point['start'],'end':point['end'],'planned_quantity':plan.get('quantity'),'submitted_quantity':submitted,'day_ahead_cleared_quantity':cleared,
+            'real_time_cleared_quantity':value('clearing','quantity','real_time'),'metered_quantity':meter,'estimated_adopted_energy':estimated,
+            'submission_difference':delta(plan.get('quantity'),submitted),'clearing_difference':delta(submitted,cleared),'metering_difference':delta(cleared,meter),
+            'planned_quote':plan.get('price'),'quote_currency':draft['body']['quote_currency'] if draft else None,
+            'day_ahead_cleared_price':value('clearing','price','day_ahead'),'real_time_cleared_price':value('clearing','price','real_time'),
+            'day_ahead_currency':value('clearing','currency','day_ahead'),'real_time_currency':value('clearing','currency','real_time'),
+            'original_bill_amount':value('settlement','amount'),'bill_currency':value('settlement','currency'),'bill_basis':value('settlement','amount_basis'),
+            'record_ids':[r['id'] for r in records],'unit':'MWh','verification':'declared_not_verified','formal_net':None})
+    return result
+
+
+def _execution_scope(c,p,event_max=None):
+    boundary=event_max if event_max is not None else c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
+    row=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id LIMIT 1',(EXECUTION_SCOPE,p['id'],boundary)).fetchone()
+    if row:return json.loads(row['detail'])
+    site=_site_binding(c,p)
+    return {'object_name':site['site_name'] if site else '', 'source_id':p['source_id'],'plan_id':p['id'],
+            'archive_hash':p['archive']['snapshot_hash'] if p['archive'] else None,'object_qualification':'declared_not_verified'}
 
 def grounding(d):
     if not d:return ''

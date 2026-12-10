@@ -25,6 +25,7 @@ class FutureWindowTests(unittest.TestCase):
         index=pd.date_range(at-pd.Timedelta(hours=240),periods=245,freq='h')
         names=native.FEATURES['pv_update'];frame=pd.DataFrame({n:np.arange(245,dtype=float)+1 for n in names},index=index)
         frame[native.TARGETS['pv_update']]=np.arange(245,dtype=float)
+        frame['solar_da_model_pred_mw']=50.
         frame.loc[frame.index>at,'solar_actual_mw_clean_lag_1h']=np.nan
         selected=native.future_targets([{'start_at':r['start'],'end_at':r['end']} for r in hours('2025-01-09')],cutoff)
         baseline={r['start_at']:50. for r in selected}

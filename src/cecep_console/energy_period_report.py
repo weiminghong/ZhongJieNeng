@@ -209,7 +209,7 @@ def run_one(path):
         facts.append({'id':'report-scope','kind':'scope','name':'本期复盘范围','text':encoded({'coverage':body['covered_hours'],'risks':body['risk_count'],'pending':body['pending_risks'],'money':'正式金额缺依据'}),'value':None,'unit':'','start':None})
         if business_plans:
             from .energy_plan_business import grounding
-            for i,item in enumerate(business_plans[:6]):facts.append({'id':'report-business-'+str(i),'kind':'relationship','name':'固定业务方案与执行关联','text':grounding(item['archive']['draft'])[:1600]+'；已关联执行原件 '+str(len(item['executions']))+' 份；原件声明未核验，不作正式结算。','value':None,'unit':'','start':None})
+            for i,item in enumerate(business_plans[:6]):facts.append({'id':'report-business-'+str(i),'kind':'relationship','name':'固定采用方案与执行关联','text':grounding(item['archive'].get('draft'))[:1600]+'；业务对象：'+item.get('execution_context',{}).get('object_name','')+'；已关联执行原件 '+str(len(item['executions']))+' 份；原件声明未核验，不作正式结算。','value':None,'unit':'','start':None})
         _stage(path,job,lease,3,'正在形成有依据的报告结论')
         from .energy_guidance import analyze
         from .energy_report_instances import candidates
