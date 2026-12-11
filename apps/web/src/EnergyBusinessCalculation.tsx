@@ -35,7 +35,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
    <p>{draft.body.object_name} · 业务第{draft.revision}版 · 数值直接读取本版，不重复填写模型结果。</p>
    {business?.can_write&&<form onSubmit={e=>{e.preventDefault();void run();}} className="business-calculation-form">
     <label>核算环节<BusinessSelect aria-label="经营核算环节" value={phase} disabled={busy} onChange={e=>setPhase(e.target.value)}>{Object.entries(phases).map(([k,v])=><option value={k} key={k}>{v}</option>)}</BusinessSelect></label>
-    <label>计算依据<select aria-label="研究核算程序" value={program} disabled={busy} onChange={e=>setProgram(e.target.value)}><option value="">请选择计算依据</option><option value="two_settlement_contract_difference_v1">日前收入＋实时偏差＋固定合同差额（研究第1版）</option></select></label>
+    <label>计算依据<select aria-label="研究核算程序" value={program} disabled={busy} onChange={e=>setProgram(e.target.value)}><option value="">请选择计算依据</option><option value="two_settlement_fixed_position_v2">日前持仓＋实时偏差＋逐合同差额（研究第2版）</option></select></label>
     <label>单位费用 · 美元/MWh<input type="number" step="any" min="0" aria-label="研究单位费用" value={fee} disabled={busy} onChange={e=>setFee(e.target.value)} placeholder="留空不计算净额"/></label>
     <label>本次固定费用 · 美元<input type="number" step="any" min="0" aria-label="研究固定费用" value={fixed} disabled={busy} onChange={e=>setFixed(e.target.value)} placeholder="无费用时须明确填0"/></label>
     <label className="business-calculation-reason">假设与用途<input aria-label="经营核算假设与用途" value={reason} maxLength={1200} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>

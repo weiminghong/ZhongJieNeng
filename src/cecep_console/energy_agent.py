@@ -15,7 +15,7 @@ from .energy_business_materials import business_result,business_facts
 from .knowledge_core import require_role
 from .model_settings import load_settings,validate_endpoint,provider_open
 
-PROTOCOL='business_tool_agent_v8'
+PROTOCOL='business_tool_agent_v9'
 
 
 def source_access(access,source_id):
@@ -51,10 +51,11 @@ def validate_answer(value,facts,scope):
         for dest,src in zip(masked.get(key,[]),original.get(key,[])):
             if isinstance(src,dict):
                 dest['title']=safe(src.get('title'),src.get('evidence',[]));dest['text']=safe(src.get('text'),src.get('evidence',[]))
+                if isinstance(src.get('details'),dict):dest['details']={k:safe(v,src.get('evidence',[])) for k,v in src['details'].items()}
     validate_report(masked,set(byid),facts)
     deltas=[f for f in facts if f.get('kind')=='manual_delta' and isinstance(f.get('value'),(float,int)) and f['value']!=0]
     if deltas:
-        content=[original.get('summary','')]+[str(i.get(field,'')) for k in ('recommendations','risks','counterview') for i in original.get(k,[]) for field in ('title','text')]
+        content=[original.get('summary','')]+[str(i.get(field,''))+'；'.join(i.get('details',{}).values()) for k in ('recommendations','risks','counterview') for i in original.get(k,[]) for field in ('title','text')]
         subjects=['采用值']
         if any(f.get('unit')=='MW' for f in deltas):subjects+=['采用功率','功率参考']
         if any(f.get('unit')!='MW' for f in deltas):subjects+=['采用价格','价格参考']
@@ -225,7 +226,7 @@ def execute(path,rid,access):
 正文禁止统计数量、时长、分位数，包括汉字数词。“四小时”“95分位”应分别写成“修订覆盖范围有限”“历史误差较大”；具体数量由引用的事实字段展示。修正模块返回的采用功率是绝对功率，原始残差是独立事实，不能将零功率说成零残差。先完成当前用途的必要核查，再针对重点形成建议，保留文字校验时间，不为凑完整而穷举工具。
 正文和标题也不写时刻或小时范围，包括“十三至十五时”等写法；用“所选时段”“修订覆盖区间”表达，具体时点由引用事实展示。保留的较早预测只作背景，不作为尚未开始区间的新推理。
 每条evidence只选一至三个最相关的实际事实id，绝不能把全部事实复制进引用数组；短句作答，须在输出长度内给出完整JSON。
-完成必要核查后仅输出JSON：summary简短一句，recommendations为两项数组，risks与counterview各一项数组。每项仅title、text、evidence，text不超过七十汉字，evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
+完成必要核查后仅输出JSON：summary简短一句，recommendations为四项数组，分别讨论本次用途的出力量价安排、报量报价口径、合同权益覆盖、执行对账。缺资料时说明所缺具体业务字段及其影响，不编造合同、交易或规则。risks与counterview各一项数组。每项只有title、text、evidence、details。text不超过七十汉字；details包含action（具体动作）、condition（适用前提或待核条件）、alternative（条件不满足时的备选），每项不超过四十汉字。这三个字段也是本次生成内容，不套用固定模板。evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
             if row['skill']=='prediction_execution':
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
             system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'

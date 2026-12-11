@@ -22,6 +22,7 @@ def snapshot(c, pid):
             refs = item.get('evidence', [])
             items.append({'key': group + ':' + str(index), 'group': label,
                 'title': item['title'], 'text': item['text'],
+                'details':item.get('details'),
                 'evidence': [facts[x] for x in refs if x in facts],
                 'evidence_complete': bool(refs) and all(x in facts for x in refs), 'review': None})
     records = []

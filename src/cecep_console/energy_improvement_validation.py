@@ -45,6 +45,7 @@ def evaluate(c,original,candidate,target):
         row=c.execute('SELECT id,name,status,manifest FROM energy_model WHERE id=?',(mid,)).fetchone()
         if row:versions.append({'id':mid,'name':row['name'],'status':row['status'],'manifest_hash':digest(json.loads(row['manifest']))})
     return {'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,
+            'before_max_error':max(abs(r['before']-r['actual']) for r in matched),'after_max_error':max(abs(r['after']-r['actual']) for r in matched),
             'result':'improved' if after<before-1e-9 else 'degraded' if after>before+1e-9 else 'unchanged',
             'matched':matched,'excluded':excluded,'candidate_versions':versions,'scope_hash':digest([(r['start'],r['end'],r['actual']) for r in matched]),
             'original_report_id':original['id'],'candidate_report_id':candidate['id'],
@@ -53,7 +54,7 @@ def evaluate(c,original,candidate,target):
 
 
 def save(path,oid,body,actor,key):
-    if set(body)-{'source_id','candidate_report_id','target','decision','reason'} or body.get('decision') not in ('accept_for_scope','reject','observe'):
+    if set(body)-{'source_id','candidate_report_id','target','decision','reason','minimum_samples','max_error_increase'} or body.get('decision') not in ('accept_for_scope','reject','observe'):
         raise ValueError('请选择当前样本采用、退回或继续观察，并固定对照报告')
     if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写验证处理意见')
     payload={'operation':'improvement_matched_validation_v1','id':oid,'body':body}
@@ -68,6 +69,12 @@ def save(path,oid,body,actor,key):
         if not link:raise ValueError('此事项未关联原复盘实例，请从具体报告登记改进')
         result=evaluate(c,detail(c,link['report_id']),detail(c,body.get('candidate_report_id')),body.get('target'))
         if body['decision']=='accept_for_scope' and result['result']!='improved':raise ValueError('当前共同样本未改善，请退回或继续观察')
+        if body['decision']=='accept_for_scope':
+            minimum=body.get('minimum_samples');limit=number(body.get('max_error_increase'))
+            if type(minimum) is not int or minimum<1 or limit is None or limit<0:raise ValueError('接受前须明确最少共同样本和最大单点误差可增加量；不能使用默认阈值')
+            if result['count']<minimum:raise ValueError('共同样本未达到本次明确的最低要求，请继续观察')
+            if result['after_max_error']-result['before_max_error']>limit:raise ValueError('最大单点误差超过允许退化范围，请退回或继续观察')
+        result['acceptance_policy']={'minimum_samples':body.get('minimum_samples'),'max_error_increase':body.get('max_error_increase'),'scope':'仅当前共同样本，不自动发布模型或规则'}
         receipt={'id':ident('improvement_validation'),'created_at':now(),'reason':body['reason'].strip(),'decision':body['decision'],**result}
         action(c,actor,'improvement_matched_validation_v1',oid,receipt)
         remember(c,key,actor,payload,receipt)

@@ -1,0 +1,73 @@
+"""Freeze selected contract and cleared-position inputs into a business draft."""
+from .energy_business_records import _find
+from .energy_business_evidence import freeze,points
+from .energy_contracts import finite
+
+
+def selection(c,p,body,name):
+    ids=body.get('contract_ids',[body['contract_id']] if body.get('contract_id') else [])
+    commitments=body.get('commitment_ids',[])
+    for group in (ids,commitments):
+        if not isinstance(group,list) or len(group)>100 or any(not isinstance(x,str) for x in group) or len(set(group))!=len(group):
+            raise ValueError('请选择不重复的业务资料版本，每类最多一百项')
+    if body.get('contract_id') and ids and body['contract_id']!=ids[0]:raise ValueError('主要合同须与合同列表首项一致')
+    contracts=[];positions=[]
+    for rid in ids:
+        r=_find(c,rid,p['source_id'])
+        if r['kind']!='contract' or not r['start']<p['coverage_end'] or not r['end']>p['coverage_start']:raise ValueError('所选合同须覆盖方案时段')
+        contracts.append(freeze(c,p,r,name))
+    for rid in commitments:
+        r=_find(c,rid,p['source_id'])
+        if r['kind']!='clearing' or r['values'].get('stage')!='day_ahead':raise ValueError('日前持仓须选择日前出清记录，不能拿计划申报或实时结果代替')
+        if not r.get('available_at'):raise ValueError('日前出清记录缺可得时间，不能作为截止前持仓')
+        if not r['start']<p['coverage_end'] or not r['end']>p['coverage_start']:raise ValueError('日前持仓与方案覆盖无重叠')
+        positions.append(freeze(c,p,r,name))
+    starts=set()
+    for item in positions:
+        for r in points(item['record']):
+            if (r['start'],r['end']) in starts:raise ValueError('同一时段存在多个日前出清版本，请明确唯一有效记录')
+            starts.add((r['start'],r['end']))
+    return contracts,positions
+
+
+def allocations(row,contracts,start,end):
+    selected={x['record']['id']:x['record'] for x in contracts};rows=row.get('contract_allocations')
+    if rows is None:return None
+    if not isinstance(rows,list) or len(rows)>len(selected):raise ValueError('合同分解须属于已选合同')
+    result=[];seen=set()
+    for r in rows:
+        if not isinstance(r,dict) or set(r)!={'contract_id','quantity'}:raise ValueError('每项合同分解须明确合同与分时电量')
+        cid=r['contract_id'];q=finite(r['quantity'])
+        if not isinstance(cid,str) or cid not in selected or cid in seen or isinstance(r['quantity'],bool) or q is None or q<0:raise ValueError('合同分解应为不重复合同与非负电量')
+        if not selected[cid]['start']<=start<end<=selected[cid]['end']:raise ValueError('合同分解超出所选合同有效期')
+        seen.add(cid);result.append({'contract_id':cid,'quantity':q})
+    return sorted(result,key=lambda r:r['contract_id'])
+
+
+def position(draft,point):
+    matches=[r for item in draft['body'].get('commitments',[]) for r in points(item['record'])
+             if r['start']==point['start'] and r['end']==point['end']]
+    if len(matches)!=1:return {'quantity':None,'day_price':None,'record_ids':[],'commitment_state':'missing' if not matches else 'ambiguous'}
+    r=matches[0];v=r['values']
+    return {'quantity':v.get('quantity'),'day_price':v.get('price') if v.get('currency')==draft['body']['quote_currency'] else None,
+            'record_ids':[r['id']],'commitment_state':'declared_frozen','available_at':r.get('available_at')}
+
+
+def contract_difference(draft,row,day_price):
+    """Fixed-price CfD research only. Other contract formulas stay unimplemented."""
+    contracts={x['record']['id']:x['record'] for x in draft['body'].get('contracts',[])}
+    if not contracts and draft.get('contract'):contracts={draft['contract']['id']:draft['contract']}
+    if not contracts:return {'amount':0.,'parts':[],'missing':[]}
+    allocated=row.get('contract_allocations')
+    if allocated is None and len(contracts)==1:allocated=[{'contract_id':next(iter(contracts)),'quantity':row.get('contract_quantity')}]
+    if allocated is None or {x['contract_id'] for x in allocated}!=set(contracts):return {'amount':None,'parts':[],'missing':['逐合同分时电量（无覆盖也须明确零值）']}
+    parts=[];missing=[]
+    for allocation in allocated:
+        r=contracts[allocation['contract_id']];details=r.get('contract_details',{});v=r['values'];q=allocation['quantity'];price=v.get('price')
+        if details.get('price_unit')=='kWh' and price is not None:price*=1000
+        if details.get('price_mode')!='fixed' or v.get('currency')!=draft['body']['quote_currency'] or q is None or price is None or day_price is None:
+            missing.append((details.get('name') or r['object_name'])+'：缺固定价同币种分时依据，浮动或其他计价待接入')
+            amount=None
+        else:amount=q*(price-day_price)
+        parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount})
+    return {'amount':sum(x['difference'] for x in parts) if not missing else None,'parts':parts,'missing':missing}

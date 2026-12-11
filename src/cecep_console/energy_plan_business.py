@@ -78,8 +78,9 @@ def current(c,pid,draft_id=None):
     calculations=saved_calculations(c,pid)
     compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash']]
     expected=next((x for x in compatible if x['phase']=='expected'),None)
+    from .energy_execution_reconciliation import latest as latest_reconciliation
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
-        'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
+        'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':latest_reconciliation(c,pid),'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
@@ -87,7 +88,7 @@ def current(c,pid,draft_id=None):
         'risks':risks(p,draft['body'],draft['contract']) if draft else [],'formal_settlement':False}
 
 def save(path,pid,body,actor,key):
-    allowed={'expected_revision','object_name','contract_id','quote_currency','average_power_assumption','rows','reason','fill_from_plan'}
+    allowed={'expected_revision','object_name','contract_id','contract_ids','commitment_ids','quote_currency','average_power_assumption','rows','reason','fill_from_plan'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务草案含未登记字段')
     if not isinstance(body.get('reason'),str) or not isinstance(body.get('object_name'),str):raise ValueError('请填写有效业务对象和保存理由')
     why=body['reason'].strip()
@@ -105,7 +106,9 @@ def save(path,pid,body,actor,key):
         revision=previous['revision'] if previous else 0
         if type(body.get('expected_revision')) is not int or body['expected_revision']!=revision:raise ValueError('业务草案版本已变化，请核对当前保存版')
         if previous and previous['body']['object_name']!=name:raise ValueError('请保留本方案业务对象，选择同对象合同')
-        contract=_find(c,body['contract_id'],p['source_id']) if body.get('contract_id') else None
+        from .energy_business_terms import selection,allocations
+        contracts,commitments=selection(c,p,body,name)
+        contract=contracts[0]['record'] if contracts else None
         if contract:
             if contract['kind']!='contract' or contract['object_name']!=name:raise ValueError('合同须与当前业务对象及来源一致')
             if not contract['start']<p['coverage_end'] or not contract['end']>p['coverage_start']:raise ValueError('合同有效期与方案无重叠')
@@ -120,6 +123,9 @@ def save(path,pid,body,actor,key):
                 if p.get('simulation') and point['start']<p['simulation']['current_business_time']:continue
                 hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
                 item={'start':point['start'],'reason':'所选方案采用值；明确区间平均功率假设'}
+                old=next((r for r in previous['body']['rows'] if r['start']==point['start']),{}) if previous else {}
+                for field in ('contract_quantity','contract_allocations','entitled_quantity'):
+                    if field in old:item[field]=old[field]
                 if point.get('pv') is not None:item['quantity']=point['pv']*hours
                 if point.get('price') is not None:item['price']=point['price']
                 rows.append(item)
@@ -127,20 +133,35 @@ def save(path,pid,body,actor,key):
         points={x['start']:x for x in p['points']};clean=[];seen=set()
         old_rows={x['start']:x for x in previous['body']['rows']} if previous else {}
         for row in rows:
-            if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','entitled_quantity','reason'}:raise ValueError('分时草案含无效字段')
+            if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','contract_allocations','entitled_quantity','reason'}:raise ValueError('分时草案含无效字段')
             start=instant(row.get('start'))
             if start not in points or start in seen:raise ValueError('请选择本方案内不重复的原生时段')
             if not isinstance(row.get('reason',''),str):raise ValueError('请填写有效分时依据')
             seen.add(start);item={'start':start,'reason':row.get('reason','').strip()}
             for field in ('quantity','price','contract_quantity','entitled_quantity'):
                 if row.get(field) is not None:item[field]=_number(row[field],field!='price')
+            split=allocations(row,contracts,start,points[start]['end'])
+            if split is not None:
+                item['contract_allocations']=split
+                total=sum(x['quantity'] for x in split)
+                if 'contract_quantity' in item and abs(item['contract_quantity']-total)>1e-8:raise ValueError('合同分解合计与总合同量不一致')
+                item['contract_quantity']=total
+            if len(contracts)>1 and item.get('contract_quantity') is not None and split is None:raise ValueError('多个合同须逐项分解，不能只填总合同量')
             if len(item)==2:continue
             if not 3<=len(item['reason'])<=1200:raise ValueError('填写申报或合同分解数值时须说明依据')
             if 'price' in item and not body.get('quote_currency'):raise ValueError('请明确计划报价币种')
-            if contract and not contract['start']<=start<contract['end']:raise ValueError('合同分解时段超出合同有效期')
+            if contract and split is None and not contract['start']<=start<points[start]['end']<=contract['end']:raise ValueError('合同分解时段超出合同有效期')
             if p.get('simulation') and start<p['simulation']['current_business_time'] and item!=old_rows.get(start):raise ValueError('日内业务草案只能修改未来允许时段')
             clean.append(item)
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
+        normalized.update(contract_ids=[x['record']['id'] for x in contracts],contracts=contracts,
+                          commitment_ids=[x['record']['id'] for x in commitments],commitments=commitments)
+        for entry in contracts:
+            record=entry['record'];limit=record['values'].get('quantity')
+            if limit is None:continue
+            if record.get('contract_details',{}).get('quantity_unit')=='kWh':limit/=1000
+            used=sum(a['quantity'] for row in clean for a in row.get('contract_allocations',[]) if a['contract_id']==record['id']) if len(contracts)>1 or any('contract_allocations' in row for row in clean) else sum(row.get('contract_quantity',0) for row in clean)
+            if used>limit+1e-8:raise ValueError('本方案分解电量超过登记合同总电量')
         binding=_site_binding(c,p);content=_content(p,normalized,contract,binding)
         if previous and previous['content_hash']==content:raise ValueError('业务内容未变化，无需新增版本')
         draft={'id':ident('business_draft'),'revision':revision+1,'body':normalized,'contract':contract,'site_binding':binding,'content_hash':content,'reason':why,'created_at':now()}
@@ -183,12 +204,15 @@ def link(path,pid,body,actor,key):
         if state['draft'] and (not state['archive'] or body.get('business_draft_id')!=state['draft']['id']):raise ValueError('请核对归档的业务草案版本')
         if not state['draft'] and body.get('business_draft_id'):raise ValueError('此采用方案没有该业务草案版本')
         record=_find(c,body.get('record_id'),p['source_id'])
+        from .energy_business_evidence import state as record_state
+        check=record_state(c,record['id'])
+        if check['state'] in ('needs_correction','void'):raise ValueError('待补正或作废原件不能作为新的执行依据')
         expected=state['execution_object_name'] or body.get('object_name')
         if not isinstance(expected,str) or not expected.strip() or record['kind']=='contract' or record['object_name']!=expected or body.get('object_name',expected)!=expected:raise ValueError('请明确选择同一业务对象的执行记录')
         if not record['start']<p['coverage_end'] or not record['end']>p['coverage_start']:raise ValueError('执行记录与方案时段无重叠')
         if any(x['record']['id']==record['id'] for x in state['executions']):raise ValueError('此执行版本已关联')
         if not _last(c,EXECUTION_SCOPE,pid):action(c,actor,EXECUTION_SCOPE,pid,{'object_name':expected,'source_id':p['source_id'],'plan_id':pid,'archive_hash':p['archive']['snapshot_hash'],'object_qualification':'declared_not_verified'})
-        action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'] if state['draft'] else None,'record':record});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
+        action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'] if state['draft'] else None,'record':record,'check':check});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
         remember(c,key,actor,payload,result);return result
 
 def capture(c,scope):
@@ -215,6 +239,9 @@ def capture(c,scope):
                        'adopted_starts':starts,'comparisons':reconcile(p,None,links,scope['observed_until'],starts)})
     from .energy_business_calculation import saved as saved_calculations
     for item in result:
+        from .energy_execution_reconciliation import latest as latest_reconciliation
+        review=latest_reconciliation(c,item['plan_id'],event_max)
+        item['reconciliation']=review if review and review['observed_until']<=scope['observed_until'] else None
         draft=item['archive'].get('draft')
         item['calculations']=[x for x in saved_calculations(c,item['plan_id'],event_max)
                               if draft and x['business_hash']==draft['content_hash']
@@ -223,6 +250,10 @@ def capture(c,scope):
 
 def verify_capture(c,items):
     for item in items:
+        if item.get('reconciliation'):
+            from .energy_execution_reconciliation import KIND as reconciliation_kind
+            r=c.execute('SELECT detail FROM energy_action WHERE id=? AND kind=? AND object_id=?',(item['reconciliation']['event_id'],reconciliation_kind,item['plan_id'])).fetchone()
+            if not r or json.loads(r['detail'])!={k:v for k,v in item['reconciliation'].items() if k!='event_id'}:raise ValueError('执行对账固定回执无法核验')
         if 'calculations' in item:
             from .energy_business_calculation import saved as saved_calculations
             originals={x['id']:x for x in saved_calculations(c,item['plan_id'],item['captured_event_id'])}
@@ -234,7 +265,12 @@ def verify_capture(c,items):
         if item['points']!=_plan(c,item['plan_id'])['points']:raise ValueError('业务方案的原量价版本无法核验')
         if 'comparisons' in item:
             p=_plan(c,item['plan_id']);starts=_adopted_starts(c,p,item['captured_event_id'])
-            if starts!=item['adopted_starts'] or item['comparisons']!=reconcile(p,item['archive'].get('draft'),item['executions'],item['observed_until'],starts):raise ValueError('计划与执行的固定对照无法核验')
+            rebuilt=reconcile(p,item['archive'].get('draft'),item['executions'],item['observed_until'],starts)
+            if len(rebuilt)==len(item['comparisons']):
+                for old,new in zip(item['comparisons'],rebuilt):
+                    for field in ('ambiguous_records','submission_status'):
+                        if field not in old:new.pop(field,None)
+            if starts!=item['adopted_starts'] or item['comparisons']!=rebuilt:raise ValueError('计划与执行的固定对照无法核验')
         for link in item['executions']:
             row=c.execute('SELECT detail FROM energy_action WHERE id=? AND kind=? AND object_id=?',(link['event_id'],LINK,item['plan_id'])).fetchone()
             if not row or any(json.loads(row['detail']).get(k)!=v for k,v in link.items() if k not in ('event_id','at')):raise ValueError('执行关联原版本无法核验')
@@ -261,7 +297,8 @@ def reconcile(p,draft,links,observed,adopted_starts):
     planned={x['start']:x for x in draft['body']['rows']} if draft else {};result=[]
     for point in p['points']:
         if point['start'] not in adopted_starts or point['end']>observed:continue
-        records=[x['record'] for x in links if x['record']['start']==point['start'] and x['record']['end']==point['end']]
+        from .energy_business_evidence import points as record_points
+        records=[r for x in links for r in record_points(x['record']) if r['start']==point['start'] and r['end']==point['end']]
         plan=planned.get(point['start'],{})
         if not records and not plan:continue
         def value(kind,key,stage=None):
@@ -271,6 +308,7 @@ def reconcile(p,draft,links,observed,adopted_starts):
         submitted=value('submission','quantity');cleared=value('clearing','quantity','day_ahead');meter=value('metering','quantity')
         estimated=point['pv']*(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600 if draft and draft['body']['average_power_assumption'] and point['pv'] is not None else None
         result.append({'start':point['start'],'end':point['end'],'planned_quantity':plan.get('quantity'),'submitted_quantity':submitted,'day_ahead_cleared_quantity':cleared,
+            'submission_status':value('submission','status'),
             'real_time_cleared_quantity':value('clearing','quantity','real_time'),'metered_quantity':meter,'estimated_adopted_energy':estimated,
             'submission_difference':delta(plan.get('quantity'),submitted),'clearing_difference':delta(submitted,cleared),'metering_difference':delta(cleared,meter),
             'planned_quote':plan.get('price'),'quote_currency':draft['body']['quote_currency'] if draft else None,
@@ -278,6 +316,8 @@ def reconcile(p,draft,links,observed,adopted_starts):
             'day_ahead_currency':value('clearing','currency','day_ahead'),'real_time_currency':value('clearing','currency','real_time'),
             'original_bill_amount':value('settlement','amount'),'bill_currency':value('settlement','currency'),'bill_basis':value('settlement','amount_basis'),
             'record_ids':[r['id'] for r in records],'unit':'MWh','verification':'declared_not_verified','formal_net':None})
+        result[-1]['ambiguous_records']=[kind+(':'+stage if stage else '') for kind,stage in [('submission',None),('clearing','day_ahead'),('clearing','real_time'),('metering',None),('settlement',None)]
+            if len([r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)])>1]
     return result
 
 
@@ -298,4 +338,7 @@ def grounding(d):
         parts.append('合同原件声明：'+contract['basis']+'；'+'；'.join(names[k]+'：'+modes.get(v,v) for k,v in contract.get('contract_details',{}).items() if k in names))
         parts.append('合同电量：'+str(contract['values'].get('quantity','未填'))+'；合同价格：'+str(contract['values'].get('price','未填'))+' '+contract['values'].get('currency','币种未填'))
     for row in body['rows']:parts.append(row['start'][11:16]+' UTC；计划电量 '+str(row.get('quantity','未填'))+' MWh；计划报价 '+str(row.get('price','未填'))+' '+body['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；依据 '+row['reason'])
+    for entry in body.get('contracts',[]):
+        r=entry['record'];parts.append('固定合同条款：'+encoded(r.get('contract_details',{}))+'；原件数值：'+encoded(r['values'])+'；人工核对：'+entry['check']['name'])
+    parts.append('固定日前出清持仓：'+str(len(body.get('commitments',[])))+'份；未绑定时日内收益缺日前成交电量，不以预测代替')
     return '。'.join(parts)+'。这是已保存的研究草案及未核验声明，不是已申报或已结算。'

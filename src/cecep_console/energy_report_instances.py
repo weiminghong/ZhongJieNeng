@@ -4,7 +4,7 @@ import json
 from .energy_store import opened, digest, action
 
 SECTIONS={'prediction':'预测与修正','adoption':'方案与人工调整','risk':'风险与处置','settlement':'执行与结算','improvement':'问题与改进','experience':'可留存经验'}
-FIELDS={'conclusion':'复盘结论','cause':'原因分析','action':'改进建议'}
+FIELDS={'conclusion':'复盘结论','cause':'原因分析','action':'改进建议','condition':'适用条件','verification':'后续验证'}
 KINDS=('period_instance_revision_v1','period_instance_review_v1')
 
 def number(value):
@@ -34,6 +34,14 @@ def candidates(body):
             {'label':'对应时段','text':'、'.join((r.get('start') or '范围条件').replace('T',' ')[:16] for r in rows)}],['report-scope'])
     for i,item in enumerate(body.get('business_plans',[])):
         draft=item['archive'].get('draft')
+        review=item.get('reconciliation')
+        if review:
+            add('reconciliation-'+review['id'],'settlement','执行对账与差异处理',[
+                {'label':'采用版本','text':'量价第'+str(item['plan_version'])+'版'},
+                {'label':'对账范围','text':str(len(review['rows']))+' 个原生区间'},
+                {'label':'待处理事项','text':str(review['open_count'])+' 项'},
+                {'label':'核对结果','text':'；'.join(x['name']+('：'+x.get('reason','') if x['state']=='acknowledged' else '：待处理') for x in review['issues']) or '声明数据无未处理差异'},
+                {'label':'经营资格','text':'研究核对记录；尚非正式结算'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
         for calculation in item.get('calculations',[])[:3]:
             totals=calculation['totals'];phase={'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]
             add('calculation-'+calculation['id'],'settlement',phase,[
@@ -47,11 +55,12 @@ def candidates(body):
         comparisons=item.get('comparisons',[])
         if comparisons:
             obj=draft['body']['object_name'] if draft else item.get('execution_context',{}).get('object_name') or '固定采用方案'
-            for j,row in enumerate(comparisons):
-                facts=[{'label':'采用版本','text':'量价第'+str(item['plan_version'])+'版'},{'label':'原始时段','text':row['start'].replace('T',' ')[:16]+' 至 '+row['end'][11:16]+' UTC'}]
-                for key,label in [('planned_quantity','计划申报量'),('submitted_quantity','登记申报量'),('day_ahead_cleared_quantity','日前出清量'),('real_time_cleared_quantity','实时出清量'),('metered_quantity','登记计量'),('estimated_adopted_energy','采用功率估算电量'),('submission_difference','申报较计划量差'),('clearing_difference','日前出清较申报量差'),('metering_difference','计量较日前出清量差')]:facts.append({'label':label,'text':number(row.get(key))+' MWh'})
-                facts.append({'label':'核验状态','text':'登记原件待核验；不计算正式净额'})
-                add('business-'+str(i)+'-'+str(j),'settlement',obj+'执行对照',facts,['report-business-'+str(i)] if i<6 else ['report-scope'])
+            facts=[{'label':'采用版本','text':'量价第'+str(item['plan_version'])+'版'},{'label':'区间数量','text':str(len(comparisons))+' 个，逐时原值保存在本报告固定依据'}]
+            for key,label in [('planned_quantity','计划申报量'),('submitted_quantity','登记申报量'),('day_ahead_cleared_quantity','日前出清量'),('metered_quantity','登记计量')]:
+                values=[r[key] for r in comparisons if r.get(key) is not None]
+                facts.append({'label':label,'text':(number(sum(values))+' MWh') if len(values)==len(comparisons) else '缺项；可核对 '+str(len(values))+' / '+str(len(comparisons))+' 个区间'})
+            facts.append({'label':'核验状态','text':'登记原件与研究核对；不计算正式净额'})
+            add('business-'+str(i),'settlement',obj+'执行对照',facts,['report-business-'+str(i)] if i<6 else ['report-scope'])
             continue
         if draft is None:
             add('business-'+str(i),'settlement',item.get('execution_context',{}).get('object_name') or '固定采用方案',[
@@ -143,7 +152,7 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
         d={'item_id':item['id'],'request_key':key,'request':payload,'operator_name':operator_name,'reason':reason.strip()}
         if payload['operation']=='edit':
             fields=payload.get('fields')
-            if not isinstance(fields,dict) or set(fields)!=set(FIELDS) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订结论、原因分析和改进建议')
+            if not isinstance(fields,dict) or set(fields)!=set(item['fields']) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订本条已生成的分析字段；固定事实保持只读')
             fields={k:v.strip() for k,v in fields.items()}
             if fields=={k:v.strip() for k,v in item['fields'].items()}:raise ValueError('没有修改内容，不另存版本')
             if not any(fields.values()) or len(reason.strip())<3:raise ValueError('请保留有效分析并填写至少三个字的修订理由')

@@ -37,8 +37,9 @@ def listing(path,sid,day,page=0,kind='',q=''):
 
 def detail(path,sid,rid,page=0):
     with opened(path) as c:
+        from .energy_business_evidence import state
         r=_find(c,rid,sid);rows=_all(c,sid);group=[x for x in rows if x['group_id']==r['group_id']]
-        return {**_dto(r,rows),'related':[_dto(x,rows) for x in group[page*5:page*5+5]],'related_total':len(group),'related_page':page}
+        return {**_dto(r,rows),'check':state(c,rid),'related':[_dto(x,rows) for x in group[page*5:page*5+5]],'related_total':len(group),'related_page':page}
 
 
 def capture(c,scope,asof=None):
@@ -51,7 +52,7 @@ def capture(c,scope,asof=None):
 
 
 def save(path,body,actor,key,actor_name):
-    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details'}
+    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务记录包含未登记字段')
     if not isinstance(body.get('source_id'),str) or not body['source_id']:raise ValueError('请选择资料来源')
     if not isinstance(body.get('object_name'),str) or not 2<=len(body['object_name'].strip())<=120:raise ValueError('请填写原件中的业务对象名称')
@@ -59,10 +60,11 @@ def save(path,body,actor,key,actor_name):
     basis=body.get('basis')
     if not isinstance(basis,str) or not 3<=len(basis.strip())<=1200:raise ValueError('请填写原件位置或业务单号，至少三个字')
     start,end=instant(body.get('start')),instant(body.get('end'))
+    available=instant(body['available_at']) if body.get('available_at') else None
     if start>=end:raise ValueError('覆盖结束须晚于开始')
     values=body.get('values')
     if not isinstance(values,dict):raise ValueError('请填写本环节对应数值')
-    fields={'submission':{'quantity','price','currency'},'clearing':{'quantity','price','currency','stage'},'metering':{'quantity'},'contract':{'quantity','price','currency'},'settlement':{'amount','currency','amount_basis'}}[body['kind']]
+    fields={'submission':{'quantity','price','currency','status'},'clearing':{'quantity','price','currency','stage'},'metering':{'quantity'},'contract':{'quantity','price','currency'},'settlement':{'amount','currency','amount_basis'}}[body['kind']]
     if set(values)-fields:raise ValueError('数值字段与所选业务环节不同')
     clean={}
     for name in ('quantity','price','amount'):
@@ -72,6 +74,9 @@ def save(path,body,actor,key,actor_name):
             if value is None:raise ValueError('数值不可缺失或无效')
             clean[name]=value
     if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
+    if body['kind']=='submission' and values.get('status') is not None:
+        if values['status'] not in ('submitted','accepted','rejected','cancelled'):raise ValueError('请按外部原件选择申报送出、受理、拒绝或撤销状态')
+        clean['status']=values['status']
     if body['kind']=='clearing':
         if values.get('stage') not in ('day_ahead','real_time') or 'price' not in clean:raise ValueError('请选择日前或实时出清，并填写出清价格')
         clean['stage']=values['stage']
@@ -83,11 +88,13 @@ def save(path,body,actor,key,actor_name):
         clean['currency']=values['currency']
     details=body.get('contract_details')
     if details is not None:
-        if body['kind']!='contract' or not isinstance(details,dict) or set(details)-{'name','number','counterparty','price_mode','price_basis','rights_holder','allocation_basis','quantity_unit','price_unit'}:raise ValueError('合同字段与记录类型不一致')
+        if body['kind']!='contract' or not isinstance(details,dict) or set(details)-{'name','number','counterparty','price_mode','price_basis','rights_holder','allocation_basis','quantity_unit','price_unit','contract_type','delivery_point','settlement_cycle','payment_terms','deviation_terms','termination_terms','clause_reference','external_status'}:raise ValueError('合同字段与记录类型不一致')
         if any(not isinstance(v,str) or len(v)>1200 for v in details.values()):raise ValueError('请填写有效合同文字')
         if details.get('price_mode','') not in ('','fixed','indexed','undisclosed'):raise ValueError('请选择合同价格方式')
         if details.get('quantity_unit','MWh') not in ('MWh','kWh') or details.get('price_unit','MWh') not in ('MWh','kWh'):raise ValueError('请选择合同原件单位')
         details={k:v.strip() for k,v in details.items() if v.strip()} or None
+    from .energy_business_evidence import intervals
+    granular=intervals(body,clean,start,end)
     payload={'operation':ACTION,'body':body}
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
@@ -98,7 +105,7 @@ def save(path,body,actor,key,actor_name):
             if any(x.get('replaces')==previous['id'] for x in rows):raise ValueError('该记录已有补充版本，请先查看最新记录')
             if previous['kind']!=body['kind']:raise ValueError('补充版本须保留原业务环节')
             if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
-            if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details:raise ValueError('记录内容未变化，无需新增版本')
+            if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular:raise ValueError('记录内容未变化，无需新增版本')
         related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None
         if (previous or related) and (previous or related)['object_name']!=body['object_name'].strip():raise ValueError('接续或补充记录须属于同一业务对象')
         oid=ident('business_record')
@@ -108,6 +115,8 @@ def save(path,body,actor,key,actor_name):
             'replaces':previous['id'] if previous else None,'version':previous['version']+1 if previous else 1,
             'reason':body.get('reason','').strip(),'operator_name':actor_name,'verification':'unverified','market_submission_performed':False,'settlement_calculated':False}
         if details is not None:record['contract_details']=details
+        if available:record['available_at']=available
+        if granular:record['intervals']=granular
         action(c,actor,ACTION,oid,record)
         result={'id':oid,'message':'记录已保存；原件声明待核验，未执行市场申报或收益核算'}
         remember(c,key,actor,payload,result);return result

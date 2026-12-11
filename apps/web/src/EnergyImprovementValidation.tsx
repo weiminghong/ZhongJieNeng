@@ -7,6 +7,7 @@ export type ImprovementValidation={target_name:string;count:number;before_mae:nu
 type Link={kind:string;report_id?:string;instance_id?:string;title?:string};
 export default function EnergyImprovementValidation({item,sourceId,saved}:{item:{id:string;links?:Link[];validations?:ImprovementValidation[]};sourceId:string;saved:()=>void}){
  const [page,setPage]=useState(0),[report,setReport]=useState(''),[target,setTarget]=useState(''),[decision,setDecision]=useState('observe'),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false);
+ const [minimum,setMinimum]=useState(""),[maxIncrease,setMaxIncrease]=useState("");
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const origin=item.links?.find(l=>l.kind==='period_report_instance');
@@ -14,7 +15,7 @@ export default function EnergyImprovementValidation({item,sourceId,saved}:{item:
  const v=item.validations?.[0],n=(x:number)=>x.toLocaleString('zh-CN',{maximumSignificantDigits:5});
  async function run(){
   if(working.current||!report||!target)return;
-  const payload={source_id:sourceId,candidate_report_id:report,target,decision,reason};
+  const payload={source_id:sourceId,candidate_report_id:report,target,decision,reason,...(decision==="accept_for_scope"?{minimum_samples:Number(minimum),max_error_increase:Number(maxIncrease)}:{})};
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
   working.current=true;setBusy(true);setError('');
   try{await request('/api/v1/energy/improvements/'+item.id+'/validations',{key:attempt.current.key,payload});if(live.current){attempt.current=null;setOpen(false);saved();}}
@@ -29,8 +30,8 @@ export default function EnergyImprovementValidation({item,sourceId,saved}:{item:
    <Pages page={page} pages={Math.max(1,Math.ceil((reports.data?.total||0)/5))} total={reports.data?.total||0} set={p=>{setReport('');setPage(p);}}/>
    <label>同目标分项<select aria-label="改进验证目标" value={target} disabled={busy} onChange={e=>setTarget(e.target.value)}><option value="">请选择目标</option>{[['baseline_pv','日前出力'],['updated_pv','日内出力'],['baseline_price','日前电价'],['updated_price','实时价格'],['spread','价差']].map(([k,t])=><option value={k} key={k}>{t}</option>)}</select></label>
    <label>处理结论<select aria-label="改进验证处理结论" value={decision} disabled={busy} onChange={e=>setDecision(e.target.value)}><option value="observe">继续观察</option><option value="accept_for_scope">当前共同样本接受</option><option value="reject">退回</option></select></label>
-   <label>验证意见<textarea aria-label="改进验证意见" rows={2} maxLength={1200} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
-   {error&&<p role="alert" className="energy-error">{error}</p>}<button type="button" className="primary-button" disabled={busy||!report||!target||reason.trim().length<3} onClick={()=>void run()}>{busy?'正在核对…':'保存同样本验证'}</button>
+   {decision==="accept_for_scope"&&<div className="review-business-fields"><label>最少共同样本<input type="number" min="1" step="1" aria-label="最少共同样本" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label><label>最大单点误差允许增加量（同目标单位）<input type="number" min="0" step="any" aria-label="最大单点误差允许增加量" value={maxIncrease} onChange={e=>setMaxIncrease(e.target.value)}/></label></div>}<label>验证意见<textarea aria-label="改进验证意见" rows={2} maxLength={1200} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
+   {error&&<p role="alert" className="energy-error">{error}</p>}<button type="button" className="primary-button" disabled={busy||!report||!target||reason.trim().length<3||decision==="accept_for_scope"&&(!minimum.trim()||!maxIncrease.trim())} onClick={()=>void run()}>{busy?'正在核对…':'保存同样本验证'}</button>
   </div>}
  </section>;
 }

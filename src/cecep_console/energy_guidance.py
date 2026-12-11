@@ -26,13 +26,16 @@ def validate_report(value, evidence, facts=None):
         if not isinstance(items, list) or not 1 <= len(items) <= 4:
             raise ValueError({"recommendations":"建议与备选","risks":"风险提示","counterview":"反方审阅"}[section]+"列表为空或过多，请完整填写")
         for item in items:
-            if not isinstance(item, dict) or set(item) != {"title", "text", "evidence"}:
+            if not isinstance(item, dict) or set(item) not in ({"title", "text", "evidence"},{"title", "text", "evidence","details"}):
                 raise ValueError("建议未绑定依据")
+            if 'details' in item:
+                d=item['details']
+                if not isinstance(d,dict) or set(d)!={'action','condition','alternative'} or any(not isinstance(v,str) or not 1<=len(v)<=180 for v in d.values()):raise ValueError('方案动作、适用条件与备选内容不完整')
             if not all(isinstance(item[k], str) and 1 <= len(item[k]) <= 550 for k in ("title", "text")):
                 raise ValueError("建议文字不完整")
             if not isinstance(item["evidence"], list) or not item["evidence"] or any(x not in evidence for x in item["evidence"]):
                 raise ValueError("建议引用了当前方案以外的依据")
-    texts = value["summary"] + " " + " ".join(i["title"]+i["text"] for s in ("recommendations", "risks", "counterview") for i in value[s])
+    texts = value["summary"] + " " + " ".join(i["title"]+i["text"]+'；'.join(i.get('details',{}).values()) for s in ("recommendations", "risks", "counterview") for i in value[s])
     texts = re.sub(r"(?:不得|不能|不可|尚未)(?:宣称|声称|认为)?已(?:申报|成交|提交交易|取得收益)", "未执行声明", texts)
     if any(("-" in oid and oid in texts) for oid in evidence):
         raise ValueError("正文不能展示内部证据标记，请只放在引用数组")
@@ -47,7 +50,7 @@ def validate_report(value, evidence, facts=None):
     for section in ("recommendations","risks","counterview"):
         for item in value[section]:
             allowed={int(byid[x]["start"][11:13]) for x in item["evidence"] if byid.get(x,{}).get("start")}
-            for match in re.finditer(r"([零〇一二三四五六七八九十两]+)(?:点|时)(?!间|段|候)",item["text"]+item["title"]):
+            for match in re.finditer(r"([零〇一二三四五六七八九十两]+)(?:点|时)(?!间|段|候)",item["text"]+item["title"]+'；'.join(item.get('details',{}).values())):
                 if chinese_hour(match[1]) not in allowed:
                     raise ValueError("文字时刻未由所引用的同点事实支持，请由依据标签显示")
     # “同一小时” identifies a shared interval, rather than claiming a duration.

@@ -10,7 +10,7 @@ def analyze(facts,context):
     settings=load_settings();items=context.get('instances',[])
     empty={'mode':'deterministic_tools_only','status':'not_configured','summary':'','recommendations':[],'risks':[],'counterview':[],'instances':items}
     if not settings.ready:return empty
-    size=max(1,min(4,(settings.max_output_tokens-160)//400));result=[];summaries=[]
+    size=max(1,min(4,(settings.max_output_tokens-160)//650));result=[];summaries=[]
     for index in range(0,len(items),size):
         batch=items[index:index+size];refs={ref for item in batch for ref in item['evidence']}
         generated=_batch([f for f in facts if f['id'] in refs],{**context,'instances':batch},settings)
@@ -27,7 +27,7 @@ def _batch(facts,context,settings):
     system=('你是业务复盘智能体。为输入的每个固定实例生成独立结构化复盘。只能使用该实例事实及引用，不能推定原因、交易执行、净收益或经验验证成功。'
         '没有资料时分析真实缺项，不用通用教学话术。六类内容分别保留，不能把所有实例合成一段文章。'
         '返回JSON：summary一句；instances数组。必须逐一返回所有给定id，不增删实例。每项只有id,title,fields,evidence。'
-        'fields只有conclusion（结论）,cause（原因分析或原因假设）,action（建议或适用条件）。每字段不超过四十个汉字，title不超过三十个汉字。'
+        'fields只有conclusion（结论）,cause（原因分析或原因假设）,action（具体改进动作）,condition（适用前提及不适用边界）,verification（后续需核对的对象、证据和判断方式）。每字段不超过六十个汉字，title不超过三十个汉字。'
         '缺原因证据须明确未确认；处置意见不等于已处置，候选经验不等于人工确认。'
         '所有自由文字不写数字、日期、时刻、比例、金额、单位缩写或内部标记，数值由固定事实字段展示。'
         '自由文字中完全不要使用“导致”“造成”“已申报”“已成交”“已提交交易”“已取得收益”，即使是否定句或描述缺少这些证据也不要使用；缺原因证据直接说明原因未确认。'

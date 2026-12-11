@@ -4,6 +4,12 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.post('/api/v1/energy/plans/{pid}/business/reconciliation')
+    def reconciliation(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('执行对账身份与授权不一致')
+        from .energy_execution_reconciliation import execute
+        return execute(path,pid,b.payload,who,b.key)
     @app.post('/api/v1/energy/plans/{pid}/business/calculations')
     def calculate(pid:str,b:Command,request:Request):
         access=plan_access(request,pid);who=actor(request)

@@ -77,7 +77,8 @@ class BusinessFrameworkTests(unittest.TestCase):
         payload={'business_draft_id':d['id'],'phase':'expected','program':PROGRAM,'reason':'隔离业务估算，不是正式结算'}
         r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',payload,key='framework-calc-retry')
         self.assertEqual(r,self.post('/api/v1/energy/plans/'+pid+'/business/calculations',payload,key='framework-calc-retry'))
-        self.assertGreater(r['totals']['covered'],0);self.assertIsNone(r['totals']['net_reference']);self.assertIsNone(r['formal_net'])
+        self.assertEqual(r['totals']['covered'],0);self.assertTrue(all(row['inputs']['quantity'] is None for row in r['rows']))
+        self.assertIsNone(r['totals']['net_reference']);self.assertIsNone(r['formal_net'])
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
         changed={**b,'expected_revision':1,'fill_from_plan':None,'rows':[{**d['body']['rows'][12],'quantity':0}],'reason':'明确更改隔离申报电量'}
         self.post('/api/v1/energy/plans/'+pid+'/business',changed)

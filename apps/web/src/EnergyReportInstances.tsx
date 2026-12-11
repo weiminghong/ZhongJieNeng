@@ -5,12 +5,12 @@ import EnergyDialog from './EnergyDialog';
 import type {PeriodReportData} from './EnergyPeriodReport';
 import './styles/energy-report-instances.css';
 
-type Fields={conclusion:string;cause:string;action:string};
+type Fields={conclusion:string;cause:string;action:string;condition?:string;verification?:string};
 export type ReportInstance={id:string;section:string;title:string;facts:{label:string;text:string}[];fields:Fields;original_fields:Fields;evidence:string[];revision:number;token:string;state:string;review:{at:string;operator_name:string;reason:string}|null;history:{revision:number;fields:Fields;reason:string;at:string;operator_name:string}[]};
 export type InstanceReview={items:ReportInstance[];hash:string;sequence:number;approved:number;total:number;can_archive:boolean};
 type Draft={itemId:string;token:string;operation:'edit'|'needs_info';fields:Fields;reason:string};
 const sections:Record<string,string>={prediction:'预测与修正',adoption:'方案与人工调整',risk:'风险与处置',settlement:'执行与结算',improvement:'问题与改进',experience:'可留存经验'};
-const fields:Record<keyof Fields,string>={conclusion:'复盘结论',cause:'原因分析',action:'改进建议'};
+const fields:Record<keyof Fields,string>={conclusion:'复盘结论',cause:'原因分析',action:'改进建议',condition:'适用条件',verification:'后续验证'};
 const time=(value:string)=>value.replace('T',' ').slice(0,16)+' UTC';
 
 export default function EnergyReportInstances({report:p,children,changed,editingChanged,evidence,keepExperience}:{report:PeriodReportData;children?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void;evidence:(item:ReportInstance)=>void;keepExperience?:(item:ReportInstance)=>void}){
@@ -50,7 +50,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
      return <article className="report-instance" key={item.id} aria-label={item.title} data-instance-id={item.id}>
       <header className="report-instance-heading"><h3>{item.title}</h3><span className="report-instance-state" data-state={active?'editing':item.state}>{stateName}</span>{item.revision>0&&<span className="report-instance-revision">人工修订第{item.revision}版</span>}</header>
       {!!item.facts.length&&<dl className="report-instance-facts">{item.facts.map((fact,index)=><div key={index}><dt>{fact.label}</dt><dd>{fact.text}</dd></div>)}</dl>}
-      <div className="report-instance-analysis">{(Object.keys(fields) as (keyof Fields)[]).map(key=><div className="report-instance-field" key={key}>{edit?<label>{fields[key]}<textarea aria-label={fields[key]} value={active.fields[key]} maxLength={4000} disabled={busy} rows={3} onChange={e=>setDraft({...active,fields:{...active.fields,[key]:e.target.value}})}/></label>:<><span>{fields[key]}</span><p>{item.fields[key]||'未生成'}</p></>}</div>)}</div>
+      <div className="report-instance-analysis">{(Object.keys(item.fields) as (keyof Fields)[]).map(key=><div className="report-instance-field" key={key}>{edit?<label>{fields[key]}<textarea aria-label={fields[key]} value={active.fields[key]} maxLength={4000} disabled={busy} rows={3} onChange={e=>setDraft({...active,fields:{...active.fields,[key]:e.target.value}})}/></label>:<><span>{fields[key]}</span><p>{item.fields[key]||'未生成'}</p></>}</div>)}</div>
       <div className="report-instance-evidence"><button type="button" className="energy-text-button" onClick={()=>evidence(item)}>查看关联依据</button>{(item.revision>0||edit)&&<button type="button" className="energy-text-button" onClick={()=>setHistory(item)}>查看生成原稿与修订记录</button>}</div>
       {item.review&&<p className="report-instance-review-record">{item.state==='approved'?'审核':'补充要求'} {item.review.operator_name} · {time(item.review.at)}{item.review.reason&&' · '+item.review.reason}</p>}
       {active&&<label className="report-instance-reason">{edit?'修订理由':'补充要求'}<textarea aria-label={edit?'修订理由':'补充要求'} value={active.reason} maxLength={1200} rows={2} disabled={busy} onChange={e=>setDraft({...active,reason:e.target.value})}/></label>}
@@ -62,6 +62,6 @@ export default function EnergyReportInstances({report:p,children,changed,editing
    </section>;
   })}
   <div className="report-instance-archive"><strong>{p.archive&&state?.items.some(x=>x.state==='legacy_archived')?'原报告已整版归档':<>本版审核 {state?.approved||0} / {state?.total||0} 项通过</>}</strong>{children}</div>
-  {history&&<EnergyDialog title="生成原稿与人工修订" close={()=>setHistory(null)}><div className="report-instance-history"><h3>生成原稿</h3>{(Object.keys(fields) as (keyof Fields)[]).map(key=><div key={key}><b>{fields[key]}</b><p>{history.original_fields[key]||'未生成'}</p></div>)}{history.history.map(item=><section key={item.revision}><h3>人工修订第{item.revision}版</h3><p>{item.operator_name} · {time(item.at)} · {item.reason}</p>{(Object.keys(fields) as (keyof Fields)[]).map(key=><div key={key}><b>{fields[key]}</b><p>{item.fields[key]||'未填写'}</p></div>)}</section>)}</div></EnergyDialog>}
+  {history&&<EnergyDialog title="生成原稿与人工修订" close={()=>setHistory(null)}><div className="report-instance-history"><h3>生成原稿</h3>{(Object.keys(history.original_fields) as (keyof Fields)[]).map(key=><div key={key}><b>{fields[key]}</b><p>{history.original_fields[key]||'未生成'}</p></div>)}{history.history.map(item=><section key={item.revision}><h3>人工修订第{item.revision}版</h3><p>{item.operator_name} · {time(item.at)} · {item.reason}</p>{(Object.keys(item.fields) as (keyof Fields)[]).map(key=><div key={key}><b>{fields[key]}</b><p>{item.fields[key]||'未填写'}</p></div>)}</section>)}</div></EnergyDialog>}
  </div>;
 }
