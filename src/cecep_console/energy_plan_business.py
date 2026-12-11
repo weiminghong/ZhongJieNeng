@@ -339,6 +339,7 @@ def grounding(d):
         parts.append('合同电量：'+str(contract['values'].get('quantity','未填'))+'；合同价格：'+str(contract['values'].get('price','未填'))+' '+contract['values'].get('currency','币种未填'))
     for row in body['rows']:parts.append(row['start'][11:16]+' UTC；计划电量 '+str(row.get('quantity','未填'))+' MWh；计划报价 '+str(row.get('price','未填'))+' '+body['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；依据 '+row['reason'])
     for entry in body.get('contracts',[]):
-        r=entry['record'];parts.append('固定合同条款：'+encoded(r.get('contract_details',{}))+'；原件数值：'+encoded(r['values'])+'；人工核对：'+entry['check']['name'])
+        r=entry['record'];labels={'name':'名称','number':'编号','counterparty':'对手方','contract_type':'合同品种','delivery_point':'结算点','settlement_cycle':'结算周期','payment_terms':'付款约定','deviation_terms':'偏差责任','termination_terms':'变更终止条件','clause_reference':'条款位置','external_status':'原件状态','rights_holder':'权益归属','allocation_basis':'分配依据','price_basis':'计价基准'}
+        parts.append('固定合同：'+'；'.join(labels[k]+'：'+v for k,v in r.get('contract_details',{}).items() if k in labels)+'；人工核对：'+entry['check']['name'])
     parts.append('固定日前出清持仓：'+str(len(body.get('commitments',[])))+'份；未绑定时日内收益缺日前成交电量，不以预测代替')
     return '。'.join(parts)+'。这是已保存的研究草案及未核验声明，不是已申报或已结算。'

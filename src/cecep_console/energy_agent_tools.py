@@ -334,10 +334,13 @@ class Tools:
             for row in rows[:6]:result.append(self.fact('business-slot:'+self.business['content_hash']+':'+row['start'],row['start'][11:16]+' UTC · 合同与申报草案',row.get('quantity'),'MWh',text='计划报价 '+str(row.get('price','未填'))+' '+self.business['body']['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；填写依据 '+row['reason'],start=row['start'],kind='plan_business'))
         if self.business_calculation:
             calculation=self.business_calculation
-            result.append(self.fact('business-calculation:'+calculation['id'],'所选业务核算回执',text=encoded({
+            facts={
                 'program':calculation['program'],'phase':calculation['phase'],'totals':calculation['totals'],
-                'parameters':calculation['parameters'],'qualification':calculation['qualification'],'formal_net':None}),
-                kind='research_calculation',calculation_id=calculation['id'],business_hash=calculation['business_hash']))
+                'parameters':calculation['parameters'],'qualification':calculation['qualification'],'formal_net':None}
+            totals=calculation['totals'];number=lambda v:'缺项' if v is None else format(v,'.5g')
+            text='核算环节：'+{'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]+'；完整区间 '+str(totals['covered'])+' / '+str(totals['expected'])+'；研究毛额 '+number(totals['gross'])+' 美元；明确费用 '+number(totals['cost'])+' 美元；扣除已填费用后的参考 '+number(totals['net_reference'])+' 美元。'+calculation['qualification']
+            result.append(self.fact('business-calculation:'+calculation['id'],'所选业务核算回执',text=text,
+                calculation=facts,kind='research_calculation',calculation_id=calculation['id'],business_hash=calculation['business_hash']))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))
