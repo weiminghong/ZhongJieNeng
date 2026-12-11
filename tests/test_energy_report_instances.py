@@ -18,7 +18,7 @@ class InstanceTests(unittest.TestCase):
     def test_revision_keeps_originals_and_only_invalidates_changed_item(self):
         original=digest(self.p['body']);items=self.state()['items'];self.command(items[0],'approve','first-approval');self.command(items[1],'approve','second-approval')
         before=self.state();item=before['items'][0]
-        fields={'conclusion':'显式软件测试的人工修订结论','cause':'原始原因资料待核对','action':'继续核对同目标实绩'}
+        fields={**item['fields'],'conclusion':'显式软件测试的人工修订结论','cause':'原始原因资料待核对','action':'继续核对同目标实绩'}
         self.command(item,'edit','human-revision',fields=fields,reason='补充人工核验意见')
         after=self.state();self.assertEqual(after['items'][0]['state'],'pending');self.assertEqual(after['items'][1]['state'],'approved')
         self.assertEqual(after['items'][0]['revision'],1);self.assertEqual(after['items'][0]['fields'],fields);self.assertEqual(after['items'][0]['original_fields'],items[0]['fields'])
@@ -50,7 +50,7 @@ class InstanceTests(unittest.TestCase):
             with self.assertRaises(PermissionError):instances.mutate(self.path,self.p['id'],payload,self.actor,'forbidden-instance',access,operator_name='不能写入')
     def test_confirmed_experience_uses_approved_human_revision(self):
         item=next(x for x in self.state()['items'] if x['section']=='experience')
-        self.command(item,'edit','experience-edit',fields={'conclusion':'独立实例确认的人工经验文本','cause':'显式软件核验原因','action':'只在明确条件适用'},reason='补充本次确认条件')
+        self.command(item,'edit','experience-edit',fields={**item['fields'],'conclusion':'独立实例确认的人工经验文本','cause':'显式软件核验原因','action':'只在明确条件适用'},reason='补充本次确认条件')
         token=approve_all(self.path,self.p,self.actor,self.access)
         reports.confirm(self.path,self.p['id'],{'confirmed':True,'opinion':'核对全部实例版本','content_hash':self.p['content_hash'],'workspace_hash':token},self.actor,'experience-archive',self.access)
         reports.keep_lesson(self.path,self.p['id'],{'section_key':'experience','conclusion':'uncertain','conditions':'软件测试适用条件','reason':'人工确认观察范围','confirmed':True,'purpose':'intraday'},self.actor,'keep-edited-experience',self.access)
@@ -62,7 +62,7 @@ class InstanceTests(unittest.TestCase):
         items=[x for x in self.state()['items'] if x['section']=='prediction'][:2]
         self.assertEqual(len(items),2)
         for index,item in enumerate(items):
-            self.command(item,'edit','specific-case-edit-'+str(index),fields={'conclusion':'仅属于实例'+str(index)+'的人工结论','cause':'待核实原因','action':'核对原始资料'},reason='逐条核对后留存')
+            self.command(item,'edit','specific-case-edit-'+str(index),fields={**item['fields'],'conclusion':'仅属于实例'+str(index)+'的人工结论','cause':'待核实原因','action':'核对原始资料'},reason='逐条核对后留存')
         token=approve_all(self.path,self.p,self.actor,self.access)
         reports.confirm(self.path,self.p['id'],{'confirmed':True,'opinion':'逐条复核后归档','content_hash':self.p['content_hash'],'workspace_hash':token},self.actor,'specific-cases-archive',self.access)
         body={'section_key':'prediction','instance_id':items[0]['id'],'conclusion':'uncertain','conditions':'只在本研究来源下核对','reason':'人工确认此条结论','confirmed':True,'purpose':'intraday'}
@@ -86,7 +86,7 @@ class InstanceTests(unittest.TestCase):
             self.assertEqual(client.get(route).status_code,401)
             self.assertEqual(client.post('/api/v1/auth/register',json={'username':'instance_editor','display_name':'实例核验人员','password':'isolated-instance-pass','confirm_password':'isolated-instance-pass'}).status_code,200)
             original=client.get(route).json();item=original['instance_review']['items'][0]
-            payload={'item_id':item['id'],'expected_token':item['token'],'operation':'edit','fields':{'conclusion':'显式隔离用户的修订正文','cause':'待核实的原因证据','action':'继续独立核对'},'reason':'补充本次人工判断'}
+            payload={'item_id':item['id'],'expected_token':item['token'],'operation':'edit','fields':{**item['fields'],'conclusion':'显式隔离用户的修订正文','cause':'待核实的原因证据','action':'继续独立核对'},'reason':'补充本次人工判断'}
             for _ in range(2):
                 response=client.post(route+'/instances',json={'key':'http-instance-revision','payload':payload});self.assertEqual(response.status_code,200,response.text)
             saved=client.get(route).json();current=saved['instance_review']['items'][0]

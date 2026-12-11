@@ -108,3 +108,14 @@ class PositionApiTests(unittest.TestCase):
         missing=next(x for x in r['issues'] if x['kind']=='missing')
         self.post(route,{'action':'acknowledge','expected_revision':1,'issue_id':missing['id'],'reason':'缺项不能直接确认结清','confirmed':True},expected=409)
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
+
+    def test_new_write_routes_require_editor_and_matching_source(self):
+        pid,p,c,b=self.seed()
+        import sqlite3,os,json
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as db:who='local:'+db.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='isolated-position-scope'
+        for scopes,roles in (([self.f.sid],['reader']),(['different-source'],['reader','editor'])):
+            access={'principal':who,'roles':roles,'scopes':scopes,'visibilities':['public','internal'],'environments':['research','synthetic']}
+            with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'isolated-position-scope':access})}):
+                self.post('/api/v1/energy/business-records/'+c+'/check?source_id='+self.f.sid,{'expected_revision':0,'state':'checked','confirmed':True,'reason':'隔离权限检查','evidence':'不能绕过权限'},expected=403)
+                self.post('/api/v1/energy/plans/'+pid+'/business/reconciliation',{'action':'evaluate','expected_revision':0,'observed_until':'2025-01-02T00:00:00Z','reason':'隔离权限检查'},expected=403)

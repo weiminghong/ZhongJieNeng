@@ -17,6 +17,11 @@ def evaluate(c,p,state,observed):
     boundary=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
     starts=_adopted_starts(c,p,boundary)
     rows=reconcile(p,state['draft'],state['executions'],observed,starts);issues=[]
+    from .energy_business_calculation import saved,PROGRAM
+    calculation=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r['program']==PROGRAM
+                      and r['observed_until']==observed and r.get('business_hash')==(state['draft'] or {}).get('content_hash')
+                      and r.get('execution_record_hash')==digest(state['executions'])),None)
+    calculated={r['start']:r for r in calculation['rows']} if calculation else {}
     for row in rows:
         if row.get('submission_status') in ('rejected','cancelled'):
             issues.append({'start':row['start'],'field':'submission_status','kind':'process','name':'申报原件为拒绝或撤销状态，须核对后续执行关联'})
@@ -25,11 +30,16 @@ def evaluate(c,p,state,observed):
         for key,label in [('submission_difference','计划与申报电量'),('clearing_difference','申报与出清电量'),('metering_difference','出清与计量电量')]:
             if row[key] is not None and abs(row[key])>1e-8:issues.append({'start':row['start'],'field':key,'kind':'difference','name':label+'存在差异','difference':row[key],'unit':'MWh'})
         if row.get('ambiguous_records'):issues.append({'start':row['start'],'field':'record_versions','kind':'ambiguous','name':'同环节存在多个原件，不能任选一个'})
+        bill=calculated.get(row['start'],{}).get('bill_comparison',{})
+        row['bill_difference']=bill.get('difference')
+        if row['original_bill_amount'] is not None:
+            if row['bill_difference'] is None:issues.append({'start':row['start'],'field':'bill_difference','kind':'missing','name':'缺同版本同截止、同币种同口径的账单核对计算'})
+            elif abs(row['bill_difference'])>1e-8:issues.append({'start':row['start'],'field':'bill_difference','kind':'difference','name':'账单声明金额与研究核算存在差异','difference':row['bill_difference'],'unit':row['bill_currency']})
     if not rows:issues.append({'start':None,'field':'coverage','kind':'missing','name':'尚无已结束的采用时段与执行原件'})
     for issue in issues:issue.update(id=digest(issue),state='open')
     return {'rows':rows,'issues':issues,'observed_until':observed,'captured_event_id':boundary,
             'business_hash':(state['draft'] or {}).get('content_hash'),'record_ids':sorted({rid for r in rows for rid in r['record_ids']}),
-            'record_hash':digest(state['executions']),'archive_hash':p['archive']['snapshot_hash']}
+            'record_hash':digest(state['executions']),'calculation_id':calculation['id'] if calculation else None,'archive_hash':p['archive']['snapshot_hash']}
 
 
 def execute(path,pid,body,actor,key):

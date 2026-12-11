@@ -143,6 +143,7 @@ def calculate(c,p,state,body):
                           'comparison_basis':'日内固定日前持仓，不以改变预测功率虚构交易收益差异' if p['purpose']=='intraday' else '同目标实际或预测量下的不同申报量研究假设'},
             'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],
             'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'currency':'USD',
+            'execution_record_hash':digest(state['executions']) if phase=='execution' else None,
             'research_only':True,'formal_net':None,'qualification':'当前原型研究公式；权益、适用市场规则和原件核验未齐，不是正式净收益',
             'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
 
