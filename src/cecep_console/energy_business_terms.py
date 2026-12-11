@@ -14,6 +14,8 @@ def selection(c,p,body,name):
     contracts=[];positions=[]
     for rid in ids:
         r=_find(c,rid,p['source_id'])
+        from .energy_contract_ledger import last,LIFECYCLE,root_id
+        if (last(c,LIFECYCLE,root_id(c,r)) or {}).get('state')=='terminated':raise ValueError('合同已终止，不能绑定新的业务草案')
         if r['kind']!='contract' or not r['start']<p['coverage_end'] or not r['end']>p['coverage_start']:raise ValueError('所选合同须覆盖方案时段')
         entry=freeze(c,p,r,name)
         from .energy_contract_pricing import current

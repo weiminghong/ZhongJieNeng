@@ -91,6 +91,7 @@ class BusinessClosureTests(unittest.TestCase):
     def test_cross_day_balance_and_contract_amendment_conserve_total(self):
         pid,p,c,b=self.seed();self.update(pid,b,1,quantity=70)
         record=self.get('/api/v1/energy/business-records/'+c,{'source_id':self.f.sid})
+        self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':record['object_name'],'kind':'contract','start':record['start'],'end':record['end'],'origin':'research','basis':record['basis'],'values':{**record['values'],'quantity':None},'contract_details':record['contract_details'],'replaces':c,'reason':'空值不能绕过占用余额'},expected=409)
         self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':record['object_name'],'kind':'contract','start':record['start'],'end':record['end'],'origin':'research','basis':record['basis'],'values':{**record['values'],'quantity':60},'contract_details':record['contract_details'],'replaces':c,'reason':'修订总量不得小于占用'},expected=409)
         portfolio=self.get('/api/v1/energy/plans/'+pid+'/business')['contract_portfolio']['contracts'][0]
         self.assertEqual((portfolio['reserved'],portfolio['remaining']),(70,30))

@@ -75,6 +75,7 @@ def save(path,body,actor,key,actor_name):
             if value is None:raise ValueError('数值不可缺失或无效')
             clean[name]=value
     if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
+    if body['kind']=='contract' and clean.get('quantity',0)<0:raise ValueError('合同可分配总电量不能为负数')
     if body['kind']=='submission' and values.get('status') is not None:
         if values['status'] not in ('submitted','accepted','rejected','cancelled'):raise ValueError('请按外部原件选择申报送出、受理、拒绝或撤销状态')
         clean['status']=values['status']
@@ -105,11 +106,13 @@ def save(path,body,actor,key,actor_name):
             previous=_find(c,body['replaces'],body['source_id'])
             if any(x.get('replaces')==previous['id'] for x in rows):raise ValueError('该记录已有补充版本，请先查看最新记录')
             if previous['kind']!=body['kind']:raise ValueError('补充版本须保留原业务环节')
-            if body['kind']=='contract' and 'quantity' in clean:
+            if body['kind']=='contract':
                 from .energy_contract_ledger import root_id,occupied
                 cid=root_id(c,previous);used=sum(r['quantity'] for r in occupied(c,body['source_id']) if r['root_id']==cid)
-                limit=clean['quantity']/(1000 if (details or {}).get('quantity_unit')=='kWh' else 1)
-                if limit<used-1e-8:raise ValueError('修订合同总量低于跨方案占用与履约量，请先处理占用影响')
+                if used and 'quantity' not in clean:raise ValueError('合同已有占用或履约量，不能删除总量来绕过余额校验')
+                limit=clean.get('quantity')
+                if limit is not None:limit/=1000 if (details or {}).get('quantity_unit')=='kWh' else 1
+                if limit is not None and limit<used-1e-8:raise ValueError('修订合同总量低于跨方案占用与履约量，请先处理占用影响')
             if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
             if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular:raise ValueError('记录内容未变化，无需新增版本')
         related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None
