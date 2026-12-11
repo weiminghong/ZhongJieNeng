@@ -97,7 +97,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   {(activeTask||busy==='reassess')&&<div className="plan-office-progress" role="status" aria-busy="true"><strong>{task.data?.state==='running'?'正在核对依据并生成建议':'等待研判执行'}</strong><span>{task.data?.message||'正在提交当前固定版本。'}</span></div>}
   <p className="plan-clean-scope">覆盖 {slot({start:plan.coverage_start,end:plan.coverage_end})} UTC · 信息截止 {fullTime(plan.cutoff_at)} · {plan.simulation?'本轮保存方案':plan.mode==='strict'?'固定截止研究':'历史研究记录'}</p>
   {primary&&<p className="plan-clean-primary"><strong>主建议</strong>{businessText(primary.title)}</p>}
-  <EnergyPlanBusinessFields plan={plan} ctx={ctx} data={business.data} error={business.error} editable={editable&&!locked} changed={()=>{setBusinessConfirmed(false);refresh();}}/>
+  <EnergyPlanBusinessFields key={"business:"+plan.id} plan={plan} ctx={ctx} data={business.data} error={business.error} editable={editable&&!locked} changed={()=>{setBusinessConfirmed(false);refresh();}}/>
   <EnergyBusinessCalculation key={'calculation:'+plan.id} plan={plan} business={business.data} changed={refresh}/>
   <EnergyPlanFocus plan={plan} point={point} choose={choose} detailsOpen={adjustmentsOpen} closeDetails={()=>setAdjustmentsOpen(false)} openEvidence={()=>showOverlay('detail','evidence')} openChanges={()=>showOverlay('detail','changes')} openReferences={()=>showOverlay('references')} openSupport={()=>showOverlay('detail','support')}/>
   <div className="plan-clean-detail-entry"><button type="button" onClick={()=>showOverlay('adjustments')}>调整详情</button></div>
