@@ -43,7 +43,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
     <label className="business-calculation-reason">假设与用途<input aria-label="经营核算假设与用途" value={reason} maxLength={1200} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
     <button className="primary-button" type="submit" disabled={busy||!program||reason.trim().length<3}>{busy?'正在核算…':'按固定版本计算并保存'}</button>
    </form>}
-   <EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>
+   {business?.can_write&&<EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>}
    {error&&<p role="alert" className="energy-error">{error}</p>}
    {receipt&&<section aria-label="保存的经营核算回执"><header><h3>{phases[receipt.phase]}</h3><span>保存 {receipt.created_at.slice(0,16).replace('T',' ')} UTC{!current?' · 历史业务版本':''}</span></header>
     <dl className="business-calculation-totals">{[['研究毛额',receipt.totals.gross],['明确费用',receipt.totals.cost],['扣除已填费用后参考',receipt.totals.net_reference]].map(([name,n])=><div key={String(name)}><dt>{name}</dt><dd>{value(n as number|null)}<small>美元</small></dd></div>)}</dl>

@@ -89,3 +89,35 @@ class BusinessClosureTests(unittest.TestCase):
         r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{'business_draft_id':s['draft']['id'],'phase':'expected','program':PROGRAM,'reason':'隔离只核算所选草案时段'})
         self.assertEqual(len(r['rows']),1);self.assertEqual(r['scope']['kind'],'draft')
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
+
+    def test_correction_recalculation_review_closes_and_marks_contract_fulfilled(self):
+        pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
+        rows=[{'start':x['start'],'quantity':0,'price':0,'contract_quantity':1,'reason':'隔离全天合同分解量'} for x in p['points']]
+        self.post(route,{**b,'expected_revision':1,'rows':rows,'reason':'隔离全范围业务草案'})
+        d=self.archive(pid,p)
+        def record(kind,values,parts,**extra):
+            return self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':b['object_name'],'kind':kind,'start':p['points'][0]['start'],'end':p['points'][-1]['end'],'origin':'research','basis':'隔离全天执行原件，非企业资料','values':values,'intervals':[{'start':x['start'],'end':x['end'],'values':v} for x,v in zip(p['points'],parts)],**extra})['id']
+        def link(rid):self.post(route+'/executions',{'record_id':rid,'business_draft_id':d['id']})
+        values={'quantity':1,'price':0,'currency':'USD','status':'accepted'}
+        submission=record('submission',values,[{**values,'quantity':1 if i==0 else 0} for i in range(24)]);link(submission)
+        for stage in ('day_ahead','real_time'):
+            v={'quantity':0,'price':0,'currency':'USD','stage':stage};link(record('clearing',v,[v]*24))
+        link(record('metering',{'quantity':0},[{'quantity':0}]*24))
+        v={'amount':-3,'currency':'USD','amount_basis':'net'};bill=record('settlement',{**v,'amount':-72},[v]*24);link(bill)
+        calc={'business_draft_id':d['id'],'phase':'execution','program':PROGRAM,'observed_until':p['coverage_end'],'reason':'隔离固定费用逐区间分配','fee_items':[{'name':'固定处理费','basis':'fixed','rate':24,'allocation':'equal_intervals','currency':'USD','evidence':'显式隔离研究费用'}]}
+        first_calc=self.post(route+'/calculations',calc)
+        self.assertEqual(first_calc['totals']['net_reference'],-72)
+        self.assertTrue(all(x['bill_comparison']['difference']==0 for x in first_calc['rows']))
+        review={'action':'evaluate','expected_revision':0,'observed_until':p['coverage_end'],'reason':'隔离对账原件和金额'}
+        r=self.post(route+'/reconciliation',review);self.assertGreater(r['open_count'],0)
+        self.post(route+'/reconciliation',{'action':'close','expected_revision':r['revision'],'reason':'缺差异说明不得销项','evidence':'隔离测试核对','confirmed':True},expected=409)
+        corrected=record('submission',{**values,'quantity':0},[{**values,'quantity':0}]*24,replaces=submission,reason='补正隔离分时申报原件');link(corrected)
+        self.post(route+'/reconciliation',{'action':'close','expected_revision':r['revision'],'reason':'原件变化后不得复用旧结果','evidence':'隔离核对依据','confirmed':True},expected=409)
+        self.post(route+'/calculations',calc)
+        r=self.post(route+'/reconciliation',{**review,'expected_revision':r['revision']})
+        self.assertEqual(r['open_count'],0);self.assertGreater(len(r['resolved_history']),0)
+        closed=self.post(route+'/reconciliation',{'action':'close','expected_revision':r['revision'],'reason':'逐时重算与原件核对通过','evidence':'隔离补正原件及核算回执','confirmed':True},key='closure-final-review')
+        self.assertEqual(closed['status'],'closed')
+        portfolio=self.get(route)['contract_portfolio']['contracts'][0]
+        self.assertEqual((portfolio['fulfilled'],portfolio['remaining']),(24,76))
+        old=self.get('/api/v1/energy/business-records/'+submission,{'source_id':self.f.sid});self.assertEqual(old['values']['quantity'],1)

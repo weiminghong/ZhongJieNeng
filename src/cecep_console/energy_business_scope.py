@@ -12,7 +12,8 @@ def scope(c,p,draft,event_max=None):
         if p.get('simulation'):
             r=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_adoption_confirmed_v1' AND object_id=? AND id<=? ORDER BY id LIMIT 1",(p['id'],boundary)).fetchone()
             a=json.loads(r['detail']) if r else {}
-            confirmed=a.get('starts',[]);revised=a.get('revised_starts',[]);retained=a.get('retained_starts',[])
+            confirmed=a.get('starts',[]);revised=a.get('revised_starts',[])
+            retained=[x['start'] for x in p['points'] if x.get('updated_pv') is None and x.get('updated_price') is None and not x.get('manual')] if p['purpose']=='intraday' else []
         else:confirmed=[x['start'] for x in p['points']]
         from .energy_plan_business import _adopted_starts
         effective=_adopted_starts(c,p,boundary)

@@ -3,6 +3,86 @@
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
     {
+      "key": "3192c680c0fa82749a58",
+      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "核算程序明确本次范围与价格费用依据"
+    },
+    {
+      "key": "a39bade3c9b7af7ffa41",
+      "file": "apps/web/src/EnergyBusinessScope.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "草案与实际采用范围的可访问名称"
+    },
+    {
+      "key": "eee9381c958107d41a12",
+      "file": "apps/web/src/EnergyBusinessScope.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "范围内电量缺项计数"
+    },
+    {
+      "key": "867c042c8bb6117cfa39",
+      "file": "apps/web/src/EnergyContractPortfolio.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "合同当前版本及终止状态"
+    },
+    {
+      "key": "5db8b5e1573cc224c3e5",
+      "file": "apps/web/src/EnergyContractPortfolio.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "没有关联合同的空状态"
+    },
+    {
+      "key": "f362bbf12d45d6f9b383",
+      "file": "apps/web/src/EnergyContractPortfolio.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "占用与生命周期操作失败"
+    },
+    {
+      "key": "81528d5c13061d053f3b",
+      "file": "apps/web/src/EnergyContractTermsEditor.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "明确参数缺项与零值的校验错误"
+    },
+    {
+      "key": "2f202d359a2e56acd63f",
+      "file": "apps/web/src/EnergyContractTermsEditor.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "计价条款读取或保存失败"
+    },
+    {
+      "key": "fc7c408ee7dd430a8e9c",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "原件范围变化后阻断旧回执复用"
+    },
+    {
+      "key": "7ebe203d9c6372007717",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "复核销项的保存意见与依据"
+    },
+    {
       "key": "2697e5032702fb4df6bf",
       "file": "apps/web/src/EnergyBusinessInputs.tsx",
       "kind": "sentence",

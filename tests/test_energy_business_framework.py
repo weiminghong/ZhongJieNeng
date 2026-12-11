@@ -91,8 +91,8 @@ class BusinessFrameworkTests(unittest.TestCase):
         for extra in ({'fee_per_mwh':0},{'fee_per_mwh':True,'fixed_fee':0},{'fee_per_mwh':-1,'fixed_fee':0},{'program':'unknown'}):
             self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,**extra},expected=409)
         r=self.post('/api/v1/energy/plans/'+pid+'/business/calculations',{**base,'fee_per_mwh':0,'fixed_fee':0})
-        self.assertFalse(r['totals']['complete']);self.assertIsNone(r['totals']['cost'])
-        self.assertEqual(r['rows'][12]['outputs']['cost'],0)
+        self.assertFalse(r['totals']['complete']);self.assertEqual(r['totals']['cost'],0)
+        self.assertEqual(len(r['rows']),1);self.assertEqual(r['rows'][0]['outputs']['cost'],0)
 
     def test_observed_research_is_closed_interval_only_and_does_not_forge_execution(self):
         pid,p,_,_=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
