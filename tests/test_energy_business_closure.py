@@ -121,6 +121,18 @@ class BusinessClosureTests(unittest.TestCase):
         self.assertEqual(len(r['rows']),1);self.assertEqual(r['scope']['kind'],'draft')
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
 
+    def test_new_contract_write_routes_require_editor_and_source_authority(self):
+        import sqlite3,os,json
+        pid,p,c,b=self.seed()
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as db:who='local:'+db.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='isolated-closure-policy'
+        for scopes,roles in (([self.f.sid],['reader']),(['different-source'],['reader','editor'])):
+            access={'principal':who,'roles':roles,'scopes':scopes,'visibilities':['public','internal'],'environments':['research','synthetic']}
+            with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'isolated-closure-policy':access})}):
+                self.post('/api/v1/energy/plans/'+pid+'/business/allocations',{'action':'release','confirmed':True,'reason':'隔离权限守卫'},expected=403)
+                self.post('/api/v1/energy/business-records/'+c+'/pricing?source_id='+self.f.sid,{'kind':'fixed_difference','confirmed':True},expected=403)
+                self.post('/api/v1/energy/business-records/'+c+'/lifecycle?source_id='+self.f.sid,{'state':'terminated','confirmed':True},expected=403)
+
     def test_correction_recalculation_review_closes_and_marks_contract_fulfilled(self):
         pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
         rows=[{'start':x['start'],'quantity':0,'price':0,'contract_quantity':1,'reason':'隔离全天合同分解量'} for x in p['points']]
