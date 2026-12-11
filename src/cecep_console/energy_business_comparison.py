@@ -20,6 +20,7 @@ def compare(left,right):
         if any(r['outputs'].get(k) is None for r in (x,y) for k in ('day_ahead','real_time_difference','contract_difference','cost','net_reference')):
             excluded.append({'start':start,'reason':'缺完整毛额、合同或费用口径'});continue
         parts={k:y['outputs'][k]-x['outputs'][k] for k in ('day_ahead','real_time_difference','contract_difference')}
+        parts['green_attribute']=(y['outputs'].get('green_attribute') or 0)-(x['outputs'].get('green_attribute') or 0)
         parts['fees']=x['outputs']['cost']-y['outputs']['cost']
         delta=y['outputs']['net_reference']-x['outputs']['net_reference'];residual=delta-math.fsum(parts.values())
         if not math.isclose(residual,0.,abs_tol=1e-8):raise ValueError('金额差额无法与账本分项对平')
@@ -28,7 +29,7 @@ def compare(left,right):
     before=math.fsum(r['before'] for r in rows);after=math.fsum(r['after'] for r in rows)
     return {'rows':rows,'excluded':excluded,'count':len(rows),'before':before,'after':after,'difference':after-before,
         'relative_to_absolute_baseline':None if before==0 else (after-before)/abs(before),'ratio_basis':'差额除以基准绝对金额；基准为零时不计算比率',
-        'attribution':{k:math.fsum(r['parts'][k] for r in rows) for k in ('day_ahead','real_time_difference','contract_difference','fees')},
+        'attribution':{k:math.fsum(r['parts'][k] for r in rows) for k in ('day_ahead','real_time_difference','contract_difference','green_attribute','fees')},
         'research_only':True,'causal_claim':False,'formal_net':None,'qualification':'同实绩账本分项差额，不将预测误差变化直接换算收益'}
 
 

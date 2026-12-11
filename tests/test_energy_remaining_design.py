@@ -11,6 +11,16 @@ class RemainingDesignTests(unittest.TestCase):
     post=auth.ReviewWorkbenchTests.post
     seed=base.PlanBusinessTests.seed
 
+    def test_quote_curve_quantity_conservation_and_stale_draft_guard(self):
+        pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
+        self.post(route,{**b,'expected_revision':1,'rows':[{**b['rows'][0],'quantity':2}],'reason':'隔离报价总量明确为二'})
+        d=self.get(route)['draft'];body={'business_draft_id':d['id'],'curves':[{'start':b['rows'][0]['start'],'segments':[{'quantity':1,'price':-3},{'quantity':1,'price':0}]}],'reason':'隔离分段卖出研究报价'}
+        self.post(route+'/quotation',body)
+        bad=deepcopy(body);bad['business_draft_id']=self.get(route)['draft']['id'];bad['curves'][0]['segments'][0]['quantity']=2
+        self.post(route+'/quotation',bad,expected=409)
+        current=self.get(route)['draft'];self.post(route,{**b,'expected_revision':current['revision'],'rows':[{**b['rows'][0],'quantity':3}],'reason':'更改报量后旧报价应过期'})
+        self.assertTrue(self.get(route)['draft']['body']['quote_curve_stale'])
+
     def test_seven_task_schemas_and_version_bound_profile(self):
         pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
         data=self.get(route+'/profile');self.assertEqual(len(data['schemas']),7)
@@ -32,6 +42,15 @@ class RemainingDesignTests(unittest.TestCase):
         values['allocated_mwh']=4;self.post('/api/v1/energy/plans/'+second+'/business/profile',body(second))
 
 class ComparisonTests(unittest.TestCase):
+    def test_value_comparison_checks_green_attribution_and_decision_time(self):
+        from cecep_console.energy_business_comparison import compare
+        a={'id':'a','source_id':'s','source_hash':'h','program':'v4','phase':'observed','observed_until':'day-end','currency':'USD','purpose':'intraday','decision_cutoff':'cutoff','business_object':'one',
+           'rows':[{'start':'one','end':'two','inputs':{'target_quantity':1,'day_price':0,'rt_price':0},'outputs':{'day_ahead':0,'real_time_difference':0,'contract_difference':0,'green_attribute':0,'cost':0,'net_reference':0}}]}
+        b=deepcopy(a);b['id']='b';b['rows'][0]['outputs'].update(green_attribute=3,net_reference=3)
+        r=compare(a,b);self.assertEqual(r['attribution']['green_attribute'],3)
+        b['decision_cutoff']='later'
+        with self.assertRaises(ValueError):compare(a,b)
+
     def test_future_provider_samples_keep_unknown_time_and_reject_future_actuals(self):
         from cecep_console.energy_input_contracts import inspect
         row={'object':'隔离对象','field':'功率','value':0,'unit':'MW','start':'2025-01-01T10:00:00Z','end':'2025-01-01T11:00:00Z','issued_at':None,'available_at':None,'role':'actual','quality':'原值'}

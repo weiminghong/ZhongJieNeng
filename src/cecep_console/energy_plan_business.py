@@ -166,6 +166,10 @@ def save(path,pid,body,actor,key):
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
         normalized.update(contract_ids=[x['record']['id'] for x in contracts],contracts=contracts,
                           commitment_ids=[x['record']['id'] for x in commitments],commitments=commitments)
+        if previous and previous['body'].get('quote_curves'):
+            bystart={r['start']:r for r in clean}
+            curves=previous['body']['quote_curves'];normalized['quote_curves']=curves
+            normalized['quote_curve_stale']=any(r['start'] not in bystart or bystart[r['start']].get('quantity') is None or abs(sum(x['quantity'] for x in r['segments'])-bystart[r['start']]['quantity'])>1e-8 for r in curves)
         if previous and previous['body'].get('profile'):
             from .energy_business_profiles import validate
             profile=previous['body']['profile'];values,missing=validate(c,p,{'body':normalized},profile['kind'],profile['values'])
@@ -191,6 +195,7 @@ def require_archive(c,p,body):
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
     if d['body'].get('profile',{}).get('missing'):raise ValueError('所选业务任务仍缺必要条件：'+'、'.join(d['body']['profile']['missing']))
+    if d['body'].get('quote_curve_stale'):raise ValueError('报量已变化，请核对并另存匹配的新分段报价后重新研判')
     from .energy_contract_ledger import last,STATE
     allocation=last(c,STATE,p['family_id'])
     if allocation and allocation.get('business_hash')==d['content_hash'] and allocation['state']=='released':raise ValueError('本草案合同占用已释放，请先重新预占并核对')

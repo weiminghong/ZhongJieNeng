@@ -8,7 +8,7 @@ SCHEMAS={
  'generation':('发电参考计划',[('available_capacity','可用容量 · MW','number'),('dispatch_limit','调度上限 · MW','number'),('constraint_basis','设备及调度依据','text')]),
  'quotation':('报量报价计划',[('quantity_basis','报量来源与约束','text'),('quote_floor','报价下限 / MWh','number'),('quote_cap','报价上限 / MWh','number'),('deadline','申报截止 · UTC','time'),('alternative','未受理时的备选','text')]),
  'contract':('中长期合同分解',[('delivery_basis','交割曲线依据','text'),('rights_basis','电量权益依据','text')]),
- 'green':('绿电与环境属性',[('attribute_batch','环境属性批次','text'),('rights_owner','属性权益主体','text'),('entitled_mwh','批次可售属性电量 · MWh','number'),('allocated_mwh','本方案属性电量 · MWh','number'),('attribute_price','属性单价 / MWh','number'),('ownership_basis','属性归属与核验依据','text')]),
+ 'green':('绿电与环境属性',[('attribute_batch','环境属性批次','text'),('rights_owner','属性权益主体','text'),('entitled_mwh','批次可售属性电量 · MWh','number'),('allocated_mwh','本方案属性电量 · MWh','number'),('attribute_price','属性单价 / MWh','number'),('ownership_basis','属性归属与核验依据','text'),('green_rows','分时属性电量','curve')]),
  'intraday':('日内调整与偏差处置',[('execution_deadline','处置截止 · UTC','time'),('quantity_limit','最大可调整电量 · MWh','number'),('action','拟采取的业务动作','text'),('fallback','未执行时的处理','text')]),
  'settlement':('核算与对账',[('bill_period','核算账期','text'),('tax_basis','税费口径','text'),('included_charges','账单已含费用项目','text')]),
  'improvement':('复盘改进计划',[('target_version','拟改进对象及版本','text'),('acceptance','接收条件和保护指标','text'),('owner','处理负责人','text')])}
@@ -32,7 +32,17 @@ def validate(c,p,d,kind,values):
     clean={}
     for k,v in values.items():
         if v is None or v=='':continue
-        if allowed[k]=='number':
+        if allowed[k]=='curve':
+            if not isinstance(v,list) or len(v)>len(d['body']['rows']):raise ValueError('属性分时曲线超出草案范围')
+            starts={r['start']:r for r in d['body']['rows']};seen=set();curve=[]
+            for row in v:
+                if not isinstance(row,dict) or set(row)!={'start','quantity'}:raise ValueError('属性分时量须明确时段与电量')
+                start=instant(row['start']);q=row['quantity']
+                if start not in starts or start in seen or type(q) not in (float,int) or not math.isfinite(q) or q<0:raise ValueError('属性时段或电量无效')
+                if starts[start].get('quantity') is None or q>starts[start]['quantity']+1e-8:raise ValueError('属性分时电量不得超过同小时草案电量')
+                seen.add(start);curve.append({'start':start,'quantity':q})
+            clean[k]=sorted(curve,key=lambda x:x['start'])
+        elif allowed[k]=='number':
             if type(v) not in (int,float) or not math.isfinite(v):raise ValueError('请填写有效数值，缺项保持为空')
             if k not in ('quote_floor','quote_cap','attribute_price') and v<0:raise ValueError('容量和电量不可为负数')
             clean[k]=v
@@ -44,6 +54,7 @@ def validate(c,p,d,kind,values):
     for k in ('deadline','execution_deadline'):
         if k in clean and clean[k]<=p['cutoff_at']:raise ValueError('执行截止须晚于所选信息截止')
     if kind=='green' and 'allocated_mwh' in clean and 'entitled_mwh' in clean:
+        if 'green_rows' in clean and abs(sum(r['quantity'] for r in clean['green_rows'])-clean['allocated_mwh'])>1e-8:raise ValueError('分时属性电量合计须与本方案属性总量一致')
         if clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('本方案环境属性分配超过批次可售权益')
         if clean.get('attribute_batch') and clean.get('rights_owner'):
             latest={}

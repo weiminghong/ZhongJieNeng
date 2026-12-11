@@ -1,0 +1,41 @@
+"""Matched hourly diagnostics; empirical coverage is not joint calibration."""
+from datetime import datetime
+from collections import defaultdict
+import math
+import json
+
+TARGETS=[('pv_day','baseline_pv','pv_actual','日前功率','MW'),('pv_update','updated_pv','pv_actual','日内功率','MW'),('price_day','baseline_price','day_price_actual','日前电价','美元/MWh'),('price_update','updated_price','rt_price_actual','日内模型价格','美元/MWh')]
+def finite(v):return type(v) in (float,int) and math.isfinite(v)
+
+def evaluate(c,snapshot):
+    groups=defaultdict(list);excluded=[]
+    from .energy_joint_views import interval
+    for point in snapshot['points']:
+        for module,field,actual,name,unit in TARGETS:
+            predicted,observed=point.get(field),point.get(actual);rid=point.get('prediction_refs',{}).get(module)
+            if not finite(predicted) or not finite(observed) or not rid:continue
+            run=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
+            if not run:continue
+            from .energy_joint_contract import READABLE_PROTOCOLS
+            band=interval(c,run,point['start']) if run['origin']=='inference' and json.loads(run['input_json']).get('joint_protocol') in READABLE_PROTOCOLS else {'available':False}
+            original=run
+            if band.get('source_run_id') and band['source_run_id']!=rid:original=c.execute('SELECT * FROM energy_run WHERE id=?',(band['source_run_id'],)).fetchone()
+            lead=(datetime.fromisoformat(point['start'])-datetime.fromisoformat(original['cutoff_at'])).total_seconds()/3600
+            if lead<0:
+                excluded.append({'start':point['start'],'name':name,'reason':'不能确认此点原始起报时距'});continue
+            state='负价时段' if finite(point.get('rt_price_actual')) and point['rt_price_actual']<0 else '零价时段' if point.get('rt_price_actual')==0 else '正价或无价格状态'
+            row={'start':point['start'],'prediction':predicted,'actual':observed,'absolute_error':abs(predicted-observed),'lead_hours':lead,'run_id':original['id'],'interval':band}
+            for dimension,label in [('all','全部共同样本'),('lead','提前 '+format(lead,'.4g')+' 小时'),('price',state)]:groups[(module,name,unit,dimension,label)].append(row)
+    results=[]
+    for (module,name,unit,dimension,label),rows in groups.items():
+        intervals=[r for r in rows if r['interval'].get('available')]
+        coverage=sum(r['interval']['q10']<=r['actual']<=r['interval']['q90'] for r in intervals)/len(intervals) if intervals else None
+        widths=sum(r['interval']['q90']-r['interval']['q10'] for r in intervals)/len(intervals) if intervals else None
+        results.append({'module':module,'name':name,'unit':unit,'dimension':dimension,'label':label,'count':len(rows),'mae':sum(r['absolute_error'] for r in rows)/len(rows),
+                        'rmse':math.sqrt(sum(r['absolute_error']**2 for r in rows)/len(rows)),'interval_count':len(intervals),'q10_q90_empirical_coverage':coverage,'mean_interval_width':widths,
+                        'joint_calibration_claimed':False,'rows':rows})
+    spreads=[r for r in snapshot['points'] if finite(r.get('spread')) and finite(r.get('spread_actual'))]
+    sign=lambda x:1 if x>0 else -1 if x<0 else 0
+    return {'protocol':'fixed_forecast_diagnostics_v1','groups':results,'excluded':excluded,
+            'spread_sign':{'count':len(spreads),'matches':sum(sign(r['spread'])==sign(r['spread_actual']) for r in spreads),'basis':'按原价差正、零、负符号核对；不是市场交易阈值'},
+            'interpretation':'分位覆盖为当前共同样本的单变量经验值，不代表量价联合概率已校准'}

@@ -14,7 +14,7 @@ import EnergyContractPortfolio,{type Portfolio} from './EnergyContractPortfolio'
 import EnergyExecutionReconciliation,{type Reconciliation} from './EnergyExecutionReconciliation';
 
 export type BusinessRow={start:string;quantity?:number;price?:number;contract_quantity?:number;contract_allocations?:{contract_id:string;quantity:number}[];entitled_quantity?:number;reason:string};
-type DraftBody={contracts?:{record:RecordItem}[];commitments?:{record:RecordItem}[];contract_ids?:string[];commitment_ids?:string[];object_name:string;contract_id:string|null;quote_currency:string;average_power_assumption:boolean;rows:BusinessRow[]};
+type DraftBody={quote_curves?:{start:string;segments:{quantity:number;price:number}[]}[];quote_curve_stale?:boolean;contracts?:{record:RecordItem}[];commitments?:{record:RecordItem}[];contract_ids?:string[];commitment_ids?:string[];object_name:string;contract_id:string|null;quote_currency:string;average_power_assumption:boolean;rows:BusinessRow[]};
 export type BusinessDraft={id:string;revision:number;body:DraftBody;contract:RecordItem|null;content_hash:string;created_at:string;reason:string};
 export type PlanBusinessState={scope?:BusinessScope;contract_portfolio?:Portfolio;reconciliation?:Reconciliation|null;calculation?:BusinessCalculation|null;adopted?:boolean;execution_object_name?:string;site_binding?:{site_name:string;archive_version:number}|null;draft:BusinessDraft|null;versions:{id:string;revision:number;created_at:string;reason:string}[];archive:{draft:BusinessDraft;confirmed_at:string;reason:string}|null;editable:boolean;can_write:boolean;analysis_current:boolean;risks:string[];executions:{event_id:number;record:RecordItem;at:string}[]};
 const time=(v:string)=>v.replace('T',' ').slice(0,16)+' UTC';

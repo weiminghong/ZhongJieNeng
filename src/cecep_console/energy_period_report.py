@@ -203,7 +203,11 @@ def run_one(path,*,job_id=None):
         prepare_snapshots(path,scope,job['actor'])
         with opened(path) as c:selected,excluded,plans=collect(c,scope,allow_empty=True)
         _stage(path,job,lease,1,'正在计算同目标共同样本')
-        with opened(path) as c:body=calculate(c,scope,selected,excluded,plans,forecasts)
+        with opened(path) as c:
+            body=calculate(c,scope,selected,excluded,plans,forecasts)
+            if forecasts:
+                from .energy_forecast_evaluation import evaluate
+                body['forecast_diagnostics']=evaluate(c,forecasts)
         _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
         labels={'power_day':'日前功率独立误差','power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
         facts=[{'id':'report-'+k,'kind':'relationship','name':labels[k],'text':encoded(v),'value':None,'unit':v['unit'],'start':None} for k,v in body['metrics'].items()]

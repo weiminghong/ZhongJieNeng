@@ -11,7 +11,7 @@ from .energy_store import action, command_result, digest, ident, now, opened, re
 from .energy_contracts import instant
 
 KIND = 'business_calculation_v1'
-PROGRAM = 'two_settlement_scoped_terms_v3'
+PROGRAM = 'two_settlement_scoped_terms_v4'
 FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) − A×f − F'
 
 
@@ -125,13 +125,21 @@ def calculate(c,p,state,body):
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
         output['contract_difference']=terms['amount'];output['missing']+=terms['missing']
         if output['gross'] is not None:output['gross']=output['gross']+terms['amount'] if terms['amount'] is not None else None
+        profile=draft['body'].get('profile',{});green=profile.get('values',{}) if profile.get('kind')=='green' else None
+        output['green_attribute']=0. if green is None else None
+        if green is not None:
+            quantity=next((r['quantity'] for r in green.get('green_rows',[]) if r['start']==point['start']),None);price=green.get('attribute_price')
+            if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=inputs['target_quantity']+1e-8:output['green_attribute']=quantity*price
+            else:output['missing'].append('属性分时量、价格或同点目标电量支持不足')
+            inputs['green_attribute']={'quantity':quantity,'price':price,'batch':green.get('attribute_batch'),'rights_owner':green.get('rights_owner')}
+            output['gross']=output['gross']+output['green_attribute'] if output['gross'] is not None and output['green_attribute'] is not None else None
         output['net_reference']=output['gross']-output['cost'] if output['gross'] is not None and output['cost'] is not None else None
         if output['missing']:output['state']='partial' if output['gross'] is not None else 'missing'
         comparisons=[]
         for key,label,power in ([] if p['purpose']=='intraday' else [('day_ahead','日前出力参考',point.get('baseline_pv')),('adopted','本版采用参考',point.get('pv'))]):
             candidate=ledger(power*hours if number(power) is not None else None,inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],
                              contract_applies=False)
-            comparisons.append({'key':key,'name':label,'gross':candidate['gross']+terms['amount'] if candidate['gross'] is not None and terms['amount'] is not None else None})
+            comparisons.append({'key':key,'name':label,'gross':candidate['gross']+terms['amount']+output['green_attribute'] if candidate['gross'] is not None and terms['amount'] is not None and output['green_attribute'] is not None else None})
         bill=executions.get(point['start'],{})
         bill_qualified=phase=='execution' and bill.get('bill_currency')=='USD' and bill.get('bill_basis')=='gross' and output['gross'] is not None
         rows.append({'start':point['start'],'end':point['end'],'inputs':inputs,'outputs':output,'comparisons':comparisons,
