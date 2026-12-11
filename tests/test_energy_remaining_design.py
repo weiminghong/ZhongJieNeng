@@ -19,7 +19,7 @@ class RemainingDesignTests(unittest.TestCase):
         self.assertIn('交易主体',r['profile']['missing']);self.assertTrue(r['requires_reassessment'])
         self.post(route+'/profile',body,expected=409)
         latest=self.get(route);self.assertNotEqual(d['content_hash'],latest['draft']['content_hash']);self.assertFalse(latest['analysis_current'])
-        self.assertEqual(self.get(route,{'draft_id':d['id']})['draft'],d)
+        self.assertEqual(self.get(route,{'draft_id':d['id']})['draft'],{k:v for k,v in d.items() if k not in ('event_id','at')})
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
 
     def test_green_batch_cannot_be_allocated_twice(self):
@@ -32,6 +32,12 @@ class RemainingDesignTests(unittest.TestCase):
         values['allocated_mwh']=4;self.post('/api/v1/energy/plans/'+second+'/business/profile',body(second))
 
 class ComparisonTests(unittest.TestCase):
+    def test_future_provider_samples_keep_unknown_time_and_reject_future_actuals(self):
+        from cecep_console.energy_input_contracts import inspect
+        row={'object':'隔离对象','field':'功率','value':0,'unit':'MW','start':'2025-01-01T10:00:00Z','end':'2025-01-01T11:00:00Z','issued_at':None,'available_at':None,'role':'actual','quality':'原值'}
+        data,issues=inspect('equipment',[row]);self.assertIsNone(data[0]['available_at']);self.assertEqual(len(issues),1)
+        with self.assertRaises(ValueError):inspect('equipment',[{**row,'available_at':'2025-01-01T10:30:00Z'}])
+        with self.assertRaises(ValueError):inspect('equipment',[row,row])
     def test_common_inputs_fee_attribution_and_zero_baseline(self):
         from cecep_console.energy_business_comparison import compare
         a={'id':'a','content_hash':'a','source_id':'s','source_hash':'h','program':'same','phase':'observed','observed_until':'2025-01-02','currency':'USD',

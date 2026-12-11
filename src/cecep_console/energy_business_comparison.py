@@ -6,7 +6,7 @@ KIND='business_accounting_comparison_v1'
 
 
 def compare(left,right):
-    for k in ('source_id','source_hash','program','phase','observed_until','currency'):
+    for k in ('source_id','source_hash','program','phase','observed_until','currency','purpose','decision_cutoff','business_object'):
         if left.get(k)!=right.get(k):raise ValueError('候选核算必须同来源版本、程序、环节、观察截止及币种')
     if left['id']==right['id']:raise ValueError('请选择两个不同的已保存核算版本')
     if left['phase']=='expected':raise ValueError('当前价值对照须用已揭示研究核对或执行原件；预估情景不能当实际效果')
@@ -34,7 +34,15 @@ def compare(left,right):
 
 def directory(c,p):
     rows=c.execute("SELECT a.detail,p.version,p.day FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='business_calculation_v1' AND p.source_id=? AND p.day=? AND p.mode=? ORDER BY a.id DESC",(p['source_id'],p['day'],p['mode']))
-    return [{**json.loads(r['detail']),'plan_version':r['version']} for r in rows]
+    result=[]
+    for r in rows:
+        value=json.loads(r['detail'])
+        original=c.execute('SELECT purpose,cutoff_at FROM energy_plan WHERE id=?',(value['plan_id'],)).fetchone()
+        draft=c.execute("SELECT detail FROM energy_action WHERE kind='plan_business_draft_v1' AND object_id=? AND json_extract(detail,'$.id')=?",(value['plan_id'],value['business_draft_id'])).fetchone()
+        if not draft:continue
+        value.update(plan_version=r['version'],purpose=original['purpose'],decision_cutoff=original['cutoff_at'],business_object=json.loads(draft['detail'])['body']['object_name'])
+        result.append(value)
+    return result
 
 
 def view(c,pid):

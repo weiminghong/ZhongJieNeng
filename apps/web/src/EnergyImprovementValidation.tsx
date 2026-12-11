@@ -3,7 +3,7 @@ import {operationKey,request,useResource} from './api';
 import BusinessSelect from './BusinessSelect';
 import {Pages} from './EnergyDetail';
 
-export type ImprovementValidation={target_name:string;count:number;before_mae:number;after_mae:number;change:number;result:string;decision:string;reason:string;created_at:string};
+export type ImprovementValidation={id:string;target_name:string;count:number;before_mae:number;after_mae:number;change:number;result:string;decision:string;reason:string;created_at:string};
 type Link={kind:string;report_id?:string;instance_id?:string;title?:string};
 export default function EnergyImprovementValidation({item,sourceId,saved}:{item:{id:string;links?:Link[];validations?:ImprovementValidation[]};sourceId:string;saved:()=>void}){
  const [page,setPage]=useState(0),[report,setReport]=useState(''),[target,setTarget]=useState(''),[decision,setDecision]=useState('observe'),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false);

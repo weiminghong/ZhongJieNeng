@@ -4,6 +4,18 @@ from fastapi import Request, Query
 
 def attach(app,path,scoped_access,actor,Command):
     from . import energy_business_records as records,energy_report_experiences as experiences
+    @app.get('/api/v1/energy/input-contracts')
+    def input_contracts(request:Request,source_id:str):
+        scoped_access(request,source_id)
+        from .energy_input_contracts import view
+        from .energy_store import opened
+        with opened(path) as c:return view(c,source_id)
+    @app.post('/api/v1/energy/input-contracts')
+    def input_sample(b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id)
+        if a.principal!=who:raise PermissionError('资料接入身份与来源授权不一致')
+        from .energy_input_contracts import save
+        return save(path,source_id,b.payload,who,b.key)
     @app.post('/api/v1/energy/business-records/{rid}/lifecycle')
     def contract_lifecycle(rid:str,b:Command,request:Request,source_id:str):
         who=actor(request);a=scoped_access(request,source_id)
