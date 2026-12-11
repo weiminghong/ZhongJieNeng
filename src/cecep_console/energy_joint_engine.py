@@ -4,7 +4,7 @@ import json
 from .energy_store import opened,source,encoded,digest,ident,now,action
 from .energy_contracts import hours,instant
 from .energy_joint_contract import PROTOCOL,BASELINE_DAYS,WEIGHT_SHA
-from .energy_joint_registry import model as read_model,seed_model
+from .energy_joint_registry import model as read_model
 from .energy_joint_inputs import frames,prepare
 from .energy_joint_native import predict_batch,artifact
 
@@ -83,9 +83,9 @@ def run_day_ahead(path,job,lease,session):
     from .energy_simulation_time import make_policy
     day=datetime.fromisoformat(session['day']);days=[(day-timedelta(days=i)).date().isoformat() for i in reversed(range(BASELINE_DAYS))]
     with opened(path) as c:
-        power_seed=seed_model(c,session);power=read_model(c,session['model_ids']['pv_day']);price=read_model(c,session['model_ids']['price_day'])
+        power=read_model(c,session['model_ids']['pv_day']);price=read_model(c,session['model_ids']['price_day'])
         src=source(c,session['source_id'])
-        for m in (power_seed,power,price):
+        for m in (power,price):
             ready=artifact(c,src,m)
             if not ready['ready']:raise ValueError(ready['reason'])
     cache={};policies={};targets={}
@@ -93,7 +93,7 @@ def run_day_ahead(path,job,lease,session):
         policy=make_policy(target_day,static_fields=session['policy']['static_fields']);policies[target_day]=policy
         with opened(path) as c:
             targets[target_day]=_day_targets(c,session['source_id'],target_day)
-            cache[target_day]=frames(c,session['source_id'],power_seed,policy['day_ahead_cutoff'],policy)
+            cache[target_day]=frames(c,session['source_id'],power,policy['day_ahead_cutoff'],policy)
     def entries(m,dependency=None):
         result=[]
         for target_day in days:
@@ -101,13 +101,9 @@ def run_day_ahead(path,job,lease,session):
             with opened(path) as c:p=prepare(c,session['source_id'],m,targets[target_day],policy['day_ahead_cutoff'],policy,cache=cache[target_day],dependency_id=dependency.get(target_day) if dependency else None)
             result.append({'model':m,'prepared':p,'day':target_day,'cutoff':policy['day_ahead_cutoff']})
         return result
-    _progress(path,job,lease,session,'power_seed','正在真实计算日前出力初算及残差所需基线历史')
-    seed=_batch(path,job,lease,session,entries(power_seed),'day_power_seed')
-    _progress(path,job,lease,session,'price_seed','正在将新出力预测送入日前电价模型')
-    price_seed=_batch(path,job,lease,session,entries(price,seed),'day_price_seed')
-    _progress(path,job,lease,session,'power_feedback','正在将新价格反馈送入出力协同预测')
-    final_power=_batch(path,job,lease,session,entries(power,price_seed),'day_power_feedback')
-    _progress(path,job,lease,session,'price_final','正在计算最终日前电价并核对联合依赖')
+    _progress(path,job,lease,session,'physical_power','正在计算独立日前物理出力及同口径残差基线')
+    final_power=_batch(path,job,lease,session,entries(power),'day_power_physical')
+    _progress(path,job,lease,session,'price_final','正在将物理出力预测送入日前电价模型')
     final_price=_batch(path,job,lease,session,entries(price,final_power),'day_price_final')
     from .energy_joint_registry import predeclaration_model
     with opened(path) as c:

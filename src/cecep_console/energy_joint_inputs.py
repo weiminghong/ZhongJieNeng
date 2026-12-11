@@ -4,7 +4,7 @@ import json
 from .energy_store import source,digest
 from .energy_contracts import instant
 from .energy_joint_contract import (PROTOCOL,FEATURES,TARGETS,DAY_CONTEXT,UPDATE_CONTEXT,
-    SUPPLY,PRICE,REVISION_SIGNAL,contract_issue)
+    SUPPLY,REVISION_SIGNAL,contract_issue,READABLE_PROTOCOLS)
 from .energy_intraday_forecaster import disclosed_source,_pure,finite
 
 
@@ -44,7 +44,7 @@ def reference(c,rid,sid,*,cutoff=None,day=None,module=None,graph_key=None,role=N
     if day and row['day']!=day:raise ValueError('协同输入的目标日期不匹配')
     if cutoff and instant(row['cutoff_at'])!=instant(cutoff):raise ValueError('协同输入的起报截止不一致')
     data=json.loads(row['input_json'])
-    if data.get('joint_protocol')!=PROTOCOL:raise ValueError('协同输入属于另一数值协议，不能混用')
+    if data.get('joint_protocol') not in READABLE_PROTOCOLS:raise ValueError('协同输入属于另一数值协议，不能混用')
     if graph_key and data.get('joint_graph_key')!=graph_key:raise ValueError('协同输入属于另一调用版本，不能混用')
     if role and data.get('joint_role') not in ((role,) if isinstance(role,str) else role):raise ValueError('协同输入没有对应的模型角色')
     if stage and data.get('stage')!=stage:raise ValueError('协同输入不是所需阶段的最终结果')
@@ -57,7 +57,7 @@ def reference(c,rid,sid,*,cutoff=None,day=None,module=None,graph_key=None,role=N
 def baseline_history(c,sid,run_ids,*,graph_key=None):
     values={};proof=[]
     for rid in run_ids:
-        ref=reference(c,rid,sid,module='pv_day',graph_key=graph_key,role='pv_day',stage='day_power_feedback')
+        ref=reference(c,rid,sid,module='pv_day',graph_key=graph_key,role='pv_day',stage='day_power_physical')
         row=c.execute('SELECT cutoff_at,day,input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
         origin=json.loads(row['input_json'])
         if origin.get('joint_role')!='pv_day' or instant(row['cutoff_at'])>=row['day']+'T00:00:00+00:00':raise ValueError('残差历史必须使用同协议、各自日前起报的最终功率预测')
@@ -76,6 +76,7 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
     from .energy_simulation_time import validate_policy
     validate_policy(policy);cutoff=instant(cutoff);issue=contract_issue(model)
     if issue:raise ValueError(issue)
+    if model['manifest']['joint_protocol']!=PROTOCOL:raise ValueError('旧量价调用版本仅保留读取；新推理须使用已核验的物理出力到价格版本')
     role=model['manifest']['joint_role'];names=FEATURES[role];at=pd.Timestamp(cutoff)
     leads=[(pd.Timestamp(instant(t['start_at']))-at).total_seconds()/3600 for t in targets]
     if not leads or any(v!=int(v) or v<0 or v>=48 for v in leads) or leads!=sorted(set(leads)):raise ValueError('协同目标必须是截止后明确的原生小时')
@@ -85,7 +86,7 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
     frame=data['generation' if role.startswith('pv') else 'price' if role=='price_day' else 'spread'].copy()
     refs=[];history_values={}
     if role=='pv_update' or role=='price_update':
-        base=reference(c,baseline_id,sid,day=policy['day'],module='pv_day' if role=='pv_update' else 'price_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day' if role=='pv_update' else 'price_day',stage='day_power_feedback' if role=='pv_update' else 'day_price_final')
+        base=reference(c,baseline_id,sid,day=policy['day'],module='pv_day' if role=='pv_update' else 'price_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day' if role=='pv_update' else 'price_day',stage='day_power_physical' if role=='pv_update' else 'day_price_final')
         if instant(base['cutoff'])>=policy['start']:raise ValueError('日内不能绑定运行日才起报的日前基线')
         refs.append({**base,'values':None})
         if any(t['start_at'] not in base['values'] for t in targets):raise ValueError('新日前基线缺少同目标时段')
@@ -105,19 +106,19 @@ def prepare(c,sid,model,targets,cutoff,policy,*,cache=None,dependency_id=None,ba
         if cutoff!=policy['day_ahead_cutoff'] or cutoff>=policy['da_clearing_batch']:
             raise ValueError('申报前预测须独立绑定出清前的日前决策截止')
         refs.append({**base,'values':None})
-    coupling=PRICE if role=='pv_day' else SUPPLY if role in ('price_day','price_predeclaration') else REVISION_SIGNAL if role=='price_update' else None
+    if role=='pv_day' and dependency_id is not None:raise ValueError('物理功率任务不接受价格预测作为上游输入')
+    coupling=SUPPLY if role in ('price_day','price_predeclaration') else REVISION_SIGNAL if role=='price_update' else None
     pv_values=None
     if coupling==REVISION_SIGNAL:
         pv_base=next((x for x in history_ids if c.execute('SELECT day FROM energy_run WHERE id=?',(x,)).fetchone()[0]==policy['day']),None)
         if pv_base is None:raise ValueError('出力修订传递缺本日最终日前功率基线')
-        pv_values=reference(c,pv_base,sid,module='pv_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day',stage='day_power_feedback')['values']
+        pv_values=reference(c,pv_base,sid,module='pv_day',graph_key=model['manifest'].get('joint_graph_key'),role='pv_day',stage='day_power_physical')['values']
     if coupling:
-        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='price_day' if role=='pv_day' else 'pv_day' if role in ('price_day','price_predeclaration') else 'pv_update',graph_key=model['manifest'].get('joint_graph_key'),
-            role='price_day' if role=='pv_day' else ('pv_seed','pv_day') if role=='price_day' else 'pv_day' if role=='price_predeclaration' else 'pv_update',stage='day_price_seed' if role=='pv_day' else 'intraday_power' if role=='price_update' else 'day_power_feedback' if role=='price_predeclaration' else None)
+        upstream=reference(c,dependency_id,sid,cutoff=cutoff,module='pv_day' if role in ('price_day','price_predeclaration') else 'pv_update',graph_key=model['manifest'].get('joint_graph_key'),
+            role='pv_day' if role in ('price_day','price_predeclaration') else 'pv_update',stage='intraday_power' if role=='price_update' else 'day_power_physical')
         refs.append({**upstream,'values':None})
         if any(t.isoformat() not in upstream['values'] for t in index):raise ValueError('协同上游未覆盖本次完整原生时距，不能用旧曲线补齐')
-        if coupling==PRICE:frame[coupling]=data['price']['dam_lmp']
-        elif coupling==SUPPLY:frame[coupling]=data['generation']['solar_actual_mw_clean']
+        if coupling==SUPPLY:frame[coupling]=data['generation']['solar_actual_mw_clean']
         else:
             history=pd.Series(history_values,dtype=float);history.index=pd.to_datetime(history.index,utc=True)
             frame[coupling]=data['generation']['solar_actual_mw_clean']-history.reindex(frame.index)

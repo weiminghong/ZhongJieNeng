@@ -39,13 +39,13 @@ class JointInputTests(unittest.TestCase):
         self.assertEqual(result['baseline_values'],path)
 
     def test_original_features_and_new_feedback_channels_have_distinct_contracts(self):
-        for role,count in [('pv_seed',10),('pv_day',11),('price_day',19),('pv_update',10),('price_update',19)]:
+        for role,count in [('pv_seed',10),('pv_day',10),('price_day',19),('pv_update',10),('price_update',19)]:
             m=model(role);self.assertIsNone(contract.contract_issue(m));self.assertEqual(len(m['manifest']['feature_names']),count)
             bad=deepcopy(m);bad['manifest']['feature_names']=bad['manifest']['feature_names'][:-1]
             self.assertIsNotNone(contract.contract_issue(bad))
         self.assertEqual(model('price_day')['manifest']['feature_names'][:-1],contract.DAY_PRICE)
 
-    def test_day_ahead_has_real_gap_indices_and_actual_upstream_price_path(self):
+    def test_physical_power_is_independent_of_price_and_supplies_price_model(self):
         import pandas as pd
         import numpy as np
         cutoff='2025-12-30T12:00:00+00:00';at=pd.Timestamp(cutoff);index=pd.date_range(at-pd.Timedelta(hours=336),periods=372,freq='h')
@@ -56,16 +56,27 @@ class JointInputTests(unittest.TestCase):
         frame.loc[frame.index>=at,['direct_radiation','shortwave_radiation']]=np.nan
         cache={'generation':frame.copy(),'price':frame.copy(),'spread':frame.copy()}
         path={t.isoformat():-3.+i/10 for i,t in enumerate(pd.date_range(at,periods=36,freq='h'))}
-        reference={'run_id':'isolated-new-price','source_id':'synthetic','cutoff':cutoff,'values':path,'content_hash':'software-source-hash'}
+        reference={'run_id':'isolated-new-power','source_id':'synthetic','cutoff':cutoff,'values':path,'content_hash':'software-source-hash'}
         targets=[{'start_at':p['start'],'end_at':p['end']} for p in hours('2025-12-31')]
-        def prepare():
+        def prepare(role='pv_day',dependency=None):
             with patch.object(inputs,'reference',return_value=reference),patch.object(inputs,'source',return_value={'content_hash':'synthetic-source'}):
-                return inputs.prepare(None,'synthetic',model('pv_day'),targets,cutoff,make_policy('2025-12-31'),cache=cache,dependency_id=reference['run_id'])
+                return inputs.prepare(None,'synthetic',model(role),targets,cutoff,make_policy('2025-12-31'),cache=cache,dependency_id=dependency)
         result=prepare();native=result['native_input'];self.assertEqual(native['horizon'],36);self.assertEqual(native['indices'],list(range(12,36)))
-        self.assertEqual(len(native['target_context']),336);self.assertIn(contract.PRICE,native['future_names']);self.assertIn('direct_radiation',native['past_names'])
-        position=native['future_names'].index(contract.PRICE);self.assertEqual(native['past_future'][position][-36:],np.asarray(list(path.values()),dtype=np.float32).tolist())
+        self.assertEqual(len(native['target_context']),336);self.assertNotIn(contract.PRICE,native['future_names']+native['past_names']);self.assertIn('direct_radiation',native['past_names'])
+        cache['price']['dam_lmp']=1e9
+        self.assertEqual(prepare()['native_input'],native)
+        with self.assertRaises(ValueError):prepare(dependency='forbidden-price')
+        priced=prepare('price_day',reference['run_id'])['native_input']
+        position=priced['future_names'].index(contract.SUPPLY);self.assertEqual(priced['past_future'][position][-36:],np.asarray(list(path.values()),dtype=np.float32).tolist())
         before=deepcopy(native);cache['generation'].loc[index>=at,'solar_actual_mw_clean']=1e12
         self.assertEqual(prepare()['native_input'],before)
+
+    def test_legacy_contract_remains_readable_but_cannot_execute_as_current(self):
+        m=model('pv_day');m['manifest']['joint_protocol']=contract.LEGACY_PROTOCOL
+        m['manifest']['feature_names']=contract.DAY_POWER+[contract.PRICE]
+        self.assertIsNone(contract.contract_issue(m))
+        with self.assertRaisesRegex(ValueError,'旧量价调用版本'):
+            inputs.prepare(None,'synthetic',m,[],'2025-12-30T12:00:00Z',make_policy('2025-12-31'))
 
     def test_unknown_history_never_becomes_default_zero_but_real_zero_is_valid(self):
         import pandas as pd

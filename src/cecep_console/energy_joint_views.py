@@ -1,6 +1,6 @@
 """Business input labels and immutable dependency inspection for joint runs."""
 from datetime import datetime,timedelta
-from .energy_joint_contract import LABELS,PROTOCOL
+from .energy_joint_contract import LABELS,PROTOCOL,READABLE_PROTOCOLS
 import json
 
 
@@ -11,7 +11,7 @@ def interval(c,run,start,measure='adopted'):
         if run['id'] in seen:raise ValueError('分位区间来源链异常')
         seen.add(run['id']);data=json.loads(run['input_json'])
         original_data=json.loads(original['input_json'])
-        if data.get('joint_protocol')!=PROTOCOL or data.get('session_id')!=original_data.get('session_id') or (run['source_id'],run['day'],run['module'],run['model_id'])!=(original['source_id'],original['day'],original['module'],original['model_id']):raise ValueError('分位区间与固定运行不一致')
+        if data.get('joint_protocol') not in READABLE_PROTOCOLS or data.get('joint_protocol')!=original_data.get('joint_protocol') or data.get('session_id')!=original_data.get('session_id') or (run['source_id'],run['day'],run['module'],run['model_id'])!=(original['source_id'],original['day'],original['module'],original['model_id']):raise ValueError('分位区间与固定运行不一致')
         point=next((p for p in data.get('native_output',{}).get('future_points',[]) if p['start']==start),None)
         if point and 'q50' in point:
             keys=('raw_lower','raw_q50','raw_upper') if measure=='correction' else ('lower','q50','upper')

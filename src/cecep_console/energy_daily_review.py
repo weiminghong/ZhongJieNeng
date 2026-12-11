@@ -113,10 +113,12 @@ def _plan(c, session, pid):
         model = c.execute('SELECT * FROM energy_model WHERE id=?', (run['model_id'],)).fetchone()
         protocol='last_day_online_v1'
         if inputs.get('joint_protocol'):
-            from .energy_joint_contract import PROTOCOL as joint_protocol,contract_issue
+            from .energy_joint_contract import PROTOCOL as current_joint_protocol,READABLE_PROTOCOLS,contract_issue
+            joint_protocol=inputs.get('joint_protocol')
             spec={**dict(model),'manifest':json.loads(model['manifest'])} if model else None
             stages={'pv_day':'day_power_feedback','price_day':'day_price_final','pv_update':'intraday_power','price_update':'intraday_price'}
-            if not spec or contract_issue(spec) or session.get('joint_protocol')!=joint_protocol or inputs.get('joint_protocol')!=joint_protocol or inputs.get('joint_graph_key')!=session.get('joint_graph_key') or inputs.get('joint_role')!=module or inputs.get('stage')!=stages[module]:raise ValueError('采用模型的协同图、角色或最终阶段不一致')
+            if joint_protocol==current_joint_protocol:stages['pv_day']='day_power_physical'
+            if joint_protocol not in READABLE_PROTOCOLS or not spec or contract_issue(spec) or session.get('joint_protocol')!=joint_protocol or inputs.get('joint_graph_key')!=session.get('joint_graph_key') or inputs.get('joint_role')!=module or inputs.get('stage')!=stages[module]:raise ValueError('采用模型的协同图、角色或最终阶段不一致')
             protocol=joint_protocol
         if not model or (run['source_id'], run['day'], run['module'], run['origin'], run['mode']) != (session['source_id'], session['day'], module, 'inference', 'reconstruction') or model['source_id'] != session['source_id'] or model['module'] != module or session['model_ids'].get(module) != run['model_id'] or inputs.get('session_id') != session['id'] or inputs.get('model_id') != run['model_id'] or inputs.get('protocol') != protocol or inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(inputs.get('simulated_available_at')) != instant(run['cutoff_at']) or instant(run['cutoff_at']) > instant(p['cutoff_at']):
             raise ValueError('采用模型运行与本轮来源、冻结模型或输入截止不一致')

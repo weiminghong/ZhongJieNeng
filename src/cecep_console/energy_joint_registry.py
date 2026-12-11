@@ -28,7 +28,8 @@ def register(path,sid,actor,*,proof=None):
                 'future_input_policy':'known_or_frozen_upstream_otherwise_historical','strict_pit_supported':False,
                 'day_context':DAY_CONTEXT,'update_context':UPDATE_CONTEXT,'baseline_history_days':BASELINE_DAYS,
                 'original_usage_scope':previous.get('original_usage_scope'),'historical_estimator_reproduction_claimed':False,
-                'joint_method':'power_seed -> price_seed -> power_feedback -> final_price; fresh matching day-ahead residual history'}
+                'joint_method':'physical_power -> supply_conditioned_price -> predeclaration_spread; price used by business decisions only',
+                'physical_power_price_input':False,'power_target_semantics':'available_physical_power'}
         graph_key=digest(common);common['joint_graph_key']=graph_key
         if activated:
             if not isinstance(proof,dict) or proof.get('protocol')!=PROTOCOL or proof.get('graph_key')!=graph_key or proof.get('source_hash')!=src['content_hash'] or proof.get('weight_sha256')!=WEIGHT_SHA:
@@ -37,13 +38,16 @@ def register(path,sid,actor,*,proof=None):
                 raise ValueError('日前新推理、协同消费或同口径残差历史尚未验证')
             if proof.get('predeclaration_native_executed') is not True or proof.get('predeclaration_future_actual_excluded') is not True:
                 raise ValueError('独立申报前价差及其未来实际隔离尚未验证')
+            if proof.get('physical_power_independent_of_price') is not True:
+                raise ValueError('物理功率不受预测电价反向输入的资格尚未验证')
         status='callable_verified' if activated else 'unverified';result={}
         labels={'pv_seed':'日前出力初算','pv_day':'日前出力协同预测','price_day':'日前电价协同预测','pv_update':'日内出力残差修正','price_update':'日内价差量价联动','price_predeclaration':'申报前价差独立预测'}
         for role,names in FEATURES.items():
+            if role=='pv_seed':continue
             module='pv_day' if role=='pv_seed' else 'price_update' if role=='price_predeclaration' else role
             manifest={**common,'joint_role':role,'feature_names':names,'feature_count':len(names),'output_target':TARGETS[role],
                       'output':{'kind':'residual' if role=='pv_update' else 'rt_minus_da_spread' if role in ('price_update','price_predeclaration') else 'level','adopted_clip_min':0 if role.startswith('pv') else None},
-                      'model_dependencies':[] if role=='pv_seed' else ['price_day'] if role=='pv_day' else ['pv_day'] if role in ('price_day','pv_update') else ['price_day','pv_day','pv_update']}
+                      'model_dependencies':[] if role=='pv_day' else ['pv_day'] if role in ('price_day','pv_update') else ['price_day','pv_day'] if role=='price_predeclaration' else ['price_day','pv_day','pv_update']}
             from .energy_joint_native import artifact
             ready=artifact(c,src,{'module':module,'manifest':manifest})
             if not ready['ready']:raise ValueError(ready['reason'])
