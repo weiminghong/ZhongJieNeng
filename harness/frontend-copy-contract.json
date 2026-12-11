@@ -3,6 +3,14 @@
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
     {
+      "key": "02810baa2431a8ca9038",
+      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "保存核算回执的范围身份与区间数量"
+    },
+    {
       "key": "3192c680c0fa82749a58",
       "file": "apps/web/src/EnergyBusinessCalculation.tsx",
       "kind": "visible_sentence",

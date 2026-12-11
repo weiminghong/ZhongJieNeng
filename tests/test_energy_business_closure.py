@@ -9,6 +9,28 @@ from cecep_console.energy_business_calculation import PROGRAM
 
 
 class NumericClosureTests(unittest.TestCase):
+    def test_report_retry_only_rewrites_invalid_items_and_preserves_verified_text(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from cecep_console.energy_report_generation import _batch
+        from cecep_console.energy_report_judgement import assess
+        items=[{'id':x,'title':'原实例','facts':[],'evidence':['fact'],'fields':{},'judgement':assess({'count':2,'before_mae':0,'after_mae':0})} for x in ('one','two')]
+        fields={'conclusion':'当前样本误差均为零，没有进一步改善空间','cause':'原因未确认','action':'核对原生样本','condition':'仅限当前共同样本','verification':'积累独立样本后复核'}
+        good=lambda oid:{'id':oid,'title':'零误差范围核对','fields':dict(fields),'evidence':['fact']}
+        first={'summary':'当前样本需核对适用边界','instances':[good('one'),{**good('two'),'fields':{**fields,'conclusion':'修正无效，需排查模型故障'}}]}
+        second={'summary':'当前样本需核对适用边界','instances':[good('two')]}
+        responses=[]
+        for body in (first,second):
+            context=Mock();context.__enter__=Mock(return_value=context);context.__exit__=Mock(return_value=False)
+            context.read.return_value=json.dumps({'choices':[{'message':{'content':json.dumps(body,ensure_ascii=False)}}]}).encode();responses.append(context)
+        settings=SimpleNamespace(ready=True,model='software-fixture',max_output_tokens=2400,base_url='https://fixture.invalid/v1',api_key='synthetic-not-a-key',timeout_seconds=1)
+        with patch('cecep_console.energy_report_generation.provider_open',side_effect=responses) as opened_provider,patch('cecep_console.energy_report_generation.validate_endpoint',side_effect=lambda x:x):
+            result=_batch([{'id':'fact'}],{'scope':{},'instances':items},settings)
+        self.assertEqual(result['status'],'succeeded');self.assertEqual(result['instances'][0]['fields'],fields)
+        retry=json.loads(opened_provider.call_args_list[1].args[0].data)['messages'][-1]['content']
+        self.assertIn('"id": "two"',retry);self.assertNotIn('"id": "one"',retry)
+
     def test_fee_allocation_conserves_amount_and_never_infers_zero(self):
         from cecep_console.energy_business_costs import allocate,fees
         item={'name':'明确软件费用','basis':'fixed','rate':10.,'allocation':'by_energy','currency':'USD','evidence':'隔离计算假设'}
