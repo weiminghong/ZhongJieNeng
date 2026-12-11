@@ -14,7 +14,7 @@ class PositionLedgerTests(unittest.TestCase):
         point={'start':start,'end':end,'pv':7.,'baseline_pv':9.,'baseline_price':50.,'price':100.,'updated_price':100.}
         p={'id':'synthetic-plan','version':1,'source_id':'synthetic','purpose':'intraday','mode':'reconstruction','archive':None,'points':[point]}
         record={'id':'cleared','start':start,'end':end,'values':{'quantity':10.,'price':70.,'currency':'USD'}}
-        contracts=[{'record':{'id':cid,'values':{'price':price,'currency':'USD'},'contract_details':{'price_mode':'fixed'}}} for cid,price in [('one',80.),('two',60.)]]
+        contracts=[{'record':{'id':cid,'object_name':'合成合同对象','values':{'price':price,'currency':'USD'},'contract_details':{'price_mode':'fixed'}}} for cid,price in [('one',80.),('two',60.)]]
         draft={'id':'draft','content_hash':'frozen','contract':None,'body':{'average_power_assumption':True,'quote_currency':'USD','contracts':contracts,
             'rows':[{'start':start,'quantity':7.,'contract_allocations':[{'contract_id':'one','quantity':2.},{'contract_id':'two','quantity':1.}]}],
             'commitments':[{'record':record}] if commitments else []}}

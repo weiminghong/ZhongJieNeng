@@ -81,9 +81,10 @@
 |---|---|---:|---|---|
 | `apps/web/src/EnergyBasicData.tsx` | date | 2 | 独立基础数据历史范围起止 | 当前入口可达 |
 | `apps/web/src/EnergyBusinessClock.tsx` | datetime-local | 1 | 服务端核验后的业务时钟推进 | 当前入口可达 |
-| `apps/web/src/EnergyExecutionRecords.tsx` | datetime-local | 2 | 业务记录UTC覆盖起止，独立于全局资料日 | 当前入口可达 |
+| `apps/web/src/EnergyExecutionRecords.tsx` | datetime-local | 3 | 业务记录UTC覆盖起止及声明可得时间，独立于全局资料日 | 当前入口可达 |
 | `apps/web/src/EnergyExperienceManager.tsx` | date | 2 | 经验适用起止日期 | 当前入口可达 |
 | `apps/web/src/EnergyModelOperations.tsx` | datetime-local | 2 | 模型目标窗口起止 | 当前入口可达 |
+| `apps/web/src/EnergyRecordIntervals.tsx` | datetime-local | 2 | 原件分时明细UTC起止，须在原件覆盖内连续且合计守恒 | 当前入口可达 |
 | `apps/web/src/EnergyTimeContext.tsx` | date | 1 | 全局业务日 | 当前入口可达 |
 | `apps/web/src/EnergyTimeContext.tsx` | datetime-local | 1 | 独立复盘观察截止 | 当前入口可达 |
 | `apps/web/src/EnergyWorkspace.tsx` | month | 1 | 历史月份筛选 | 当前入口可达 |

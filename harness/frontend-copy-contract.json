@@ -3,6 +3,174 @@
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
     {
+      "key": "2697e5032702fb4df6bf",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "合同分解数值校验错误"
+    },
+    {
+      "key": "bad10fd0c254c95385ba",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "description",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "阅读窗固定业务对象及草案版本"
+    },
+    {
+      "key": "e25303b6f91345eb9331",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "读取业务原件失败"
+    },
+    {
+      "key": "52a2c21c74e29e5f0102",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "候选原件版本、时间及依据"
+    },
+    {
+      "key": "688ea31382ead005e26e",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "原件缺项及登记入口指引"
+    },
+    {
+      "key": "1206bb86c29774a0887d",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "合同未提供状态"
+    },
+    {
+      "key": "8fb201a3db425978ea8d",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "confirmation",
+      "reviewedPurpose": "选择持仓前明确核算输入含义"
+    },
+    {
+      "key": "0ca0d2e33aa5024b58eb",
+      "file": "apps/web/src/EnergyBusinessInputs.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "保存业务条件失败"
+    },
+    {
+      "key": "909f55cd5e367ec9bc4b",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "confirmation",
+      "reviewedPurpose": "对账窗口内说明选定原件与核算对象"
+    },
+    {
+      "key": "ce2c7f2c1d74d86c04eb",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "已保存的差异处理内容"
+    },
+    {
+      "key": "89273ad219da5f7d744a",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "confirmation",
+      "reviewedPurpose": "针对所选差异登记当前意见"
+    },
+    {
+      "key": "a6aa00e5b6fcdb78092b",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "研究对账完成但正式结算资格仍独立"
+    },
+    {
+      "key": "ebe238ce0adcfbd79dd6",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "尚无执行对账回执"
+    },
+    {
+      "key": "067a570e3b1033afa66c",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "对账意见字段名称"
+    },
+    {
+      "key": "8c1ce2a7a4e2befe5b56",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "执行对账说明输入的无障碍名称"
+    },
+    {
+      "key": "e3a5ad536610ac1fbdf3",
+      "file": "apps/web/src/EnergyExecutionReconciliation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "对账或差异处理失败"
+    },
+    {
+      "key": "9142323641b4e9ae917f",
+      "file": "apps/web/src/EnergyRecordCheck.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原件人工核对人员、理由和依据"
+    },
+    {
+      "key": "cbb5e06714bf8f2ce8fa",
+      "file": "apps/web/src/EnergyRecordCheck.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "原件核对说明字段"
+    },
+    {
+      "key": "0217665fc55176fd9424",
+      "file": "apps/web/src/EnergyRecordCheck.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "accessibility",
+      "reviewedPurpose": "原件核对说明输入的无障碍名称"
+    },
+    {
+      "key": "bf8cb5aa21be6acf1062",
+      "file": "apps/web/src/EnergyRecordCheck.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "原件核对保存失败"
+    },
+    {
+      "key": "83961a709f48722bf1c5",
+      "file": "apps/web/src/EnergyRecordIntervals.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "confirmation",
+      "reviewedPurpose": "填写分时原件前明确合计及禁止自动均摊"
+    },
+    {
       "key": "a0f9e367db11bc156326",
       "file": "apps/web/src/api.ts",
       "kind": "sentence",
