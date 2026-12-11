@@ -326,12 +326,19 @@ class Tools:
 
     def read_plan(self):
         if not self.plan:return [self.fact('plan-missing','尚未选择固定方案',text='不自动选择另一个方案，也不替用户确认归档。',kind='gap')]
-        p=self.plan;result=[self.fact('plan-version','所选研究方案版本',p['version'],'版',text='已归档只读。' if p['archive'] else '待人工核对，未归档。',kind='plan')]
+        p=self.plan;result=[self.fact('plan-version','所选研究方案版本',p['version'],'版',text='已归档只读。' if p['archive'] else '待人工核对，未归档。',kind='plan',archived=bool(p['archive']),plan_id=p['id'])]
         if self.business:
             from .energy_plan_business import grounding
             result.append(self.fact('plan-business:'+self.business['content_hash'],'所选合同与申报草案',text=grounding(self.business),kind='plan_business',business_hash=self.business['content_hash']))
             rows=sorted(self.business['body']['rows'],key=lambda r:r['start']!=self.selected)
             for row in rows[:6]:result.append(self.fact('business-slot:'+self.business['content_hash']+':'+row['start'],row['start'][11:16]+' UTC · 合同与申报草案',row.get('quantity'),'MWh',text='计划报价 '+str(row.get('price','未填'))+' '+self.business['body']['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；填写依据 '+row['reason'],start=row['start'],kind='plan_business'))
+            from .energy_business_evidence import points as record_points
+            positions=[r for item in self.business['body'].get('commitments',[]) for r in record_points(item['record'])]
+            for position in sorted(positions,key=lambda r:r['start']!=self.selected)[:6]:
+                values=position['values'];currency={'USD':'美元','CNY':'人民币'}.get(values.get('currency'),'原币种')
+                result.append(self.fact('business-position:'+position['id']+':'+position['start'],position['start'][11:16]+' UTC · 固定日前成交量依据',values.get('quantity'),'MWh',
+                    text='本草案已绑定此原件版本；日前成交价 '+format(values['price'],'.5g')+' '+currency+'/MWh；'+('研究声明，非企业正式原件' if position['origin']=='research' else '外部原件声明，真实性另行核验')+'。仅代表此覆盖区间，不推定全日齐备。',
+                    start=position['start'],kind='day_ahead_position',price=values['price'],available_at=position.get('available_at')))
         if self.business_calculation:
             calculation=self.business_calculation
             facts={

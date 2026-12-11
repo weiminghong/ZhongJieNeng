@@ -9,6 +9,14 @@ from cecep_console.energy_store import opened
 
 
 class PositionLedgerTests(unittest.TestCase):
+    def test_saved_archive_fact_is_not_a_new_agent_write(self):
+        from cecep_console.energy_agent import validate_action_claims
+        facts=[{'kind':'plan','archived':True}]
+        validate_action_claims('已归档版本可核对原始依据',facts)
+        validate_action_claims('所选方案已归档，保持原记录只读',facts)
+        for text,proof in [('已归档版本可核对原始依据',[]),('已归档版本可核对，我已归档本次结果',facts),('已重新运行预测模型',facts),('已修改当前方案',facts)]:
+            with self.assertRaises(ValueError):validate_action_claims(text,proof)
+
     def calculate(self,commitments=True):
         start='2025-01-01T12:00:00+00:00';end='2025-01-01T13:00:00+00:00'
         point={'start':start,'end':end,'pv':7.,'baseline_pv':9.,'baseline_price':50.,'price':100.,'updated_price':100.}
