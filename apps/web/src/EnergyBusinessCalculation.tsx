@@ -52,7 +52,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
     <p>完整区间 {receipt.totals.covered}/{receipt.totals.expected}{!receipt.totals.complete?'，部分合计不能当作全范围金额。':'。'} 费用缺项时只显示毛额，正式净收益尚未核定。</p>
     <table><thead><tr><th>UTC区间</th><th>日前收入</th><th>实时偏差</th><th>合同差额</th><th>研究毛额</th></tr></thead><tbody>{receipt.rows.slice(page*5,page*5+5).map(r=><tr key={r.start}><th>{r.start.slice(11,16)}—{r.end.slice(11,16)}</th><td>{value(r.outputs.day_ahead)}</td><td>{value(r.outputs.real_time_difference)}</td><td>{value(r.outputs.contract_difference)}</td><td>{value(r.outputs.gross)}{r.outputs.missing.length>0&&<small>{r.outputs.missing.join('、')}</small>}</td></tr>)}</tbody></table>
     <Pages page={page} pages={Math.max(1,Math.ceil(receipt.rows.length/5))} total={receipt.rows.length} set={setPage}/>
-    <h4>同样本参考比较 · {receipt.totals.comparison_count}个区间</h4><dl className="business-calculation-comparison">{receipt.totals.comparisons.map(c=><div key={c.name}><dt>{c.name}</dt><dd>{value(c.gross)} 美元</dd></div>)}</dl><p>{receipt.reason}</p>
+    {receipt.totals.comparison_count>0&&<><h4>同样本参考比较 · {receipt.totals.comparison_count}个区间</h4><dl className="business-calculation-comparison">{receipt.totals.comparisons.map(c=><div key={c.name}><dt>{c.name}</dt><dd>{value(c.gross)} 美元</dd></div>)}</dl></>}<p>{receipt.reason}</p>
    </section>}
   </>}
  </div></EnergyDialog>}
