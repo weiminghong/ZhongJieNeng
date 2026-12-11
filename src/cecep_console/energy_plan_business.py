@@ -83,7 +83,10 @@ def current(c,pid,draft_id=None):
     from .energy_contract_ledger import portfolio
     review=latest_reconciliation(c,pid)
     if review:
-        review={**review,'stale':review['record_hash']!=digest(_links(c,pid)) or review.get('adopted_starts')!=scope(c,p,draft)['effective']['starts']}
+        from .energy_business_calculation import PROGRAM
+        linked_hash=digest(_links(c,pid))
+        matching=next((r for r in compatible if r['phase']=='execution' and r['program']==PROGRAM and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==linked_hash),None)
+        review={**review,'stale':review['record_hash']!=linked_hash or review.get('adopted_starts')!=scope(c,p,draft)['effective']['starts'] or review.get('calculation_id')!=(matching['id'] if matching else None)}
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),

@@ -72,6 +72,14 @@ class BusinessClosureTests(unittest.TestCase):
         self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':record['object_name'],'kind':'contract','start':record['start'],'end':record['end'],'origin':'research','basis':record['basis'],'values':{**record['values'],'quantity':60},'contract_details':record['contract_details'],'replaces':c,'reason':'修订总量不得小于占用'},expected=409)
         portfolio=self.get('/api/v1/energy/plans/'+pid+'/business')['contract_portfolio']['contracts'][0]
         self.assertEqual((portfolio['reserved'],portfolio['remaining']),(70,30))
+        amended=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':record['object_name'],'kind':'contract','start':record['start'],'end':'2025-01-03T00:00:00Z','origin':'research','basis':record['basis'],'values':record['values'],'contract_details':record['contract_details'],'replaces':c,'reason':'延长隔离合同有效期，保留同一总量'})['id']
+        next_pid=self.f.plan(body=self.f.scope('2025-01-02'),key='next-day-contract-consumer');next_plan=self.get('/api/v1/energy/plans/'+next_pid)
+        body={**b,'contract_id':amended,'rows':[{'start':next_plan['points'][12]['start'],'quantity':40,'price':0,'contract_quantity':40,'reason':'隔离次日分配'}]}
+        self.post('/api/v1/energy/plans/'+next_pid+'/business',body,expected=409)
+        body['rows'][0].update(quantity=30,contract_quantity=30)
+        self.post('/api/v1/energy/plans/'+next_pid+'/business',body)
+        portfolio=self.get('/api/v1/energy/plans/'+pid+'/business')['contract_portfolio']['contracts'][0]
+        self.assertEqual((portfolio['reserved'],portfolio['remaining']),(100,0))
 
     def test_pricing_is_versioned_and_only_resaving_rebinds_draft(self):
         pid,p,c,b=self.seed();route='/api/v1/energy/business-records/'+c+'/pricing?source_id='+self.f.sid

@@ -48,6 +48,11 @@ def occupied(c,sid,override=None,boundary=None):
         if not p['archive'] and s and s.get('business_hash')==d['content_hash'] and s['state']=='released':continue
         starts=_adopted_starts(c,p,boundary if boundary is not None else 2**63-1) if p['archive'] else None
         status='fulfilled' if p['archive'] and s and s.get('plan_id')==pid and s['state']=='fulfilled' else 'adopted' if p['archive'] else 'reserved'
+        if status=='fulfilled':
+            from .energy_execution_reconciliation import latest
+            review=latest(c,pid,boundary)
+            from .energy_plan_business import _links
+            if not review or review.get('adopted_starts')!=starts or review['record_hash']!=digest(_links(c,pid)):status='adopted'
         out+=allocations(c,p,d,starts,status)
     if override:out+=allocations(c,*override)
     return out
