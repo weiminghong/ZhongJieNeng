@@ -15,6 +15,7 @@ const value=(v:number|null|undefined)=>v==null?'缺项':v.toLocaleString('zh-CN'
 const phases:Record<string,string>={expected:'方案预估',observed:'已揭示研究核对',execution:'执行原件核对'};
 export default function EnergyBusinessCalculation({plan,business,changed}:{plan:EPlan;business:PlanBusinessState|null;changed:()=>void}){
  const [open,setOpen]=useState(false),[phase,setPhase]=useState('expected'),[program,setProgram]=useState(''),[fee,setFee]=useState(''),[fixed,setFixed]=useState(''),[reason,setReason]=useState(''),[receipt,setReceipt]=useState<BusinessCalculation|null>(business?.calculation||null),[page,setPage]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [editing,setEditing]=useState(false);
  const [feeItems,setFeeItems]=useState<FeeItem[]>([]),[allocation,setAllocation]=useState('');
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -27,7 +28,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
   if([payload.fee_per_mwh,payload.fixed_fee].some(v=>v!==null&&(!Number.isFinite(v)||v<0))){setError('费用请留空或填明确非负数值。');return;}
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
   working.current=true;setBusy(true);setError('');
-  try{const saved=await request<BusinessCalculation>('/api/v1/energy/plans/'+plan.id+'/business/calculations',{key:attempt.current.key,payload});if(live.current){setReceipt(saved);setPage(0);attempt.current=null;changed();}}
+  try{const saved=await request<BusinessCalculation>('/api/v1/energy/plans/'+plan.id+'/business/calculations',{key:attempt.current.key,payload});if(live.current){setReceipt(saved);setEditing(false);setPage(0);attempt.current=null;changed();}}
   catch(e){if(live.current)setError((e as Error).message);}finally{working.current=false;if(live.current)setBusy(false);}
  }
  return <section className="business-calculation-entry"><span>经营核算 <small>{current?phases[receipt.phase]+' · '+receipt.totals.covered+'/'+receipt.totals.expected+' 个完整区间':'按所选合同与申报草案计算'}</small></span><button type="button" disabled={!business} onClick={()=>setOpen(true)}>{current?'查看核算回执':'量价与合同核算'}</button>
@@ -35,7 +36,8 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
   <p className="energy-status">研究核算 · 正式规则与经营原件待接入</p>
   {!draft?<p>先在“合同与申报”保存业务对象及分时电量。可直接从所选方案采用值取数。</p>:<>
    <p>{draft.body.object_name} · 业务第{draft.revision}版 · 数值直接读取本版，不重复填写模型结果。</p>
-   {business?.can_write&&<form onSubmit={e=>{e.preventDefault();void run();}} className="business-calculation-form">
+   {business?.can_write&&receipt&&<button type="button" onClick={()=>setEditing(v=>!v)}>{editing?"返回保存回执":"设置新的核算参数"}</button>}
+   {business?.can_write&&(editing||!receipt)&&<form onSubmit={e=>{e.preventDefault();void run();}} className="business-calculation-form">
     <label>核算环节<BusinessSelect aria-label="经营核算环节" value={phase} disabled={busy} onChange={e=>setPhase(e.target.value)}>{Object.entries(phases).map(([k,v])=><option value={k} key={k}>{v}</option>)}</BusinessSelect></label>
     <label>计算依据<select aria-label="研究核算程序" value={program} disabled={busy} onChange={e=>setProgram(e.target.value)}><option value="">请选择计算依据</option><option value="two_settlement_scoped_terms_v3">按采用范围＋固定持仓＋合同条款＋费用分项（研究第3版）</option></select></label>
     <label>单位费用 · 美元/MWh<input type="number" step="any" min="0" aria-label="研究单位费用" value={fee} disabled={busy} onChange={e=>setFee(e.target.value)} placeholder="留空不计算净额"/></label>
@@ -43,7 +45,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
     <label className="business-calculation-reason">假设与用途<input aria-label="经营核算假设与用途" value={reason} maxLength={1200} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
     <button className="primary-button" type="submit" disabled={busy||!program||reason.trim().length<3}>{busy?'正在核算…':'按固定版本计算并保存'}</button>
    </form>}
-   {business?.can_write&&<EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>}
+   {business?.can_write&&(editing||!receipt)&&<EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>}
    {error&&<p role="alert" className="energy-error">{error}</p>}
    {receipt&&<section aria-label="保存的经营核算回执"><header><h3>{phases[receipt.phase]}</h3><span>保存 {receipt.created_at.slice(0,16).replace('T',' ')} UTC{!current?' · 历史业务版本':''}</span></header>
     <p>核算范围：{receipt.scope?({draft:"草案所选区间",effective:"本版当前实际生效区间"}[receipt.scope.kind]||"保存区间"):"历史核算口径"} · {receipt.rows.length} 个时段</p><dl className="business-calculation-totals">{[['研究毛额',receipt.totals.gross],['明确费用',receipt.totals.cost],['扣除已填费用后参考',receipt.totals.net_reference]].map(([name,n])=><div key={String(name)}><dt>{name}</dt><dd>{value(n as number|null)}<small>美元</small></dd></div>)}</dl>
