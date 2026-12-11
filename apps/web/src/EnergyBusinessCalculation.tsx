@@ -19,7 +19,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  useEffect(()=>{if(!receipt&&business?.calculation)setReceipt(business.calculation);},[business?.calculation?.id]);
- const draft=business?.draft,current=receipt&&draft&&receipt.business_draft_id===draft.id;
+ const draft=business?.draft,current=receipt&&draft&&!!receipt.scope&&receipt.business_draft_id===draft.id;
  async function run(){
   if(working.current||!draft)return;
   const payload={business_draft_id:draft.id,program,phase,...(phase==='expected'?{}:{observed_until:plan.simulation?.current_business_time||plan.coverage_end}),
@@ -46,7 +46,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
    {business?.can_write&&<EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>}
    {error&&<p role="alert" className="energy-error">{error}</p>}
    {receipt&&<section aria-label="保存的经营核算回执"><header><h3>{phases[receipt.phase]}</h3><span>保存 {receipt.created_at.slice(0,16).replace('T',' ')} UTC{!current?' · 历史业务版本':''}</span></header>
-    <dl className="business-calculation-totals">{[['研究毛额',receipt.totals.gross],['明确费用',receipt.totals.cost],['扣除已填费用后参考',receipt.totals.net_reference]].map(([name,n])=><div key={String(name)}><dt>{name}</dt><dd>{value(n as number|null)}<small>美元</small></dd></div>)}</dl>
+    <p>核算范围：{receipt.scope?({draft:"草案所选区间",effective:"本版当前实际生效区间"}[receipt.scope.kind]||"保存区间"):"历史核算口径"} · {receipt.rows.length} 个时段</p><dl className="business-calculation-totals">{[['研究毛额',receipt.totals.gross],['明确费用',receipt.totals.cost],['扣除已填费用后参考',receipt.totals.net_reference]].map(([name,n])=><div key={String(name)}><dt>{name}</dt><dd>{value(n as number|null)}<small>美元</small></dd></div>)}</dl>
     <p>完整区间 {receipt.totals.covered}/{receipt.totals.expected}{!receipt.totals.complete?'，部分合计不能当作全范围金额。':'。'} 费用缺项时只显示毛额，正式净收益尚未核定。</p>
     <table><thead><tr><th>UTC区间</th><th>日前收入</th><th>实时偏差</th><th>合同差额</th><th>研究毛额</th></tr></thead><tbody>{receipt.rows.slice(page*5,page*5+5).map(r=><tr key={r.start}><th>{r.start.slice(11,16)}—{r.end.slice(11,16)}</th><td>{value(r.outputs.day_ahead)}</td><td>{value(r.outputs.real_time_difference)}</td><td>{value(r.outputs.contract_difference)}</td><td>{value(r.outputs.gross)}{r.outputs.missing.length>0&&<small>{r.outputs.missing.join('、')}</small>}</td></tr>)}</tbody></table>
     <Pages page={page} pages={Math.max(1,Math.ceil(receipt.rows.length/5))} total={receipt.rows.length} set={setPage}/>

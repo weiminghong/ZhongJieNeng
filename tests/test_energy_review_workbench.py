@@ -23,6 +23,10 @@ class ReviewWorkbenchTests(unittest.TestCase):
     def review_all(self,p):
         route='/api/v1/energy/period-reports/'+p['id']
         for item in self.get(route)['instance_review']['items']:
+            if item.get('judgement',{}).get('kind')=='zero_error' and not item['fields']['conclusion']:
+                result=self.post(route+'/instances',{'item_id':item['id'],'expected_token':item['token'],'operation':'edit',
+                    'fields':{**item['fields'],'conclusion':'隔离共同样本误差均为零，没有进一步改善空间'},'reason':'隔离人工明确核对零误差样本'})
+                item=next(x for x in result['instance_review']['items'] if x['id']==item['id'])
             self.post(route+'/instances',{'item_id':item['id'],'expected_token':item['token'],'operation':'approve','reason':''})
         return self.get(route)['instance_review']['hash']
     def record(self,kind='clearing',**updates):
