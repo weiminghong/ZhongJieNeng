@@ -79,8 +79,13 @@ def current(c,pid,draft_id=None):
     compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash']]
     expected=next((x for x in compatible if x['phase']=='expected'),None)
     from .energy_execution_reconciliation import latest as latest_reconciliation
+    from .energy_business_scope import scope
+    from .energy_contract_ledger import portfolio
+    review=latest_reconciliation(c,pid)
+    if review:
+        review={**review,'stale':review['record_hash']!=digest(_links(c,pid)) or review.get('adopted_starts')!=scope(c,p,draft)['effective']['starts']}
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
-        'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':latest_reconciliation(c,pid),'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
+        'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
         'versions':[{k:d[k] for k in ('id','revision','created_at','reason')} for d in versions],
@@ -132,6 +137,8 @@ def save(path,pid,body,actor,key):
         if not isinstance(rows,list) or len(rows)>len(p['points']):raise ValueError('分时草案范围无效')
         points={x['start']:x for x in p['points']};clean=[];seen=set()
         old_rows={x['start']:x for x in previous['body']['rows']} if previous else {}
+        if p.get('simulation') and any(start<p['simulation']['current_business_time'] and not any(instant(r.get('start'))==start for r in rows) for start in old_rows):
+            raise ValueError('过去时段的业务草案不能删除，请保留原保存行')
         for row in rows:
             if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','contract_allocations','entitled_quantity','reason'}:raise ValueError('分时草案含无效字段')
             start=instant(row.get('start'))
@@ -165,7 +172,10 @@ def save(path,pid,body,actor,key):
         binding=_site_binding(c,p);content=_content(p,normalized,contract,binding)
         if previous and previous['content_hash']==content:raise ValueError('业务内容未变化，无需新增版本')
         draft={'id':ident('business_draft'),'revision':revision+1,'body':normalized,'contract':contract,'site_binding':binding,'content_hash':content,'reason':why,'created_at':now()}
+        from .energy_contract_ledger import check,allocation_state
+        check(c,p,draft)
         action(c,actor,DRAFT,pid,draft);result={'plan_id':pid,'revision':draft['revision'],'message':'业务草案已保存，量价原值保持原样'}
+        allocation_state(c,p,draft,'reserved',actor,why)
         remember(c,key,actor,payload,result);return result
 
 def require_archive(c,p,body):
@@ -173,6 +183,9 @@ def require_archive(c,p,body):
     if not d:return None
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
+    from .energy_contract_ledger import last,STATE
+    allocation=last(c,STATE,p['family_id'])
+    if allocation and allocation.get('business_hash')==d['content_hash'] and allocation['state']=='released':raise ValueError('本草案合同占用已释放，请先重新预占并核对')
     return d
 
 def archived(c,pid,draft,actor,reason):
@@ -213,6 +226,9 @@ def link(path,pid,body,actor,key):
         if any(x['record']['id']==record['id'] for x in state['executions']):raise ValueError('此执行版本已关联')
         if not _last(c,EXECUTION_SCOPE,pid):action(c,actor,EXECUTION_SCOPE,pid,{'object_name':expected,'source_id':p['source_id'],'plan_id':pid,'archive_hash':p['archive']['snapshot_hash'],'object_qualification':'declared_not_verified'})
         action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'] if state['draft'] else None,'record':record,'check':check});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
+        if state['draft']:
+            from .energy_contract_ledger import allocation_state
+            allocation_state(c,p,state['draft'],'adopted',actor,'执行原件新增或补正，等待重新核对销项')
         remember(c,key,actor,payload,result);return result
 
 def capture(c,scope):
@@ -239,6 +255,9 @@ def capture(c,scope):
                        'adopted_starts':starts,'comparisons':reconcile(p,None,links,scope['observed_until'],starts)})
     from .energy_business_calculation import saved as saved_calculations
     for item in result:
+        from .energy_business_scope import scope as business_scope
+        p=_plan(c,item['plan_id'])
+        item['business_scope']=business_scope(c,p,item['archive'].get('draft'),event_max)
         from .energy_execution_reconciliation import latest as latest_reconciliation
         review=latest_reconciliation(c,item['plan_id'],event_max)
         item['reconciliation']=review if review and review['observed_until']<=scope['observed_until'] else None
@@ -250,6 +269,9 @@ def capture(c,scope):
 
 def verify_capture(c,items):
     for item in items:
+        if item.get('business_scope'):
+            from .energy_business_scope import scope as business_scope
+            if business_scope(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['captured_event_id'])!=item['business_scope']:raise ValueError('草案与采用数量范围无法核验')
         if item.get('reconciliation'):
             from .energy_execution_reconciliation import KIND as reconciliation_kind
             r=c.execute('SELECT detail FROM energy_action WHERE id=? AND kind=? AND object_id=?',(item['reconciliation']['event_id'],reconciliation_kind,item['plan_id'])).fetchone()

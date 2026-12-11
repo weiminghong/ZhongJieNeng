@@ -39,7 +39,8 @@ def detail(path,sid,rid,page=0):
     with opened(path) as c:
         from .energy_business_evidence import state
         r=_find(c,rid,sid);rows=_all(c,sid);group=[x for x in rows if x['group_id']==r['group_id']]
-        return {**_dto(r,rows),'check':state(c,rid),'related':[_dto(x,rows) for x in group[page*5:page*5+5]],'related_total':len(group),'related_page':page}
+        from .energy_contract_pricing import current as pricing
+        return {**_dto(r,rows),'check':state(c,rid),'pricing':pricing(c,rid) if r['kind']=='contract' else None,'related':[_dto(x,rows) for x in group[page*5:page*5+5]],'related_total':len(group),'related_page':page}
 
 
 def capture(c,scope,asof=None):
@@ -104,6 +105,11 @@ def save(path,body,actor,key,actor_name):
             previous=_find(c,body['replaces'],body['source_id'])
             if any(x.get('replaces')==previous['id'] for x in rows):raise ValueError('该记录已有补充版本，请先查看最新记录')
             if previous['kind']!=body['kind']:raise ValueError('补充版本须保留原业务环节')
+            if body['kind']=='contract' and 'quantity' in clean:
+                from .energy_contract_ledger import root_id,occupied
+                cid=root_id(c,previous);used=sum(r['quantity'] for r in occupied(c,body['source_id']) if r['root_id']==cid)
+                limit=clean['quantity']/(1000 if (details or {}).get('quantity_unit')=='kWh' else 1)
+                if limit<used-1e-8:raise ValueError('修订合同总量低于跨方案占用与履约量，请先处理占用影响')
             if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
             if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular:raise ValueError('记录内容未变化，无需新增版本')
         related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None

@@ -390,8 +390,14 @@ def archive(c, pid, body, actor):
         if selection=='with_retained' and body.get('retained_confirmed') is not True:
             raise ValueError('请明确确认：修订范围外沿用日前参考，不计为新的日内预测')
         future=window['eligible_starts'] if selection=='with_retained' else window['starts']
+    if business_draft:
+        from .energy_contract_ledger import check
+        check(c,p,business_draft,future if future is not None else [x['start'] for x in p['points']])
     c.execute("INSERT INTO energy_archive VALUES(?,?,?,?,?)", (pid, now(), actor, why, digest({k: p[k] for k in ("points", "runs", "evidence", "analysis")})))
     archived(c,pid,business_draft,actor,why)
+    if business_draft:
+        from .energy_contract_ledger import allocation_state
+        allocation_state(c,p,business_draft,'adopted',actor,why)
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
         action(c,actor,'simulation_adoption_confirmed_v1',pid,{'session_id':simulation_scope['id'],'plan_id':pid,'starts':future,

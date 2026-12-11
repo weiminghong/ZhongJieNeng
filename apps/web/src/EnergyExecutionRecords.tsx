@@ -6,6 +6,7 @@ import BusinessSelect from './BusinessSelect';
 import {Pages} from './EnergyDetail';
 import EnergyRecordIntervals,{type IntervalInput} from './EnergyRecordIntervals';
 import EnergyRecordCheck,{type RecordCheck} from './EnergyRecordCheck';
+import EnergyContractTermsEditor from './EnergyContractTermsEditor';
 
 export type RecordItem={available_at?:string;intervals?:{start:string;end:string;values:Record<string,number|string>}[];contract_details?:Record<string,string>;id:string;object_name:string;kind:string;kind_name:string;start:string;end:string;origin:string;origin_name:string;basis:string;values:Record<string,number|string>;group_id:string;related_id:string|null;version:number;replaces:string|null;reason:string;operator_name:string;created_at:string;superseded_by:string|null};
 type Detail=RecordItem&{check:RecordCheck;related:RecordItem[];related_total:number;related_page:number};
@@ -25,6 +26,7 @@ export default function EnergyExecutionRecords({ctx}:{ctx:EContext}){
   {detail.error&&<p role="alert" className="energy-error">{detail.error}</p>}
   {current&&<section className="review-business-detail" aria-label="执行记录详情"><header><h3>{current.kind_name} · 第{current.version}版</h3><button type="button" onClick={()=>setChosen('')}>关闭详情</button></header><p>{valueText(current)}</p><dl><div><dt>业务对象</dt><dd>{current.object_name}</dd></div><div><dt>原件依据</dt><dd>{current.basis}</dd></div><div><dt>资料状态</dt><dd>{current.origin_name} · {current.check.name}</dd></div><div><dt>保存人员</dt><dd>{current.operator_name} · {time(current.created_at)}</dd></div>{current.reason&&<div><dt>补充理由</dt><dd>{current.reason}</dd></div>}</dl>
    <div className="review-business-actions">{list.data?.can_write&&<><button type="button" onClick={()=>setForm({related:current})}>接续登记</button>{!current.superseded_by&&<button type="button" onClick={()=>setForm({previous:current})}>补充版本</button>}</>}{current.superseded_by&&<button type="button" onClick={()=>setChosen(current.superseded_by!)}>查看补充版本</button>}{current.replaces&&<button type="button" onClick={()=>setChosen(current.replaces!)}>查看原版本</button>}</div>
+   {current.kind==="contract"&&<EnergyContractTermsEditor key={"price:"+current.id} id={current.id} sourceId={ctx.source_id} canWrite={!!list.data?.can_write&&!current.superseded_by} changed={()=>setRevision(x=>x+1)}/>}
    {list.data?.can_write&&!current.superseded_by&&<EnergyRecordCheck key={current.id} id={current.id} sourceId={ctx.source_id} check={current.check} changed={()=>setRevision(x=>x+1)}/>}<h4>同一业务事项的关联记录</h4><ul className="review-business-related">{current.related.map(r=><li key={r.id}><span>{r.kind_name} · 第{r.version}版 · {time(r.start)}</span><button type="button" onClick={()=>setChosen(r.id)}>查看</button></li>)}</ul>{current.related_total>5&&<Pages page={relatedPage} pages={Math.ceil(current.related_total/5)} total={current.related_total} set={setRelatedPage}/>}</section>}
   {form&&<RecordForm key={form.previous?.id||form.related?.id||'new'} ctx={ctx} {...form} close={()=>setForm(null)} saved={id=>{setChosen(id);setPage(0);setRelatedPage(0);setRevision(x=>x+1);setForm(null);}}/>}
  </section>;

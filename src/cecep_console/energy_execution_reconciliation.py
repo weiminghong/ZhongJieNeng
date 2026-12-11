@@ -35,15 +35,18 @@ def evaluate(c,p,state,observed):
         if row['original_bill_amount'] is not None:
             if row['bill_difference'] is None:issues.append({'start':row['start'],'field':'bill_difference','kind':'missing','name':'缺同版本同截止、同币种同口径的账单核对计算'})
             elif abs(row['bill_difference'])>1e-8:issues.append({'start':row['start'],'field':'bill_difference','kind':'difference','name':'账单声明金额与研究核算存在差异','difference':row['bill_difference'],'unit':row['bill_currency']})
+    ended=[x for x in p['points'] if x['start'] in starts and x['end']<=observed]
+    if len(ended)!=len(rows):issues.append({'start':None,'field':'coverage','kind':'missing','name':'已结束采用时段缺完整计划或执行关联'})
     if not rows:issues.append({'start':None,'field':'coverage','kind':'missing','name':'尚无已结束的采用时段与执行原件'})
     for issue in issues:issue.update(id=digest(issue),state='open')
     return {'rows':rows,'issues':issues,'observed_until':observed,'captured_event_id':boundary,
             'business_hash':(state['draft'] or {}).get('content_hash'),'record_ids':sorted({rid for r in rows for rid in r['record_ids']}),
-            'record_hash':digest(state['executions']),'calculation_id':calculation['id'] if calculation else None,'archive_hash':p['archive']['snapshot_hash']}
+            'record_hash':digest(state['executions']),'calculation_id':calculation['id'] if calculation else None,'archive_hash':p['archive']['snapshot_hash'],
+            'adopted_starts':starts,'all_adopted_ended':bool(starts) and all(x['end']<=observed for x in p['points'] if x['start'] in starts)}
 
 
 def execute(path,pid,body,actor,key):
-    if not isinstance(body,dict) or set(body)-{'action','expected_revision','observed_until','reason','issue_id','confirmed'} or body.get('action') not in ('evaluate','acknowledge'):
+    if not isinstance(body,dict) or set(body)-{'action','expected_revision','observed_until','reason','issue_id','confirmed','evidence'} or body.get('action') not in ('evaluate','acknowledge','close'):
         raise ValueError('请选择执行核对或差异处理')
     why=body.get('reason')
     if not isinstance(why,str) or not 3<=len(why.strip())<=1200:raise ValueError('请填写核对依据或差异处理说明')
@@ -59,16 +62,37 @@ def execute(path,pid,body,actor,key):
             observed=instant(body.get('observed_until'))
             if p.get('simulation') and observed>p['simulation']['current_business_time']:raise ValueError('执行核对不能越过本轮观察截止')
             result=evaluate(c,p,state,observed)
+            old_issues={x['id']:x for x in old['issues']} if old else {}
+            same=bool(old and old['record_hash']==result['record_hash'] and old.get('calculation_id')==result.get('calculation_id') and old.get('adopted_starts')==result['adopted_starts'])
+            for issue in result['issues']:
+                if same and issue['id'] in old_issues and old_issues[issue['id']]['state']=='acknowledged':issue.update(old_issues[issue['id']])
+            result['resolved_history']=(old.get('resolved_history',[]) if old else [])+[
+                {**x,'state':'resolved_by_correction','resolved_at':now(),'prior_revision':old['revision']}
+                for x in old_issues.values() if x['id'] not in {i['id'] for i in result['issues']}]
+            result['review']=None
         else:
             if not old or body.get('confirmed') is not True:raise ValueError('请明确确认当前差异处理结果')
-            if old['record_hash']!=digest(state['executions']):raise ValueError('执行原件已变化，请先重新核对')
+            fresh=evaluate(c,p,state,old['observed_until'])
+            if old['record_hash']!=fresh['record_hash'] or old.get('calculation_id')!=fresh.get('calculation_id') or old.get('adopted_starts')!=fresh['adopted_starts']:raise ValueError('执行原件、采用范围或核算已变化，请先重新核对')
+            if old.get('status')=='closed':raise ValueError('本版已复核销项；补正原件后请重新核对，旧版保留')
             result={k:v for k,v in old.items() if k not in ('id','event_id','revision','created_at','reason')}
-            issue=next((x for x in result['issues'] if x['id']==body.get('issue_id')),None)
-            if not issue or issue['kind']!='difference' or issue['state']!='open':raise ValueError('只有明确的数值差异可登记处理说明；缺项须补原件后重新核对')
-            issue.update(state='acknowledged',reason=why.strip(),actor=actor,at=now())
+            if body['action']=='acknowledge':
+                issue=next((x for x in result['issues'] if x['id']==body.get('issue_id')),None)
+                if not issue or issue['kind']!='difference' or issue['state']!='open':raise ValueError('只有明确的数值差异可登记处理说明；缺项须补原件后重新核对')
+                issue.update(state='acknowledged',reason=why.strip(),actor=actor,at=now())
+            else:
+                evidence=body.get('evidence')
+                if not isinstance(evidence,str) or not 3<=len(evidence.strip())<=1200:raise ValueError('请填写复核销项依据')
+                if not result.get('all_adopted_ended') or any(x['state']=='open' for x in result['issues']):raise ValueError('采用范围尚未全部结束或仍有缺项及未处理差异，不能销项')
+                result['review']={'actor':actor,'reason':why.strip(),'evidence':evidence.strip(),'at':now()}
         result.update(id=ident('reconciliation'),revision=(old['revision'] if old else 0)+1,created_at=now(),reason=why.strip(),
                       research_only=True,formal_settlement=False)
         result['open_count']=sum(x['state']=='open' for x in result['issues'])
-        result['status']='needs_attention' if result['open_count'] else 'research_reconciled'
+        result['status']='closed' if body['action']=='close' else 'needs_attention' if result['open_count'] else 'awaiting_review'
+        result['fulfilment']='research_reconciled' if result['status']=='closed' else 'in_progress'
         result['content_hash']=digest(result)
-        action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
+        action(c,actor,KIND,pid,result)
+        if state['draft']:
+            from .energy_contract_ledger import allocation_state
+            allocation_state(c,p,state['draft'],'fulfilled' if result['status']=='closed' else 'adopted',actor,why.strip())
+        remember(c,key,actor,payload,result);return result

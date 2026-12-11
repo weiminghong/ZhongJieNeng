@@ -15,7 +15,11 @@ def selection(c,p,body,name):
     for rid in ids:
         r=_find(c,rid,p['source_id'])
         if r['kind']!='contract' or not r['start']<p['coverage_end'] or not r['end']>p['coverage_start']:raise ValueError('所选合同须覆盖方案时段')
-        contracts.append(freeze(c,p,r,name))
+        entry=freeze(c,p,r,name)
+        from .energy_contract_pricing import current
+        clause=current(c,rid)
+        if clause:entry['pricing']=clause
+        contracts.append(entry)
     for rid in commitments:
         r=_find(c,rid,p['source_id'])
         if r['kind']!='clearing' or r['values'].get('stage')!='day_ahead':raise ValueError('日前持仓须选择日前出清记录，不能拿计划申报或实时结果代替')
@@ -53,7 +57,7 @@ def position(draft,point):
             'record_ids':[r['id']],'commitment_state':'declared_frozen','available_at':r.get('available_at')}
 
 
-def contract_difference(draft,row,day_price):
+def contract_difference(draft,row,day_price,rt_price=None):
     """Fixed-price CfD research only. Other contract formulas stay unimplemented."""
     contracts={x['record']['id']:x['record'] for x in draft['body'].get('contracts',[])}
     if not contracts and draft.get('contract'):contracts={draft['contract']['id']:draft['contract']}
@@ -63,11 +67,13 @@ def contract_difference(draft,row,day_price):
     if allocated is None or {x['contract_id'] for x in allocated}!=set(contracts):return {'amount':None,'parts':[],'missing':['逐合同分时电量（无覆盖也须明确零值）']}
     parts=[];missing=[]
     for allocation in allocated:
-        r=contracts[allocation['contract_id']];details=r.get('contract_details',{});v=r['values'];q=allocation['quantity'];price=v.get('price')
-        if details.get('price_unit')=='kWh' and price is not None:price*=1000
-        if details.get('price_mode')!='fixed' or v.get('currency')!=draft['body']['quote_currency'] or q is None or price is None or day_price is None:
-            missing.append((details.get('name') or r['object_name'])+'：缺固定价同币种分时依据，浮动或其他计价待接入')
+        r=contracts[allocation['contract_id']];details=r.get('contract_details',{});q=allocation['quantity']
+        from .energy_contract_pricing import resolve
+        clause=next((x.get('pricing') for x in draft['body'].get('contracts',[]) if x['record']['id']==r['id']),None)
+        price,issue=resolve(r,clause,day_price,rt_price,draft['body']['quote_currency'])
+        if issue or q is None or price is None or day_price is None:
+            missing.append((details.get('name') or r['object_name'])+'：'+(issue or '缺分时电量或日前价格依据'))
             amount=None
         else:amount=q*(price-day_price)
-        parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount})
+        parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount,'pricing_version':clause['revision'] if clause else None,'pricing_hash':clause['content_hash'] if clause else None})
     return {'amount':sum(x['difference'] for x in parts) if not missing else None,'parts':parts,'missing':missing}

@@ -4,6 +4,18 @@ from fastapi import Request, Query
 
 def attach(app,path,scoped_access,actor,Command):
     from . import energy_business_records as records,energy_report_experiences as experiences
+    @app.post('/api/v1/energy/business-records/{rid}/lifecycle')
+    def contract_lifecycle(rid:str,b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id)
+        if a.principal!=who:raise PermissionError('合同状态变更身份与当前授权不一致')
+        from .energy_contract_ledger import lifecycle
+        return lifecycle(path,source_id,rid,b.payload,who,b.key)
+    @app.post('/api/v1/energy/business-records/{rid}/pricing')
+    def price_clause(rid:str,b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id)
+        if a.principal!=who:raise PermissionError('合同计价身份与当前授权不一致')
+        from .energy_contract_pricing import save
+        return save(path,source_id,rid,b.payload,who,b.key)
     @app.get('/api/v1/energy/business-records')
     def directory(request:Request,source_id:str,day:str,page:int=Query(0,ge=0),kind:str='',q:str=''):
         a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind,q),'can_write':'editor' in a.roles}

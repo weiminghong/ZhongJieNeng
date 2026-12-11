@@ -25,6 +25,9 @@ def candidates(body):
                 {'label':'误差变化','text':number(v.get('change'))+' '+v.get('unit','')}])
         else:facts.append({'label':'平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')})
         add('metric-'+key,'adoption' if 'adoption' in key else 'prediction',labels.get(key,'预测分项'),facts,['report-'+key])
+        from .energy_report_judgement import assess
+        judgement=assess(v);result[-1]['judgement']=judgement
+        result[-1]['facts']+=[{'label':'指标判断','text':judgement['name']},{'label':'结论范围','text':judgement['scope']}]
     grouped={}
     for r in body.get('risk_records',[]):grouped.setdefault(r['name'],[]).append(r)
     for i,(name,rows) in enumerate(grouped.items()):
@@ -42,6 +45,8 @@ def candidates(body):
                 {'label':'待处理事项','text':str(review['open_count'])+' 项'},
                 {'label':'核对结果','text':'；'.join(x['name']+('：'+x.get('reason','') if x['state']=='acknowledged' else '：待处理') for x in review['issues']) or '声明数据无未处理差异'},
                 {'label':'经营资格','text':'研究核对记录；尚非正式结算'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
+            result[-1]['facts']+=[{'label':'销项状态','text':'已复核销项' if review.get('status')=='closed' else '尚未完成复核销项'},
+                                  {'label':'补正追踪','text':str(len(review.get('resolved_history',[])))+' 项原差异已由新原件或重算消除'}]
         for calculation in item.get('calculations',[])[:3]:
             totals=calculation['totals'];phase={'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]
             add('calculation-'+calculation['id'],'settlement',phase,[
@@ -154,6 +159,8 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             fields=payload.get('fields')
             if not isinstance(fields,dict) or set(fields)!=set(item['fields']) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订本条已生成的分析字段；固定事实保持只读')
             fields={k:v.strip() for k,v in fields.items()}
+            from .energy_report_judgement import validate
+            validate(item,fields)
             if fields=={k:v.strip() for k,v in item['fields'].items()}:raise ValueError('没有修改内容，不另存版本')
             if not any(fields.values()) or len(reason.strip())<3:raise ValueError('请保留有效分析并填写至少三个字的修订理由')
             d.update(fields=fields,revision=item['revision']+1);kind=KINDS[0]
@@ -161,6 +168,9 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             if 'fields' in payload:raise ValueError('审核不能同时改写正文')
             if payload['operation']=='needs_info' and len(reason.strip())<3:raise ValueError('请填写至少三个字的补充要求')
             if payload['operation']=='approve' and report['body']['analysis'].get('status')=='provider_failed':raise ValueError('生成分析未完成，不能审核通过')
+            if payload['operation']=='approve':
+                from .energy_report_judgement import validate
+                validate(item,item['fields'])
             d['state']='approved' if payload['operation']=='approve' else 'needs_info';kind=KINDS[1]
         action(c,actor,kind,rid,d)
         return {'saved':True,'instance_review':workspace(c,report)}

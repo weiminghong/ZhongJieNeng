@@ -11,7 +11,7 @@ from .energy_store import action, command_result, digest, ident, now, opened, re
 from .energy_contracts import instant
 
 KIND = 'business_calculation_v1'
-PROGRAM = 'two_settlement_fixed_position_v2'
+PROGRAM = 'two_settlement_scoped_terms_v3'
 FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) − A×f − F'
 
 
@@ -63,7 +63,7 @@ def _observations(c,p,observed,point):
 def calculate(c,p,state,body):
     draft=state['draft']
     if not draft or draft['id']!=body.get('business_draft_id'):raise ValueError('请先保存并固定本版合同与申报草案')
-    if draft['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率假设；不把功率直接当电量')
+    if body.get('phase')!='execution' and draft['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率假设；不把功率直接当电量')
     if draft['body']['quote_currency']!='USD':raise ValueError('当前原型的量价输入为美元口径，不能与其他币种混算')
     phase=body.get('phase')
     if phase not in ('expected','observed','execution'):raise ValueError('请选择方案预估、已揭示研究核对或执行原件核对')
@@ -75,10 +75,20 @@ def calculate(c,p,state,body):
     for v in (fee,fixed):
         if v is not None and (number(v) is None or v<0):raise ValueError('费用须为空或明确非负数值；明确零值可以保留')
     if (fee is None)!=(fixed is None):raise ValueError('计算费用时请同时明确单位费用和固定费用；否则两项留空只算毛额')
+    from .energy_business_costs import fees,allocate
+    fee_items=fees(body,'USD')
+    if fee_items is None and fee is not None:
+        allocation=body.get('fixed_fee_allocation')
+        if fixed and allocation not in ('by_energy','equal_intervals'):raise ValueError('请明确固定费用按电量或按所选区间分配')
+        fee_items=[{'name':'单位费用','basis':'per_mwh','rate':fee,'allocation':'by_energy','currency':'USD','evidence':body.get('reason','明确费用假设')},
+                   {'name':'固定费用','basis':'fixed','rate':fixed,'allocation':allocation or 'equal_intervals','currency':'USD','evidence':body.get('reason','明确费用假设')}]
     from .energy_business_terms import position,contract_difference
     applies=bool(draft['body'].get('contracts') or draft.get('contract'))
     planned={r['start']:r for r in draft['body']['rows']}
-    starts=None
+    if c is not None:
+        from .energy_business_scope import starts_for
+        starts,scope_kind,scope_hash=starts_for(c,p,draft,phase)
+    else:starts,scope_kind,scope_hash=list(planned),'draft',digest(list(planned))
     if phase=='execution' or phase=='observed' and p['archive']:
         from .energy_plan_business import reconcile,_adopted_starts
         maximum=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
@@ -87,7 +97,7 @@ def calculate(c,p,state,body):
     else:executions={}
     rows=[]
     for point in p['points']:
-        if phase!='expected' and (point['end']>observed or starts is not None and point['start'] not in starts):continue
+        if point['start'] not in starts or phase!='expected' and point['end']>observed:continue
         plan=planned.get(point['start'],{})
         hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
         inputs={'quantity':plan.get('quantity'),'contract_quantity':plan.get('contract_quantity'),
@@ -109,7 +119,7 @@ def calculate(c,p,state,body):
             inputs.update(quantity=data.get('day_ahead_cleared_quantity'),target_quantity=data.get('metered_quantity'),
                           day_price=data.get('day_ahead_cleared_price') if currency_ok else None,
                           rt_price=data.get('real_time_cleared_price') if currency_ok else None,origin='linked_execution_declarations',record_ids=data.get('record_ids',[]))
-        terms=contract_difference(draft,plan,inputs['day_price'])
+        terms=contract_difference(draft,plan,inputs['day_price'],inputs['rt_price'])
         inputs['contract_parts']=terms['parts']
         inputs['record_ids']=sorted(set(inputs['record_ids']+[x['record_id'] for x in terms['parts']]))
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
@@ -129,16 +139,25 @@ def calculate(c,p,state,body):
                         'difference':bill['original_bill_amount']-output['gross'] if bill_qualified and bill.get('original_bill_amount') is not None else None,
                         'qualification':'研究毛额与声明毛额同口径核对' if bill_qualified else '缺同币种同口径原件；净额须先明确费用归属，未比较'}})
     valid=[r for r in rows if r['outputs']['gross'] is not None]
+    costs=allocate(fee_items,[r['inputs']['target_quantity'] for r in rows])
+    for row,cost in zip(rows,costs):
+        row['outputs']['cost']=cost;row['outputs']['net_reference']=row['outputs']['gross']-cost if row['outputs']['gross'] is not None and cost is not None else None
+        row['outputs']['missing']=[x for x in row['outputs']['missing'] if x!='完整费用假设']+(['完整费用假设或固定费分配依据'] if cost is None else [])
+        bill=row['bill_comparison'];data=executions.get(row['start'],{})
+        target=row['outputs']['gross'] if bill['basis']=='gross' else row['outputs']['net_reference'] if bill['basis']=='net' else None
+        qualified=data.get('bill_currency')=='USD' and target is not None and bill['amount'] is not None
+        bill.update(difference=bill['amount']-target if qualified else None,qualification='同币种同口径研究核对' if qualified else '缺同币种同口径原件或完整费用依据，未比较')
     gross=sum(r['outputs']['gross'] for r in valid) if valid else None
     complete=bool(rows) and len(valid)==len(rows)
-    cost=sum(r['inputs']['target_quantity']*fee for r in valid)+fixed if complete and fee is not None else None
+    cost=sum(costs) if rows and all(v is not None for v in costs) else None
     matched=[r for r in valid if len(r['comparisons'])==2 and all(x['gross'] is not None for x in r['comparisons'])]
-    totals={'gross':gross,'cost':cost,'net_reference':gross-cost if gross is not None and cost is not None else None,
+    totals={'gross':gross,'cost':cost,'net_reference':gross-cost if complete and gross is not None and cost is not None else None,
             'covered':len(valid),'expected':len(rows),'complete':complete,
             'comparison_count':len(matched),'comparisons':[{'name':label,'gross':sum(r['comparisons'][i]['gross'] for r in matched) if matched else None}
                   for i,label in enumerate(('日前出力参考','本版采用参考'))]}
     return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'observed_until':observed,'rows':rows,'totals':totals,
-            'parameters':{'average_power_assumption':True,'fee_per_mwh':fee,'fixed_fee':fixed,'contract_applies':applies,
+            'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
+            'parameters':{'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',
                           'comparison_basis':'日内固定日前持仓，不以改变预测功率虚构交易收益差异' if p['purpose']=='intraday' else '同目标实际或预测量下的不同申报量研究假设'},
             'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],
@@ -149,7 +168,7 @@ def calculate(c,p,state,body):
 
 
 def execute(path,pid,body,actor,key):
-    allowed={'business_draft_id','phase','observed_until','fee_per_mwh','fixed_fee','reason','program'}
+    allowed={'business_draft_id','phase','observed_until','fee_per_mwh','fixed_fee','fixed_fee_allocation','fee_items','reason','program'}
     if not isinstance(body,dict) or set(body)-allowed or body.get('program')!=PROGRAM:raise ValueError('请明确选用已登记的研究核算程序')
     why=body.get('reason')
     if not isinstance(why,str) or not 3<=len(why.strip())<=1200:raise ValueError('请说明本次计算假设和用途')
