@@ -358,7 +358,7 @@ def confirm(path,rid,body,actor,key,access):
         return {'report_id':rid,'archived':True}
 
 def keep_lesson(path,rid,body,actor,key,access,*,actor_name='已登记操作人员'):
-    if set(body)-{'section_key','conclusion','conditions','reason','confirmed','purpose','instance_id','model_scope','valid_until'} or not {'section_key','conclusion','conditions','reason','confirmed'}<=set(body) or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
+    if set(body)-{'section_key','conclusion','conditions','reason','confirmed','purpose','instance_id','model_scope','valid_until','match_conditions'} or not {'section_key','conclusion','conditions','reason','confirmed'}<=set(body) or body.get('confirmed') is not True:raise ValueError('请明确确认所选报告结论与适用条件')
     if 'purpose' in body and body['purpose'] not in ('day_ahead','intraday','both'):raise ValueError('请选择经验适用业务')
     if body.get('section_key') not in SECTIONS or body.get('conclusion') not in ('supported','counterexample','uncertain'):raise ValueError('请选择有效报告模块及结论类型')
     if any(not isinstance(body.get(k),str) or not 3<=len(body[k].strip())<=1200 for k in ('conditions','reason')):raise ValueError('请填写适用条件与确认理由，三个字以上且不超过允许长度')

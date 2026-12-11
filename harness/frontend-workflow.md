@@ -62,6 +62,7 @@
   "version": 1,
   "checks": ["scripts/test_energy_chart_tooltip_policy.mjs", "scripts/test_energy_time_context.mjs", "scripts/test_energy_forecast_presentation.mjs", "scripts/test_energy_forecast_errors.mjs", "scripts/test_energy_chart_hint.mjs", "scripts/test_energy_business_copy.mjs", "scripts/test_energy_record_scope.mjs", "scripts/test_energy_input_presentation.mjs", "scripts/test_energy_entry_hierarchy.mjs", "scripts/test_energy_frontend_copy.mjs"],
   "time_controls": {
+    "apps/web/src/EnergyBusinessDesign.tsx": {"datetime-local": {"count": 1, "role": "业务任务申报或处置截止，使用所选资料UTC时标"}},
     "apps/web/src/EnergyExecutionRecords.tsx": {"datetime-local": {"count": 3, "role": "业务记录UTC覆盖起止及声明可得时间，独立于全局资料日"}},
     "apps/web/src/EnergyRecordIntervals.tsx": {"datetime-local": {"count": 2, "role": "原件分时明细UTC起止，须在原件覆盖内连续且合计守恒"}},
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},

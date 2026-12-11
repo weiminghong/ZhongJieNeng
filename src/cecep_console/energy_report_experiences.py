@@ -24,6 +24,8 @@ def capture(c,ctx):
 
 
 def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
+    from .energy_experience_conditions import validate
+    match_conditions=validate(body.get('match_conditions',[]))
     if body.get('purpose') not in PURPOSES:raise ValueError('请选择经验适用业务')
     model_scope=body.get('model_scope','source_version')
     if model_scope not in ('source_version','same_models'):raise ValueError('请选择同来源版本或相同模型版本的经验复用范围')
@@ -55,7 +57,7 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     from .energy_store import source
     action(c,actor,CONFIRMED,lid,{'report_id':report['id'],'content_hash':report['content_hash'],'source_id':report['source_id'],
         'source_hash':source(c,report['source_id'])['content_hash'],'reuse_protocol':'source_chronology_v3',
-        'applicability':{'model_scope':model_scope,'model_ids':models,'valid_after':report['observed_until'],'valid_until':valid_until,'sample_hours':report['body']['covered_hours']},
+        'applicability':{'model_scope':model_scope,'model_ids':models,'valid_after':report['observed_until'],'valid_until':valid_until,'sample_hours':report['body']['covered_hours'],'match_conditions':match_conditions},
         'mode':report['mode'],'purpose':body['purpose'],'section_key':body['section_key'],'text':text,'conditions':body['conditions'].strip(),'reason':body['reason'].strip(),'operator_name':actor_name,
         'conclusion':body['conclusion'],'instance_id':body.get('instance_id'),'known_at':now(),'report_start':report['period_start'],'report_version':report['revision'],
         'observed_until':report['observed_until'],'simulation_id':report.get('simulation_id'),'simulated_confirmed_at':simulated})
@@ -125,11 +127,14 @@ def choices(c,ctx):
                 row=c.execute('SELECT model_id FROM energy_run WHERE id=?',(coverage.get('run_id'),)).fetchone()
                 if row:actual.append(row['model_id'])
             same_models=bool(actual) and set(actual)==set(constraints['model_ids'])
-        eligible=state['state']=='active' and same_mode and purpose and same_source and window and same_models and (known or historical)
+        from .energy_experience_conditions import match
+        matched,condition_checks=match(constraints.get('match_conditions',[]),ctx)
+        eligible=state['state']=='active' and same_mode and purpose and same_source and window and same_models and matched and (known or historical)
         reason='已撤回，后续分析排除，原引用保留' if state['state']=='withdrawn' else '研究模式不匹配' if not same_mode else '适用业务不匹配' if not purpose else '原样本结果晚于本次截止，或来源版本不匹配，未带入正文' if not known and not historical else '同源事后研究案例，非当时已知，仅供参考' if not known else '前轮已确认经验；原样本已结束，供本轮核对适用条件' if cross_round else '同源且截止前已确认，仅供参考'
         if not same_source:reason='来源资料已变化，原经验未带入本次分析'
         elif not window:reason='已超过人工确认的经验有效截止'
         elif not same_models:reason='当前模型版本不符合本条经验确认范围'
+        elif not matched:reason='；'.join(x['name']+'：'+x['reason'] for x in condition_checks if not x['matched'])
         result.append({'id':case['id'],'text':a['text'] if eligible else '经验正文未带入本次分析。','conditions':a['conditions'] if eligible else '不适用于本次分析','conclusion':a['conclusion'] if eligible else 'uncertain','decision':'eligible' if eligible else 'excluded','reason':reason})
     return result
 

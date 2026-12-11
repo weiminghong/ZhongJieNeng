@@ -1,0 +1,82 @@
+"""Typed business task cards, fixed inputs and reviewable missing requirements."""
+import json,math
+from .energy_store import opened,action,command_result,remember,ident,now,digest
+from .energy_contracts import instant
+
+KIND='business_task_profile_v1'
+SCHEMAS={
+ 'generation':('发电参考计划',[('available_capacity','可用容量 · MW','number'),('dispatch_limit','调度上限 · MW','number'),('constraint_basis','设备及调度依据','text')]),
+ 'quotation':('报量报价计划',[('quantity_basis','报量来源与约束','text'),('quote_floor','报价下限 / MWh','number'),('quote_cap','报价上限 / MWh','number'),('deadline','申报截止 · UTC','time'),('alternative','未受理时的备选','text')]),
+ 'contract':('中长期合同分解',[('delivery_basis','交割曲线依据','text'),('rights_basis','电量权益依据','text')]),
+ 'green':('绿电与环境属性',[('attribute_batch','环境属性批次','text'),('rights_owner','属性权益主体','text'),('entitled_mwh','批次可售属性电量 · MWh','number'),('allocated_mwh','本方案属性电量 · MWh','number'),('attribute_price','属性单价 / MWh','number'),('ownership_basis','属性归属与核验依据','text')]),
+ 'intraday':('日内调整与偏差处置',[('execution_deadline','处置截止 · UTC','time'),('quantity_limit','最大可调整电量 · MWh','number'),('action','拟采取的业务动作','text'),('fallback','未执行时的处理','text')]),
+ 'settlement':('核算与对账',[('bill_period','核算账期','text'),('tax_basis','税费口径','text'),('included_charges','账单已含费用项目','text')]),
+ 'improvement':('复盘改进计划',[('target_version','拟改进对象及版本','text'),('acceptance','接收条件和保护指标','text'),('owner','处理负责人','text')])}
+COMMON=[('legal_entity','交易主体','text'),('site','场站','text'),('dispatch_unit','调度单元','text'),('metering_point','计量点','text'),('market_node','市场节点','text'),('mapping_basis','对象映射依据','text')]
+
+
+def schema():return [{'key':k,'name':v[0],'fields':[{'key':key,'name':name,'kind':kind} for key,name,kind in COMMON+v[1]]} for k,v in SCHEMAS.items()]
+
+
+def view(c,pid):
+    from .energy_plan_business import current,_plan
+    p=_plan(c,pid);s=current(c,pid);d=s['draft'];profile=d['body'].get('profile') if d else None
+    return {'schemas':schema(),'profile':profile,'editable':s['editable'],'requires_business_draft':not d,'facts':{
+       'day':p['day'],'purpose':p['purpose'],'cutoff':p['cutoff_at'],'scope':s['scope'],'contract_count':len((d or {}).get('body',{}).get('contracts',[])),
+       'calculation':s['calculation'],'reconciliation':s['reconciliation']},'history':[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,pid))]}
+
+
+def validate(c,p,d,kind,values):
+    allowed={k:t for k,_,t in COMMON+SCHEMAS[kind][1]}
+    if not isinstance(values,dict) or set(values)-set(allowed):raise ValueError('任务字段不属于所选业务类型')
+    clean={}
+    for k,v in values.items():
+        if v is None or v=='':continue
+        if allowed[k]=='number':
+            if type(v) not in (int,float) or not math.isfinite(v):raise ValueError('请填写有效数值，缺项保持为空')
+            if k not in ('quote_floor','quote_cap','attribute_price') and v<0:raise ValueError('容量和电量不可为负数')
+            clean[k]=v
+        elif allowed[k]=='time':clean[k]=instant(v)
+        else:
+            if not isinstance(v,str) or len(v.strip())>1200:raise ValueError('业务字段文字过长或无效')
+            clean[k]=v.strip()
+    if 'quote_floor' in clean and 'quote_cap' in clean and clean['quote_floor']>clean['quote_cap']:raise ValueError('报价下限不能高于上限')
+    for k in ('deadline','execution_deadline'):
+        if k in clean and clean[k]<=p['cutoff_at']:raise ValueError('执行截止须晚于所选信息截止')
+    if kind=='green' and 'allocated_mwh' in clean and 'entitled_mwh' in clean:
+        if clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('本方案环境属性分配超过批次可售权益')
+        if clean.get('attribute_batch') and clean.get('rights_owner'):
+            latest={}
+            for row in c.execute("SELECT a.detail,p.family_id,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='plan_business_draft_v1' AND p.source_id=? ORDER BY a.id DESC",(p['source_id'],)):
+                latest.setdefault(row['family_id'],json.loads(row['detail']))
+            used=0
+            for family,other in latest.items():
+                if family==p['family_id']:continue
+                entry=other['body'].get('profile',{});v=entry.get('values',{})
+                if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:used+=v.get('allocated_mwh',0)
+            if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
+    missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
+    if kind in ('contract','green') and not d['body'].get('contracts'):missing.append('已绑定合同原件版本')
+    if kind=='intraday' and not d['body'].get('commitments'):missing.append('固定日前成交持仓')
+    return clean,missing
+
+
+def save(path,pid,body,actor,key):
+    if set(body)-{'kind','values','business_draft_id','reason'} or body.get('kind') not in SCHEMAS:raise ValueError('请选择已登记业务任务')
+    if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写任务保存依据')
+    payload={'operation':KIND,'plan_id':pid,'body':body}
+    with opened(path,write=True) as c:
+        prior=command_result(c,key,actor,payload)
+        if prior:return prior
+        from .energy_plan_business import current,_plan,DRAFT,_content
+        p=_plan(c,pid);s=current(c,pid);d=s['draft']
+        if not s['editable'] or not d or d['id']!=body.get('business_draft_id'):raise ValueError('请保存当前未归档的业务草案并核对版本')
+        values,missing=validate(c,p,d,body['kind'],body.get('values'))
+        previous=d['body'].get('profile',{})
+        if previous.get('kind')==body['kind'] and previous.get('values')==values:raise ValueError('任务内容未变化')
+        profile={'kind':body['kind'],'name':SCHEMAS[body['kind']][0],'values':values,'missing':missing,'state':'needs_information' if missing else 'ready_for_review','revision':previous.get('revision',0)+1,'reason':body['reason'].strip(),'at':now()}
+        normalized={**d['body'],'profile':profile};copy={k:v for k,v in d.items() if k not in ('event_id','at')}
+        copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=profile['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
+        from .energy_contract_ledger import check,allocation_state
+        check(c,p,copy);action(c,actor,DRAFT,pid,copy);allocation_state(c,p,copy,'reserved',actor,profile['reason']);action(c,actor,KIND,pid,profile)
+        result={'profile':profile,'business_draft_id':copy['id'],'requires_reassessment':True};remember(c,key,actor,payload,result);return result

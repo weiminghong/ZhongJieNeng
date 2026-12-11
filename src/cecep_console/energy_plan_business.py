@@ -166,6 +166,10 @@ def save(path,pid,body,actor,key):
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
         normalized.update(contract_ids=[x['record']['id'] for x in contracts],contracts=contracts,
                           commitment_ids=[x['record']['id'] for x in commitments],commitments=commitments)
+        if previous and previous['body'].get('profile'):
+            from .energy_business_profiles import validate
+            profile=previous['body']['profile'];values,missing=validate(c,p,{'body':normalized},profile['kind'],profile['values'])
+            normalized['profile']={**profile,'values':values,'missing':missing,'state':'needs_information' if missing else 'ready_for_review'}
         for entry in contracts:
             record=entry['record'];limit=record['values'].get('quantity')
             if limit is None:continue
@@ -186,6 +190,7 @@ def require_archive(c,p,body):
     if not d:return None
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
+    if d['body'].get('profile',{}).get('missing'):raise ValueError('所选业务任务仍缺必要条件：'+'、'.join(d['body']['profile']['missing']))
     from .energy_contract_ledger import last,STATE
     allocation=last(c,STATE,p['family_id'])
     if allocation and allocation.get('business_hash')==d['content_hash'] and allocation['state']=='released':raise ValueError('本草案合同占用已释放，请先重新预占并核对')
@@ -367,4 +372,8 @@ def grounding(d):
         r=entry['record'];labels={'name':'名称','number':'编号','counterparty':'对手方','contract_type':'合同品种','delivery_point':'结算点','settlement_cycle':'结算周期','payment_terms':'付款约定','deviation_terms':'偏差责任','termination_terms':'变更终止条件','clause_reference':'条款位置','external_status':'原件状态','rights_holder':'权益归属','allocation_basis':'分配依据','price_basis':'计价基准'}
         parts.append('固定合同：'+'；'.join(labels[k]+'：'+v for k,v in r.get('contract_details',{}).items() if k in labels)+'；人工核对：'+entry['check']['name'])
     parts.append('固定日前出清持仓：'+str(len(body.get('commitments',[])))+'份；未绑定时日内收益缺日前成交电量，不以预测代替')
+    if body.get('profile'):
+        from .energy_business_profiles import SCHEMAS,COMMON
+        profile=body['profile'];labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
+        parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+str(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
     return '。'.join(parts)+'。这是已保存的研究草案及未核验声明，不是已申报或已结算。'

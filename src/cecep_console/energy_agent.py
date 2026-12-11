@@ -123,7 +123,7 @@ def start(path,body,actor,key,access):
     from .energy_report_experiences import capture as capture_report_experiences
     from .energy_workflow import experience_choices
     with opened(path) as c:
-        scope['_report_experience_choices']=capture_report_experiences(c,env.ctx)
+        scope['_report_experience_choices']=capture_report_experiences(c,{**env.ctx,'business_profile':env.business['body'].get('profile',{}) if env.business else {}})
         scope['_experience_choices']=experience_choices(c,env.ctx)
     required_checks=skill.required
     if body['skill'] in ('day_ahead','intraday','plan_research') and 'read_experiences' not in required_checks:

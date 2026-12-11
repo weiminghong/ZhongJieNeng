@@ -4,6 +4,28 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.get('/api/v1/energy/plans/{pid}/business/comparisons')
+    def comparisons(pid:str,request:Request):
+        access=plan_access(request,pid)
+        from .energy_business_comparison import view
+        with opened(path) as c:return {**view(c,pid),'can_write':'editor' in access.roles}
+    @app.post('/api/v1/energy/plans/{pid}/business/comparisons')
+    def save_comparison(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('方案比较身份与授权不一致')
+        from .energy_business_comparison import save
+        return save(path,pid,b.payload,who,b.key)
+    @app.get('/api/v1/energy/plans/{pid}/business/profile')
+    def profile(pid:str,request:Request):
+        access=plan_access(request,pid)
+        from .energy_business_profiles import view
+        with opened(path) as c:return {**view(c,pid),'can_write':'editor' in access.roles}
+    @app.post('/api/v1/energy/plans/{pid}/business/profile')
+    def save_profile(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('业务任务身份与授权不一致')
+        from .energy_business_profiles import save
+        return save(path,pid,b.payload,who,b.key)
     @app.post('/api/v1/energy/plans/{pid}/business/allocations')
     def allocations(pid:str,b:Command,request:Request):
         access=plan_access(request,pid);who=actor(request)
