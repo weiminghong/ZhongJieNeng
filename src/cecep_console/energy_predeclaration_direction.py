@@ -68,7 +68,7 @@ def _hour_sign(load, solar, wind, half_day, signs):
            lift(deviation(solar)) + lift(np.diff(solar, axis=0))) / 4
     demand = (lift(deviation(load)) + lift(deviation(average(load))) +
               lift(np.diff(load, axis=0))) / 3
-    breeze = (lift(deviation(wind)) + lift(average(wind)) + lift(np.diff(wind, axis=0))) / 3
+    breeze = (lift(deviation(wind)) + lift(relative(average(wind))) + lift(np.diff(wind, axis=0))) / 3
     recent = (lift(np.sign(half_day).mean(axis=1, keepdims=True)) +
               lift(np.median(half_day, axis=1, keepdims=True))) / 2
     return sun + demand + breeze + recent
