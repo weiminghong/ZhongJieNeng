@@ -12,6 +12,19 @@ class RemainingDesignTests(unittest.TestCase):
     post=auth.ReviewWorkbenchTests.post
     seed=base.PlanBusinessTests.seed
 
+    def test_monitor_latest_interval_dedup_cooldown_and_feedback(self):
+        from cecep_console.energy_store import opened
+        from cecep_console.energy_monitor_policy import evaluate
+        route='/api/v1/energy/monitor-policy?source_id='+self.f.sid
+        body={'expected_revision':0,'enabled':True,'target':'pv_day','threshold':1,'cooldown_seconds':7200,'reason':'显式隔离监测阈值'}
+        self.post(route,body)
+        ctx={'source_id':self.f.sid,'cutoff':'2025-01-01T12:00:00+00:00','bundle_id':'fixture','simulation':{'id':'fixture'},'points':[{'start':'2025-01-01T11:00:00+00:00','end':'2025-01-01T12:00:00+00:00','actual_visible':True,'values':{'solar_actual_mw':2},'predictions':{'pv_day':{'value':0}}}]}
+        with opened(self.f.db,write=True) as c:
+            first=evaluate(c,ctx,'test:fixture');self.assertTrue(first['triggered']);self.assertEqual(evaluate(c,ctx,'test:fixture')['id'],first['id'])
+            second=evaluate(c,{**ctx,'cutoff':'2025-01-01T13:00:00+00:00','bundle_id':'next'},'test:fixture');self.assertEqual(second['state'],'cooldown')
+        self.post('/api/v1/energy/monitor-policy/feedback?source_id='+self.f.sid,{'event_id':first['id'],'expected_revision':0,'result':'confirmed','reason':'隔离真实条件触发核对','confirmed':True})
+        data=self.get('/api/v1/energy/monitor-policy',{'source_id':self.f.sid});self.assertEqual(data['feedback_counts']['confirmed'],1)
+
     def test_quote_curve_quantity_conservation_and_stale_draft_guard(self):
         pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
         self.post(route,{**b,'expected_revision':1,'rows':[{**b['rows'][0],'quantity':2}],'reason':'隔离报价总量明确为二'})

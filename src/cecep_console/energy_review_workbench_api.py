@@ -4,6 +4,24 @@ from fastapi import Request, Query
 
 def attach(app,path,scoped_access,actor,Command):
     from . import energy_business_records as records,energy_report_experiences as experiences
+    @app.post('/api/v1/energy/monitor-policy/feedback')
+    def monitor_feedback(b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id)
+        if a.principal!=who:raise PermissionError('监测反馈身份与来源授权不一致')
+        from .energy_monitor_policy import feedback
+        return feedback(path,source_id,b.payload,who,b.key)
+    @app.get('/api/v1/energy/monitor-policy')
+    def monitor_policy(request:Request,source_id:str):
+        a=scoped_access(request,source_id)
+        from .energy_monitor_policy import view
+        from .energy_store import opened
+        with opened(path) as c:return {**view(c,source_id),'can_write':'editor' in a.roles}
+    @app.post('/api/v1/energy/monitor-policy')
+    def save_monitor(b:Command,request:Request,source_id:str):
+        who=actor(request);a=scoped_access(request,source_id)
+        if a.principal!=who:raise PermissionError('监测配置身份与来源授权不一致')
+        from .energy_monitor_policy import save
+        return save(path,source_id,b.payload,who,b.key)
     @app.get('/api/v1/energy/input-contracts')
     def input_contracts(request:Request,source_id:str):
         scoped_access(request,source_id)
