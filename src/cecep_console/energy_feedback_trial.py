@@ -100,7 +100,7 @@ def capture_replays(c,scope):
         replay=json.loads(row[0])
         if (row['id'] in seen or replay['observed_until']>scope['observed_until']
                 or round_id(c,row['id'])!=scope.get('simulation_id')):continue
-        original=_search(c,row['id'],replay['search_hash'])
+        original=_search(c,replay.get('search_plan_id',row['id']),replay['search_hash'])
         if digest({k:v for k,v in replay.items() if k!='hash'})!=replay['hash']:raise ValueError('策略回放原件无法核对')
         seen.add(row['id'])
         out.append(dict(replay=replay,object_name=original['material']['body']['object_name'],
@@ -122,7 +122,9 @@ def ranked(replays,minimum):
     entry=replays[0]
     replay=entry['replay'];values=replay['values']
     order=sorted(values,key=lambda r:(-r['net'],r['index']))
-    selected=order[0];base=values[0]
+    selected=order[0]
+    index=replay.get('applied_index')
+    base=values[index] if type(index) is int and 0<=index<len(values) else values[0]
     ranked_gain=selected['net']-base['net']
     return dict(count=replay['count'],mode=selected['mode'],scale=selected['scale'],name=selected['name'],
                 base=base['net'],net=selected['net'],change=ranked_gain,object_name=entry['object_name'],

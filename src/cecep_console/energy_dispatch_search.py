@@ -305,6 +305,12 @@ def contract_changed(c,record,actor,reason):
                 result['rows']=details
             else:result['problem']='没有待交付的生效时段，保留原执行记录'
         except ValueError as err:result['problem']=str(err)
+        if p['archive'] and p.get('simulation'):
+            from .energy_rolling_business import update_terms
+            try:
+                update_terms(c,p,actor)
+            except ValueError as exc:
+                result['problem']=str(exc)
         action(c,actor,IMPACT,p['id'],result)
 
 
@@ -390,6 +396,17 @@ def _replay(c,p,search,until):
                 count=len(common),excluded=skipped,values=values,scope='固定成交假设下的事后复算',formal_money=False)
 
 
+def _owner(c,p,d):
+    """A reassessed copy retains the specific proposal that was actually selected."""
+    data=(d or {}).get('body',{}).get('optimization')
+    if not data:return p['id']
+    if _stored(c,p['id'],SEARCH):return p['id']
+    row=c.execute("""SELECT a.object_id FROM energy_action a JOIN energy_plan q ON q.id=a.object_id
+        WHERE a.kind=? AND q.source_id=? AND q.family_id=? AND q.version<? AND json_extract(a.detail,'$.hash')=?
+        ORDER BY a.id DESC LIMIT 1""",(SEARCH,p['source_id'],p['family_id'],p['version'],data['search_hash'])).fetchone()
+    return row[0] if row else p['id']
+
+
 def _search(c,pid,token):
     for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(SEARCH,pid)):
         x=json.loads(r[0])
@@ -408,10 +425,13 @@ def execute(path,pid,body,actor,key):
         if old:return old
         p=_plan(c,pid);d=_last(c,DRAFT,pid)
         if op=='replay':
-            s=_search(c,pid,body.get('hash'))
+            owner=_owner(c,p,d)
+            s=_search(c,owner,body.get('hash'))
             if s['forecast_hash']!=digest(p['points']):raise ValueError('本方案预测原值已改变')
             v=_replay(c,p,s,body.get('observed_until'))
-            v.update(id=ident('strategy_replay'),reason=why,created_at=now())
+            chosen=(d or {}).get('body',{}).get('optimization') or {}
+            v.update(id=ident('strategy_replay'),reason=why,created_at=now(),search_plan_id=owner,
+                     applied_index=chosen.get('index') if chosen.get('search_hash')==s['hash'] else None)
             v['hash']=digest(v);action(c,actor,REPLAY,pid,v)
             result={'count':v['count'],'id':v['id']}
         else:
@@ -433,16 +453,17 @@ def execute(path,pid,body,actor,key):
 
 def view(c,pid):
     p=_plan(c,pid);d=_last(c,DRAFT,pid)
-    s=_stored(c,pid,SEARCH) or {}
-    replay=_stored(c,pid,REPLAY)
+    owner=_owner(c,p,d)
+    s=_stored(c,owner,SEARCH) or {}
+    replay=_stored(c,pid,REPLAY) or _stored(c,owner,REPLAY)
     candidates=[]
     for entry in s.get('candidates',[]):
         rows=[{k:x[k] for k in ('start','quantity','price','segments','physical','green','cap')} for x in entry['rows']]
         candidates.append({**entry,'rows':rows})
-    latest=_stored(c,pid,IMPACT)
+    latest=_stored(c,pid,IMPACT) or _stored(c,owner,IMPACT)
     active=bool(d and d['content_hash']==s.get('business_hash'))
     return dict(plan_id=pid,impact=latest,trigger=s.get('trigger'),problem=s.get('error'),hash=s.get('hash'),
-                candidates=candidates,applied=_stored(c,pid,APPLIED),draft_id=d and d['id'],current=active,
+                candidates=candidates,applied=_stored(c,owner,APPLIED),draft_id=d and d['id'],current=active,
                 observed_limit=(p.get('simulation') or {}).get('current_business_time',p['coverage_end']),
                 strategy_trial=s.get('strategy_trial'),scenario_count=s.get('scenario_count'),eligible=p['purpose']=='day_ahead' and bool(d),
                 editable=bool(not p['archive'] and p['versions'][-1]['id']==pid),

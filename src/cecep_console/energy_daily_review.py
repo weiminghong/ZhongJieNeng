@@ -112,18 +112,30 @@ def _plan(c, session, pid):
         inputs = json.loads(run['input_json'])
         model = c.execute('SELECT * FROM energy_model WHERE id=?', (run['model_id'],)).fetchone()
         protocol='last_day_online_v1'
+        expected_model=session['model_ids'].get(module)
+        pre=module=='price_update' and inputs.get('stage')=='pre_declaration'
         if inputs.get('joint_protocol'):
             from .energy_joint_contract import PROTOCOL as current_joint_protocol,READABLE_PROTOCOLS,contract_issue
             joint_protocol=inputs.get('joint_protocol')
             spec={**dict(model),'manifest':json.loads(model['manifest'])} if model else None
             stages={'pv_day':'day_power_feedback','price_day':'day_price_final','pv_update':'intraday_power','price_update':'intraday_price'}
             if joint_protocol==current_joint_protocol:stages['pv_day']='day_power_physical'
-            if joint_protocol not in READABLE_PROTOCOLS or not spec or contract_issue(spec) or session.get('joint_protocol')!=joint_protocol or inputs.get('joint_graph_key')!=session.get('joint_graph_key') or inputs.get('joint_role')!=module or inputs.get('stage')!=stages[module]:raise ValueError('采用模型的协同图、角色或最终阶段不一致')
+            role=module
+            if pre:
+                if p['purpose']!='day_ahead' or run['cutoff_at']!=session['policy']['day_ahead_cutoff']:
+                    raise ValueError('申报前价差仅可核对同一日前起报')
+                role='price_predeclaration'
+                stages[module]='pre_declaration'
+                if not spec or spec['manifest'].get('joint_role')!=role or spec['manifest'].get('joint_graph_key')!=session.get('joint_graph_key'):
+                    raise ValueError('独立价差登记不属于本次协同图')
+                expected_model=spec['id']
+            if joint_protocol not in READABLE_PROTOCOLS or not spec or contract_issue(spec) or session.get('joint_protocol')!=joint_protocol or inputs.get('joint_graph_key')!=session.get('joint_graph_key') or inputs.get('joint_role')!=role or inputs.get('stage')!=stages[module]:raise ValueError('采用模型的协同图、角色或最终阶段不一致')
             protocol=joint_protocol
-        if not model or (run['source_id'], run['day'], run['module'], run['origin'], run['mode']) != (session['source_id'], session['day'], module, 'inference', 'reconstruction') or model['source_id'] != session['source_id'] or model['module'] != module or session['model_ids'].get(module) != run['model_id'] or inputs.get('session_id') != session['id'] or inputs.get('model_id') != run['model_id'] or inputs.get('protocol') != protocol or inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(inputs.get('simulated_available_at')) != instant(run['cutoff_at']) or instant(run['cutoff_at']) > instant(p['cutoff_at']):
+        if not model or (run['source_id'], run['day'], run['module'], run['origin'], run['mode']) != (session['source_id'], session['day'], module, 'inference', 'reconstruction') or model['source_id'] != session['source_id'] or model['module'] != module or expected_model != run['model_id'] or inputs.get('session_id') != session['id'] or inputs.get('model_id') != run['model_id'] or inputs.get('protocol') != protocol or inputs.get('policy_hash') != session['policy']['policy_hash'] or instant(inputs.get('simulated_available_at')) != instant(run['cutoff_at']) or instant(run['cutoff_at']) > instant(p['cutoff_at']):
             raise ValueError('采用模型运行与本轮来源、冻结模型或输入截止不一致')
         if module.endswith('update') and (not refs[module.replace('update', 'day')] or run['baseline_id'] != refs[module.replace('update', 'day')] or inputs.get('baseline_run_id') != run['baseline_id']):
             raise ValueError('日内修订没有绑定本版同一日前基线')
+        run['pre_declaration']=pre
         run['model_name'] = model['name']
         run['predictions'] = {r['start_at']: dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (rid,))}
         runs[module] = run
@@ -198,6 +210,8 @@ def _predictions(p, point, row, metadata, policy):
     for module, field in fields.items():
         run = p['validated_runs'].get(module)
         prediction = run['predictions'].get(row['start_at']) if run else None
+        if run and run.get('pre_declaration'):
+            field='pre_declaration_price_reference'
         saved = _number(point.get(field))
         valid = bool(prediction and prediction['end_at'] == row['end_at'] and _equal(saved, _number(prediction['predicted'])))
         qualified[module] = saved if valid else None
@@ -229,6 +243,10 @@ def _predictions(p, point, row, metadata, policy):
     elif spread is not None or values['rt_model'] is not None:
         values['rt_model'] = None
         gaps.append('实时模型价与同点日前基线、价差不能对应')
+    if spread_run and spread_run.get('pre_declaration'):
+        values['predeclaration_spread']=values['spread_model']
+        values['predeclaration_reference']=values['rt_model']
+        values['spread_model']=values['rt_model']=None
     anchor = point.get('price_anchor') or {}
     anchor_info = {'state': 'missing', 'value': None, 'reason': '本采用版本未保存已知出清锚点'}
     if anchor.get('kind') == 'cleared_day_ahead':

@@ -164,6 +164,7 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
                        ('power','price','energy','gap','gross','net','available','green_short','exposure')}
         item['reasons']=[title for name,title in [('power','出力修订'),('price','价格更新'),('gap','持仓偏差变化'),
                             ('green_short','属性覆盖变化')] if item['delta'][name] not in (None,0)]
+        if any(x.get('trial_reference') and x['start']==item['start'] for x in peers):item['reasons'].append('组合模型试用')
         if contract_changed:item['reasons'].append('合同新版本')
         if right['green']!=left['green']:item['reasons'].append('绿电重新分配')
         if item['manual']:item['reasons'].append('原人工值待复核')
@@ -171,7 +172,8 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
         item['added']=[v for v in right['risks'] if v not in left['risks']]
         item['cleared']=[v for v in left['risks'] if v not in right['risks']]
     matched=[x for x in rows.values() if x['delta']['gross'] is not None]
-    result=dict(repriced=contract_changed,material_hash=digest(updated['body']),plan_id=p['id'],plan_version=p['version'],prior_cutoff=p['cutoff_at'],source_id=p['source_id'],
+    result=dict(trial_hash=next((r['trial_reference']['trial_hash'] for r in peers if r.get('trial_reference')),None),
+                repriced=contract_changed,material_hash=digest(updated['body']),plan_id=p['id'],plan_version=p['version'],prior_cutoff=p['cutoff_at'],source_id=p['source_id'],
                 session_id=ctx['simulation']['id'],bundle_id=ctx['bundle_id'],cutoff=ctx['cutoff'],
                 business_hash=d['content_hash'],draft_revision=d['revision'],object_name=body['object_name'],
                 input_hash=digest([p['points'],fresh,sorted(eligible)]),calculation_id=(expected or {}).get('id'),
@@ -265,6 +267,31 @@ def freeze(c,ctx,monitor,actor):
     return result
 
 
+def update_terms(c,p,actor):
+    """Reissue only this plan's comparison at the current published cutoff."""
+    from .energy_simulation import get_state,latest_session
+    from .energy_context import bundle_context
+    from .energy_simulation_effects import adoption_map
+    from .energy_monitor_policy import events_for
+    sid=p['simulation']['id'];state=get_state(c,sid)
+    if state['state']!='ready' or state['phase']!='intraday' or not state.get('bundle_id'):return
+    if latest_session(c,p['source_id'])['id']!=sid:return
+    bid=state['bundle_id']
+    ctx=bundle_context(c,bid)
+    previous=recorded(c,bid)
+    data={k:v for k,v in previous.items() if k not in ('event_id','at')}
+    data.update(bundle_id=bid,session_id=sid,cutoff=ctx['cutoff'])
+    for key in ('items','issues'):data[key]=[x for x in data[key] if x['plan_id']!=p['id']]
+    try:
+        _,points=_targets(c,ctx)
+        _,d,calc=_source(c,p['id'])
+        events=[v for v in events_for(c,p['source_id']) if v['session_id']==sid and v['cutoff']==ctx['cutoff']]
+        current=compare(c,p,d,ctx,points,_eligible(p,d,adoption_map(c,sid)),events,calc)
+        if current:data['items'].append(current)
+    except ValueError as exc:data['issues'].append({'plan_id':p['id'],'reason':str(exc)})
+    action(c,actor,CHANGE,bid,data)
+
+
 def recorded(c,bundle):
     r=_last(c,CHANGE,bundle)
     return r or {'items':[],'issues':[]}
@@ -285,7 +312,7 @@ def view(c,pid):
     via=(json.loads(p['analysis_json']).get('input_selection') or {}).get('bundle_id')
     current=recorded(c,latest)
     matching=[x for x in current['items'] if x['plan_id']==pid]
-    data=current if matching or not via else recorded(c,via)
+    data=current if matching or not via or any(x['plan_id']==pid for x in current['issues']) else recorded(c,via)
     linked=not history and via and via==data.get('bundle_id')
     items=[]
     for x in data['items']:
@@ -295,6 +322,10 @@ def view(c,pid):
         existing=c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.receipt.hash')=? ORDER BY id LIMIT 1",(FORK,x['hash'])).fetchone()
         live=(latest==x['bundle_id'] and state['state']=='ready' and latest_session(c,p['source_id'])['id']==scope['id']
               and all(r['start']>scope['current_business_time'] for r in x['rows']))
+        if x.get('trial_hash'):
+            from .energy_feedback_trial import recent,TRIAL
+            if x['trial_hash']!=(recent(c,TRIAL,p['source_id']) or {}).get('hash'):
+                x={**x,'blockers':[*x['blockers'],'该组合已撤回，请使用后续起报']}
         items.append({**x,'can_prepare':bool(live and x['source_adopted'] and not existing and not x['blockers']),
                       'created_plan':existing[0] if existing else None,'live':live})
     return {'items':sorted(items,key=lambda x:not x['source_adopted'])+history,'revision':state['revision'],
