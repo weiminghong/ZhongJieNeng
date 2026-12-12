@@ -275,6 +275,7 @@ def link(path,pid,body,actor,key):
         remember(c,key,actor,payload,result);return result
 
 def capture(c,scope):
+    from .energy_business_evidence import points as record_points
     result=[];event_max=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
     rows=c.execute('SELECT a.object_id,a.at,p.source_id,p.day,p.mode FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? ORDER BY a.id',(ARCHIVE,scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10])).fetchall()
     for row in rows:
@@ -282,7 +283,7 @@ def capture(c,scope):
         if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
         a=_last(c,ARCHIVE,p['id'])
         if scope['mode']=='strict' and a['at']>scope['observed_until']:continue
-        links=[x for x in _links(c,p['id']) if x['record']['end']<=scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
         starts=_adopted_starts(c,p,event_max)
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive':a,'executions':links,'captured_event_id':event_max,'observed_until':scope['observed_until'],
                        'adopted_starts':starts,'comparisons':reconcile(p,a['draft'],links,scope['observed_until'],starts)})
@@ -291,7 +292,7 @@ def capture(c,scope):
         p=_plan(c,row['id'])
         if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
         if scope['mode']=='strict' and p['archive']['created_at']>scope['observed_until']:continue
-        links=[x for x in _links(c,p['id']) if x['record']['end']<=scope['observed_until'] and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
         starts=_adopted_starts(c,p,event_max)
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive_kind':'adoption_only','archive':_plain_archive(p),
                        'execution_context':_execution_scope(c,p,event_max),'captured_event_id':event_max,'executions':links,'observed_until':scope['observed_until'],

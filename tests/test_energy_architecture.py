@@ -39,6 +39,22 @@ class ArchitectureTests(unittest.TestCase):
         self.post('/api/v1/energy/business-records',body)
         self.post('/api/v1/energy/business-records',body,expected=409)
 
+    def test_monthly_document_allocates_without_implicit_uniform_split(self):
+        pid,p,contract,b=self.seed();root='/api/v1/energy/plans/'+pid;d=self.get(root+'/business')['draft']
+        self.post(root+'/archive',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],'mode':p['mode'],'confirmed':True,'reason':'隔离分配测试采用','business_draft_id':d['id'],'business_confirmed':True})
+        record=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'合成研究对象','kind':'settlement','start':p['day']+'T00:00:00Z','end':'2025-02-01T00:00:00Z','origin':'research','basis':'隔离月度账单','values':{'amount':100,'currency':'USD','amount_basis':'net'}})
+        point=p['points'][12]
+        payload={'record_id':record['id'],'rows':[{'start':point['start'],'end':point['end'],'quantity':None,'amount':40}],'reason':'原件明确分配四十美元'}
+        self.post(root+'/business/execution-lines',payload)
+        self.post(root+'/business/execution-lines',{**payload,'rows':[{**payload['rows'][0],'amount':101}]},expected=409)
+        from cecep_console.energy_plan_business import capture,verify_capture
+        from cecep_console.energy_store import opened
+        with opened(self.f.db) as conn:
+            items=capture(conn,{'source_id':self.f.sid,'mode':p['mode'],'period_start':p['day']+'T00:00:00+00:00','period_end':'2025-01-02T00:00:00+00:00','observed_until':p['coverage_end']})
+            verify_capture(conn,items)
+            selected=next(x for x in items if x['plan_id']==pid)
+            self.assertEqual(selected['comparisons'][12]['original_bill_amount'],40)
+
     def test_joint_coverage_and_neutral_band_do_not_relabel_marginal_coverage(self):
         from cecep_console.energy_evaluation_policy import score
         row=lambda value:{'start':'fixture','actual':value,'absolute_error':0,'interval':{'available':True,'q10':0,'q90':10}}
