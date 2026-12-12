@@ -3,6 +3,150 @@
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
     {
+      "key": "7b2f58c27685e20e1140",
+      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
+      "kind": "visible_sentence",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "当前核算程序包含属性和费用分项"
+    },
+    {
+      "key": "751634f4d0be1a811540",
+      "file": "apps/web/src/EnergyBusinessDesign.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "任务绑定前缺少固定业务草案"
+    },
+    {
+      "key": "e1432a4c6bbc728a55de",
+      "file": "apps/web/src/EnergyBusinessDesign.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "已实现任务类型入口"
+    },
+    {
+      "key": "d8d05f13ab05a6131591",
+      "file": "apps/web/src/EnergyBusinessDesign.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "保存的比较依据"
+    },
+    {
+      "key": "1d0718648f85452ab362",
+      "file": "apps/web/src/EnergyBusinessDesign.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "同样本比较排除范围"
+    },
+    {
+      "key": "51076c0a82db3ee9da83",
+      "file": "apps/web/src/EnergyBusinessDesign.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "任务与比较操作实际错误"
+    },
+    {
+      "key": "0bc94e0344e983aa9ff9",
+      "file": "apps/web/src/EnergyCandidateAcceptance.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "实际候选接收记录"
+    },
+    {
+      "key": "dd59c89d282ac7337a80",
+      "file": "apps/web/src/EnergyCandidateAcceptance.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "候选接收实际错误"
+    },
+    {
+      "key": "fd2e157efb516c82bc23",
+      "file": "apps/web/src/EnergyForecastEvaluation.tsx",
+      "kind": "small",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "保存的评价分层名称"
+    },
+    {
+      "key": "04d795ee0fab58356797",
+      "file": "apps/web/src/EnergyForecastEvaluation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "content",
+      "reviewedPurpose": "分位经验覆盖的统计口径"
+    },
+    {
+      "key": "c730e9b9780e0630c4ad",
+      "file": "apps/web/src/EnergyForecastEvaluation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "价差符号配对样本计数"
+    },
+    {
+      "key": "6afc7affdc1a0ce2d1eb",
+      "file": "apps/web/src/EnergyForecastEvaluation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "缺原始时距的排除计数"
+    },
+    {
+      "key": "2db3807d03e6b35649ca",
+      "file": "apps/web/src/EnergyForecastEvaluation.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "旧报告没有该快照"
+    },
+    {
+      "key": "6c4db57174243ceabed3",
+      "file": "apps/web/src/EnergyInputContracts.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "value",
+      "reviewedPurpose": "已接入样例的时间行数和依据"
+    },
+    {
+      "key": "99b6c4937ee73cef578d",
+      "file": "apps/web/src/EnergyInputContracts.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "资料接入读取错误"
+    },
+    {
+      "key": "730fac02d6974c21b3c4",
+      "file": "apps/web/src/EnergyQuotationCurve.tsx",
+      "kind": "sentence",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "分段报价数值缺项错误"
+    },
+    {
+      "key": "2e7797f58cd5833b8591",
+      "file": "apps/web/src/EnergyQuotationCurve.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "报量改变后的报价曲线失效"
+    },
+    {
+      "key": "5c5b903ec039ffc23c85",
+      "file": "apps/web/src/EnergyQuotationCurve.tsx",
+      "kind": "p",
+      "occurrences": 1,
+      "category": "state",
+      "reviewedPurpose": "分段报价实际错误"
+    },
+    {
       "key": "02810baa2431a8ca9038",
       "file": "apps/web/src/EnergyBusinessCalculation.tsx",
       "kind": "p",
@@ -10,15 +154,7 @@
       "category": "value",
       "reviewedPurpose": "保存核算回执的范围身份与区间数量"
     },
-    {
-      "key": "3192c680c0fa82749a58",
-      "file": "apps/web/src/EnergyBusinessCalculation.tsx",
-      "kind": "visible_sentence",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "核算程序明确本次范围与价格费用依据"
-    },
-    {
+{
       "key": "a39bade3c9b7af7ffa41",
       "file": "apps/web/src/EnergyBusinessScope.tsx",
       "kind": "sentence",

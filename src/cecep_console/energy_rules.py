@@ -481,6 +481,8 @@ def bind_to_plan(path, receipt_id, plan_id, actor, key, reason, access=None):
         if c.execute('SELECT 1 FROM energy_rule_plan_use WHERE receipt_id=? AND plan_id=?', (receipt_id, plan_id)).fetchone():
             raise ValueError('此回执已被当前方案采用，不重复登记')
         c.execute('INSERT INTO energy_rule_plan_use VALUES(?,?,?,?,?)', (receipt_id, plan_id, now(), actor, why))
+        from .energy_business_rules import bind_current_draft
+        bind_current_draft(c,plan_id,r,actor,why)
         action(c, actor, 'rule_receipt_adopted', plan_id, payload)
         result = {'plan_id': plan_id, 'receipt_id': receipt_id, 'message': '执行回执已关联当前未归档方案；后续规则变更可定位复核'}
         remember(c, key, actor, payload, result); return result

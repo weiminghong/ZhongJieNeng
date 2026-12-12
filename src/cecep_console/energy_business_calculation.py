@@ -63,6 +63,10 @@ def _observations(c,p,observed,point):
 def calculate(c,p,state,body):
     draft=state['draft']
     if not draft or draft['id']!=body.get('business_draft_id'):raise ValueError('请先保存并固定本版合同与申报草案')
+    if c is not None:
+        from .energy_business_rules import issues
+        problems=issues(c,draft)
+        if problems:raise ValueError('、'.join(problems))
     if body.get('phase')!='execution' and draft['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率假设；不把功率直接当电量')
     if draft['body']['quote_currency']!='USD':raise ValueError('当前原型的量价输入为美元口径，不能与其他币种混算')
     phase=body.get('phase')
@@ -165,7 +169,7 @@ def calculate(c,p,state,body):
                   for i,label in enumerate(('日前出力参考','本版采用参考'))]}
     return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'observed_until':observed,'rows':rows,'totals':totals,
             'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
-            'parameters':{'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
+            'parameters':{'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',
                           'comparison_basis':'日内固定日前持仓，不以改变预测功率虚构交易收益差异' if p['purpose']=='intraday' else '同目标实际或预测量下的不同申报量研究假设'},
             'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],

@@ -40,6 +40,8 @@ def validate(c,p,d,kind,values):
                 start=instant(row['start']);q=row['quantity']
                 if start not in starts or start in seen or type(q) not in (float,int) or not math.isfinite(q) or q<0:raise ValueError('属性时段或电量无效')
                 if starts[start].get('quantity') is None or q>starts[start]['quantity']+1e-8:raise ValueError('属性分时电量不得超过同小时草案电量')
+                previous=d['body'].get('profile',{}).get('values',{}).get('green_rows',[])
+                if p.get('simulation') and start<p['simulation']['current_business_time'] and not any(x['start']==start and x['quantity']==q for x in previous):raise ValueError('已经开始的属性交割时段不能修改')
                 seen.add(start);curve.append({'start':start,'quantity':q})
             clean[k]=sorted(curve,key=lambda x:x['start'])
         elif allowed[k]=='number':
