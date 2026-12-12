@@ -82,6 +82,8 @@ class ComparisonTests(unittest.TestCase):
         data,issues=inspect('equipment',[row]);self.assertIsNone(data[0]['available_at']);self.assertEqual(len(issues),1)
         with self.assertRaises(ValueError):inspect('equipment',[{**row,'available_at':'2025-01-01T10:30:00Z'}])
         with self.assertRaises(ValueError):inspect('equipment',[row,row])
+        clearing={**row,'field':'日前成交量','role':'market_result','issued_at':'2024-12-31T12:00:00Z','available_at':'2024-12-31T12:30:00Z'}
+        self.assertFalse(inspect('market',[clearing])[1])
     def test_common_inputs_fee_attribution_and_zero_baseline(self):
         from cecep_console.energy_business_comparison import compare
         a={'id':'a','content_hash':'a','source_id':'s','source_hash':'h','program':'same','phase':'observed','observed_until':'2025-01-02','currency':'USD',

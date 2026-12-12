@@ -5,7 +5,7 @@ from .energy_contracts import instant
 KIND='external_input_sample_v1'
 TYPES={'nwp':('数值天气预报',['辐射','温度','云量'],'forecast'),'cloud':('云图短临产品',['云量','辐射'],'forecast'),
        'equipment':('设备可用能力',['可用容量','状态'],'actual'),'dispatch':('调度与限发',['指令上限','执行状态'],'instruction'),
-       'market':('市场成交与回执',['成交量','成交价','受理状态'],'actual'),'metering':('原始计量',['计量电量'],'actual'),
+       'market':('市场成交与回执',['成交量','成交价','受理状态'],'market_result'),'metering':('原始计量',['计量电量'],'actual'),
        'settlement':('账单费用明细',['金额','费用类别'],'actual')}
 
 def inspect(kind,rows):
@@ -23,6 +23,7 @@ def inspect(kind,rows):
         if r['role']=='actual' and r['available_at'] and r['end']>r['available_at']:raise ValueError('尚未结束的实际不能声称已可得')
         if r['role']=='forecast' and r['issued_at'] and r['issued_at']>r['start']:raise ValueError('预报起报时间晚于目标区间，不能当作该时段事前预报')
         if not r['available_at']:issues.append({'row':i+1,'reason':'缺资料可得时间，不满足严格时点资格'})
+        if r['role'] in ('forecast','instruction') and not r['issued_at']:issues.append({'row':i+1,'reason':'缺起报或指令发布时间'})
         if value is None:issues.append({'row':i+1,'reason':'变量原值缺项'})
         clean.append(r)
     identities=[(r['object'],r['field'],r['start'],r['end'],r['issued_at']) for r in clean]
