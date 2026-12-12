@@ -51,7 +51,7 @@ function MiniTrend({values}:{values:(number|null)[]}){
    <stop offset="0%" stopColor="currentColor" stopOpacity=".16"/><stop offset="100%" stopColor="currentColor" stopOpacity=".015"/>
   </linearGradient></defs>
   {groups.map(run=>{
-    const first=run[0],last=run[run.length-1];
+    const first=run[0];
     if(run.length===1)return <circle key={first.x} cx={first.x} cy={first.y} r="2" fill="currentColor"/>;
     const path='M'+run.map(p=>p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' L');
     return <g key={first.x}><path d={path+' V38 H'+first.x+' Z'} fill={'url(#'+id+')'}/>
@@ -115,12 +115,12 @@ export default function EnergyLinkedHome(props: Props) {
     const errors=source?forecastErrorSummary(source,module):null;
     const pending=errors?.pending||(peer.error?'读取失败':'读取中…');
     const errorLabel='平均绝对误差 '+(errors?.mae==null?pending:fmt(errors.mae))+'　均方根误差 '+(errors?.rmse==null?pending:fmt(errors.rmse));
-    return {module,name,value,errorLabel,values:source?.points.map(p=>forecastReading(p,module).current)??[]};
+    return {module,name,value,errorLabel,mae:errors?.mae==null?pending:fmt(errors.mae),rmse:errors?.rmse==null?pending:fmt(errors.rmse),values:source?.points.map(p=>forecastReading(p,module).current)??[]};
   });
   return <section className="energy-home-flow overview" aria-label="当日预测与业务接续">
     {peer.error&&<p className="energy-error" role="alert">日内预测读取失败，请稍后重试。</p>}
     <nav className="overview-metrics" aria-label="四项核心功能">
-     {metrics.map(({module,name,value,values,errorLabel})=><button type="button" key={module} data-function={module}
+     {metrics.map(({module,name,value,values,errorLabel,mae,rmse})=><button type="button" key={module} data-function={module}
        aria-pressed={activeModule===module} title={name+' · '+errorLabel+' '+forecastUnit(module)}
        onClick={()=>selectTask(module,module==='price_update'?'spread':'level')}>
        <span className="overview-metric-title"><OverviewIcon name={module}/>{name}</span>
@@ -128,6 +128,10 @@ export default function EnergyLinkedHome(props: Props) {
         <b>{fmt(value)}</b> <span>{forecastUnit(module)}</span>
        </span>
        <MiniTrend values={values}/>
+       <span className="energy-home-error-summary" aria-label={errorLabel}>
+        <span><abbr title="平均绝对误差">MAE</abbr> {mae}</span>
+        <span><abbr title="均方根误差">RMSE</abbr> {rmse}</span>
+       </span>
       </button>)}
     </nav>
     <div className="energy-forecast-grid energy-linked-home-grid overview-body" ref={charts}>
@@ -138,7 +142,6 @@ export default function EnergyLinkedHome(props: Props) {
        <button type="button" aria-label="下一时段" disabled={index<0||index>=ctx.points.length-1} onClick={()=>choose(ctx.points[index+1].start)}><ChevronRight size={18}/></button>
       </div></header>
       <EnergyDetail linked compact key={ctx.source_id+ctx.day+activeModule} ctx={ctx} module={activeModule} measure={priceMeasure} start={selected} choose={choose} warnings={warnings} openRelated={()=>navigate('data')} openPlan={currentPlan?()=>props.openPlan(currentPlan.id):undefined}/>
-      {more&&<div className="overview-accuracy" aria-label="当日已配对预测误差">{metrics.map(m=><div key={m.module}><strong>{m.name} · {forecastUnit(m.module)}</strong><div>{m.errorLabel}</div></div>)}</div>}
       <footer>
        <button type="button" className="overview-link" disabled={index<0} onClick={()=>setBasis({snapshot:ctx,task:activeModule,start:selected})}>查看预测依据 <ArrowRight size={18}/></button>
        <button type="button" className="overview-link" aria-expanded={more} onClick={()=>setMore(!more)}>{more?'收起指标':'更多指标'}<ChevronDown size={15}/></button>
