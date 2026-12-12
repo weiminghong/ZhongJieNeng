@@ -68,3 +68,13 @@ def attach(app,path,read_access,write_actor):
         improvement_access(request,item['source_id'])
         from .energy_candidate_acceptance import save
         return save(path,oid,b.payload,write_actor(request),b.key)
+
+    @app.post('/api/v1/energy/improvements/{oid}/release')
+    def release_candidate(oid:str,b:Command,request:Request):
+        with opened(path) as c:item=lifecycle.improvement_detail(c,oid)
+        improvement_access(request,item['source_id'])
+        who=write_actor(request)
+        from .knowledge_core import access_from_request,require_role
+        require_role(access_from_request(request),'publisher')
+        from .energy_change_release import save
+        return save(path,oid,b.payload,who,b.key)

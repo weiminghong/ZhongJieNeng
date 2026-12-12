@@ -6,12 +6,13 @@ market rule. Expected, observed research and original bill amounts stay apart.
 from datetime import datetime
 import json
 import math
+from decimal import Decimal
 
 from .energy_store import action, command_result, digest, ident, now, opened, remember, source
 from .energy_contracts import instant
 
 KIND = 'business_calculation_v1'
-PROGRAM = 'two_settlement_scoped_terms_v4'
+PROGRAM = 'two_settlement_scoped_terms_v5'
 FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) + G×P_G − 明确费用分项'
 
 
@@ -27,12 +28,13 @@ def ledger(q, actual, day_price, rt_price, *, contract_q=None, contract_price=No
     if missing:
         return {'state':'missing','missing':missing,'day_ahead':None,'real_time_difference':None,
                 'contract_difference':None,'gross':None,'cost':actual*fee_per_mwh+fixed_fee if all(number(x) is not None for x in (actual,fee_per_mwh,fixed_fee)) else None,'net_reference':None}
-    day=q*day_price
-    rt=(actual-q)*rt_price
-    contract=0. if not contract_applies else contract_q*(contract_price-day_price) if number(contract_q) is not None and number(contract_price) is not None else None
+    dec=lambda v:Decimal(str(v))
+    day=float(dec(q)*dec(day_price))
+    rt=float((dec(actual)-dec(q))*dec(rt_price))
+    contract=0. if not contract_applies else float(dec(contract_q)*(dec(contract_price)-dec(day_price))) if number(contract_q) is not None and number(contract_price) is not None else None
     if contract is None:missing.append('合同分时电量或固定价格')
-    gross=day+rt+contract if contract is not None else None
-    cost=actual*fee_per_mwh+fixed_fee if number(fee_per_mwh) is not None and number(fixed_fee) is not None else None
+    gross=float(dec(day)+dec(rt)+dec(contract)) if contract is not None else None
+    cost=float(dec(actual)*dec(fee_per_mwh)+dec(fixed_fee)) if number(fee_per_mwh) is not None and number(fixed_fee) is not None else None
     return {'state':'partial' if missing or cost is None else 'calculated','missing':missing+(['完整费用假设'] if cost is None else []),
             'day_ahead':day,'real_time_difference':rt,'contract_difference':contract,'gross':gross,
             'cost':cost,'net_reference':gross-cost if gross is not None and cost is not None else None}

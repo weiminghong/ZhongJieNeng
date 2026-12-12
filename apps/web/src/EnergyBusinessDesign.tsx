@@ -23,7 +23,7 @@ function SavedComparison({planId}:{planId:string}){
 }
 export default function EnergyBusinessDesign({planId,sourceId,state,changed,openRules}:{planId:string;sourceId:string;state:PlanBusinessState|null;changed:()=>void;openRules:()=>void}){
  const [open,setOpen]=useState(false),[tab,setTab]=useState('task');
- const tabs=[['task','业务分项'],['day','运行日档案'],['strategy','策略生成与回放'],['compare','保存账本比较'],['quotation','分段报价'],['stress','压力情景'],['intake','资料接入']];
+ const tabs=[['task','业务分项'],['day','运行日档案'],['strategy','策略生成与回放'],['compare','账本差额比较'],['quotation','分段报价'],['stress','压力情景'],['intake','资料接入']];
  return <><button type="button" onClick={()=>setOpen(true)}>业务任务与价值比较</button>{open&&<EnergyDialog wide title="业务任务与价值比较" close={()=>setOpen(false)}><section className="plan-business-editor"><nav className="plan-business-options" aria-label="业务内容">{tabs.map(([key,name])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{name}</button>)}<button type="button" onClick={()=>{setOpen(false);openRules();}}>规则核验与绑定</button></nav>
  {tab==='day'?<EnergyOperatingDay planId={planId} state={state} changed={changed}/>:tab==='task'?<EnergyBusinessTasks planId={planId} state={state} changed={changed}/>:tab==='strategy'?<EnergyStrategyComparison planId={planId} state={state}/>:tab==='quotation'?<EnergyQuotationCurve planId={planId} state={state} changed={changed}/>:tab==='stress'?<EnergyBusinessStress planId={planId}/>:tab==='intake'?<EnergyInputContracts sourceId={sourceId}/>:<SavedComparison planId={planId}/>}
  </section></EnergyDialog>}</>;

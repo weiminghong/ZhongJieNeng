@@ -2,6 +2,7 @@
 from .energy_business_records import _find
 from .energy_business_evidence import freeze,points
 from .energy_contracts import finite
+from decimal import Decimal
 
 
 def selection(c,p,body,name):
@@ -83,6 +84,6 @@ def contract_difference(draft,row,day_price,rt_price=None):
         if issue or q is None or price is None or day_price is None:
             missing.append((details.get('name') or r['object_name'])+'：'+(issue or '缺分时电量或日前价格依据'))
             amount=None
-        else:amount=q*(price-day_price)
+        else:amount=float(Decimal(str(q))*(Decimal(str(price))-Decimal(str(day_price))))
         parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount,'pricing_version':clause['revision'] if clause else None,'pricing_hash':clause['content_hash'] if clause else None})
     return {'amount':sum(x['difference'] for x in parts) if not missing else None,'parts':parts,'missing':missing}

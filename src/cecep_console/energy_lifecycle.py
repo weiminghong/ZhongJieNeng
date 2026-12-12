@@ -187,7 +187,9 @@ def improvement_detail(c, oid):
     validations=[json.loads(r['detail']) for r in c.execute("SELECT detail FROM energy_action WHERE kind='improvement_matched_validation_v1' AND object_id=? ORDER BY id DESC",(oid,))]
     from .energy_candidate_acceptance import current
     acceptance=current(c,oid)
-    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"details":details,"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"validations":validations,"acceptance":acceptance,"closure_is_effectiveness_claim":False}
+    from .energy_change_release import current as current_release
+    release=current_release(c,oid)
+    return {"id":oid,"source_id":row["source_id"],"plan_id":row["plan_id"],"review_id":row["review_id"],"category":row["category"],"category_name":CATEGORIES[row["category"]],"title":row["title"],"description":row["description"],"details":details,"created_at":row["created_at"],"links":json.loads(row["links_json"]),"state":events[0]["state"],"state_name":ITEM_NAMES[events[0]["state"]],"events":events,"validations":validations,"acceptance":acceptance,"release":release,"closure_is_effectiveness_claim":False}
 
 
 def transition(path, oid, body, actor, key):

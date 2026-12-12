@@ -2,6 +2,22 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"bfbcaf11e0e2882618ca","file":"apps/web/src/EnergyBusinessDesign.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"账本比较保存或读取失败"},
+    {"key":"5e7bb7226f88b867e560","file":"apps/web/src/EnergyBusinessTasks.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"分项缺当前草案的前置条件"},
+    {"key":"f842fbb4cb29d9c8ffe9","file":"apps/web/src/EnergyBusinessTasks.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"业务分项保存或读取失败"},
+    {"key":"ada0dc795a396d5d9f95","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"独立评分协议对象名称"},
+    {"key":"69e0706e1a7498a8fc0e","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"sentence","occurrences":1,"category":"content","reviewedPurpose":"另存评分版本操作"},
+    {"key":"476994670c3e0b82e5df","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"sentence","occurrences":1,"category":"content","reviewedPurpose":"首次评分定义操作"},
+    {"key":"f9dad8ba95d85706a5d3","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"用户输入评分协议依据"},
+    {"key":"eb733f132df7fe487aff","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"sentence","occurrences":1,"category":"accessibility","reviewedPurpose":"评分依据控件名称"},
+    {"key":"1ae72a86bd8c2034a6f5","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"明确为后续报告固定协议"},
+    {"key":"3e811302a0a50999e2a1","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"评分协议保存失败"},
+    {"key":"cd75f4afcaec15ab1f50","file":"apps/web/src/EnergyExecutionLines.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"原件分配错误反馈"},
+    {"key":"1e1bf1917b1a732a8a43","file":"apps/web/src/EnergyOperatingDay.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"本版交易对象尚未登记"},
+    {"key":"3b1fa1aa47c86cc6f529","file":"apps/web/src/EnergyOperatingDay.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"对象或日历保存失败"},
+    {"key":"44dfe436dbf1489fe85d","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"日内持仓的动作资格区别"},
+    {"key":"8561c4973b9faf416c0e","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"本次冻结策略评价资格"},
+    {"key":"32a88f52b45f2ee3d7b9","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"策略生成或回放失败"},
     {"key":"77a4b59324880e184d7b","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前人员缺业务审核权限时说明不能确认的原因"},
     {"key":"710c9ba2dd3da9472a1e","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"区分人工压力假设与概率模型结论"},
     {"key":"d75c27b0307a48edf00d","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"保存的情景依据"},
@@ -19,22 +35,6 @@
       "reviewedPurpose": "当前核算程序包含属性和费用分项"
     },
     {
-      "key": "751634f4d0be1a811540",
-      "file": "apps/web/src/EnergyBusinessDesign.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "任务绑定前缺少固定业务草案"
-    },
-    {
-      "key": "e1432a4c6bbc728a55de",
-      "file": "apps/web/src/EnergyBusinessDesign.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "已实现任务类型入口"
-    },
-    {
       "key": "d8d05f13ab05a6131591",
       "file": "apps/web/src/EnergyBusinessDesign.tsx",
       "kind": "p",
@@ -49,14 +49,6 @@
       "occurrences": 1,
       "category": "state",
       "reviewedPurpose": "同样本比较排除范围"
-    },
-    {
-      "key": "51076c0a82db3ee9da83",
-      "file": "apps/web/src/EnergyBusinessDesign.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "任务与比较操作实际错误"
     },
     {
       "key": "0bc94e0344e983aa9ff9",
