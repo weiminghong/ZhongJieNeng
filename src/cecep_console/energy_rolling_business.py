@@ -248,15 +248,13 @@ def view(c,pid):
     state=get_state(c,scope['id'])
     applied=_last(c,FORK,pid)
     origin=json.loads(p['analysis_json']).get('rolling_reference')
-    if applied or origin:
-        receipt=(applied or origin)['receipt']
-        return {'items':[{**receipt,'opened':True,'can_prepare':False}],'issues':[]}
+    history=[{**(applied or origin)['receipt'],'opened':True,'can_prepare':False}] if applied or origin else []
     latest=state.get('bundle_id')
     via=(json.loads(p['analysis_json']).get('input_selection') or {}).get('bundle_id')
     current=recorded(c,latest)
     matching=[x for x in current['items'] if x['plan_id']==pid]
     data=current if matching or not via else recorded(c,via)
-    linked=via and via==data.get('bundle_id')
+    linked=not history and via and via==data.get('bundle_id')
     items=[]
     for x in data['items']:
         if (x['plan_id']!=pid and not linked) or x['session_id']!=scope['id']:continue
@@ -267,7 +265,7 @@ def view(c,pid):
               and all(r['start']>scope['current_business_time'] for r in x['rows']))
         items.append({**x,'can_prepare':bool(live and x['source_adopted'] and not existing and not x['blockers']),
                       'created_plan':existing[0] if existing else None,'live':live})
-    return {'items':sorted(items,key=lambda x:not x['source_adopted']),'revision':state['revision'],
+    return {'items':sorted(items,key=lambda x:not x['source_adopted'])+history,'revision':state['revision'],
             'issues':[x['reason'] for x in data['issues'] if x['plan_id'] in (None,pid)]}
 
 
@@ -294,8 +292,9 @@ def require_current(c,p,d):
     for point in p['points']:
         if (mapping.get(point['start']) or {}).get('plan_id')!=original['plan_id']:
             raise ValueError('原采用范围已被其他版本替换，请核对最新记录')
-    current=selection(c,p,d['body'],d['body']['object_name'])
-    if current!=(d['body'].get('contracts',[]),d['body'].get('commitments',[])):
+    selected=_narrow(d,{r['start'] for r in p['points']})
+    current=selection(c,p,selected,selected['object_name'])
+    if current!=(selected.get('contracts',[]),selected.get('commitments',[])):
         raise ValueError('合同或持仓已更新，请重新绑定后研判')
 
 
@@ -303,6 +302,16 @@ def _narrow(d,starts):
     from .energy_business_profiles import components
     body=deepcopy(d['body'])
     body['rows']=[r for r in body['rows'] if r['start'] in starts]
+    for field,ids in [('commitments','commitment_ids'),('contracts','contract_ids')]:
+        if not body.get(field):continue
+        body[field]=[x for x in body[field] if any(x['record']['start']<=start<x['record']['end'] for start in starts)]
+        body[ids]=[x['record']['id'] for x in body[field]]
+    if 'contract_ids' in body:
+        current=set(body['contract_ids'])
+        body['contract_id']=body['contract_ids'][0] if current else None
+        for row in body['rows']:
+            if 'contract_allocations' in row:
+                row['contract_allocations']=[x for x in row['contract_allocations'] if x['contract_id'] in current]
     if body.get('quote_curves'):
         body['quote_curves']=[r for r in body['quote_curves'] if r['start'] in starts]
     body.pop('trade_limits',None)
@@ -365,6 +374,10 @@ def prepare(path,pid,body,actor,key):
         new=_plan(c,oid);material=_narrow(d,starts)
         contracts=material.get('contracts',[])
         contract=contracts[0]['record'] if contracts else None
+        quotation=component(material,'quotation').get('values',{})
+        if quotation.get('deadline') and quotation['deadline']<=ctx['cutoff']:
+            material['components'].pop('quotation',None)
+            if (material.get('profile') or {}).get('kind')=='quotation':material.pop('profile')
         material['components']=rebuild(c,new,{'body':material},material)
         if material.get('profile'):material['profile']=material['components'][material['profile']['kind']]
         draft={'id':ident('business_draft'),'revision':1,'body':material,'contract':contract,'site_binding':d.get('site_binding'),
