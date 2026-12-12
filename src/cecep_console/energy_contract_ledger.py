@@ -56,7 +56,10 @@ def occupied(c,sid,override=None,boundary=None):
             from .energy_execution_reconciliation import latest as latest_reconciliation
             review=latest_reconciliation(c,pid,boundary)
             from .energy_plan_business import _links
-            if not review or review.get('adopted_starts')!=starts or review['record_hash']!=digest(_links(c,pid)):status='adopted'
+            links_hash=digest(_links(c,pid))
+            from .energy_business_calculation import saved as calculations,PROGRAM
+            matching=next((r for r in calculations(c,pid,boundary) if r['phase']=='execution' and r['program']==PROGRAM and r['business_hash']==d['content_hash'] and review and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==links_hash),None)
+            if not review or review.get('adopted_starts')!=starts or review['record_hash']!=links_hash or review.get('calculation_id')!=(matching['id'] if matching else None):status='adopted'
         out+=allocations(c,p,d,starts,status)
     if override:out+=allocations(c,*override)
     return out

@@ -1,6 +1,7 @@
 """Explicit isolated software evidence for remaining design contracts."""
 from copy import deepcopy
 import unittest
+from unittest.mock import patch
 from tests import test_energy_plan_business as base
 from tests import test_energy_review_workbench as auth
 
@@ -40,6 +41,30 @@ class RemainingDesignTests(unittest.TestCase):
         self.post('/api/v1/energy/plans/'+pid+'/business/profile',body(pid))
         self.post('/api/v1/energy/plans/'+second+'/business/profile',body(second),expected=409)
         values['allocated_mwh']=4;self.post('/api/v1/energy/plans/'+second+'/business/profile',body(second))
+
+    def test_candidate_acceptance_requires_a_verified_acceptance_result(self):
+        from cecep_console.energy_store import opened,action
+        item=self.post('/api/v1/energy/improvements',{'source_id':self.f.sid,'category':'workflow','title':'隔离候选版本验证','description':'明确保存样本与候选接收范围'})['improvement_id']
+        with opened(self.f.db,write=True) as c:
+            record={'id':'synthetic-validation','decision':'observe','candidate_report_id':'synthetic-report','candidate_versions':[],'scope_hash':'synthetic-scope'}
+            action(c,'test:fixture','improvement_matched_validation_v1',item,record)
+        body={'expected_revision':0,'validation_id':record['id'],'decision':'accept','target_version':'隔离流程候选版本','reason':'观察结果不能直接接收','confirmed':True}
+        self.post('/api/v1/energy/improvements/'+item+'/acceptance',body,expected=409)
+        observed=self.post('/api/v1/energy/improvements/'+item+'/acceptance',{**body,'decision':'observe'})
+        self.assertEqual(observed['activation_state'],'not_activated')
+        self.assertFalse(observed['training_started'])
+
+    def test_source_and_reader_permissions_cover_new_business_routes(self):
+        import sqlite3,os,json
+        pid,p,c,b=self.seed()
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as conn:who='local:'+conn.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='remaining-scope'
+        for scopes,roles in (([self.f.sid],['reader']),(['different-source'],['reader','editor'])):
+            policy={'principal':who,'roles':roles,'scopes':scopes,'visibilities':['public','internal'],'environments':['research','synthetic']}
+            with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'remaining-scope':policy})}):
+                for operation in ('profile','quotation','comparisons','rules'):
+                    self.post('/api/v1/energy/plans/'+pid+'/business/'+operation,{},expected=403)
+                self.post('/api/v1/energy/input-contracts?source_id='+self.f.sid,{},expected=403)
 
 class ComparisonTests(unittest.TestCase):
     def test_value_comparison_checks_green_attribution_and_decision_time(self):

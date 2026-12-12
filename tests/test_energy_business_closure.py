@@ -163,4 +163,7 @@ class BusinessClosureTests(unittest.TestCase):
         self.assertEqual(closed['status'],'closed')
         portfolio=self.get(route)['contract_portfolio']['contracts'][0]
         self.assertEqual((portfolio['fulfilled'],portfolio['remaining']),(24,76))
+        self.post(route+'/calculations',{**calc,'reason':'重新选择费用回执后必须重新复核'})
+        revised_state=self.get(route);self.assertTrue(revised_state['reconciliation']['stale'])
+        self.assertEqual(revised_state['contract_portfolio']['contracts'][0]['fulfilled'],0)
         old=self.get('/api/v1/energy/business-records/'+submission,{'source_id':self.f.sid});self.assertEqual(old['values']['quantity'],1)
