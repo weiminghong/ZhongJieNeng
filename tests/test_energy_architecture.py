@@ -114,6 +114,18 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
         self.post(root+'/profile',{'kind':'settlement','business_draft_id':after['id'],'values':{**common,'site':'另一个站'},'reason':'异对象不能夹进同一方案'},expected=409)
 
+    def test_new_routes_reject_readers_and_other_sources(self):
+        import sqlite3,os,json
+        pid,p,contract,b=self.seed()
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as conn:who='local:'+conn.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='architecture-scope'
+        for scopes,roles in (([self.f.sid],['reader']),(['another-source'],['reader','editor','reviewer','publisher'])):
+            policy={'principal':who,'roles':roles,'scopes':scopes,'visibilities':['public','internal'],'environments':['research','synthetic']}
+            with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'architecture-scope':policy})}):
+                for suffix in ('day','strategies','strategies/evaluate','execution-lines'):
+                    self.post('/api/v1/energy/plans/'+pid+'/business/'+suffix,{},expected=403)
+                self.post('/api/v1/energy/evaluation-policy?source_id='+self.f.sid,{},expected=403)
+
     def test_mismatched_clearing_anchor_blocks_estimate_and_does_not_mutate_plan(self):
         from cecep_console.energy_business_basis import require
         p={'purpose':'intraday','points':[{'start':'2025-01-01T12:00:00+00:00','end':'2025-01-01T13:00:00+00:00','price_anchor':{'kind':'cleared_day_ahead','value':37.05858}}]}
