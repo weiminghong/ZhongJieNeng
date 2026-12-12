@@ -108,12 +108,20 @@ def validate(c,p,d,kind,values):
             for row in c.execute("SELECT a.detail,p.family_id,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='plan_business_draft_v1' AND p.source_id=? ORDER BY a.id DESC",(p['source_id'],)):
                 latest.setdefault(row['family_id'],json.loads(row['detail']))
             used=0
+            fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(p['family_id'],)).fetchone()
+            fork_data=json.loads(fork['detail']) if fork else {}
             for family,other in latest.items():
                 if family==p['family_id']:continue
                 entry=component(other['body'],'green');v=entry.get('values',{})
                 if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:
                     if v.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的可售权益口径不一致')
-                    used+=v.get('allocated_mwh',0)
+                    amount=v.get('allocated_mwh',0)
+                    if fork_data.get('archived_plan_id'):
+                        previous=c.execute('SELECT family_id FROM energy_plan WHERE id=?',(fork_data['archived_plan_id'],)).fetchone()
+                        if previous and previous['family_id']==family:
+                            replaced={r['start'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']}
+                            amount-=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start'] in replaced)
+                    used+=max(0,amount)
             if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
     missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
     if kind=='green' and 'green_rows' in clean:
