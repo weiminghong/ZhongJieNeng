@@ -428,6 +428,7 @@ def review(c, pid, body, actor):
     simulation_scope=p.get('simulation')
     if simulation_scope and observed>simulation_scope['current_business_time']:
         raise ValueError('观察截止不能越过本轮模拟业务时钟，未来实际尚未揭示')
+    from .energy_adoption_effects import price_parts
     samples = []
     price_key = "dam_lmp" if p["purpose"] == "day_ahead" else "rt_lmp"
     from .energy_observations import observation_values
@@ -463,7 +464,7 @@ def review(c, pid, body, actor):
                         "baseline_pv_error": point["baseline_pv"]-max(0, actual) if actual is not None and point["baseline_pv"] is not None else None,
                         "updated_pv_error": point["updated_pv"]-max(0, actual) if actual is not None and point["updated_pv"] is not None else None,
                         "reference_pv_error": point["pv"]-max(0, actual) if actual is not None and point["pv"] is not None else None,
-                        "price_error_parts": {"day": point["baseline_price"]-values.get("dam_lmp"), "spread": point["spread"]-values.get("rt_minus_da_lmp"),"manual":point["price"]-point["model_price"] if point["price"] is not None and point["model_price"] is not None else None} if p["purpose"]=="intraday" and available and values.get("dam_lmp") is not None and values.get("rt_minus_da_lmp") is not None and point["baseline_price"] is not None and point["spread"] is not None else None})
+                        "price_error_parts": price_parts(point,values) if p["purpose"]=="intraday" and available else None})
     summary = {"pv": metrics(samples, "pv"), "price": metrics(samples, "price")}
     if not any(x["count"] for x in summary.values()):
         raise ValueError("当前观察范围没有同点实际值，不能生成成功复盘")
@@ -482,6 +483,7 @@ def review(c, pid, body, actor):
         targets[key]={"name":name,"unit":unit,**error_statistics([(s.get(predicted),s.get(actual_key)) for s in samples])}
     summary["targets"]=targets
     summary["protocol"]="separate_targets_v1"
+    summary["price_decomposition"]="automatic_anchor_and_manual_v2"
     from .energy_project_metrics import review_metrics
     summary["project_metrics"]=review_metrics(samples,body.get('direction_policy'))
     sh = digest({"source": source(c, p["source_id"])["content_hash"], "samples": samples, "observed_until": observed,"protocol":summary["protocol"],"metrics_contract":summary["project_metrics"]["contract"],"direction_policy":body.get('direction_policy')})

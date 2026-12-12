@@ -285,7 +285,7 @@ def capture(c,scope):
     rows=c.execute('SELECT a.object_id,a.at,p.source_id,p.day,p.mode FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? ORDER BY a.id',(ARCHIVE,scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10])).fetchall()
     for row in rows:
         p=_plan(c,row['object_id'])
-        if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
+        if (p.get('simulation') or {}).get('id')!=scope.get('simulation_id'):continue
         a=_last(c,ARCHIVE,p['id'])
         if scope['mode']=='strict' and a['at']>scope['observed_until']:continue
         links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
@@ -295,7 +295,7 @@ def capture(c,scope):
     plain=c.execute('SELECT p.id FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? AND NOT EXISTS (SELECT 1 FROM energy_action b WHERE b.kind=? AND b.object_id=p.id)',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10],ARCHIVE)).fetchall()
     for row in plain:
         p=_plan(c,row['id'])
-        if scope.get('simulation_id') and (p.get('simulation') or {}).get('id')!=scope['simulation_id']:continue
+        if (p.get('simulation') or {}).get('id')!=scope.get('simulation_id'):continue
         if scope['mode']=='strict' and p['archive']['created_at']>scope['observed_until']:continue
         links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
         starts=_adopted_starts(c,p,event_max)

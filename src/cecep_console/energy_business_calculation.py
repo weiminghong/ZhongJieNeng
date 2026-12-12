@@ -12,7 +12,7 @@ from .energy_store import action, command_result, digest, ident, now, opened, re
 from .energy_contracts import instant
 
 KIND = 'business_calculation_v1'
-PROGRAM = 'two_settlement_scoped_terms_v5'
+PROGRAM = 'two_settlement_scoped_terms_v6'
 FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) + G×P_G − 明确费用分项'
 
 
@@ -58,6 +58,8 @@ def _observations(c,p,observed,point):
     elif p['mode']=='strict':
         raise ValueError('严格经营核算须使用已核验的执行原件；原型历史发布时间尚未证实')
     else:values=json.loads(row['values_json'])
+    from .energy_observations import observation_values
+    values=observation_values(source(c,p['source_id'])['metadata'],values)['values']
     return {'power':number(values.get('solar_actual_mw')),'day_price':number(values.get('dam_lmp')),
             'rt_price':number(values.get('rt_lmp')),'source_interval_id':row['id']}
 
@@ -104,7 +106,7 @@ def calculate(c,p,state,body):
         starts=_adopted_starts(c,p,maximum)
         executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)} if phase=='execution' else {}
     else:executions={}
-    if phase=='expected':
+    if phase=='expected' or (phase=='observed' and p['purpose']=='intraday'):
         from .energy_business_basis import require
         require(p,draft,starts)
     rows=[]
@@ -121,9 +123,11 @@ def calculate(c,p,state,body):
         if phase=='observed':
             data=_observations(c,p,observed,point)
             if data:
-                inputs.update(target_quantity=max(0.,data['power'])*hours if data['power'] is not None else None,
+                inputs.update(raw_power=data['power'],target_quantity=data['power']*hours if data['power'] is not None and data['power']>=0 else None,
                               rt_price=data['rt_price'],origin='disclosed_public_research',source_interval_id=data['source_interval_id'])
                 if p['purpose']=='day_ahead':inputs['day_price']=data['day_price']
+                elif number(inputs['day_price']) is not None and number(data['day_price']) is not None and not math.isclose(inputs['day_price'],data['day_price'],abs_tol=1e-8,rel_tol=0):
+                    raise ValueError('已揭示日前价与固定持仓价格不一致，请核对同点原件')
             else:inputs.update(target_quantity=None,rt_price=None,origin='missing_observation')
         elif phase=='execution':
             data=executions.get(point['start'],{})
@@ -136,6 +140,14 @@ def calculate(c,p,state,body):
         inputs['record_ids']=sorted(set(inputs['record_ids']+[x['record_id'] for x in terms['parts']]))
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
         output['contract_difference']=terms['amount'];output['missing']+=terms['missing']
+        if inputs.get('raw_power') is not None and inputs['raw_power']<0:
+            output['missing'].append('原始功率为负，不能当作零上网电量')
+        exposure=None
+        if all(number(inputs[k]) is not None for k in ('target_quantity','quantity','day_price','rt_price')):
+            delta=Decimal(str(inputs['target_quantity']))-Decimal(str(inputs['quantity']))
+            spread=Decimal(str(inputs['rt_price']))-Decimal(str(inputs['day_price']))
+            exposure={'quantity':float(delta),'spread':float(spread),'amount':float(delta*spread)}
+        output['deviation_exposure']=exposure
         if output['gross'] is not None:output['gross']=output['gross']+terms['amount'] if terms['amount'] is not None else None
         from .energy_business_profiles import component
         profile=component(draft['body'],'green');green=profile.get('values',{}) if profile else None

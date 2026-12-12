@@ -40,6 +40,10 @@ def capture(c, scope, captured_at=None):
             if run['module'] not in MODULES or run['module'] in runs or instant(run['created_at']) > instant(captured_at):
                 continue
             inputs = json.loads(run['input_json'])
+            # The pre-declaration model shares the storage module with rolling
+            # prices. It has its own deadline and must never fill an intraday gap.
+            if inputs.get('stage') == 'pre_declaration' or inputs.get('forecast_use') == 'residual_history_input':
+                continue
             if session:
                 from .energy_intraday_forecaster import fixed_reference
                 fixed=fixed_reference(session,run)
@@ -67,7 +71,12 @@ def capture(c, scope, captured_at=None):
         if session and scope['mode']=='reconstruction':
             for r in c.execute("SELECT * FROM energy_run WHERE source_id=? AND day=? AND origin='inference' AND json_extract(input_json,'$.stage')='pre_declaration' ORDER BY rowid DESC",(scope['source_id'],day)):
                 data=json.loads(r['input_json'])
-                if data.get('session_id')==session['id'] and r['created_at']<=captured_at and r['cutoff_at']==session['policy']['day_ahead_cutoff']:
+                if (data.get('session_id')==session['id'] and r['created_at']<=captured_at
+                        and r['cutoff_at']==session['policy']['day_ahead_cutoff']
+                        and r['mode']==scope['mode'] and r['module']=='price_update'
+                        and r['baseline_id'] and r['baseline_id']==runs.get('price_day',{}).get('id')
+                        and data.get('policy_hash')==session['policy']['policy_hash']
+                        and data.get('simulated_available_at') and instant(data['simulated_available_at'])<=scope['observed_until']):
                     pre=dict(r);break
             if pre:
                 pre_points={r['start_at']:dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?',(pre['id'],))}

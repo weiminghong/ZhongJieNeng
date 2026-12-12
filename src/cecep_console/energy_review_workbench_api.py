@@ -20,6 +20,7 @@ def attach(app,path,scoped_access,actor,Command):
     def monitor_feedback(b:Command,request:Request,source_id:str):
         who=actor(request);a=scoped_access(request,source_id)
         if a.principal!=who:raise PermissionError('监测反馈身份与来源授权不一致')
+        if 'reviewer' not in a.roles:raise PermissionError('请由具有复核权限的人员核对监测事件')
         from .energy_monitor_policy import feedback
         return feedback(path,source_id,b.payload,who,b.key)
     @app.get('/api/v1/energy/monitor-policy')

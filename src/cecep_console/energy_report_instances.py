@@ -16,24 +16,58 @@ def candidates(body):
     def add(key,section,title,facts,refs):
         result.append({'id':key,'section':section,'title':title,'facts':facts,'evidence':refs,'fields':{k:'' for k in FIELDS}})
     labels={'power_day':'日前功率','power_revision':'日内功率修正','power_adoption':'功率人工采用','price_revision':'实时价格修正','price_adoption':'价格人工采用','day_price':'日前电价','spread':'日前—实时价差'}
+    labels.update(power_adoption='功率采用值与模型对照',price_adoption='价格采用值与模型对照',
+                  power_manual='功率人工修改效果',price_manual='价格人工修改效果',price_anchor='出清价自动换锚效果')
+    diagnostics=body.get('forecast_diagnostics') or {}
+    seen=set()
     for value in body.get('strategy_evaluations',[]):
+        if value['id'] in seen:continue
+        seen.add(value['id'])
+        if value.get('replay_protocol')!='paired_public_energy_v2':
+            add('legacy-strategy-'+value['id'],'settlement','旧版策略需重新回放',[
+                {'label':'原口径','text':'旧版将负功率按零计算，原回执仅供查阅，本期未据此计算差额。'}],['report-scope'])
+            continue
         add('global-strategy-'+value['id'],'settlement','申报前策略共同样本回放',[
             {'label':'共同区间','text':str(value['count'])+' 个'},
             {'label':'现行 / 功率 / 协同','text':' / '.join(number(value['totals'][k]) for k in ('baseline','power_only','coupled'))+' '+value['currency']},
             {'label':'分步增量','text':'；'.join({'power':'功率分步增量','price_strategy':'电价策略增量','total':'总差额'}[k]+' '+number(v) for k,v in value['differences'].items())},
             {'label':'适用范围','text':value['qualification']}],['report-scope'])
+        result[-1]['facts'].extend([
+            {'label':'可比电量','text':number(value['actual_quantity'])+' MWh'},
+            {'label':'剔除负功率','text':str(sum('raw_power' in x for x in value['excluded']))+' 段'},
+            {'label':'每兆瓦时增量','text':number(value['per_mwh_change']['difference'])+' '+value['currency']+'/MWh'}])
+        if value['deviation_terms']:
+            result[-1]['facts'].append({'label':'三组偏差扣款','text':' / '.join(number(value['breakdown'][k]['deviation_cost']) for k in ('baseline','power_only','coupled'))+' '+value['currency']})
     for key,v in body.get('metrics',{}).items():
         if not v.get('count'):continue
         facts=[{'label':'共同样本','text':str(v['count'])+' 小时'}]
-        if 'revision' in key or 'adoption' in key:
+        if key.endswith('_manual') or key=='price_anchor':
+            auto=key=='price_anchor'
+            facts.extend([{'label':('原模型' if auto else '人工调整前')+'平均绝对误差','text':number(v['before_mae'])+' '+v['unit']},
+                          {'label':('自动换锚后' if auto else '人工调整后')+'平均绝对误差','text':number(v['after_mae'])+' '+v['unit']},
+                          {'label':'误差变化','text':number(v['change'])+' '+v['unit']}])
+        elif 'revision' in key or 'adoption' in key:
             facts.extend([{'label':'原模型平均绝对误差' if 'adoption' in key else '日前基线平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')},
-                {'label':'人工采用平均绝对误差' if 'adoption' in key else '日内修正平均绝对误差','text':number(v.get('after_mae'))+' '+v.get('unit','')},
+                {'label':'全部采用平均绝对误差' if 'adoption' in key else '日内修正平均绝对误差','text':number(v.get('after_mae'))+' '+v.get('unit','')},
                 {'label':'误差变化','text':number(v.get('change'))+' '+v.get('unit','')}])
         else:facts.append({'label':'平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')})
-        add('metric-'+key,'adoption' if 'adoption' in key else 'prediction',labels.get(key,'预测分项'),facts,['report-'+key])
+        add('metric-'+key,'adoption' if key.endswith(('_manual','_adoption','_anchor')) else 'prediction',labels.get(key,'预测分项'),facts,['report-'+key])
         from .energy_report_judgement import assess
         judgement=assess(v);result[-1]['judgement']=judgement
         result[-1]['facts']+=[{'label':'指标判断','text':judgement['name']},{'label':'结论范围','text':judgement['scope']}]
+    events=diagnostics.get('events',{})
+    for section,key,title in [('prediction','price_events','日前关键价格时段'),('risk','risk_events','量价组合风险核对')]:
+        records=[r for r in events.get(key,[]) if r['count']]
+        if records:
+            facts=[{'label':r['name'],'text':f"共同 {r['count']} 段，命中 {r['hit']}，误报 {r['false_alarm']}，漏报 {r['missed']}，正确未报 {r['correct_negative']}"} for r in records]
+            if section=='risk':facts.append({'label':'判断依据','text':events['basis']})
+            else:facts.append({'label':'高价、低价、相邻时段变幅','text':' / '.join(number(r['threshold']) for r in events[key])+' 美元/MWh'})
+            add('event-'+key,section,title,facts,['report-scope'])
+    for r in (diagnostics.get('monitor') or {}).get('groups',[]):
+        add('monitor-'+str(r['revision']),'risk',r['name']+'监测反馈',[
+            {'label':'条件版本','text':f"第{r['revision']}版，阈值 {number(r['threshold'])} {r['unit']}"},
+            {'label':'机会','text':f"已核 {r['reviewed']}，待核 {r['unreviewed']}，缺共同样本 {r['unavailable']}，其中冷却抑制 {r['cooldown']}"},
+            {'label':'人工判断','text':'、'.join(name+' '+str(r['feedback_counts'][k]) for k,name in [('confirmed','命中'),('false_alarm','误报'),('missed','漏报'),('correct_negative','正确未报')])}],['report-scope'])
     grouped={}
     for r in body.get('risk_records',[]):grouped.setdefault(r['name'],[]).append(r)
     for i,(name,rows) in enumerate(grouped.items()):
@@ -42,6 +76,9 @@ def candidates(body):
             {'label':'已登记处理','text':str(sum(bool(r.get('handling')) for r in rows))+' 项'},
             {'label':'对应时段','text':'、'.join((r.get('start') or '范围条件').replace('T',' ')[:16] for r in rows)}],['report-scope'])
     for i,item in enumerate(body.get('business_plans',[])):
+        if item.get('adopted_starts')==[]:
+            # A replacement keeps the previous receipt in evidence, not in current totals.
+            continue
         draft=item['archive'].get('draft')
         review=item.get('reconciliation')
         if review:
@@ -65,6 +102,8 @@ def candidates(body):
                 {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
                 ['report-business-'+str(i)] if i<6 else ['report-scope'])
         for value in item.get('strategy_evaluations',[])[:3]:
+            if value['id'] in seen or value.get('replay_protocol')!='paired_public_energy_v2':continue
+            seen.add(value['id'])
             add('strategy-'+value['id'],'settlement','冻结策略同样本回放',[
                 {'label':'共同区间','text':str(value['count'])+' 个'},
                 {'label':'现行 / 功率 / 协同','text':' / '.join(number(value['totals'][k]) for k in ('baseline','power_only','coupled'))+' '+value['currency']},
@@ -100,7 +139,8 @@ def candidates(body):
             {'label':'方案版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
             {'label':'合同','text':(contract.get('contract_details') or {}).get('name') or '未关联'},
             {'label':'执行原件','text':str(len(item.get('executions',[])))+' 份'},
-            {'label':'覆盖时段','text':str(len(b.get('rows',[])))+' 个时段'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
+            {'label':'草案覆盖','text':str(len(b.get('rows',[])))+' 个时段'},
+            {'label':'生效时段','text':str(len(item.get('adopted_starts',[])))+' 个时段'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
     for i,r in enumerate(body.get('business_records',[])):
         values=r.get('values',{});units=(r.get('contract_details') or {})
         facts=[{'label':'业务对象','text':r['object_name']},{'label':'记录版本','text':'第'+str(r['version'])+'版'},

@@ -50,7 +50,7 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
             if simulation_id:
                 from .energy_simulation import get_session
                 if get_session(c,simulation_id)['source_id']!=source_id:raise PermissionError('模拟轮次与所选来源不一致')
-                order='CASE WHEN r.simulation_id=? THEN 0 ELSE 1 END,r.rowid DESC';order_values=[simulation_id]
+                where.append('r.simulation_id=?');values.append(simulation_id)
             condition=' AND '.join(where)
             count=c.execute('SELECT count(*) FROM energy_period_report r WHERE '+condition,values).fetchone()[0]
             rows=c.execute('SELECT r.id,r.period,r.period_start,r.period_end,r.observed_until,r.mode,r.simulation_id,r.revision,r.created_at,a.confirmed_at FROM energy_period_report r LEFT JOIN energy_period_report_archive a ON a.report_id=r.id WHERE '+condition+' ORDER BY '+order+' LIMIT 5 OFFSET ?',values+order_values+[page*5]).fetchall()

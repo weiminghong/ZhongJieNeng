@@ -9,6 +9,7 @@ def finite(v):return type(v) in (float,int) and math.isfinite(v)
 
 def evaluate(c,snapshot):
     groups=defaultdict(list);excluded=[]
+    from .energy_event_scores import diagnostic_events
     prior_points={p['end']:p for p in snapshot['points']}
     from .energy_joint_views import interval
     for point in snapshot['points']:
@@ -26,24 +27,31 @@ def evaluate(c,snapshot):
                 excluded.append({'start':point['start'],'name':name,'reason':'不能确认此点原始起报时距'});continue
             state='负价时段' if finite(point.get('rt_price_actual')) and point['rt_price_actual']<0 else '零价时段' if point.get('rt_price_actual')==0 else '正价或无价格状态'
             row={'start':point['start'],'prediction':predicted,'actual':observed,'absolute_error':abs(predicted-observed),'lead_hours':lead,'run_id':original['id'],'interval':band}
+            row['end']=point['end']
+            if module.startswith('pv'):row['raw_actual']=point.get('raw_pv_actual')
             cloud=point.get('background_weather',{}).get('cloud_cover')
             weather='云量背景缺项' if not finite(cloud) else '云量为零' if cloud==0 else '云量满覆盖' if cloud==100 else '部分云量背景'
             prior=prior_points.get(point['start'],{}).get(actual)
             ramp='无连续实际' if not finite(prior) else '实际上行' if observed>prior else '实际下行' if observed<prior else '实际持平'
-            for dimension,label in [('all','全部共同样本'),('lead','提前 '+format(lead,'.4g')+' 小时'),('price',state),('weather',weather),('ramp',ramp)]:groups[(module,name,unit,dimension,label)].append(row)
+            season=('冬季','春季','夏季','秋季')[(datetime.fromisoformat(point['start']).month%12)//3]
+            for dimension,label in [('season',season),('all','全部共同样本'),('lead','提前 '+format(lead,'.4g')+' 小时'),('price',state),('weather',weather),('ramp',ramp)]:groups[(module,name,unit,dimension,label)].append(row)
     results=[]
     for (module,name,unit,dimension,label),rows in groups.items():
         intervals=[r for r in rows if r['interval'].get('available')]
         coverage=sum(r['interval']['q10']<=r['actual']<=r['interval']['q90'] for r in intervals)/len(intervals) if intervals else None
         widths=sum(r['interval']['q90']-r['interval']['q10'] for r in intervals)/len(intervals) if intervals else None
-        results.append({'module':module,'name':name,'unit':unit,'dimension':dimension,'label':label,'count':len(rows),'mae':sum(r['absolute_error'] for r in rows)/len(rows),
+        errors=[r['absolute_error']/abs(r['actual']) for r in rows if r['actual']!=0]
+        weight=math.fsum(abs(r['actual']) for r in rows)
+        results.append({'mape':math.fsum(errors)/len(errors) if errors else None,'mape_count':len(errors),
+                        'wape':math.fsum(r['absolute_error'] for r in rows)/weight if weight else None,
+                        'module':module,'name':name,'unit':unit,'dimension':dimension,'label':label,'count':len(rows),'mae':sum(r['absolute_error'] for r in rows)/len(rows),
                         'rmse':math.sqrt(sum(r['absolute_error']**2 for r in rows)/len(rows)),'interval_count':len(intervals),'q10_q90_empirical_coverage':coverage,'mean_interval_width':widths,
                         'joint_calibration_claimed':False,'rows':rows})
     spreads=[r for r in snapshot['points'] if finite(r.get('spread')) and finite(r.get('spread_actual'))]
     pre=[r for r in snapshot['points'] if finite(r.get('predeclaration_spread')) and finite(r.get('spread_actual'))]
-    sign=lambda x:1 if x>0 else -1 if x<0 else 0
+    events=diagnostic_events(snapshot,results,snapshot.get('evaluation_policy'))
     from .energy_evaluation_policy import score
-    return {'scoring':score(snapshot,snapshot.get('evaluation_policy'),results),'protocol':'fixed_forecast_diagnostics_v1','groups':results,'excluded':excluded,
-            'predeclaration_sign':{'count':len(pre),'matches':sum(sign(r['predeclaration_spread'])==sign(r['spread_actual']) for r in pre),'basis':'申报前独立截止，仅与已结束的同目标实际比较'},
-            'spread_sign':{'count':len(spreads),'matches':sum(sign(r['spread'])==sign(r['spread_actual']) for r in spreads),'basis':'按原价差正、零、负符号核对；不是市场交易阈值'},
+    return {'scoring':score(snapshot,snapshot.get('evaluation_policy'),results),'protocol':'fixed_forecast_diagnostics_v2','events':events,'monitor':snapshot.get('monitor'),'groups':results,'excluded':excluded,
+            'predeclaration_sign':{'count':len(pre),'matches':sum(r['predeclaration_spread']*r['spread_actual']>0 for r in pre),'basis':'申报前独立截止，仅与已结束的同目标实际比较'},
+            'spread_sign':{'count':len(spreads),'matches':sum(r['spread']*r['spread_actual']>0 for r in spreads),'basis':'预测与实绩同为正或同为负才命中，零值不计命中'},
             'interpretation':'分位覆盖为当前共同样本的单变量经验值，不代表量价联合概率已校准'}

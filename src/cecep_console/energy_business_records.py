@@ -46,7 +46,17 @@ def detail(path,sid,rid,page=0):
 def capture(c,scope,asof=None):
     rows=_all(c,scope['source_id'])
     if asof:rows=[r for r in rows if r['created_at']<=asof]
-    if scope['mode']=='strict':rows=[r for r in rows if r['origin']=='document' and r['created_at']<=scope['observed_until']]
+    if scope['mode']=='strict':rows=[r for r in rows if r['origin']=='document' and r.get('available_at') and r['created_at']<=scope['observed_until']]
+    rows=[r for r in rows if not r.get('available_at') or r['available_at']<=scope['observed_until']]
+    if scope.get('simulation_id'):
+        linked=set()
+        for item in scope.get('_plan_business_snapshot',[]):
+            linked.update(x['record']['id'] for x in item['executions'])
+            draft=(item['archive'].get('draft') or {}).get('body',{})
+            linked.update(draft.get('contract_ids',[]))
+            linked.update(draft.get('commitment_ids',[]))
+            if draft.get('contract_id'):linked.add(draft['contract_id'])
+        rows=[r for r in rows if r['id'] in linked]
     replaced={r['replaces'] for r in rows if r.get('replaces')}
     return [_dto(r,rows) for r in rows if r['id'] not in replaced and r['start']<scope['observed_until'] and r['end']>scope['period_start']
             and (r['kind'] not in ('metering','settlement') or r['end']<=scope['observed_until'])]

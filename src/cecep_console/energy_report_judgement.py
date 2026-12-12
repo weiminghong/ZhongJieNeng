@@ -11,8 +11,11 @@ def assess(metric):
     else:kind='improved' if after<before else 'degraded'
     names={'unpaired':'缺共同样本，不能评价改进','zero_error':'同样本误差均为零，没有进一步降低空间',
            'unchanged':'同样本误差持平，不能据此判定模型失效','improved':'仅当前共同样本误差降低','degraded':'仅当前共同样本误差增大'}
-    return {'kind':kind,'count':count,'before':before,'after':after,'small_sample':count<24,
-            'name':names[kind],'scope':'仅当前共同样本；不足完整原生小时日时不推广到整体效果' if count<24 else '仅当前共同样本，不等于整体或未来效果'}
+    minimum=metric.get('minimum_samples')
+    insufficient=minimum is not None and count<minimum
+    scope='未达本版最少样本数，仅列本批观测差异' if insufficient else '仅当前共同样本，不推断整体或未来效果'
+    return {'kind':kind,'count':count,'before':before,'after':after,'small_sample':count<24 or insufficient,
+            'minimum_met':not insufficient if minimum else None,'name':names[kind],'scope':scope}
 
 
 def validate(item,fields):

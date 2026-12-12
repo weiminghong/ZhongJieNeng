@@ -1,6 +1,7 @@
 """Frozen pre-declaration strategies and matched, conditional market replay."""
 import json,math
 from datetime import datetime
+from decimal import Decimal
 from .energy_store import opened,action,command_result,remember,ident,now,digest,source
 from .energy_business_calculation import number
 KIND='business_strategy_set_v1'
@@ -10,7 +11,12 @@ def history(c,pid,kind=KIND):
     return [json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(kind,pid))]
 
 def capture(c,scope):
-    rows=c.execute('SELECT a.detail FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.day>=? AND p.day<? ORDER BY a.id DESC',(REPLAY,scope['source_id'],scope['period_start'][:10],scope['period_end'][:10]))
+    rows=c.execute("""SELECT a.detail FROM energy_action a JOIN energy_plan p ON p.id=a.object_id
+        WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<?
+        AND (SELECT json_extract(b.detail,'$.session_id') FROM energy_action b
+             WHERE b.kind='simulation_bundle_bound' AND b.object_id=p.bundle_id ORDER BY b.id LIMIT 1) IS ?
+        ORDER BY a.id DESC""",(REPLAY,scope['source_id'],scope['mode'],scope['period_start'][:10],
+                              scope['period_end'][:10],scope.get('simulation_id')))
     return [v for row in rows if (v:=json.loads(row['detail']))['observed_until']<=scope['observed_until']]
 
 def catalog(c,pid):
@@ -19,8 +25,24 @@ def catalog(c,pid):
     return {'plans':[{'id':r['id'],'name':'日前第'+str(r['version'])+'版 · '+r['created_at'][:19].replace('T',' ')} for r in rows],
             'sets':history(c,pid),'evaluations':history(c,pid,REPLAY),'eligible':p['purpose']=='day_ahead'}
 
+def deviation_cost(q,actual,day,rt,terms):
+    """Group application §666. Research parameters must be set before replay."""
+    if terms is None:return None
+    q,a,d,r,t,m=(Decimal(str(x)) for x in (q,actual,day,rt,terms['tolerance'],terms['multiplier']))
+    excess=max(Decimal(0),abs(q-a)-t*q)
+    return float(excess*abs(d-r)*m) if (q-a)*(d-r)>0 else 0.
+
+
 def save(path,pid,body,actor,key):
     required={'baseline_plan_id','business_draft_id','base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','basis'}
+    terms=body.get('deviation_terms')
+    if 'deviation_terms' in body:
+        required.add('deviation_terms')
+        if (not isinstance(terms,dict) or set(terms)!={'tolerance','multiplier','fees_exclude_penalty'}
+                or terms['fees_exclude_penalty'] is not True
+                or any(number(terms[k]) is None or terms[k]<0 for k in ('tolerance','multiplier'))
+                or terms['tolerance']>1):
+            raise ValueError('请明确偏差容忍比例、扣款乘数，并确认费用未重复包含扣款')
     if set(body)!=required or body.get('fill_assumption') not in ('all_accepted','price_taker'):raise ValueError('请明确基准方案、报量策略、费用和成交假设')
     if not isinstance(body.get('basis'),str) or not 3<=len(body['basis'].strip())<=1200:raise ValueError('请说明策略来源和成交假设依据')
     for field in ('base_ratio','adjustment_ratio','quantity_cap'):
@@ -40,6 +62,8 @@ def save(path,pid,body,actor,key):
         if late and p['mode']=='strict':raise ValueError('已进入交付日，不能追认申报前策略')
         from .energy_business_costs import fees
         items=fees({'fee_items':body['fee_items']},d['body']['quote_currency'])
+        if body['fill_assumption']=='price_taker' and d['body'].get('quote_curve_stale'):
+            raise ValueError('分段报价与当前报量不一致，请先保存匹配的曲线')
         if not items:raise ValueError('比较须明确费用，零费用也须有依据')
         if d['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率的电量换算假设')
         if d['body']['quote_currency']!='USD':raise ValueError('公开源价格使用美元，策略回放不得跨币种混算')
@@ -54,7 +78,8 @@ def save(path,pid,body,actor,key):
             hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
             cap=min(body['quantity_cap'],planrow['entitled_quantity'])
             caps=[limit_values.get(k) for k in ('available_capacity','dispatch_limit')]
-            if all(number(x) is not None for x in caps):cap=min(cap,min(caps)*hours)
+            for limit in caps:
+                if number(limit) is not None:cap=min(cap,limit*hours)
             original=max(0,oldpoint['model_pv'])*hours;project=max(0,point['model_pv'])*hours
             base_q=min(cap,original*body['base_ratio']);model_q=min(cap,project*body['base_ratio'])
             direction=1 if point['baseline_price']>spread else -1 if point['baseline_price']<spread else 0
@@ -68,6 +93,7 @@ def save(path,pid,body,actor,key):
         result={'id':ident('strategy_set'),'created_at':now(),'plan_id':pid,'baseline_plan_id':baseline['id'],'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'day':p['day'],'cutoff':p['cutoff_at'],
                 'baseline_hash':digest(baseline['points']),'project_hash':digest(p['points']),'business_hash':d['content_hash'],'business_snapshot':d,
                 'parameters':body,'rows':rows,'excluded':excluded,'currency':d['body']['quote_currency'],'scope':'现行、仅更换功率、加入电价策略；固定成交假设','formal_money':False,'training_started':False}
+        result['decision_protocol']='frozen_offer_v2'
         result['generation_qualification']='retrospective_frozen_input_replay' if late else 'frozen_predeclaration_inputs'
         result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
 
@@ -91,7 +117,9 @@ def evaluate(path,pid,body,actor,key):
             values=_observations(c,p,observed,points[r['start']])
             if not values or any(number(values[k]) is None for k in ('power','day_price','rt_price')):
                 excluded.append({'start':r['start'],'reason':'缺已结束同目标实绩或价格'});continue
-            actual=max(0,values['power'])*r['hours'];D,R=values['day_price'],values['rt_price']
+            if values['power']<0:
+                excluded.append({'start':r['start'],'reason':'原始功率为负，不能视为零上网电量','raw_power':values['power']});continue
+            actual=values['power']*r['hours'];D,R=values['day_price'],values['rt_price']
             contract=contract_difference(d,planned.get(r['start'],{}),D,R)
             if contract['amount'] is None:
                 excluded.append({'start':r['start'],'reason':'合同价格或分时量缺项'});continue
@@ -109,19 +137,31 @@ def evaluate(path,pid,body,actor,key):
                 if frozen['parameters']['fill_assumption']=='price_taker':
                     curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
                 accepted=q*ratio;result=ledger(accepted,actual,D,R)
-                arms[arm]={'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
+                penalty=deviation_cost(accepted,actual,D,R,frozen['parameters'].get('deviation_terms'))
+                arms[arm]={'deviation_cost':penalty,'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
             rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})
         if not rows:raise ValueError('尚无同实绩同价格的完整共同样本')
         costs=allocate(frozen['parameters']['fee_items'],[r['actual_quantity'] for r in rows])
         if any(x is None for x in costs):raise ValueError('共同样本缺完整费用或费用分配依据')
         for row,cost in zip(rows,costs):
-            for arm in row['arms'].values():arm.update(cost=cost,net=arm['gross']-cost)
+            for arm in row['arms'].values():
+                arm.update(cost=cost,net=arm['gross']-cost-(arm['deviation_cost'] or 0.))
         totals={arm:math.fsum(r['arms'][arm]['net'] for r in rows) for arm in ('baseline','power_only','coupled')}
         actual=math.fsum(r['actual_quantity'] for r in rows)
         diff={'power':totals['power_only']-totals['baseline'],'price_strategy':totals['coupled']-totals['power_only'],'total':totals['coupled']-totals['baseline']}
         assert math.isclose(diff['power']+diff['price_strategy'],diff['total'],abs_tol=1e-8)
+        terms=frozen['parameters'].get('deviation_terms')
+        breakdown={arm:{k:math.fsum(r['arms'][arm][k] for r in rows) if k!='deviation_cost' or terms else None
+                        for k in ('day_ahead','real_time_difference','contract_difference','green_attribute','cost','deviation_cost','gross')}
+                   for arm in totals}
         result={'id':ident('strategy_evaluation'),'strategy_id':frozen['id'],'strategy_hash':frozen['content_hash'],'created_at':now(),'observed_until':observed,'currency':frozen['currency'],'count':len(rows),'rows':rows,'excluded':excluded,'totals':totals,'differences':diff,
-                'actual_quantity':actual,'per_mwh':{k:v/actual if actual else None for k,v in totals.items()},'formal_money':False,'causal_claim':False,
-                'qualification':'按冻结报量和明确成交假设回放，未模拟市场反馈，未形成实际成交或正式净收益','reason':body['reason'].strip()}
+                'replay_protocol':'paired_public_energy_v2','breakdown':breakdown,'deviation_terms':terms,
+                'generation_qualification':frozen['generation_qualification'],'decision_excluded':frozen['excluded'],
+                'fill_assumption':frozen['parameters']['fill_assumption'],'actual_quantity':actual,'per_mwh':{k:v/actual if actual else None for k,v in totals.items()},'formal_money':False,'causal_claim':False,
+                'qualification':('事后重建，' if frozen['generation_qualification']=='retrospective_frozen_input_replay' else '')+('按研究假设分列偏差扣款，' if terms else '未计偏差扣款，')+'按冻结报量和明确成交假设回放，未形成实际成交或正式净收益','reason':body['reason'].strip()}
+        base=totals['baseline']
+        result['per_mwh_change']={'difference':diff['total']/actual if actual else None,
+            'relative_signed':diff['total']/base if base and actual else None,
+            'relative_absolute':diff['total']/abs(base) if base and actual else None}
         result['content_hash']=digest(result);action(c,actor,REPLAY,pid,result);remember(c,key,actor,payload,result);return result
 

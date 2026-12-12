@@ -64,6 +64,7 @@ def enqueue(path,body,actor,key,access):
             prior=json.loads(old['payload_json']);prior.pop('_forecast_snapshot',None)
             prior.pop('_business_snapshot',None)
             prior.pop('_plan_business_snapshot',None)
+            prior.pop('_adoption_snapshot',None)
             if old['actor']!=actor or prior!=scope:raise ValueError('该操作标记已用于其他复盘范围')
             return {'job_id':old['id']}
         from .energy_period_forecasts import capture
@@ -73,9 +74,17 @@ def enqueue(path,body,actor,key,access):
         from .energy_strategy import capture as capture_strategies
         scope['_forecast_snapshot']['strategy_evaluations']=capture_strategies(c,scope)
         from .energy_business_records import capture as capture_business
-        scope['_business_snapshot']=capture_business(c,scope)
         from .energy_plan_business import capture as capture_plan_business
         scope['_plan_business_snapshot']=capture_plan_business(c,scope)
+        scope['_business_snapshot']=capture_business(c,scope)
+        from .energy_monitor_policy import capture as capture_monitor
+        scope['_forecast_snapshot']['monitor']=capture_monitor(c,scope)
+        # Use a single transaction for the chosen adoption, evidence and risk
+        # handling. Worker startup time must not change a queued report.
+        failures=prepare_snapshots(c,scope,actor)
+        selected,excluded,_=collect(c,scope,allow_empty=True)
+        scope['_adoption_snapshot']={'selected':selected,'excluded':excluded,'failures':failures,
+            'event_max':c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]}
         job=ident('period_report_job');stamp=now()
         c.execute("INSERT INTO energy_period_report_job VALUES(?,?,?,?,?,?,'pending',0,NULL,NULL,NULL)",(job,stamp,actor,scope['source_id'],key,encoded(scope)))
         c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,0,?,?)',(job,stamp,'pending','复盘范围已保存'))
@@ -114,15 +123,13 @@ def collect(c,scope,*,allow_empty=False):
     if not selected and not allow_empty:raise ValueError('当前范围没有可唯一配对的方案采用记录')
     return selected,excluded,per_plan
 
-def prepare_snapshots(path,scope,actor):
+def prepare_snapshots(c,scope,actor):
     """Generate numerical observation snapshots through the existing workflow."""
     from .energy_workflow import review
-    with opened(path) as c:
-        candidates=[dict(r) for r in c.execute('SELECT p.* FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<?',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10]))]
+    candidates=[dict(r) for r in c.execute('SELECT p.id,p.bundle_id,p.source_id,p.day,p.mode,p.cutoff_at FROM energy_plan p JOIN energy_archive a ON a.plan_id=p.id WHERE p.source_id=? AND p.mode=? AND p.day>=? AND p.day<?',(scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10]))]
     failures=[]
     for plan in candidates:
-        with opened(path) as c:
-            bound=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_bundle_bound' AND object_id=? ORDER BY id LIMIT 1",(plan['bundle_id'],)).fetchone()
+        bound=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_bundle_bound' AND object_id=? ORDER BY id LIMIT 1",(plan['bundle_id'],)).fetchone()
         if scope['simulation_id']:
             if not bound or json.loads(bound['detail']).get('session_id')!=scope['simulation_id']:continue
         elif bound:continue
@@ -130,7 +137,7 @@ def prepare_snapshots(path,scope,actor):
         if observed<=bounds('day',plan['day'])[0]:continue
         body={'source_id':plan['source_id'],'day':plan['day'],'cutoff':plan['cutoff_at'],'mode':plan['mode'],'observed_until':observed}
         try:
-            with opened(path,write=True) as c:review(c,plan['id'],body,actor)
+            review(c,plan['id'],body,actor)
         except ValueError as exc:failures.append({'plan_id':plan['id'],'reason':str(exc)})
     return failures
 
@@ -140,22 +147,24 @@ def _stats(samples,left,right,actual):
     before=sum(abs(s[left]-s[actual]) for s in rows)/len(rows);after=sum(abs(s[right]-s[actual]) for s in rows)/len(rows)
     return {'count':len(rows),'before_mae':before,'after_mae':after,'change':after-before}
 
-def calculate(c,scope,selected,excluded,plans,forecasts=None):
+def calculate(c,scope,selected,excluded,plans,forecasts=None,event_max=2**63-1):
     samples=[r['sample'] for r in selected];metrics={}
     for key,left,right,actual,unit in [('power_revision','baseline_pv','updated_pv','pv_actual','MW'),('power_adoption','model_pv','pv','pv_actual','MW'),('price_revision','baseline_price','updated_price','rt_price_actual','美元/MWh'),('price_adoption','model_price','price','price_actual','美元/MWh'),('day_price','baseline_price','baseline_price','day_price_actual','美元/MWh'),('spread','spread','spread','spread_actual','美元/MWh')]:metrics[key]={**_stats(samples,left,right,actual),'unit':unit}
-    manual=[r for r in selected if r['sample'].get('manual')]
+    from .energy_adoption_effects import changed, comparisons
+    metrics.update(comparisons(samples,_stats))
+    manual=[r for r in selected if any(changed(r['sample'],field) for field in ('pv','price'))]
     ids={r['plan_id'] for r in selected};risks={};handled=set();handling={}
     for pid in ids:
         report=json.loads(plans[pid]['analysis_json']).get('adopted_risk') or {}
         for w in report.get('warnings',[]):
             if any(r['plan_id']==pid and r['sample']['start']==w.get('start') for r in selected):risks[(pid,w['key'])]=w
-        for row in c.execute("SELECT at,detail FROM energy_action WHERE kind='adopted_plan_risk_handled_v1' AND object_id=? ORDER BY id",(pid,)):
+        for row in c.execute("SELECT at,detail FROM energy_action WHERE kind='adopted_plan_risk_handled_v1' AND object_id=? AND id<=? ORDER BY id",(pid,event_max)):
             item=json.loads(row['detail']);key=(pid,item.get('risk_key'));handled.add(key)
             from .energy_plan_risk import ACTION_STATES
             handling[key]={'at':row['at'],'state_name':ACTION_STATES.get(item.get('state'),'已记录意见'),'reason':item.get('reason')}
     count=len(selected);expected=int((datetime.fromisoformat(scope['period_end'])-datetime.fromisoformat(scope['period_start'])).total_seconds()/3600)
     def number(v,unit=''):return '缺共同样本' if v is None else f'{v:.2f} {unit}'.strip()
-    pv=metrics['power_revision'];adopt=metrics['power_adoption'];pending=len(set(risks)-handled)
+    pv=metrics['power_revision'];adopt=metrics['power_manual'];pending=len(set(risks)-handled)
     sections=[{'key':'prediction','name':'预测与修正','rows':[{'label':'功率修正','text':number(pv['before_mae'],'MW')+' → '+number(pv['after_mae'],'MW')},{'label':'共同样本','text':str(pv['count'])+'小时'},{'label':'其他目标','text':'日前价格、实时参考、直接价差分别核对'}]},
       {'key':'adoption','name':'方案与人工调整','rows':[{'label':'采用范围','text':str(len(ids))+'份归档对象 · '+str(len(manual))+'个有人工调整时段'},{'label':'人工效果','text':number(adopt['change'],'MW')+'（平均绝对误差变化）'},{'label':'口径','text':'逐时生效采用记录' if scope['simulation_id'] else '唯一归档研究对象；不代表正式执行履历'}]},
       {'key':'risk','name':'风险与处置','rows':[{'label':'风险记录','text':str(len(risks))+'项同点触发'},{'label':'处理记录','text':str(len(set(risks)&handled))+'项已记录，'+str(pending)+'项未登记处理'},{'label':'边界','text':'记录意见不等于解除风险'}]},
@@ -204,16 +213,30 @@ def run_one(path,*,job_id=None):
             from .energy_period_forecasts import capture
             with opened(path) as c:forecasts=capture(c,scope,job['created_at'])
         _stage(path,job,lease,0,'正在固定原复盘样本')
-        prepare_snapshots(path,scope,job['actor'])
-        with opened(path) as c:selected,excluded,plans=collect(c,scope,allow_empty=True)
+        frozen=scope.pop('_adoption_snapshot',None)
+        if frozen is None:
+            with opened(path,write=True) as c:
+                failures=prepare_snapshots(c,scope,job['actor'])
+                selected,excluded,plans=collect(c,scope,allow_empty=True)
+            event_max=2**63-1
+        else:
+            selected,excluded,failures,event_max=(frozen[k] for k in ('selected','excluded','failures','event_max'))
+            with opened(path) as c:
+                plans={pid:c.execute('SELECT analysis_json FROM energy_plan WHERE id=?',(pid,)).fetchone()
+                       for pid in {s['plan_id'] for s in selected}}
         _stage(path,job,lease,1,'正在计算同目标共同样本')
         with opened(path) as c:
-            body=calculate(c,scope,selected,excluded,plans,forecasts)
+            body=calculate(c,scope,selected,excluded,plans,forecasts,event_max)
+            body['unpaired_plans']=failures
+            for metric in body['metrics'].values():
+                metric['minimum_samples']=((forecasts or {}).get('evaluation_policy') or {}).get('minimum_samples')
             if forecasts:
                 from .energy_forecast_evaluation import evaluate
                 body['forecast_diagnostics']=evaluate(c,forecasts)
         _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
         labels={'power_day':'日前功率独立误差','power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
+        labels.update(power_adoption='模型功率与全部采用值',price_adoption='模型价格与全部采用值',
+                      power_manual='功率人工修改前后',price_manual='价格人工修改前后',price_anchor='出清价自动换锚前后')
         facts=[{'id':'report-'+k,'kind':'relationship','name':labels[k],'text':encoded(v),'value':None,'unit':v['unit'],'start':None} for k,v in body['metrics'].items()]
         facts.append({'id':'report-scope','kind':'scope','name':'本期复盘范围','text':encoded({'coverage':body['covered_hours'],'risks':body['risk_count'],'pending':body['pending_risks'],'money':'正式金额缺依据'}),'value':None,'unit':'','start':None})
         if business_plans:
