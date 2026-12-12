@@ -143,7 +143,7 @@ def validate(c,p,d,kind,values):
 
 
 def save(path,pid,body,actor,key):
-    if set(body)-{'kind','values','business_draft_id','reason'} or body.get('kind') not in SCHEMAS:raise ValueError('请选择已登记业务任务')
+    if set(body)-{'kind','values','business_draft_id','reason','operation'} or body.get('kind') not in SCHEMAS or body.get('operation','save') not in ('save','retire'):raise ValueError('请选择已登记业务任务')
     if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写任务保存依据')
     payload={'operation':KIND,'plan_id':pid,'body':body}
     with opened(path,write=True) as c:
@@ -152,6 +152,18 @@ def save(path,pid,body,actor,key):
         from .energy_plan_business import current,_plan,DRAFT,_content
         p=_plan(c,pid);s=current(c,pid);d=s['draft']
         if not s['editable'] or not d or d['id']!=body.get('business_draft_id'):raise ValueError('请保存当前未归档的业务草案并核对版本')
+        if body.get('operation')=='retire':
+            saved=components(d['body'])
+            if body['kind'] not in saved:raise ValueError('本分项尚未登记')
+            del saved[body['kind']]
+            normalized={**d['body'],'components':saved}
+            if normalized.get('profile',{}).get('kind')==body['kind']:normalized['profile']=next(iter(saved.values()),None)
+            copy={k:v for k,v in d.items() if k not in ('event_id','at')}
+            copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=body['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
+            from .energy_contract_ledger import check,allocation_state
+            check(c,p,copy);action(c,actor,DRAFT,pid,copy);allocation_state(c,p,copy,'reserved',actor,body['reason'])
+            result={'business_draft_id':copy['id'],'retired':body['kind'],'requires_reassessment':True}
+            action(c,actor,'business_component_retired_v1',pid,{'kind':body['kind'],'draft_id':copy['id'],'reason':body['reason']});remember(c,key,actor,payload,result);return result
         values,missing=validate(c,p,d,body['kind'],body.get('values'))
         previous=component(d['body'],body['kind'])
         if previous.get('kind')==body['kind'] and previous.get('values')==values:raise ValueError('任务内容未变化')

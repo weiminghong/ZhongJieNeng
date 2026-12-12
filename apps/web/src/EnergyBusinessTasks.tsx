@@ -14,14 +14,14 @@ export default function EnergyBusinessTasks({planId,state,changed}:{planId:strin
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  function pick(value:string){setSelected(value);setPage(0);setReason('');setError('');const saved=parts.find(p=>p.kind===value);setValues({...data?.common_values,...Object.fromEntries(Object.entries(saved?.values||{}).filter(([,v])=>!Array.isArray(v)).map(([k,v])=>[k,String(v)]))});setCurve(Object.fromEntries((Array.isArray(saved?.values.green_rows)?saved.values.green_rows:[]).map(r=>[r.start,String(r.quantity)])));}
  function edit(){pick(kind);setEditing(true);}
- async function save(){
+ async function save(retire=false){
   if(!kind||working.current)return;
   const typed:Record<string,unknown>={};
   for(const field of schema?.fields||[]){
    const value=values[field.key];if(field.kind==='curve'){typed[field.key]=Object.entries(curve).filter(([,v])=>v.trim()).map(([start,v])=>({start,quantity:Number(v)}));continue;}
    if(!value?.trim())continue;typed[field.key]=field.kind==='number'?Number(value):field.kind==='time'?new Date(value.replace(/(?:Z|\+00:00)$/,'')+'Z').toISOString():value;
   }
-  const payload={kind,values:typed,business_draft_id:state?.draft?.id,reason},signature=JSON.stringify(payload);
+  const payload={kind,values:typed,...(retire?{operation:"retire"}:{}),business_draft_id:state?.draft?.id,reason},signature=JSON.stringify(payload);
   if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};working.current=true;setBusy(true);setError('');
   try{await request(route,{key:attempt.current.key,payload});if(live.current){setRevision(n=>n+1);changed();setEditing(false);setReason('');attempt.current=null;}}
   catch(e){if(live.current)setError((e as Error).message);}finally{working.current=false;if(live.current)setBusy(false);}
@@ -35,7 +35,7 @@ export default function EnergyBusinessTasks({planId,state,changed}:{planId:strin
   {editing&&<><label>业务分项<BusinessSelect aria-label="业务任务类型" value={kind} disabled={busy} onChange={e=>pick(e.target.value)}><option value="">请选择</option>{data?.schemas.map(s=><option key={s.key} value={s.key}>{s.name}</option>)}</BusinessSelect></label>
    <div className="plan-business-grid">{schema?.fields.filter(f=>f.kind!=='curve').map(f=><label key={f.key}>{f.name}{f.kind==='time'?<input type="datetime-local" step="1" aria-label={f.name} value={(values[f.key]||'').slice(0,19)} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>:<input type={f.kind==='number'?'number':'text'} step={f.kind==='number'?'any':undefined} aria-label={f.name} value={values[f.key]||''} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/ >}</label>)}</div>
    {kind==='green'&&<><h3>分时属性电量 · MWh</h3><div className="plan-business-grid">{state?.draft?.body.rows.slice(page*5,page*5+5).map(r=><label key={r.start}>{r.start.slice(11,16)} UTC<input type="number" min="0" step="any" aria-label={r.start.slice(11,16)+' 属性电量'} value={curve[r.start]||''} disabled={busy} onChange={e=>setCurve(v=>({...v,[r.start]:e.target.value}))}/></label>)}</div><Pages page={page} pages={Math.max(1,Math.ceil((state?.draft?.body.rows.length||0)/5))} total={state?.draft?.body.rows.length||0} set={setPage}/></>}
-   <label>保存依据<input aria-label="业务任务保存依据" maxLength={1200} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><div className="plan-business-actions"><button type="button" disabled={busy} onClick={()=>setEditing(false)}>取消</button><button type="button" className="primary-button" disabled={busy||!kind||reason.trim().length<3} onClick={()=>void save()}>保存分项并待重新研判</button></div>
+   <label>保存依据<input aria-label="业务任务保存依据" maxLength={1200} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><div className="plan-business-actions"><button type="button" disabled={busy} onClick={()=>setEditing(false)}>取消</button><button type="button" className="primary-button" disabled={busy||!kind||reason.trim().length<3} onClick={()=>void save()}>保存分项并待重新研判</button>{part&&<button type="button" disabled={busy||reason.trim().length<3} onClick={()=>void save(true)}>撤下本版分项并待重新研判</button>}</div>
   </>}
   {data?.requires_business_draft&&<p>请先保存合同与申报草案。</p>}{(error||resource.error)&&<p role="alert" className="energy-error">{error||resource.error}</p>}
  </section>;
