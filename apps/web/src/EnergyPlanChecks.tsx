@@ -17,7 +17,7 @@ export default function EnergyPlanChecks({plan,data,error,disabled:blocked,scope
  const alive=useRef(true),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),origin=useRef<HTMLButtonElement|null>(null),attempt=useRef<{body:string;key:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{setSelected('');setState('');setNote('');setFailure('');},[data?.digest]);
- useEffect(()=>{if(selected){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'center'});}},[selected]);
+ useEffect(()=>{if(selected){heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'nearest'});}},[selected]);
  const page=controlledPage??localPage,setPage=(value:number)=>{setLocalPage(value);onPageChange?.(value);};
  const items=data?.items||[],current=Math.min(page,Math.max(0,Math.ceil(items.length/5)-1)),item=items.find(x=>x.key===selected);
  const canSave=!!item&&!!state&&!disabled&&!saving&&!error&&!!data?.ready&&(state!=='verified'||item.evidence_complete)&&(state==='verified'||note.trim().length>=3);
@@ -34,17 +34,27 @@ export default function EnergyPlanChecks({plan,data,error,disabled:blocked,scope
    attempt.current=null;setMessage(result.message);close();saved();
   }catch(e){if(alive.current)setFailure((e as Error).message);}finally{working.current=false;if(alive.current){setSaving(false);onBusy(false);}}
  }
- return <section className="plan-office-section plan-office-checks" aria-label="方案条目与人工校验">
-  <header><h3>方案输出与人工审核</h3><div>{(!data||data.total>0)&&<span>{data?`${data.passed}/${data.total} 项通过`:'正在读取条目…'}</span>}{!!data?.history_total&&<button type="button" className="energy-text-button" onClick={()=>setHistory(!history)} aria-expanded={history}>{history?'收起校验记录':'校验记录'}</button>}</div></header>
-  {error&&<p className="energy-error" role="alert">{error}</p>}{message&&<p className="plan-office-message" role="status">{message}</p>}
-  {!items.length?<p className="plan-office-empty">{data?'暂无完整建议':'正在读取校验状态…'}</p>:<><table className="plan-office-check-table" aria-label="本版方案输出审核"><thead><tr><th scope="col">序号</th><th scope="col">方案条目</th><th scope="col">具体内容</th><th scope="col">校验结论</th><th scope="col">校验记录</th><th scope="col">操作</th></tr></thead><tbody>{items.slice(current*5,current*5+5).map((row,i)=><tr key={row.key} aria-selected={row.key===selected}><td data-label="序号">{current*5+i+1}</td><th scope="row"><small>{row.group}</small><strong>{businessText(row.title)}</strong></th><td data-label="具体内容"><p>{businessText(row.text)}</p><span className="plan-office-muted">{row.evidence.length}项引用依据{!row.evidence_complete?' · 依据待补齐':''}</span></td><td data-label="校验结论"><span className="plan-office-conclusion" data-state={row.review?.state||'pending'}>{row.review?.state_name||'未校验'}</span></td><td data-label="校验记录">{row.review?<><span>{row.review.actor_name}</span><small>{checkedAt(row.review.at)}</small></>:<span className="plan-office-muted">暂无记录</span>}</td><td data-label="操作"><button type="button" disabled={saving} aria-label={(disabled?'查看条目：':'校验条目：')+businessText(row.title)} onClick={e=>open(row,e.currentTarget)}>{disabled?'查看':'校验'}</button></td></tr>)}</tbody></table>{items.length>5&&<Pages page={current} pages={Math.ceil(items.length/5)} total={items.length} set={setPage}/>}</>}
-  {item&&<section className="plan-office-item-review" aria-label="本条校验"><h4 ref={heading} tabIndex={-1}>{disabled?'本条记录':'本条校验'} · {businessText(item.title)}</h4>
+ const panel=item&&<section className="plan-office-item-review" aria-label="本条校验"><h4 ref={heading} tabIndex={-1}>{disabled?'本条记录':'本条校验'} · {businessText(item.title)}</h4>
    {item.review&&<p className="plan-office-muted">最近结论：{item.review.state_name} · {item.review.actor_name} · {checkedAt(item.review.at)}{item.review.reason?' · '+businessText(item.review.reason):''}</p>}
-   {item.details&&<dl className="plan-business-contract">{([["action","具体动作"],["condition","适用条件"],["alternative","备选方案"]] as const).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{businessText(item.details![key])}</dd></div>)}</dl>}<ul className="plan-office-evidence">{item.evidence.slice(evidencePage*5,evidencePage*5+5).map(f=><li key={f.id}><strong>{businessText(f.name)}{f.value!==null?' · '+fmt(f.value)+' '+f.unit:''}</strong><span>{businessText(f.text)}{f.start?' · '+fullTime(f.start):''}</span></li>)}</ul>
-   {item.evidence.length>5&&<Pages page={evidencePage} pages={Math.ceil(item.evidence.length/5)} total={item.evidence.length} set={setEvidencePage}/>}
+   {item.details&&<dl className="plan-business-contract">{([["action","具体动作"],["condition","适用条件"],["alternative","备选方案"]] as const).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{businessText(item.details![key])}</dd></div>)}</dl>}<details className="mq-source-notes"><summary>查看本条依据（{item.evidence.length}）</summary><ul className="plan-office-evidence">{item.evidence.slice(evidencePage*5,evidencePage*5+5).map(f=><li key={f.id}><strong>{businessText(f.name)}{f.value!==null?' · '+fmt(f.value)+' '+f.unit:''}</strong><span>{businessText(f.text)}{f.start?' · '+fullTime(f.start):''}</span></li>)}</ul>
+   {item.evidence.length>5&&<Pages page={evidencePage} pages={Math.ceil(item.evidence.length/5)} total={item.evidence.length} set={setEvidencePage}/>}</details>
    {!disabled&&<><div className="plan-office-review-fields"><fieldset disabled={saving}><legend>校验结论</legend>{[['verified','通过'],['needs_review','待补充'],['rejected','不通过']].map(([value,label])=><label key={value}><input type="radio" name={'plan-check-'+plan.id} value={value} checked={state===value} onChange={()=>setState(value)}/>{label}</label>)}</fieldset><label>校验意见<input aria-label="本条校验意见" value={note} maxLength={1200} disabled={saving} placeholder="通过可不填；待补充或不通过请说明" onChange={e=>setNote(e.target.value)}/></label></div></>}
    {failure&&<p className="energy-error" role="alert">{failure}</p>}<div className="plan-office-review-actions"><button type="button" disabled={saving} onClick={close}>{disabled?'关闭':'取消'}</button>{!disabled&&<button type="button" className="primary-button" disabled={!canSave} onClick={()=>void save()}>{saving?'正在保存…':'确认本条校验'}</button>}</div>
-  </section>}
+  </section>;
+ return <section className="plan-office-section plan-office-checks" aria-label="方案条目与人工校验">
+  <header><h3>方案审阅</h3><div>{(!data||data.total>0)&&<span>{data?`${data.passed}/${data.total} 项通过`:'正在读取条目…'}{data&&data.total>0&&<progress aria-label="方案审核进度" value={data.passed} max={data.total}/>}</span>}{!!data?.history_total&&<button type="button" className="energy-text-button" onClick={()=>setHistory(!history)} aria-expanded={history}>{history?'收起校验记录':'校验记录'}</button>}</div></header>
+  {error&&<p className="energy-error" role="alert">{error}</p>}{message&&<p className="plan-office-message" role="status">{message}</p>}
+  {!items.length?<p className="plan-office-empty">{data?'暂无完整建议':'正在读取校验状态…'}</p>:<><ol className="mq-check-list" aria-label="本版方案输出审核" start={current*5+1}>
+   {items.slice(current*5,current*5+5).map(row=><li key={row.key} data-selected={selected===row.key}>
+    <div className="mq-check-name"><span className="mq-check-mark" data-state={row.review?.state}>{row.review?.state==='verified'?'✓':''}</span>
+     <div><small>{row.group}</small><strong>{businessText(row.title)}</strong></div></div>
+    <div><p>{businessText(row.text)}</p>
+     <small>{row.evidence.length} 项引用依据{!row.evidence_complete?' · 依据待补齐':''}{row.review?' · '+row.review.actor_name+' · '+checkedAt(row.review.at):''}</small></div>
+    <div className="mq-check-action"><span className="plan-office-conclusion" data-state={row.review?.state||'pending'}>{row.review?.state_name||'未校验'}</span>
+     <button type="button" disabled={saving} aria-label={(disabled?'查看条目：':'校验条目：')+businessText(row.title)} onClick={e=>open(row,e.currentTarget)}>{disabled?'查看依据':'校验本条'}</button></div>
+    {row.key===selected&&panel}
+   </li>)}
+  </ol>{items.length>5&&<Pages page={current} pages={Math.ceil(items.length/5)} total={items.length} set={n=>{if(!saving){close();setPage(n);}}}/>}</>}
   {history&&data&&<section className="plan-office-history" aria-label="本版校验记录"><h4>第{plan.version}版校验记录</h4>{data.history.map((record,i)=><article key={record.at+i}><header><strong>{businessText(record.title)} · {record.state_name}</strong><span>{record.actor_name} · {checkedAt(record.at)}</span></header><p>{record.reason?businessText(record.reason):'未另附意见'}</p></article>)}{data.history_total>5&&<Pages page={historyPage} pages={Math.ceil(data.history_total/5)} total={data.history_total} set={setHistoryPage}/>}</section>}
  </section>;
 }

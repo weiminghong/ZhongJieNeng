@@ -20,6 +20,23 @@
     {"key":"44dfe436dbf1489fe85d","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"日内持仓的动作资格区别"},
     {"key":"8561c4973b9faf416c0e","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"本次冻结策略评价资格"},
     {"key":"32a88f52b45f2ee3d7b9","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"策略生成或回放失败"},
+    {"key":"458e93c8a20690d7d074","file":"apps/web/src/EnergyContractPortfolio.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"标识所选合同的原件版本"},
+    {"key":"e88b8131664cd9912c8c","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"无保存方案时指向原件或执行记录"},
+    {"key":"3ecae27c1ab84e74fed9","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"显示方案和台账读取失败原因"},
+    {"key":"5f4114fd26c718e530c6","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"读取所选方案的台账进度"},
+    {"key":"32423502b0d1768a348a","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"来源或版本不符时提示重新选择"},
+    {"key":"4b8d7fdb5d82f418cf32","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"缺少草案时保留原件查看入口"},
+    {"key":"f025fd3974ab619b0572","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"提示执行核对需要已采用的方案"},
+    {"key":"fcddbc2ac747f07316c6","file":"apps/web/src/EnergyLinkedHome.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"总览显示已有方案覆盖时间和实际风险类别数"},
+    {"key":"243ba3c0ee53da7c7015","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"annotation","occurrences":1,"category":"value","reviewedPurpose":"逐条校验时查看引用的依据与原值"},
+    {"key":"fcaf15ddca408910376b","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"显示引用数量、缺项与审核人和时间"},
+    {"key":"aa61653757ae4ce7d243","file":"apps/web/src/EnergyPlanRange.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"方案电量使用兆瓦时"},
+    {"key":"7fe4683206786e861f96","file":"apps/web/src/EnergyPlanRange.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"区分方案覆盖范围和保存记录类型"},
+    {"key":"73153d30eb531c2279a9","file":"apps/web/src/EnergyReportInstances.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前复盘的逐条通过进度或归档状态"},
+    {"key":"dd88436a168f69de42d3","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"首条复盘结论的样本范围"},
+    {"key":"76c0b6623c0d43845e33","file":"apps/web/src/EnergyTaskStatus.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"模型任务所在业务日及预测功能"},
+    {"key":"9204f970451e73b14fe3","file":"apps/web/src/EnergyTaskStatus.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"说明各预测任务对应记录的字段"},
+    {"key":"27e57da4a6e2238d85e1","file":"apps/web/src/EnergyTaskStatus.tsx","kind":"sentence","occurrences":1,"category":"accessibility","reviewedPurpose":"窄屏逐条显示任务记录说明的字段名"},
     {"key":"77a4b59324880e184d7b","file":"apps/web/src/EnergyPlanWorkbench.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"当前人员缺业务审核权限时说明不能确认的原因"},
     {"key":"710c9ba2dd3da9472a1e","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"区分人工压力假设与概率模型结论"},
     {"key":"d75c27b0307a48edf00d","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"保存的情景依据"},
@@ -3101,30 +3118,6 @@
       "reviewedPurpose": "业务证据、结果判断或人工理由"
     },
     {
-      "key": "ed50cd29bd3190ca8572",
-      "file": "apps/web/src/EnergyPlanChecks.tsx",
-      "kind": "annotation",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
-      "key": "89b67f7334d77380afc6",
-      "file": "apps/web/src/EnergyPlanChecks.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
-      "key": "665cb5f092b4390b31dc",
-      "file": "apps/web/src/EnergyPlanChecks.tsx",
-      "kind": "annotation",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
       "key": "7bee82b87485879d29f3",
       "file": "apps/web/src/EnergyPlanChecks.tsx",
       "kind": "p",
@@ -3741,14 +3734,6 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "f0903ce8216bf1ddc988",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "有审核条目时呈现通过数与总数"
-    },
-    {
       "key": "70e815058ed176c0b403",
       "file": "apps/web/src/EnergyPlanWorkbench.tsx",
       "kind": "p",
@@ -3789,28 +3774,12 @@
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
     },
     {
-      "key": "4873a5a9fc177f79046b",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
-    },
-    {
       "key": "d123ea11b0e36b7dcc0d",
       "file": "apps/web/src/EnergyPlanWorkbench.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "content",
       "reviewedPurpose": "业务证据、结果判断或人工理由"
-    },
-    {
-      "key": "a43bd69533f5260e8d75",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "description",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
       "key": "8581ca304136e37d68aa",

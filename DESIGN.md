@@ -1,5 +1,9 @@
 # 中节能光伏数据研究工作台设计系统
 
+## 墨青版工作台（2026-12-12）
+
+以本次确认的墨青版图册为当前视觉基准。浅色工作区配墨青单侧导航，操作随页面标题和当前版本排列。照片仅用作登录与总览的装饰。预测图保留实测、基线和修订各自的时段与单位。方案时间带和合同占用图只读取已返回的范围、电量与状态，缺值不补零。报告优先展示已生成的结论、事实与逐条审核。窄屏按单列阅读，详情使用大窗。
+
 ## 量价方案主图去噪（2026-12-08）
 
 用户明确移除意见常驻右栏、主界面密集小时格、永久差量分解、重复方案概览/风险与创建脚注。主图全宽放大，仅保留必要版本状态、简短范围、最多一条实际主建议及点选后的短句；菱形只标有数值支持的采用差异，日前基线按需显示。完整比较、修改溯源和原始参考移至调整详情与已有依据窗。意见列表/新增/处理/选依据在同一阅读窗内切换；意见、审核、调整和依据窗互斥，所有原记录、过滤和读写守卫保留。
@@ -163,36 +167,36 @@
     "chart-spread": "#8f3340"
   },
   "situational-light": {
-    "background": "#edf2f5",
+    "background": "#edf5f2",
     "surface": "#ffffff",
-    "surface-container": "#f5f8fa",
-    "on-surface": "#24364a",
-    "on-surface-variant": "#65788a",
-    "outline": "#d6e0e8",
-    "primary": "#176f72",
-    "primary-container": "#e8f2f2",
+    "surface-container": "#f4f8f6",
+    "on-surface": "#12251f",
+    "on-surface-variant": "#52665f",
+    "outline": "#d4e1db",
+    "primary": "#00553d",
+    "primary-container": "#e1f1e9",
     "on-primary": "#ffffff",
-    "brand-deep": "#294951",
-    "brand-accent": "#986d21",
+    "brand-deep": "#00352c",
+    "brand-accent": "#1d684e",
     "on-brand-accent": "#ffffff",
-    "success": "#13796a",
-    "success-container": "#e0f2ec",
-    "warning": "#9a5b08",
+    "success": "#147542",
+    "success-container": "#e1f4e5",
+    "warning": "#995007",
     "warning-container": "#fff2d9",
     "error": "#b42318",
     "error-container": "#fee4e2",
-    "data": "#718096",
-    "scrim": "#173a2e66",
-    "chart-model": "#377fa1",
-    "chart-actual": "#647782",
-    "chart-baseline": "#7c8794",
-    "chart-human": "#865d9d",
+    "data": "#5d736a",
+    "scrim": "#091d2591",
+    "chart-model": "#00654a",
+    "chart-actual": "#2066bb",
+    "chart-baseline": "#697b81",
+    "chart-human": "#7a4a92",
     "chart-residual": "#9c4852",
-    "chart-grid": "#e5e9ee",
-    "chart-power": "#377fa1",
-    "chart-price": "#b87532",
-    "chart-update": "#1b8b80",
-    "chart-spread": "#a85662"
+    "chart-grid": "#dfe8e4",
+    "chart-power": "#00654a",
+    "chart-price": "#a76319",
+    "chart-update": "#13734b",
+    "chart-spread": "#974434"
   }
 }
 ```
