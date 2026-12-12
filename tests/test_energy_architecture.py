@@ -106,6 +106,14 @@ class ArchitectureTests(unittest.TestCase):
         with patch('cecep_console.energy_business_terms.position',return_value={'day_price':37.05858,'quantity':10,'record_ids':['fixture']}):require(p,d)
         self.assertEqual(p['points'][0]['price_anchor']['value'],37.05858)
 
+    def test_negative_execution_statement_does_not_allow_later_affirmative_claim(self):
+        from cecep_console.energy_guidance import validate_report
+        item={'title':'执行核验','text':'不应将内部采用视为已成交','evidence':['e']}
+        report={'summary':'仍需外部回执','recommendations':[item],'risks':[item],'counterview':[item]}
+        validate_report(report,{'e'},[{'id':'e','kind':'gap'}])
+        invalid=deepcopy(report);invalid['summary']='不应将内部采用视为已成交。但本次已成交'
+        with self.assertRaises(ValueError):validate_report(invalid,{'e'},[{'id':'e','kind':'gap'}])
+
     def test_explicit_fee_completion_recomputes_row_state(self):
         from cecep_console.energy_business_calculation import calculate
         pid,p,c,b=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']

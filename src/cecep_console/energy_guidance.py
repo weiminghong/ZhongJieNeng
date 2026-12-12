@@ -62,6 +62,7 @@ def validate_report(value, evidence, facts=None):
     # adjacent phrase; a later affirmative clause must still fail validation.
     claims=re.sub(r"(?:不能|不可|不得|不应)(?:据此|直接)?(?:视为|当作|认定为|认定|声称|推定|推断|证明)(?:已经|已)(?:申报|成交|提交交易|取得收益)",
                   "尚无对应执行确认",texts.replace("NP15","NP市场"))
+    claims=re.sub(r"(?:不能|不可|不得|不应)(?:将|把)[^，。；！？]{1,60}(?:视为|当作|等同于|认定为)(?:已经|已)(?:申报|成交|提交交易|取得收益)","尚无对应执行确认",claims)
     invalid=re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:经)?(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", claims)
     if invalid:
         raise ValueError("分析含未验证数字、因果或执行承诺："+invalid.group()+"。执行缺项请表述为状态尚未确认")
