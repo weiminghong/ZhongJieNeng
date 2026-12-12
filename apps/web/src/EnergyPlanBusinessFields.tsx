@@ -23,7 +23,7 @@ export function businessNumber(v:number|null|undefined){return v===null||v===und
 const kinds:Record<string,string>={submission:'申报',clearing:'出清',metering:'计量',settlement:'结算',contract:'合同'};
 export default function EnergyPlanBusinessFields({plan,ctx,data,error,editable,changed}:{plan:EPlan;ctx:EContext;data:PlanBusinessState|null;error:string;editable:boolean;changed:()=>void}){
  const [view,setView]=useState(''),[pickerPage,setPickerPage]=useState(0),[query,setQuery]=useState(''),[kind,setKind]=useState('submission'),[rowPage,setRowPage]=useState(0),[busy,setBusy]=useState(false),[problem,setProblem]=useState('');
- const [showRules,setShowRules]=useState(false),[ruleHour,setRuleHour]=useState(plan.points.find(p=>p.editable)?.start||plan.points[0]?.start||'');
+ const [showRules,setShowRules]=useState(false),[ruleHour,setRuleHour]=useState(plan.points.find(p=>!plan.simulation||p.start>=plan.simulation.current_business_time)?.start||plan.points[0]?.start||'');
  const [historyId,setHistoryId]=useState(''),[fromPlan,setFromPlan]=useState(false);
  const [objectName,setObjectName]=useState(''),[contract,setContract]=useState<RecordItem|null>(null),[currency,setCurrency]=useState(''),[assumption,setAssumption]=useState(false),[rows,setRows]=useState<Record<string,{quantity:string;price:string;contract_quantity:string;entitled_quantity:string;reason:string}>>({}),[reason,setReason]=useState('');
  const live=useRef(true),working=useRef(false),revision=useRef(0),attempt=useRef<{signature:string;key:string}|null>(null);

@@ -5,9 +5,7 @@ import BusinessSelect from './BusinessSelect';
 import {Pages} from './EnergyDetail';
 import EnergyInputContracts from './EnergyInputContracts';
 import EnergyQuotationCurve from './EnergyQuotationCurve';
-import EnergyRuleChecks from './EnergyRuleChecks';
 import EnergyBusinessStress from './EnergyBusinessStress';
-import type {EContext} from './energyTypes';
 import {businessNumber,type PlanBusinessState} from './EnergyPlanBusinessFields';
 type Field={key:string;name:string;kind:string};
 type Profile={derived?:{start:string;end:string;[key:string]:string|number|null}[];kind:string;name:string;values:Record<string,string|number|{start:string;quantity:number}[]>;missing:string[];revision:number;state:string};
@@ -15,7 +13,6 @@ type Data={schemas:{key:string;name:string;fields:Field[]}[];profile:Profile|nul
 type Comparison={currency?:string;id:string;count:number;before:number;after:number;difference:number;attribution:Record<string,number>;reason:string;created_at:string;excluded:{start:string;reason:string}[]};
 export default function EnergyBusinessDesign({planId,sourceId,state,changed,openRules}:{planId:string;sourceId:string;state:PlanBusinessState|null;changed:()=>void;openRules:()=>void}){
  const [open,setOpen]=useState(false),[tab,setTab]=useState('task'),[revision,setRevision]=useState(0),[kind,setKind]=useState(''),[values,setValues]=useState<Record<string,string>>({}),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[editing,setEditing]=useState(false);
- const [ruleMode,setRuleMode]=useState(false),[ruleHour,setRuleHour]=useState(ctx.points[0]?.start||'');
  const [curve,setCurve]=useState<Record<string,string>>({}),[curvePage,setCurvePage]=useState(0);
  const [baseline,setBaseline]=useState(''),[candidate,setCandidate]=useState(''),[chosen,setChosen]=useState(''),[page,setPage]=useState(0);
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
