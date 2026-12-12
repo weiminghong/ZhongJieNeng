@@ -8,6 +8,7 @@ import {forecastErrorRows,forecastErrorTarget} from './energyForecastErrors';
 import {linkedValues, type LinkedMeasure} from './energyLinkedPresentation';
 import {currentRecordWarnings,isHistoricalRecord} from './energyRecordScope';
 import './styles/energy-linked-workspace.css';
+import EnergyTaskStatus from './EnergyTaskStatus';
 import EnergyForecastReadings from './EnergyForecastReadings';
 import EnergyErrorAnalysis from './EnergyErrorAnalysis';
 
@@ -50,7 +51,7 @@ export default function EnergyLinkedForecast({individual=false, ctx, module, sel
 
   return <section className="energy-linked-workspace energy-dual-forecast energy-direct-forecast energy-core-forecast" aria-label="量价联动工作区" data-primary={module.startsWith('pv')?'power':'price'}>
     <div className="energy-meeting-forecast">
-    <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button></nav>
+    <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button>{individual&&<EnergyTaskStatus ctx={ctx} module={module}/>}</nav>
     {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts" data-single={single}>
       {(!single||module.startsWith('pv'))&&<section className="energy-linked-chart" aria-label="功率联动图">
         <header><div><h2>{intraday?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>

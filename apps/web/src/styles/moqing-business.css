@@ -153,7 +153,7 @@
 .mq-source-notes .plan-office-evidence li {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .mq-source-notes .plan-office-evidence li span {font-size:14px;line-height:1.8}
 .mq-app .mq-ledger .mq-ledger-head label {display:flex;align-items:center;flex-direction:row;gap:10px;font-size:14px}
-.mq-app .mq-ledger .mq-ledger-head label select {width:min(320px,100%)}
+.mq-app .mq-ledger .mq-ledger-head label select {width:min(430px,100%)}
 .mq-app .mq-ledger .mq-ledger-head .energy-tabs button {font-size:15px}
 .mq-app .mq-ledger .mq-paper .plan-business-editor {gap:18px}
 .mq-app .mq-ledger .mq-paper table {border:0;border-collapse:collapse;width:100%}

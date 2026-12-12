@@ -34,7 +34,7 @@ export default function EnergyLedger({panel,ctx,id,pick,back,revision,changed}:P
    {!records&&choices.length>0&&<label>关联方案
     <BusinessSelect aria-label="关联方案" value={id} onChange={e=>pick(e.target.value)}>
      {!id&&<option value="" disabled>选择方案</option>}
-     {choices.map(p=><option key={p.id} value={p.id}>{p.purpose==='day_ahead'?'日前':'日内'} · 第{p.version}版 · {p.cutoff_at.slice(11,16)} UTC · {('archived_at' in p?p.archived_at:p.archive)?'已归档':'草案'}</option>)}
+     {choices.map(p=><option key={p.id} value={p.id}>{p.purpose==='day_ahead'?'日前':'日内'} · 第{p.version}版 · {p.cutoff_at.slice(11,16)} UTC{p.created_at?' · 保存 '+p.created_at.slice(5,16).replace('T',' '):''} · {('archived_at' in p?p.archived_at:p.archive)?'已归档':'草案'}</option>)}
     </BusinessSelect>
    </label>}
    <button type="button" onClick={back}>查看量价方案</button>

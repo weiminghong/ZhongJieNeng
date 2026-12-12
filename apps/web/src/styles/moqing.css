@@ -178,3 +178,13 @@ body:has(.mq-menu[open]) {overflow:hidden}
  .mq-app .energy-content .mq-readings table:has(thead th:nth-child(4)) td {display:flex;justify-content:space-between;gap:8px}
  .mq-readings table:has(thead th:nth-child(4)) td::before {content:attr(data-label);color:var(--ce-color-on-surface-variant)}
 }
+.mq-app .energy-meeting-forecast>.energy-tabs {display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+.mq-app .energy-meeting-forecast .mq-model-trigger {margin-left:auto;display:flex;align-items:center;gap:6px;border:0;color:var(--ce-color-primary)}
+.mq-task header {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.mq-task h3 {font-size:21px;margin:0;font-weight:600;color:var(--ce-color-brand-deep)}
+.mq-task table {width:100%;margin-top:16px}
+@media(max-width:760px){
+ .mq-app .energy-meeting-forecast>.energy-tabs {padding-inline:8px;gap:6px 12px}
+ .mq-app .energy-meeting-forecast>.energy-tabs>button {padding-inline:0;font-size:13px}
+ .mq-app .energy-meeting-forecast .mq-model-trigger svg {display:none}
+}
