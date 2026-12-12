@@ -387,7 +387,10 @@ def grounding(d):
     if body.get('profile'):
         from .energy_business_profiles import SCHEMAS,COMMON
         profile=body['profile'];labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
-        parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+str(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
+        def displayed(value):
+            if isinstance(value,list):return '；'.join(x['start'][11:16]+' UTC '+format(x['quantity'],'.5g')+' MWh' for x in value)
+            return format(value,'.5g') if type(value) in (int,float) else str(value)
+        parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+displayed(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
     for receipt in body.get('rule_receipts',[]):
         r=receipt['report'];parts.append('已选规则回执：'+r['rule_name']+'；程序：'+r['program_name']+'；核验'+('通过' if r['execution']['state']=='succeeded' else '未通过')+'；仅按原快照解释，不推定正式结算资格')
     return '。'.join(parts)+'。这是已保存的研究草案及未核验声明，不是已申报或已结算。'
