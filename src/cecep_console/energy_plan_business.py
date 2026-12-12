@@ -415,7 +415,8 @@ def verify_capture(c,items):
         if item['points']!=_plan(c,item['plan_id'])['points']:raise ValueError('业务方案的原量价版本无法核验')
         if 'comparisons' in item:
             p=_plan(c,item['plan_id']);starts=_adopted_starts(c,p,item['captured_event_id'])
-            rebuilt=reconcile(p,item['archive'].get('draft'),item['executions'],item['observed_until'],starts)
+            legacy=bool(item['comparisons']) and all('submission_quantities' not in x for x in item['comparisons'])
+            rebuilt=reconcile(p,item['archive'].get('draft'),item['executions'],item['observed_until'],starts,legacy=legacy)
             if len(rebuilt)==len(item['comparisons']):
                 for old,new in zip(item['comparisons'],rebuilt):
                     for field in ('ambiguous_records','submission_status'):
@@ -448,7 +449,7 @@ def _adopted_starts(c,p,event_max):
     return sorted(start for start,pid in effective.items() if pid==p['id'])
 
 
-def reconcile(p,draft,links,observed,adopted_starts):
+def reconcile(p,draft,links,observed,adopted_starts,*,legacy=False):
     """Compare exact intervals and unique linked receipts; never allocate totals."""
     planned={x['start']:x for x in draft['body']['rows']} if draft else {};result=[]
     for point in p['points']:
@@ -459,7 +460,7 @@ def reconcile(p,draft,links,observed,adopted_starts):
         if not records and not plan:continue
         def value(kind,key,stage=None):
             from .energy_execution_lines import aggregate
-            return aggregate(records,kind,key,stage)
+            return aggregate(records,kind,key,stage,legacy=legacy)
         def delta(left,right):return right-left if type(left) in (int,float) and type(right) in (int,float) else None
         submitted=value('submission','quantity');cleared=value('clearing','quantity','day_ahead');meter=value('metering','quantity')
         estimated=point['pv']*(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600 if draft and draft['body']['average_power_assumption'] and point['pv'] is not None else None
@@ -473,9 +474,9 @@ def reconcile(p,draft,links,observed,adopted_starts):
             'original_bill_amount':value('settlement','amount'),'bill_currency':value('settlement','currency'),'bill_basis':value('settlement','amount_basis'),
             'record_ids':[r['id'] for r in records],'unit':'MWh','verification':'declared_not_verified','formal_net':None})
         from .energy_execution_lines import unambiguous,submission_totals
-        result[-1]['submission_quantities']=submission_totals(records)
+        if not legacy:result[-1]['submission_quantities']=submission_totals(records)
         result[-1]['ambiguous_records']=[kind+(':'+stage if stage else '') for kind,stage in [('submission',None),('clearing','day_ahead'),('clearing','real_time'),('metering',None),('settlement',None)]
-            if not unambiguous(records,kind,stage)]
+            if not unambiguous(records,kind,stage,legacy=legacy)]
     return result
 
 

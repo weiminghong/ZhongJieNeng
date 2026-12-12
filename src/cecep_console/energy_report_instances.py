@@ -135,6 +135,9 @@ def candidates(body):
             {'label':'条件版本','text':f"第{r['revision']}版，阈值 {number(r['threshold'])} {r['unit']}"},
             {'label':'机会','text':f"已核 {r['reviewed']}，待核 {r['unreviewed']}，缺共同样本 {r['unavailable']}，其中冷却抑制 {r['cooldown']}"},
             {'label':'人工判断','text':'、'.join(name+' '+str(r['feedback_counts'][k]) for k,name in [('confirmed','命中'),('false_alarm','误报'),('missed','漏报'),('correct_negative','正确未报')])}],['report-scope'])
+        if r.get('case_counts'):
+            result[-1]['facts'].append({'label':'处置进展','text':'、'.join(
+                label+' '+str(r['case_counts'][k]) for k,label in [('pending','待接单'),('claimed','处理中'),('escalated','已升级'),('resolved','已解除')])})
     grouped={}
     for r in body.get('risk_records',[]):grouped.setdefault(r['name'],[]).append(r)
     for i,(name,rows) in enumerate(grouped.items()):

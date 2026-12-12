@@ -6,7 +6,7 @@ import './styles/energy-rolling.css';
 
 type Rule={target:string;enabled:boolean;threshold:number;cooldown_seconds:number;revision:number};
 type Edit={key:string;name:string;unit:string;enabled:boolean;threshold:string;cooldown:string;known:boolean};
-type Event={adaptive?:{count:number;threshold:number};policy_revision:number;id:string;name:string;cutoff:string;triggered:boolean;state:string;peak:{error:number;start:string}|null;unit:string;review:{revision:number;result:string;reason:string}|null};
+type Event={adaptive?:{count:number;threshold:number};policy_revision:number;id:string;name:string;cutoff:string;triggered:boolean;state:string;peak:{error:number;start:string}|null;unit:string;review:{revision:number;result:string;reason:string;handling?:{state:string}}|null};
 type Data={policy:{revision:number;rules:Rule[]};targets:{key:string;name:string;unit:string}[];events:Event[];can_write:boolean;can_review:boolean;reviewed:number;accuracy:number|null;feedback_counts:Record<string,number>;unreviewed:number};
 
 export default function EnergyMonitorPolicy({sourceId}:{sourceId:string}){
@@ -15,6 +15,7 @@ export default function EnergyMonitorPolicy({sourceId}:{sourceId:string}){
 function Monitor({sourceId}:{sourceId:string}){
  const [version,setVersion]=useState(0),[rows,setRows]=useState<Edit[]>([]),[base,setBase]=useState(0);
  const [reason,setReason]=useState(''),[page,setPage]=useState(0),[chosen,setChosen]=useState<Event|null>(null),[result,setResult]=useState('');
+ const [handling,handle]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -35,7 +36,7 @@ function Monitor({sourceId}:{sourceId:string}){
  function cancel(){setRows([]);setChosen(null);setResult('');setReason('');setError('');}
  async function save(){
   if(working.current)return;
-  const payload=chosen?{event_id:chosen.id,expected_revision:chosen.review?.revision||0,result,reason,confirmed:true}:
+  const payload=chosen?{event_id:chosen.id,expected_revision:chosen.review?.revision||0,result,reason,confirmed:true,...(handling&&['confirmed','missed'].includes(result)?{handling}:{})}:
    {expected_revision:base,rules:configured.map(r=>({target:r.key,enabled:r.enabled,threshold:Number(r.threshold),cooldown_seconds:Number(r.cooldown)})),reason};
   const url=root+(chosen?'/feedback':'')+query,signature=JSON.stringify([url,payload]);
   if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
@@ -60,10 +61,16 @@ function Monitor({sourceId}:{sourceId:string}){
    return <div key={r.target}><dt>{t?.name}</dt><dd>{businessNumber(r.threshold)} {t?.unit} · 冷却 {r.cooldown_seconds} 秒</dd></div>;
   })}</dl>}
   {chosen&&<label>{chosen.name} · {chosen.cutoff.slice(0,16).replace('T',' ')} UTC
-   <select aria-label="监测核对结果" value={result} onChange={e=>setResult(e.target.value)}>
+   <select aria-label="监测核对结果" value={result} onChange={e=>{setResult(e.target.value);handle('');}}>
     <option value="">请选择</option>{chosen.triggered?<><option value="confirmed">确认需处理</option><option value="false_alarm">业务误报</option></>:<><option value="missed">业务漏报</option><option value="correct_negative">未发生异常，正确未报</option></>}
    </select>
   </label>}
+  {chosen&&['confirmed','missed'].includes(result)&&<label>处置进度<select aria-label="处置进度" value={handling} onChange={e=>handle(e.target.value)}>
+   {!['claimed','escalated','resolved'].includes(chosen.review?.handling?.state||'')&&<option value="">待接单</option>}
+   <option value="claimed">由我接单</option>
+   {chosen.review?.handling?.state!=='resolved'&&<option value="escalated">升级处理</option>}
+   {['claimed','resolved'].includes(chosen.review?.handling?.state||'')&&<option value="resolved">核查后解除</option>}
+  </select></label>}
   {(!!rows.length||chosen)&&<div className="rolling-actions">
     <label>{chosen?'核对依据':'条件依据'}<input value={reason} maxLength={1200} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
     <button className="primary-button" type="button" disabled={busy||reason.trim().length<3||(chosen?!result:invalid)} onClick={()=>void save()}>{chosen?'确认反馈记录':'保存监测版本'}</button>
@@ -78,7 +85,8 @@ function Monitor({sourceId}:{sourceId:string}){
     <td data-label="误差">{businessNumber(e.peak?.error)} {e.unit}{e.peak&&<small>{e.peak.start.slice(11,16)} UTC</small>}{e.adaptive&&<small>自适应阈值 {businessNumber(e.adaptive.threshold)} · {e.adaptive.count} 段</small>}</td>
     <td data-label="状态">{({triggered:'达到阈值',below_threshold:'未达到阈值',cooldown:'冷却中',missing_pairs:'缺共同样本'} as Record<string,string>)[e.state]}</td>
     <td data-label="反馈">{e.review&&<span>{{confirmed:'确认命中',false_alarm:'误报',missed:'漏报',correct_negative:'正确未报'}[e.review.result]}</span>}
-     {v.can_review&&e.peak&&<button disabled={busy||!!rows.length||!!chosen} type="button" onClick={()=>{setChosen(e);setResult('');setReason('');}}>核对事件</button>}
+     {e.review?.handling&&<span>　{{pending:'待接单',claimed:'处理中',escalated:'已升级',resolved:'已解除',dismissed:''}[e.review.handling.state]}</span>}
+     {v.can_review&&e.peak&&<button disabled={busy||!!rows.length||!!chosen} type="button" onClick={()=>{setChosen(e);setResult(e.review?.result||'');handle(e.review?.handling?.state||'');setReason('');}}>核对事件</button>}
     </td></tr>)}
   </tbody></table>
   <Pages page={page} pages={Math.max(1,Math.ceil((v?.events.length||0)/5))} total={v?.events.length||0} set={setPage}/>

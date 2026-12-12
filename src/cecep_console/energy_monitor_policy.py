@@ -34,7 +34,9 @@ def outcomes(events):
     counts={k:sum((e.get('review') or {}).get('result')==k for e in events) for k in labels}
     tp,fp,fn,tn=(counts[k] for k in labels)
     n=tp+fp+fn+tn
-    return {'feedback_counts':counts,'unreviewed':sum(bool(e['paired']) and not e.get('review') for e in events),
+    cases=[(e.get('review') or {}).get('handling',{}).get('state','pending') for e in events
+           if (e.get('review') or {}).get('result') in ('confirmed','missed')]
+    return {'case_counts':{name:cases.count(name) for name in ('pending','claimed','escalated','resolved')},'feedback_counts':counts,'unreviewed':sum(bool(e['paired']) and not e.get('review') for e in events),
             'cooldown':sum(e['state']=='cooldown' for e in events),'unavailable':sum(not e['paired'] for e in events),
             'reviewed':n,'accuracy':(tp+tn)/n if n else None,'precision':tp/(tp+fp) if tp+fp else None,
             'recall':tp/(tp+fn) if tp+fn else None}
@@ -169,8 +171,30 @@ def before_prediction(c,session,state,at):
                        'predictions':{k:v.get(row['start_at']) for k,v in forecasts.items()}})
     return evaluate(c,{'source_id':session['source_id'],'cutoff':at,'bundle_id':'pre:'+session['id']+':'+at,'simulation':{'id':session['id']},'points':points},session['actor'])
 
+def disposition(c,event,prior,body,actor):
+    positive=body['result'] in ('confirmed','missed')
+    old=prior.get('handling') or {}
+    state=body.get('handling') or ('pending' if positive else 'dismissed')
+    if not positive and state!='dismissed':raise ValueError('误报或正确未报无需进入处置')
+    if positive:
+        allowed={'pending':{'pending','claimed','escalated'},'claimed':{'claimed','escalated','resolved'},
+                 'escalated':{'claimed','escalated'},'resolved':{'claimed','resolved'}}
+        if state not in allowed.get(old.get('state'),allowed['pending']):
+            raise ValueError('请先接单，完成核查后才能解除')
+        if state=='resolved' and old.get('owner')!=actor:raise ValueError('请由接单人员登记解除依据')
+        if state=='claimed' and old.get('state')=='claimed' and old['owner']!=actor:
+            raise ValueError('其他人员已接单，请先办理升级交接')
+    detail={'state':state,'owner':actor if state=='claimed' else old.get('owner'),
+            'start':(event.get('peak') or {}).get('start'),'plan_id':old.get('plan_id')}
+    if detail['start'] and event.get('session_id') and not old:
+        from .energy_simulation_effects import adoption_map
+        selected=adoption_map(c,event['session_id']).get(detail['start'])
+        if selected:detail['plan_id']=selected['plan_id']
+    return detail
+
+
 def feedback(path,sid,body,actor,key):
-    if set(body)-{'event_id','expected_revision','result','reason','confirmed'} or body.get('result') not in ('confirmed','false_alarm','missed','correct_negative') or body.get('confirmed') is not True:raise ValueError('请明确确认此监测事件的业务反馈')
+    if set(body)-{'event_id','expected_revision','result','reason','confirmed','handling'} or body.get('result') not in ('confirmed','false_alarm','missed','correct_negative') or body.get('confirmed') is not True:raise ValueError('请明确确认此监测事件的业务反馈')
     if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请说明业务判断及核对依据')
     payload={'operation':REVIEW,'source_id':sid,'body':body}
     with opened(path,write=True) as c:
@@ -185,4 +209,5 @@ def feedback(path,sid,body,actor,key):
         previous=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC LIMIT 1',(REVIEW,event['id'])).fetchone();prior=json.loads(previous['detail']) if previous else {'revision':0}
         if body.get('expected_revision')!=prior['revision']:raise ValueError('反馈版本已变化，请核对最新记录')
         result={'revision':prior['revision']+1,'result':body['result'],'reason':body['reason'].strip(),'actor':actor,'at':now(),'automatic_parameter_change':False}
+        result['handling']=disposition(c,event,prior,body,actor)
         action(c,actor,REVIEW,event['id'],result);remember(c,key,actor,payload,result);return result

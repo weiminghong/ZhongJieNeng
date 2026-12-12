@@ -19,6 +19,7 @@ class RepairedFlow(unittest.TestCase):
         b=dict(kind='submission',values=dict(status='rejected',quantity=4),external=dict(ref,line_number='B'))
         self.assertFalse(lines.unambiguous([a,b],'submission'))
         self.assertIsNone(lines.aggregate([a,b],'submission','quantity'))
+        self.assertEqual(lines.aggregate([a,b],'submission','quantity',legacy=True),9)
         self.assertEqual(lines.submission_totals([a,b]),dict(accepted=5,rejected=4))
         second=dict(a,external=dict(ref,revision='2'))
         self.assertIsNone(lines.aggregate([a,second],'submission','quantity'))
@@ -114,6 +115,17 @@ class RepairedFlow(unittest.TestCase):
             self.assertEqual(calls,['a','b','b','c'])
             self.assertEqual(gr.analyze([],dict(ctx,scope={'source_id':'new'}))['status'],'succeeded')
             self.assertEqual(calls[-3:],['a','b','c'])
+
+    def test_monitor_assignment_requires_owner_for_release(self):
+        from cecep_console.energy_monitor_policy import disposition
+        def act(state,old=None,actor='qa:handler'):
+            return disposition(None,{'peak':{'start':'a'}},{'handling':old},dict(result='confirmed',handling=state),actor)
+        with self.assertRaises(ValueError):act('resolved')
+        assigned=act('claimed')
+        with self.assertRaises(ValueError):act('resolved',assigned,'qa:other')
+        escalated=act('escalated',assigned)
+        reassigned=act('claimed',escalated,'qa:other')
+        self.assertEqual(act('resolved',reassigned,'qa:other')['state'],'resolved')
 
     def test_sample_validation(self):
         r=dict(object='隔离场站',field='温度',unit='km',value=4,role='forecast',quality='不合格',

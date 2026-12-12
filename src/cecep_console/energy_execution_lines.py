@@ -47,17 +47,18 @@ def submission_totals(records):
     return result
 
 
-def unambiguous(records,kind,stage=None):
+def unambiguous(records,kind,stage=None,*,legacy=False):
     rows=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
     if len(rows)<=1:return True
     refs=[r.get('external') for r in rows]
+    if legacy:return all(refs) and len({digest(r) for r in refs})==len(refs)
     if kind=='submission' and len(submission_totals(rows))>1:return False
     return all(refs) and len({line_key(r) for r in refs})==len(refs)
 
-def aggregate(records,kind,key,stage=None):
+def aggregate(records,kind,key,stage=None,*,legacy=False):
     chosen=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
     if len(chosen)==1:return chosen[0]['values'].get(key)
-    if not chosen or not unambiguous(records,kind,stage) or any(r['values'].get(key) is None for r in chosen):return None
+    if not chosen or not unambiguous(records,kind,stage,legacy=legacy) or any(r['values'].get(key) is None for r in chosen):return None
     if key in ('quantity','amount'):
         currencies={r['values'].get('currency') for r in chosen}
         if len(currencies)>1:return None
