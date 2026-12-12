@@ -2,14 +2,14 @@
 
 /* One set of desktop and mobile surfaces. The document theme also covers portal dialogs. */
 :root[data-theme="situational-light"] {
-  --mq-pad:clamp(18px,1.8vw,34px);
+  --mq-pad:clamp(22px,2.3vw,46px);
   --mq-space:clamp(14px,1.2vw,22px);
   --mq-border:1px solid var(--ce-color-outline);
-  --mq-radius:12px;
-  --mq-wash:color-mix(in srgb,var(--ce-color-primary-container) 70%,var(--ce-color-surface));
+  --mq-radius:9px;
+  --mq-wash:var(--ce-color-surface-container);
 }
 .energy-app.mq-app {
-  --energy-nav:clamp(198px,14.7vw,260px);
+  --energy-nav:clamp(200px,14.5vw,242px);
   display:grid; grid-template-columns:var(--energy-nav) minmax(0,1fr);
   min-height:100dvh; color:var(--ce-color-on-surface);
   font-size:15px; line-height:1.6; font-variant-numeric:tabular-nums;
@@ -19,38 +19,38 @@
 .mq-app .energy-main {background:transparent;min-width:0}
 .energy-app.mq-app .energy-navigation {
   display:flex;flex-direction:column;align-items:stretch;width:100%;height:100dvh;position:sticky;top:0;
-  color:var(--ce-color-on-primary);background:var(--ce-color-brand-deep);border:0;
+  color:var(--ce-color-on-surface);background:var(--ce-color-surface-container);border:0;border-right:var(--mq-border);
   padding:clamp(18px,2.7vh,32px) 10px 14px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
 }
 .energy-app.mq-app .energy-brand {display:flex;align-items:center;gap:12px;border:0;flex-shrink:0;margin:0 0 clamp(18px,3.8vh,48px);padding:0 13px}
-.energy-app.mq-app .energy-brand>svg {width:36px;height:36px;border:0;background:none;padding:0;color:inherit;flex:none}
+.energy-app.mq-app .energy-brand>svg {width:38px;height:38px;border:0;background:none;padding:0;color:var(--ce-color-brand-accent);flex:none}
 .energy-app.mq-app .energy-brand>div {display:grid;gap:3px}
 .energy-app.mq-app .energy-brand strong {font-size:clamp(20px,1.52vw,27px);line-height:1.3;letter-spacing:.065em;color:inherit}
 .energy-app.mq-app .energy-brand span {display:block;font-size:13px;white-space:nowrap;color:inherit;opacity:.88;margin:0}
 .energy-app.mq-app .energy-navigation nav {padding:0;display:flex;flex-direction:column;gap:clamp(4px,.65vh,9px);overflow:visible;width:100%;flex-shrink:0}
 .energy-app.mq-app .energy-navigation button {
-  display:flex;align-items:center;justify-content:flex-start;gap:14px;min-height:clamp(42px,5.3vh,58px);
+  display:flex;align-items:center;justify-content:flex-start;gap:14px;min-height:clamp(42px,5vh,52px);
   width:100%;height:auto;border:0;box-shadow:none;padding:8px clamp(12px,1.3vw,23px);
-  background:transparent;color:inherit;border-radius:9px;font-size:clamp(15px,1.06vw,18px);
+  background:transparent;color:inherit;border-radius:9px;font-size:clamp(15px,1.02vw,17px);
   text-align:left;font-weight:450;white-space:nowrap;
 }
 .energy-app.mq-app .energy-navigation button>span {display:block}
 .energy-app.mq-app .energy-navigation button svg {position:static;flex:none;color:inherit;stroke-width:1.7}
 .energy-app.mq-app .energy-navigation button:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
-.energy-app.mq-app .energy-navigation button:is([aria-current=page],[data-active=true]) {background:var(--ce-color-brand-accent);color:var(--ce-color-on-primary);font-weight:600;box-shadow:none}
-.energy-app.mq-app .energy-navigation button:focus-visible {outline:2px solid var(--ce-color-on-primary);outline-offset:-3px}
+.energy-app.mq-app .energy-navigation button:is([aria-current=page],[data-active=true]) {background:var(--ce-color-primary-container);color:var(--ce-color-primary);font-weight:600;box-shadow:none}
+.energy-app.mq-app .energy-navigation button:focus-visible {outline:2px solid var(--ce-color-primary);outline-offset:-3px}
 .mq-forecast-trigger svg:last-child {margin-left:auto}
 .mq-forecast-trigger[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
 #mq-tasks:not([hidden]) {display:grid;gap:3px;margin:0 0 2px 16px;padding-left:9px;border-left:1px solid color-mix(in srgb,currentColor 30%,transparent)}
 .mq-app #mq-tasks button {font-size:14px;padding:7px 10px;gap:9px;min-height:37px}
 .mq-app #mq-tasks button svg {width:16px}
-.mq-app #mq-tasks button[aria-current] {background:color-mix(in srgb,currentColor 16%,transparent)}
+.mq-app #mq-tasks button[aria-current] {background:var(--ce-color-surface);color:var(--ce-color-primary);box-shadow:inset 2px 0 currentColor}
 .energy-app.mq-app .energy-navigation .mq-close-menu {display:none}
 .energy-app.mq-app .energy-navigation-foot {display:block;color:inherit;margin-top:auto;padding:22px 8px 0}
-.energy-app.mq-app .energy-navigation .mq-rail-toggle {font-size:13px;padding-inline:10px;opacity:.82;min-height:38px}
-.energy-app.mq-app .energy-navigation .energy-account {display:flex;gap:10px;align-items:center;justify-content:flex-start;background:none;border:0;padding:17px 4px 4px;border-top:1px solid color-mix(in srgb,currentColor 35%,transparent);margin:9px 0 0;border-radius:0;color:inherit}
+.energy-app.mq-app .energy-navigation .mq-rail-toggle {margin-left:auto;padding:0;width:29px;justify-content:center;opacity:.82;min-height:35px;color:var(--ce-color-on-surface-variant)}
+.energy-app.mq-app .energy-navigation .energy-account {display:flex;gap:10px;align-items:center;justify-content:flex-start;background:none;border:0;padding:17px 4px 4px;border-top:var(--mq-border);margin:9px 0 0;border-radius:0;color:inherit}
 .energy-app.mq-app .energy-account span {font-size:15px;color:inherit;overflow-wrap:anywhere;white-space:normal;min-width:0}
-.energy-app.mq-app .energy-account .mq-user {display:grid;place-items:center;flex:none;width:36px;height:36px;font-weight:600;color:var(--ce-color-brand-deep);background:var(--ce-color-surface);border-radius:50%;font-size:13px}
+.energy-app.mq-app .energy-account .mq-user {display:grid;place-items:center;flex:none;width:36px;height:36px;font-weight:600;color:var(--ce-color-brand-deep);background:var(--ce-color-primary-container);border-radius:50%;font-size:13px}
 .energy-app.mq-app .energy-account button {margin-left:auto;justify-content:center;width:34px;min-height:36px;padding:0;flex:none}
 .energy-app.mq-app[data-nav-collapsed=true] .energy-navigation {padding-inline:10px}
 .energy-app.mq-app[data-nav-collapsed=true] .energy-brand {justify-content:center;padding:0}
@@ -84,10 +84,6 @@
  .mq-app .energy-content table tbody th,.energy-dialog .energy-dialog-content table tbody th {background:transparent;color:var(--ce-color-on-surface);font-weight:550}
 }
 .mq-app .energy-content .energy-home-flow {display:grid;gap:var(--mq-space);min-width:0}
-.mq-home-lead {display:flex;align-items:center;gap:clamp(20px,4vw,60px);padding:18px var(--mq-pad);border-radius:var(--mq-radius);background:linear-gradient(95deg,var(--ce-color-brand-deep) 0%,color-mix(in srgb,var(--ce-color-brand-deep) 94%,transparent) 38%,transparent 92%),url('/solar-array.png') center 48%/cover;color:var(--ce-color-on-primary)}
-.mq-app .mq-home-lead h2 {font-weight:600;font-size:clamp(20px,1.62vw,28px);margin:0 0 4px;line-height:1.4;color:inherit}
-.mq-app .mq-home-lead p {margin:0;font-size:14px;color:inherit}
-.mq-app .mq-home-lead button {flex:none;font-weight:600;background:var(--ce-color-surface);color:var(--ce-color-brand-deep);border:0;border-radius:7px;padding:8px 18px}
 .mq-app .energy-content .energy-home-flow-toolbar {margin:0;padding:0}
 .mq-app .energy-content .energy-home-core-tabs {margin:0;border:var(--mq-border);border-radius:var(--mq-radius);overflow:hidden;background:var(--ce-color-surface);gap:0}
 .mq-app .energy-content .energy-home-core-tabs>button {border:0;border-radius:0;background:var(--ce-color-surface);padding:12px 16px;box-shadow:none}
@@ -105,7 +101,7 @@ html[data-theme="situational-light"] dialog.energy-dialog>header {padding:18px v
 html[data-theme="situational-light"] dialog.energy-dialog>header h2 {font-size:22px;font-weight:650;line-height:1.4}
 html[data-theme="situational-light"] dialog.energy-dialog>.energy-dialog-content {background:var(--ce-color-surface);padding:var(--mq-pad);font-size:15px;line-height:1.65}
 html[data-theme="situational-light"] dialog.energy-dialog>.energy-dialog-footer {background:var(--ce-color-surface);padding:14px var(--mq-pad);border-top:var(--mq-border)}
-.mq-app .mq-menu {position:fixed;margin:0;top:0;left:0;width:min(84vw,300px);max-width:none;max-height:none;height:100dvh;border:0;padding:0;color:var(--ce-color-on-primary);background:var(--ce-color-brand-deep)}
+.mq-app .mq-menu {position:fixed;margin:0;top:0;left:0;width:min(84vw,300px);max-width:none;max-height:none;height:100dvh;border:0;padding:0;color:var(--ce-color-on-surface);background:var(--ce-color-surface-container)}
 body:has(.mq-menu[open]) {overflow:hidden}
 @media(min-width:761px) and (max-width:1150px) {
  .mq-app .mq-page-head {padding-block:14px}
@@ -118,7 +114,7 @@ body:has(.mq-menu[open]) {overflow:hidden}
  :root[data-theme="situational-light"] {--mq-pad:14px;--mq-space:12px;--mq-radius:10px}
  .energy-app.mq-app {display:block;--energy-nav:0}
  .energy-app.mq-app .mq-page-head {display:block;padding:0;min-height:0}
- .energy-app.mq-app .mq-page-head .energy-topbar {min-height:56px;background:var(--ce-color-brand-deep);color:var(--ce-color-on-primary);padding:8px 14px;gap:10px}
+ .energy-app.mq-app .mq-page-head .energy-topbar {min-height:56px;background:var(--ce-color-surface);border-bottom:var(--mq-border);color:var(--ce-color-on-surface);padding:8px 14px;gap:10px}
  .energy-app.mq-app .mq-page-head .energy-topbar h1 {display:block;color:inherit;font-size:20px}
  .mq-app .mq-page-head .energy-topbar button {width:38px;height:38px;display:grid;place-items:center;padding:0;background:none;border:0;color:inherit}
  .energy-app.mq-app .mq-page-head>.energy-time-context {padding:12px 0 0;margin:0 var(--mq-pad);justify-content:flex-start}
@@ -127,7 +123,6 @@ body:has(.mq-menu[open]) {overflow:hidden}
  .energy-app.mq-app .energy-navigation .mq-close-menu {display:grid;place-items:center;flex:none;width:36px;padding:0;margin-left:auto}
  .energy-app.mq-app .energy-navigation .mq-rail-toggle {display:none}
  .energy-app.mq-app .energy-navigation nav button span {display:block;position:static;width:auto;height:auto;clip-path:none;white-space:normal}
- .mq-home-lead {flex-direction:column;align-items:flex-start;gap:12px;background-position:65% center;background-image:linear-gradient(100deg,var(--ce-color-brand-deep),color-mix(in srgb,var(--ce-color-brand-deep) 55%,transparent)),url('/solar-array.png')}
  .mq-app .energy-content .energy-home-core-tabs>button {padding:11px}
  html[data-theme="situational-light"] dialog.energy-dialog,html[data-theme="situational-light"] dialog.energy-dialog.energy-dialog-wide {width:96vw;max-height:96dvh}
  html[data-theme="situational-light"] dialog.energy-dialog>header {padding-block:14px}

@@ -1,3 +1,4 @@
+import ChartZoom from './ChartZoom';
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts/core";
 import {
@@ -101,6 +102,7 @@ export default function Chart({
   onNode,
   onDatum,
   compact = false,
+  zoomCaption,
   label,
   onLayout,
 }: {
@@ -112,6 +114,7 @@ export default function Chart({
   onNode?: (index: number) => void;
   onDatum?: (index:number,series:number)=>boolean|void;
   compact?: boolean;
+  zoomCaption?: React.ReactNode;
   label: string;
   onLayout?: (chart: ChartInstance) => void;
 }) {
@@ -177,7 +180,7 @@ export default function Chart({
     if(instance.current)layout.current?.(instance.current);
     tooltipPolicy.current?.afterLayout();
   }, [option, theme]);
-  return (
+  return (<>
     <div
       role="img"
       aria-label={label}
@@ -187,5 +190,8 @@ export default function Chart({
       ref={ref}
       className={compact ? "chart compact-chart" : "chart"}
     />
-  );
+    <ChartZoom label={label} corner render={()=>
+      <>{zoomCaption}<Chart label={label} theme={theme} onPoint={onPoint} onNode={onNode} onDatum={onDatum} option={option}/></>
+    }/>
+  </>);
 }

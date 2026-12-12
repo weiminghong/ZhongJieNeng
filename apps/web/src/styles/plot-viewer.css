@@ -1,0 +1,135 @@
+/* Full-size graph viewer. Charts render again at the new dimensions. */
+:is(.energy-app.mq-app,.energy-dialog) button.chart-zoom-trigger {
+ display:inline-grid;place-items:center;flex:0 0 32px;width:32px;min-width:32px;height:32px;min-height:32px;
+ border:1px solid var(--ce-color-outline);border-radius:6px;background:var(--ce-color-surface);
+ padding:0;color:var(--ce-color-on-surface-variant);box-shadow:none;cursor:zoom-in
+}
+:is(.energy-app.mq-app,.energy-dialog) button.chart-zoom-trigger:hover {color:var(--ce-color-primary);border-color:var(--ce-color-primary);background:var(--ce-color-primary-container)}
+:is(.energy-app.mq-app,.energy-dialog) button.chart-zoom-trigger svg {width:17px;height:17px;display:block;flex:none}
+:is(.energy-app.mq-app,.energy-dialog) :has(>.chart-zoom-trigger[data-position=corner]) {position:relative}
+.chart-zoom-trigger[data-position=corner] {position:absolute;right:4px;top:4px;z-index:3}
+.energy-app.mq-app .energy-content .energy-basic-plot>.chart-zoom-trigger {top:10px;right:10px}
+.energy-app .energy-basic-plot :is(h3,.energy-basic-chart-legend) {padding-right:38px}
+.energy-dialog .chart-business-preview .quote-segments {padding-right:30px}
+.energy-dialog .quote-segments .chart-zoom-trigger {top:0;right:0}
+.energy-app .energy-content .plan-change-chart>header {display:flex;align-items:center;gap:10px}
+.energy-app .energy-content .plan-change-chart>header .chart-zoom-trigger {margin-left:auto}
+.energy-app .energy-content .energy-line-legend:has(.chart-zoom-trigger),.energy-dialog .energy-line-legend:has(.chart-zoom-trigger) {align-items:center;flex-wrap:wrap;row-gap:5px;min-height:36px;height:auto}
+.energy-line-legend .chart-zoom-trigger {margin-left:auto}
+.energy-app.mq-app .energy-overview .chart-zoom-trigger {display:grid}
+.mq-app .energy-content .overview-plot-heading .chart-zoom-trigger,.energy-app.mq-app .energy-meeting-forecast>.energy-tabs button.chart-zoom-trigger {padding:0;width:32px;min-height:32px;border:var(--mq-border);border-radius:6px}
+.energy-app.mq-app .energy-meeting-forecast>.energy-tabs:has(.chart-zoom-trigger) {gap:7px 15px;flex-wrap:wrap;padding-block:6px}
+.energy-app .energy-content .overview .overview-plot-heading {gap:8px 12px}
+.energy-app .energy-content .series-profile>header .chart-zoom-trigger,.energy-dialog .series-profile>header .chart-zoom-trigger {margin-left:auto}
+html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer {
+ width:min(96vw,1840px);height:94dvh;max-height:96dvh;max-width:98vw;overflow:hidden;
+ padding:0;grid-template-rows:auto minmax(0,1fr);border-radius:13px
+}
+html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer[open] {display:grid}
+html[data-theme="situational-light"] dialog.plot-viewer>header {padding:14px 24px}
+html[data-theme="situational-light"] dialog.plot-viewer>.energy-dialog-content {min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;padding:14px 24px 18px}
+.plot-inspection {height:100%;min-width:0;min-height:0;color:var(--ce-color-on-surface);font-variant-numeric:tabular-nums}
+.plot-inspection>.chart,.plot-inspection>.energy-line-with-warnings>.energy-chart,.plot-inspection>.plan-change-chart>.plan-change-canvas {width:100%;height:calc(94dvh - 176px)!important;min-height:240px}
+.plot-inspection>.plan-change-chart {width:100%;height:100%;border:0;box-shadow:none}
+.plot-inspection>.plan-change-chart>header {display:flex;align-items:center;gap:14px;justify-content:flex-start;padding:0 0 8px}
+.plot-inspection>.plan-change-chart>header h2 {font-size:16px;margin:0}
+.plot-inspection .energy-core-forecast {display:block;min-width:0;border:none;width:100%;max-width:none;background:none;box-shadow:none;overflow:visible}
+.plot-zoom-time {display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;color:var(--ce-color-on-surface-variant);font-size:14px}
+.plot-zoom-time>div {display:flex;gap:12px;align-items:center}
+.plot-zoom-time strong {font-size:17px;font-weight:600;line-height:1.5;color:var(--ce-color-on-surface)}
+.plot-zoom-time button {display:grid;place-items:center;min-height:32px;width:34px;border:var(--mq-border);padding:0;background:none;color:var(--ce-color-on-surface);border-radius:6px}
+.plot-inspection .energy-meeting-forecast {display:block;min-width:0;padding:0;border:0}
+.plot-inspection .overview-plot-heading,.plot-inspection .energy-meeting-forecast>.energy-tabs {display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;justify-content:flex-start;margin:0;padding:5px 0 10px;background:transparent;min-width:0}
+.plot-inspection .overview-legend {margin-left:0;margin-right:auto;flex-wrap:wrap}
+.plot-inspection .energy-tabs button,.plot-inspection .overview-link,.plot-inspection .energy-linked-price-view button {font-size:14px;min-height:34px;padding:5px 12px;border:var(--mq-border);border-radius:6px;background:var(--ce-color-surface);color:var(--ce-color-on-surface)}
+.plot-inspection .energy-tabs button[aria-current=page],.plot-inspection .energy-linked-price-view button[aria-pressed=true] {color:var(--ce-color-primary);background:var(--ce-color-primary-container);font-weight:600}
+.plot-inspection .energy-linked-price-view {display:flex;gap:4px;margin-left:auto}
+.plot-inspection .energy-meeting-forecast .energy-linked-charts {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-items:start;gap:6px;overflow:visible}
+.plot-inspection .energy-meeting-forecast .energy-linked-chart {width:100%;height:auto;min-height:0;padding:0;border:0;display:block}
+.plot-inspection .energy-linked-chart>header {display:flex;align-items:baseline;justify-content:flex-start;gap:10px;padding:5px 0;margin:0;border:none;background:none}
+.plot-inspection .energy-linked-chart>header h2 {font-size:17px;line-height:1.35;color:inherit;font-weight:600;margin:0}
+.plot-inspection .energy-linked-chart>header span {font-size:13px;background:none;color:inherit}
+.plot-inspection .energy-line-with-warnings .energy-line-legend {display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;min-height:26px;height:auto;font-size:14px}
+.plot-inspection .energy-linked-chart>.energy-line-with-warnings>.energy-chart {height:max(168px,calc(47dvh - 175px))!important;min-height:0}
+.plot-inspection .energy-linked-charts[data-single=true] .energy-linked-chart>.energy-line-with-warnings>.energy-chart {height:max(265px,calc(94dvh - 275px))!important}
+.plot-inspection .energy-error-analysis .energy-chart {height:max(210px,calc(47dvh - 222px))!important}
+.plot-inspection .energy-error-analysis {min-width:0;padding:12px 0}
+.plot-inspection .series-profile {--series-cell:clamp(45px,6vh,85px);padding:5px 0 10px}
+.plot-inspection>.series-profile,.plot-inspection .energy-linked-charts[data-single=true] .series-profile {--series-cell:clamp(66px,12vh,152px)}
+.plot-inspection .series-profile .series-interval {min-height:clamp(28px,3.9vh,60px)}
+.plot-inspection>.series-profile .series-interval,.plot-inspection .energy-linked-charts[data-single=true] .series-interval {min-height:clamp(48px,9vh,102px)}
+.plot-inspection .series-profile>header {font-size:15px}
+.plot-inspection .series-profile>header strong {font-size:17px}
+.plot-inspection .series-profile .series-hits button {min-width:0;min-height:0}
+.plot-inspection [data-graph-view=night] .energy-meeting-forecast {color:var(--ce-color-chart-night-text);background:var(--ce-color-chart-night);border-radius:9px;padding:8px 14px}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=model]::before {border-color:var(--ce-color-chart-rise)}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=actual]::before {border-color:var(--ce-color-chart-observed)}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=reference]::before {border-color:var(--ce-color-chart-night-text)}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=clearing]::before {border-color:var(--ce-color-chart-fall)}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=rise]::before,.plot-inspection [data-graph-view=night] .overview-legend [data-curve=fall]::before {width:8px;height:11px;border:0;background:var(--ce-color-chart-rise)}
+.plot-inspection [data-graph-view=night] .overview-legend [data-curve=fall]::before {background:var(--ce-color-chart-fall)}
+.plot-inspection [data-graph-view=night] .overview-band {opacity:.07}
+.plot-inspection [data-graph-view=night] .energy-linked-chart,.plot-inspection [data-graph-view=night] .energy-linked-chart>header,.plot-inspection [data-graph-view=night] .energy-line-legend {background:var(--ce-color-chart-night);color:var(--ce-color-chart-night-text)}
+.plot-inspection [data-graph-view=night] .energy-line-legend>span {background:transparent;border:none}
+.plot-inspection .energy-chart-condition-card {color:var(--ce-color-on-surface)}
+.plot-inspection [data-graph-view=step] .overview-legend [data-curve=model]::before {border-color:var(--ce-color-chart-step)}
+.plot-inspection [data-graph-view=step] .overview-legend [data-curve=actual]::before {width:8px;height:8px;border-radius:50%;background:var(--ce-color-chart-step-point);border:none}
+@media(max-width:760px){
+ :is(.energy-app.mq-app,.energy-dialog) button.chart-zoom-trigger {width:32px;min-height:34px}
+ html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer {width:100vw;max-width:100vw;min-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0;border:0;inset:0}
+ html[data-theme="situational-light"] dialog.plot-viewer>header {padding:12px 14px}
+ html[data-theme="situational-light"] dialog.plot-viewer>.energy-dialog-content {padding:12px}
+ .plot-zoom-time {flex-wrap:wrap;gap:6px}
+ .plot-zoom-time>div {margin-left:auto;gap:6px}
+ .plot-zoom-time strong {font-size:15px}
+ .plot-inspection .energy-meeting-forecast>.energy-tabs,.plot-inspection .overview-plot-heading {gap:5px;flex-wrap:wrap}
+ .plot-inspection .overview-legend {order:3;gap:6px 12px;width:100%;margin:5px 0 0}
+ .plot-inspection .energy-linked-chart>header {flex-wrap:wrap;gap:6px}
+ .plot-inspection [data-graph-view=night] .energy-meeting-forecast {padding-inline:8px}
+ .plot-inspection .energy-linked-charts[data-single=true] .energy-linked-chart>.energy-line-with-warnings>.energy-chart {height:max(240px,calc(100dvh - 340px))!important}
+ .plot-inspection .series-profile {--series-cell:48px}
+ .plot-inspection .series-profile>header {font-size:13px}
+ .plot-inspection .series-profile>header strong {font-size:14px}
+ .energy-app.mq-app .overview .overview-plot-heading {flex-wrap:wrap}
+ .energy-app.mq-app .energy-meeting-forecast>.energy-tabs:has(.chart-zoom-trigger) {gap:6px 12px}
+}
+.plot-inspection:has(>.plot-caption) {display:flex;flex-direction:column;gap:12px}
+.plot-inspection>.plot-caption {display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 26px;flex:none;color:var(--ce-color-on-surface-variant);font-size:15px;line-height:1.6;padding:4px 0 8px}
+.plot-inspection>.plot-caption span {display:inline-flex;gap:7px;align-items:baseline}
+.plot-inspection>.plot-caption span:first-child {margin-right:auto;color:var(--ce-color-on-surface);font-weight:550}
+.plot-caption i {display:inline-block;align-self:center;flex:none;width:18px;height:3px;border-radius:2px}
+.plot-caption b {font-weight:600;font-size:16px;color:var(--ce-color-on-surface)}
+.plot-inspection>.plot-caption+.chart,.plot-inspection>.plot-caption+.plan-change-chart,.plot-inspection>.plot-caption+.energy-line-with-warnings {flex:1 1 0;min-height:230px;height:auto!important}
+.plot-inspection>.plot-caption+.plan-change-chart,.plot-inspection>.plot-caption+.energy-line-with-warnings {display:flex;flex-direction:column}
+.plot-inspection>.plot-caption+.plan-change-chart>.plan-change-canvas,.plot-inspection>.plot-caption+.energy-line-with-warnings>.energy-chart {flex:1;min-height:220px;height:auto!important}
+.balance-caption {display:flex;align-items:center;justify-content:space-between;gap:12px}
+html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer-compact[open] {width:min(980px,95vw);min-width:0;max-width:96vw;height:fit-content;min-height:0;max-height:92dvh;grid-template-rows:auto auto;inset:0;margin:auto;border-radius:12px}
+html[data-theme="situational-light"] dialog.plot-viewer-compact>.energy-dialog-content {height:auto;max-height:calc(92dvh - 72px)}
+.plot-viewer-compact .plot-inspection {height:auto;padding:12px 0}
+.plot-viewer-compact .mq-contract-balance {padding:0;border:0;gap:22px}
+.plot-viewer-compact .mq-contract-balance .mq-balance-bar {height:56px}
+.plot-viewer-compact .mq-contract-balance dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:20px 14px}
+.plot-viewer-compact .mq-contract-balance dd {font-size:21px}
+.plot-viewer-compact .report-instance-facts {margin:0;display:grid;gap:18px;padding:0;background:none}
+.plot-viewer-compact .report-instance-facts>div {display:grid;grid-template-columns:minmax(140px,1fr) 3fr;gap:10px;align-items:baseline}
+.plot-viewer-compact .report-instance-facts dt {color:var(--ce-color-on-surface-variant);font-size:15px}
+.plot-viewer-compact .report-instance-facts dd {margin:0;font-size:16px}
+.plot-viewer-compact .report-instance-facts [data-metric=true] dd {font-weight:600;font-size:22px;color:var(--ce-color-brand-deep)}
+.plot-viewer-compact .report-instance-facts .mq-metric-track {grid-column:2;height:16px;border-radius:4px}
+.plot-viewer-compact .mq-plan-range {border:0;background:none;padding:0}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button {height:54px;border:0;padding:0;min-width:0;opacity:1;border-radius:4px;background:var(--ce-color-primary-container)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button:disabled {background:var(--ce-color-outline)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button[data-covered=true] {background:var(--ce-color-primary)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button[aria-pressed=true] {outline:2px solid var(--ce-color-brand-deep);outline-offset:1px;box-shadow:inset 0 0 0 2px var(--ce-color-surface)}
+.mq-app .energy-content :is(.report-instance-facts,.mq-plan-range) dt .chart-zoom-trigger {margin-left:9px;vertical-align:middle;min-height:26px;height:26px;width:26px;border-color:transparent}
+.mq-app .energy-content :is(.report-instance-facts,.mq-plan-range) dt .chart-zoom-trigger svg {width:15px;height:15px}
+@media(max-width:760px){
+ .plot-viewer-compact .report-instance-facts>div {grid-template-columns:1fr;gap:4px}
+ .plot-viewer-compact .report-instance-facts .mq-metric-track {grid-column:1}
+ .plot-viewer-compact .mq-contract-balance dl {grid-template-columns:1fr 1fr}
+ .plot-viewer-compact .mq-contract-balance dd {font-size:16px}
+ .plot-inspection>.plot-caption {gap:8px 14px;font-size:13px}
+ .plot-inspection>.plot-caption span:first-child {flex-basis:100%}
+ .plot-inspection>.plot-caption b {font-size:14px}
+ .plot-inspection .energy-view-picker {max-width:130px}
+}

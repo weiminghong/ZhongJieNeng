@@ -1,3 +1,5 @@
+import ChartZoom,{ChartGroup} from './ChartZoom';
+import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {EnergyLine, type Line} from './EnergyCharts';
 import type {EContext, Module} from './energyTypes';
@@ -59,10 +61,21 @@ export default function EnergyLinkedForecast({overview=false,individual=false, c
   const powerSeries=series('power'),priceSeries=series(priceView);
   const visibleLines=overview?[...powerSeries,...priceSeries]:[];
   const hasMovement=style==='night'&&(comparisonPair(powerSeries,intraday,false)||comparisonPair(priceSeries,intraday,priceView==='spread'));
+  const index=ctx.points.findIndex(p=>p.start===selected);
+  const renderPlots=(large:boolean):React.ReactElement=>{
+   const expand=!large&&<ChartZoom label={errorView?'误差分析图':single?'预测走势':'量价走势'} render={()=>renderPlots(true)}/>;
   return <section className="energy-linked-workspace energy-dual-forecast energy-direct-forecast energy-core-forecast" aria-label="量价联动工作区" data-graph-view={errorView?'errors':style} data-primary={module.startsWith('pv')?'power':'price'}>
+    {large&&<div className="plot-zoom-time">
+     <span>{ctx.day} · UTC</span>
+     <div>
+      <button type="button" aria-label="上一时段" disabled={index<=0} onClick={()=>choose(ctx.points[index-1].start)}><ChevronLeft size={17}/></button>
+      <strong>{labels[index]||'—'}{index>=0?'–'+(ctx.points[index].end.slice(11,16)==='00:00'?'24:00':ctx.points[index].end.slice(11,16)):''}</strong>
+      <button type="button" aria-label="下一时段" disabled={index<0||index+1>=ctx.points.length} onClick={()=>choose(ctx.points[index+1].start)}><ChevronRight size={17}/></button>
+     </div>
+    </div>}
     <div className="energy-meeting-forecast">
     {overview?<header className="overview-plot-heading">
-      <h2>{errorView?'误差分析':'量价走势'}</h2>
+      {!large&&<h2>{errorView?'误差分析':'量价走势'}</h2>}
       {!errorView&&!alternative&&<div className="overview-legend" aria-label="量价图例">
        {visibleLines.some(l=>l.name==='日前基线')&&<span data-curve="reference">日前基线</span>}
        {visibleLines.some(l=>l.style==='model')&&<span data-curve="model">{intraday?'日内修订':'日前预测'}</span>}
@@ -72,9 +85,9 @@ export default function EnergyLinkedForecast({overview=false,individual=false, c
        {visibleLines.some(l=>l.name.includes('上轮'))&&<span data-curve="reference">上轮参考</span>}
       </div>}
       {!errorView&&picker}
-      <button type="button" className="overview-link" onClick={()=>setErrorView(v=>!v)}>{errorView?'预测曲线':'误差分析'}</button>
-     </header>:<nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button>{!errorView&&picker}{individual&&<EnergyTaskStatus ctx={ctx} module={module}/>}</nav>}
-    {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts" data-single={single}>
+      <button type="button" className="overview-link" onClick={()=>setErrorView(v=>!v)}>{errorView?'预测曲线':'误差分析'}</button>{expand}
+     </header>:<nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button>{!errorView&&picker}{individual&&!large&&<EnergyTaskStatus ctx={ctx} module={module}/>}{expand}</nav>}
+    <ChartGroup>{errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts" data-single={single}>
       {(!single||module.startsWith('pv'))&&<section className="energy-linked-chart" aria-label="功率联动图">
         <header><div><h2>{intraday&&!overview?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>
         {ctx.simulation&&!hasValues(powerSeries)?missing(intraday?'pv_update':'pv_day'):<EnergyLine key={style} view={style} intraday={intraday} overview={overview?'top':undefined} label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={powerSeries}
@@ -87,11 +100,12 @@ export default function EnergyLinkedForecast({overview=false,individual=false, c
           onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} warningScope={ctx.context_key}
           warnings={warningMarkers(markers, warnings, 'price', index => {const row = reading(ctx.points[index], priceView); return intraday ? row.updated : row.baseline;})}/>}
       </section>}
-      {single&&<EnergyForecastReadings key={ctx.source_id+ctx.day+module+priceView} ctx={ctx} selected={selected} choose={choose}
+      {single&&!large&&<EnergyForecastReadings key={ctx.source_id+ctx.day+module+priceView} ctx={ctx} selected={selected} choose={choose}
         unit={module.startsWith('pv')?'MW':'美元/MWh'} lines={module.startsWith('pv')?powerSeries:priceSeries}/>}
-    </div>}
+    </div>}</ChartGroup>
     </div>
-
   </section>;
+  };
+  return renderPlots(false);
 }
 

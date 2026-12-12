@@ -127,17 +127,17 @@ export default function EnergyLinkedHome(props: Props) {
     const errorLabel='平均绝对误差 '+(errors?.mae==null?pending:fmt(errors.mae))+'　均方根误差 '+(errors?.rmse==null?pending:fmt(errors.rmse));
     return {module,name,value,errorLabel,mae:errors?.mae==null?pending:fmt(errors.mae),rmse:errors?.rmse==null?pending:fmt(errors.rmse),values:source?.points.map(p=>forecastReading(p,module).current)??[]};
   });
-  return <section className="energy-home-flow overview" aria-label="当日预测与业务接续">
+  return <section className="energy-home-flow overview" data-history={!!ctx.history_view} aria-label="当日预测与业务接续">
     {peer.error&&<p className="energy-error" role="alert">日内预测读取失败，请稍后重试。</p>}
     <nav className="overview-metrics" aria-label="四项核心功能">
      {metrics.map(({module,name,value,values,errorLabel,mae,rmse})=><button type="button" key={module} data-function={module}
        aria-pressed={activeModule===module} title={name+' · '+errorLabel+' '+forecastUnit(module)}
        onClick={()=>selectTask(module,module==='price_update'?'spread':'level')}>
-       <span className="overview-metric-title"><OverviewIcon name={module}/>{name}</span>
+       <span className="overview-metric-title">{name}</span>
        <span className="overview-number" data-negative={module==='price_update'&&value!==null&&value<0}>
         <b>{fmt(value)}</b> <span>{forecastUnit(module)}</span>
        </span>
-       <MiniTrend values={values}/>
+       {more&&<MiniTrend values={values}/>}
        <span className="energy-home-error-summary" aria-label={errorLabel}>
         <span><abbr title="平均绝对误差">MAE</abbr> {mae}</span>
         <span><abbr title="均方根误差">RMSE</abbr> {rmse}</span>
@@ -158,6 +158,16 @@ export default function EnergyLinkedHome(props: Props) {
       </footer>
      </div>
     </div>
+    {ctx.history_view&&<section className="overview-history-errors">
+      <header><h2>预测误差</h2><span>已配对时段</span></header>
+      <table aria-label="各预测任务误差">
+       <thead><tr><th>预测任务</th><th>平均绝对误差</th><th>均方根误差</th><th>单位</th></tr></thead>
+       <tbody>{metrics.map(row=><tr key={row.module}>
+        <th scope="row">{row.name}</th><td data-label="平均绝对误差">{row.mae}</td>
+        <td data-label="均方根误差">{row.rmse}</td><td data-label="单位">{forecastUnit(row.module)}</td>
+       </tr>)}</tbody>
+      </table>
+    </section>}
     <OverviewRecords key={ctx.source_id+ctx.day} ctx={ctx} warnings={warnings} openPlan={props.openPlan} planToggle={props.planToggle} locate={start=>{choose(start);charts.current?.scrollIntoView({block:'nearest'});}}/>
     {basis&&basis.snapshot.source_id===ctx.source_id&&basis.snapshot.day===ctx.day&&<EnergyDialog wide title="预测依据" close={()=>setBasis(null)}>
       <EnergyForecastBasis ctx={basis.snapshot} module={basis.task} selected={basis.start} choose={start=>setBasis({...basis,start})}/>

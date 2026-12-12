@@ -1,3 +1,4 @@
+import ChartZoom,{ChartGroup,PlotCaption} from './ChartZoom';
 import {useRef,useState} from 'react';
 import Chart,{baseOption,color,type ChartInstance} from './Chart';
 import type {EChartsOption} from 'echarts';
@@ -13,7 +14,9 @@ import './styles/energy-chart-system.css';
 export type Line={name:string;values:(number|null)[];style?:'actual'|'reference'|'model'|'human'|'residual';tone?:'power'|'price'|'update'|'spread'};
 export const hasIsolatedPoint=(values:(number|null)[])=>values.some((v,index)=>typeof v==='number'&&Number.isFinite(v)&&(index===0||values[index-1]===null)&&(index===values.length-1||values[index+1]===null));
 const finitePoint=(value:number|null|undefined)=>typeof value==='number'&&Number.isFinite(value);
-export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,warnings=[],cutoff,warningScope,signedBars=false,overview,view,intraday=false,spread=false}:{view?:ChartView;intraday?:boolean;spread?:boolean;overview?:'top'|'bottom';signedBars?:boolean;labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string;warningScope?:string}){
+type LineProps={view?:ChartView;intraday?:boolean;spread?:boolean;overview?:'top'|'bottom';signedBars?:boolean;labels:string[];lines:Line[];unit:string;selected:string;onPoint:(index:number)=>void;height?:number;label:string;warnings?:ChartWarning[];cutoff?:string;warningScope?:string};
+export function EnergyLine(props:LineProps){
+ const {labels,lines,unit,selected,onPoint,height=270,label,warnings=[],cutoff,warningScope,signedBars=false,overview,view,intraday=false,spread=false}=props;
  const night=view==='night',steps=view==='step';
  const seriesColor=(line:Line)=>color(plotColor(line,view));
  const pair=view==='band'||night?comparisonPair(lines,intraday,spread):null;
@@ -45,8 +48,9 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,
    </span>)}
    {columns&&lines.some(l=>l.style==='model'||l.style==='residual')&&<span style={{color:'var(--ce-color-'+negative+')'}}><i aria-hidden="true"/>{spread?'预测价差':'误差'}（负）</span>}
    {night&&pair&&<><span className="series-increase">{intraday?'上调':'实绩偏高'}</span><span className="series-decrease">{intraday?'下调':'实绩偏低'}</span></>}
+   <ChartZoom label={label} render={()=><><PlotCaption scope={unit} items={[]}/><EnergyLine {...props}/></>}/>
   </div>}
-  <div ref={host} className="energy-chart" style={{height}}>{overview&&index>=0&&labels.length>1&&<div aria-hidden="true" className="overview-band" data-plot={overview}><i style={{left:(categoryGap?(index+.5)/labels.length:index/(labels.length-1))*100+'%',width:100/(categoryGap?labels.length:labels.length-1)+'%'}}/></div>}<Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
+  <div ref={host} className="energy-chart" style={{height}}>{overview&&index>=0&&labels.length>1&&<div aria-hidden="true" className="overview-band" data-plot={overview}><i style={{left:(categoryGap?(index+.5)/labels.length:index/(labels.length-1))*100+'%',width:100/(categoryGap?labels.length:labels.length-1)+'%'}}/></div>}<ChartGroup><Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
   ...baseOption(),
   legend:{show:false},
   grid:{left:52,right:20,top:16,bottom:overview==='top'?9:28},
@@ -67,7 +71,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,
    emphasis:{focus:'none',lineStyle:{width:2.8}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:night?axisInk():color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:markerInk(),width:1.2,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:axisInk(),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:axisInk(),fontSize:12,position:'end' as const,distance:4}}]:[])]}:undefined,
   })),...layers(),...(plotted.length?[{type:'scatter',silent:true,symbolSize:0,tooltip:{show:false,trigger: "none"},data:plotted.map(w=>[labels[w.index],w.value])}]:[])],
- } as EChartsOption)}/><EnergyChartNotices key={warningScope??label+labels.join('|')} warnings={plotted} positions={layout.positions} width={layout.width} height={layout.height} labels={labels} choose={onPoint}/></div></div>;
+ } as EChartsOption)}/></ChartGroup><EnergyChartNotices key={warningScope??label+labels.join('|')} warnings={plotted} positions={layout.positions} width={layout.width} height={layout.height} labels={labels} choose={onPoint}/></div></div>;
 }
 
 export function EnergyScatter({samples,choose,unit}:{samples:{start:string;actual:number|null;model:number|null;human:number|null}[];choose:(start:string)=>void;unit:string}){
