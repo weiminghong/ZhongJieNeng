@@ -29,7 +29,7 @@ def _batch(facts,context,settings):
         '返回JSON：summary一句；instances数组。必须逐一返回所有给定id，不增删实例。每项只有id,title,fields,evidence。'
         'fields只有conclusion（结论）,cause（原因分析或原因假设）,action（具体改进动作）,condition（适用前提及不适用边界）,verification（后续需核对的对象、证据和判断方式）。每字段不超过六十个汉字，title不超过三十个汉字。'
         '缺原因证据须明确未确认；处置意见不等于已处置，候选经验不等于人工确认。'
-        '方向核对的结论须写明预测价差集中方向与实绩同向或反向分布。联合覆盖写明经验频率及其样本范围。'
+        '若条目含metric_statement，结论逐字使用该项已按同点数据算出的句子，标题和分析不得与其冲突。云量分组只比较预测误差。联合覆盖写明经验频率及其样本范围。'
         '禁止在方向和联合覆盖条目中使用以下字词，否定句也禁用：达标、达到目标、未达预期、未达到预期、通过验收、达到验收。'
         '严格遵守实例judgement：零误差须说清无改善空间，不得说模型或修正无效；持平不等于失效。少样本只描述当前样本，不推广整体。结论方向必须和固定指标一致。'
         '所有自由文字不写数字、日期、时刻、比例、金额、单位缩写或内部标记，数值由固定事实字段展示。'
@@ -62,6 +62,9 @@ def _batch(facts,context,settings):
                     statement={'title':item['title'],'text':'；'.join(fields.values()),'evidence':item['evidence']}
                     validate_report({'summary':parsed['summary'],'recommendations':[statement],'risks':[statement],'counterview':[statement]},set(original['evidence']),facts)
                     from .energy_report_judgement import validate
+                    required=original.get('metric_statement')
+                    if required and fields['conclusion'].strip().rstrip('。')!=required.rstrip('。'):
+                        raise ValueError('结论须准确使用本项给出的同点统计结论：'+required)
                     validate(original,fields)
                     accepted[item['id']]={**original,'title':item['title'],'fields':fields,'evidence':item['evidence']}
                 except (ValueError,KeyError,TypeError) as exc:invalid.append(original['id']+'：'+str(exc))

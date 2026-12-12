@@ -93,6 +93,17 @@ class BookClosure(unittest.TestCase):
         rule['basis']='modified'
         self.assertEqual(market.evidence_coverage([item],4)['rule'],0)
 
+    def test_prose_cannot_invert_hit_counts_or_claim_prices_fell(self):
+        from cecep_console.energy_report_judgement import validate,direction_statement,weather_statement
+        case={'id':'direction-1','facts':[dict(label='方向命中',text='3 / 4 段，中性排除 0 段')]}
+        with self.assertRaisesRegex(ValueError,'同向命中过半'):
+            validate(case,{'conclusion':'预测实时高于日前，实绩出现低于日前段，方向呈反向分布。'})
+        validate(case,{'conclusion':direction_statement(dict(count=4,matches=3,positive=4,negative=0,zero_count=0))})
+        self.assertIn('未过半',direction_statement(dict(count=4,matches=1,positive=4,negative=0,zero_count=2)))
+        with self.assertRaisesRegex(ValueError,'平均绝对误差'):
+            validate(dict(id='market-weather'),dict(conclusion='云量持平段功率与实时价均大幅下降，日内修正效果待验证。'))
+        validate(dict(id='market-weather'),dict(conclusion=weather_statement([dict(before=8,after=4)])))
+
     def test_smaller_mae_does_not_justify_direction_reversal(self):
         rows=[dict(before=10,after=-.1,actual=1),dict(before=0,after=1,actual=.5)]
         cfg={'evaluation_policy':{'neutral_band':1}}

@@ -18,8 +18,32 @@ def assess(metric):
             'minimum_met':not insufficient if minimum else None,'name':names[kind],'scope':scope}
 
 
+def direction_statement(d):
+    total, hit = d['count'], d['matches']
+    if not total:return '本期仅有中性样本，方向不计分。'
+    forecast = ('预测实时价均高于日前价' if d['positive']==total else
+                '预测实时价均低于日前价' if d['negative']==total else '预测价差方向未集中于同一侧')
+    opposite = total-hit-d['zero_count']
+    if hit*2>total:decision='大多数时段预测与实际同向'
+    elif opposite*2>total:decision='大多数时段预测与实际反向'
+    else:decision='同向与反向均未过半'
+    return forecast+'，'+decision+'。'
+
+
+def weather_statement(groups):
+    directions={('下降' if r['after']<r['before'] else '上升' if r['after']>r['before'] else '持平') for r in groups}
+    if len(directions)==1:
+        return '按相邻云量分组，本期有配对的目标平均绝对误差均'+next(iter(directions))+'。'
+    return '按相邻云量分组，各目标的平均绝对误差变化不一致。'
+
+
 def validate(item,fields):
     conclusion=fields.get('conclusion','')
+    if item.get('id')=='market-weather':
+        if '误差' not in conclusion and '偏差' not in conclusion:
+            raise ValueError('云量分组核对的是平均绝对误差变化，请明确区分误差与出力、电价本身')
+        if re.search(r'(?:功率|出力|价格|实时价|电价)(?:本身|均|都|大幅|显著|明显|出现|有所)*(?:下降|上升|降低|上涨)',conclusion):
+            raise ValueError('本项不能据误差变化推断出力和价格的涨跌')
     cash=item.get('settlement_check')
     if cash:
         if cash['carry']==0 and re.search('有结转|存在结转|尚需结转|仍需结转|仍待结转|有余量',conclusion):
@@ -30,6 +54,14 @@ def validate(item,fields):
                 cash['balanced'] and re.search('存在未结|仍有差额|尚未结清',conclusion)):
             raise ValueError('收付判断与本版未结差额不符')
     if item.get('id','').startswith('direction-'):
+        line=next((f.get('text','') for f in item.get('facts',[]) if f.get('label')=='方向命中'),'')
+        pair=re.match(r'(\d+)\s*/\s*(\d+)',line)
+        if pair:
+            hit,total=map(int,pair.groups())
+            if 2*hit>total and re.search('反向分布|普遍反向|多数[^，。]*反向|方向相反为主|反向为主|多数[^，。]*未命中',conclusion):
+                raise ValueError('同向命中过半，不能写成以反向为主')
+            if 2*hit<=total and re.search('同向分布|普遍同向|多数[^，。]*同向|同向为主|多数[^，。]*均命中',conclusion):
+                raise ValueError('同向命中没有过半，不能写成以同向为主')
         claim=re.search(r'达标|达成目标|达到目标|未达(?:到)?(?:预期|目标|要求)|(?:通过|达到)验收',conclusion)
         if claim:raise ValueError('请删除“'+claim.group()+'”。方向命中未绑定验收阈值及企业对照，仅描述本批预测方向与实际的差异')
     if item.get('id')=='joint-coverage' and re.search(r'已达标|样本达标|通过验收|达到验收|完成联合校准',conclusion):

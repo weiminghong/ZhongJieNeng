@@ -86,6 +86,8 @@ def candidates(body):
                     ('，降幅 '+number(r['reduction']*100)+'%' if r['reduction'] is not None else '，基准为零')} for r in market['weather_effects']]
             facts.append({'label':'比较口径','text':'相邻小时云量分组，同目标下日前与日内平均绝对误差，样本仅作诊断'})
             add('market-weather','prediction','云量变化与日内修正',facts,['report-scope'])
+            from .energy_report_judgement import weather_statement
+            result[-1]['metric_statement']=weather_statement(market['weather_effects'])
     trace=diagnostics.get('trace') or {}
     if trace.get('count'):
         facts=[{'label':label,'text':str(trace[k])+' / '+str(trace['count'])+' 段'} for k,label in
@@ -99,6 +101,8 @@ def candidates(body):
             {'label':'预测实时高 / 低于日前','text':f"{d['positive']} / {d['negative']} 段"},
             {'label':'实际实时高 / 低于日前','text':f"{d['actual_positive']} / {d['actual_negative']} 段"},
             {'label':'适用范围','text':'仅本批同点方向，不能推断现场表现' if d['minimum_met'] else '未达最少样本数，不判定整体方向能力'}],['report-scope'])
+        from .energy_report_judgement import direction_statement
+        result[-1]['metric_statement']=direction_statement(d)
     if scoring.get('joint'):
         add('joint-coverage','prediction','量价同点区间覆盖',[
             {'label':x['name'],'text':f"{x['covered']} / {x['count']} 段，"+(
