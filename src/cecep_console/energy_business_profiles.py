@@ -121,13 +121,18 @@ def validate(c,p,d,kind,values):
                         from .energy_plan_business import _plan,_adopted_starts
                         active=_adopted_starts(c,_plan(c,original_plan['id']),2**63-1)
                         amount=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start'] in active)
+                    else:
+                        other_fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(family,)).fetchone()
+                        if other_fork:
+                            begin=json.loads(other_fork['detail'])['decision_time'];amount=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start']>=begin)
                     if fork_data.get('archived_plan_id'):
                         previous=c.execute('SELECT family_id FROM energy_plan WHERE id=?',(fork_data['archived_plan_id'],)).fetchone()
                         if previous and previous['family_id']==family:
                             replaced={r['start'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']}
                             amount-=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start'] in replaced)
                     used+=max(0,amount)
-            if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
+            proposed=sum(r['quantity'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']) if fork_data else clean['allocated_mwh']
+            if used+proposed>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
     missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
     if kind=='green' and 'green_rows' in clean:
         specified={r['start'] for r in clean['green_rows']}
