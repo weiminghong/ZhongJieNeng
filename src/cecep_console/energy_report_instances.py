@@ -45,7 +45,7 @@ def candidates(body):
                 {'label':'待处理事项','text':str(review['open_count'])+' 项'},
                 {'label':'核对结果','text':'；'.join(x['name']+('：'+x.get('reason','') if x['state']=='acknowledged' else '：待处理') for x in review['issues']) or '声明数据无未处理差异'},
                 {'label':'经营资格','text':'研究核对记录；尚非正式结算'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
-            result[-1]['facts']+=[{'label':'销项状态','text':'已复核销项' if review.get('status')=='closed' else '尚未完成复核销项'},
+            result[-1]['facts']+=[{'label':'销项状态','text':'原件或核算已改变，须重新核对' if item.get('reconciliation_stale') else '已复核销项' if review.get('status')=='closed' else '尚未完成复核销项'},
                                   {'label':'补正追踪','text':str(len(review.get('resolved_history',[])))+' 项原差异已由新原件或重算消除'}]
         for calculation in item.get('calculations',[])[:3]:
             currency_name='人民币' if calculation.get('currency')=='CNY' else '美元'
@@ -58,6 +58,15 @@ def candidates(body):
                 {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' '+currency_name},
                 {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
                 ['report-business-'+str(i)] if i<6 else ['report-scope'])
+        for value in item.get('value_comparisons',[])[:3]:
+            currency='人民币' if value.get('currency')=='CNY' else '美元'
+            labels={'day_ahead':'日前分项','real_time_difference':'实时偏差','contract_difference':'合同分项','green_attribute':'环境属性','fees':'费用'}
+            add('value-'+value['id'],'settlement','同样本价值比较',[
+                {'label':'共同区间','text':str(value['count'])+' 个'},
+                {'label':'原版 / 候选','text':number(value['before'])+' / '+number(value['after'])+' '+currency},
+                {'label':'绝对差额','text':number(value['difference'])+' '+currency},
+                {'label':'差额分项','text':'；'.join(labels[k]+' '+number(v)+' '+currency for k,v in value['attribution'].items())},
+                {'label':'适用口径','text':'同实绩、同价格的账本差额，不等于因果收益或正式净收益'}],['report-business-'+str(i)] if i<6 else ['report-scope'])
         comparisons=item.get('comparisons',[])
         if comparisons:
             obj=draft['body']['object_name'] if draft else item.get('execution_context',{}).get('object_name') or '固定采用方案'

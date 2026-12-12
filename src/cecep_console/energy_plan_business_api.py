@@ -70,7 +70,7 @@ def attach(app,path,plan_access,actor,Command):
     @app.get('/api/v1/energy/plans/{pid}/business')
     def get(pid:str,request:Request,draft_id:str|None=None):
         access=plan_access(request,pid)
-        with opened(path) as c:return {**business.current(c,pid,draft_id),'can_write':'editor' in access.roles}
+        with opened(path) as c:return {**business.current(c,pid,draft_id),'can_write':'editor' in access.roles,'can_review':'editor' in access.roles and 'reviewer' in access.roles}
     @app.post('/api/v1/energy/plans/{pid}/business')
     def save(pid:str,b:Command,request:Request):
         access=plan_access(request,pid);who=actor(request)

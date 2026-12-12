@@ -165,7 +165,19 @@ class BusinessClosureTests(unittest.TestCase):
         self.assertEqual((portfolio['fulfilled'],portfolio['remaining']),(24,76))
         self.post(route+'/calculations',{**calc,'intent':'candidate','reason':'独立比较候选不得替换已核对业务回执'})
         candidate_state=self.get(route);self.assertFalse(candidate_state['reconciliation']['stale']);self.assertEqual(candidate_state['contract_portfolio']['contracts'][0]['fulfilled'],24)
+        from cecep_console.energy_plan_business import capture,verify_capture
+        report_scope={'source_id':self.f.sid,'mode':p['mode'],'period_start':p['day']+'T00:00:00+00:00','period_end':'2025-01-03T00:00:00+00:00','observed_until':p['coverage_end']}
+        from datetime import datetime,timedelta
+        report_scope['period_end']=(datetime.fromisoformat(p['day'])+timedelta(days=1)).isoformat()+'+00:00'
+        with opened(self.f.db) as conn:
+            frozen=capture(conn,report_scope);verify_capture(conn,frozen)
+            item=next(x for x in frozen if x['plan_id']==pid)
+            self.assertFalse(item['reconciliation_stale']);self.assertTrue(all(x.get('intent','current')=='current' for x in item['calculations']))
+            self.assertEqual(len([x for x in item['calculations'] if x['phase']=='execution']),1)
         self.post(route+'/calculations',{**calc,'reason':'重新选择费用回执后必须重新复核'})
         revised_state=self.get(route);self.assertTrue(revised_state['reconciliation']['stale'])
         self.assertEqual(revised_state['contract_portfolio']['contracts'][0]['fulfilled'],0)
+        with opened(self.f.db) as conn:
+            verify_capture(conn,frozen)
+            changed=capture(conn,report_scope);self.assertTrue(next(x for x in changed if x['plan_id']==pid)['reconciliation_stale'])
         old=self.get('/api/v1/energy/business-records/'+submission,{'source_id':self.f.sid});self.assertEqual(old['values']['quantity'],1)

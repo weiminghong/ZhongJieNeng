@@ -8,10 +8,11 @@ import {fullTime,type WorkbenchPlan} from './energyPlanWorkbenchState';
 type CheckRecord={item_key:string;title:string;state:string;state_name:string;reason:string;actor_name:string;at:string};
 const checkedAt=(value:string)=>fullTime(value).replace(/(\d{2}:\d{2}:\d{2})\.\d+/,'$1');
 type CheckItem={key:string;group:string;title:string;text:string;details?:{action:string;condition:string;alternative:string}|null;evidence:Evidence[];evidence_complete:boolean;review:CheckRecord|null};
-export type PlanChecks={plan_id:string;version:number;digest:string;items:CheckItem[];ready:boolean;passed:number;total:number;all_passed:boolean;history:CheckRecord[];history_total:number;history_page:number};
+export type PlanChecks={can_review?:boolean;plan_id:string;version:number;digest:string;items:CheckItem[];ready:boolean;passed:number;total:number;all_passed:boolean;history:CheckRecord[];history_total:number;history_page:number};
 type Props={plan:WorkbenchPlan;data:PlanChecks|null;error:string;disabled:boolean;scope:Record<string,unknown>;actorName:string;onBusy:(busy:boolean)=>void;saved:()=>void;historyPage:number;setHistoryPage:(page:number)=>void;page?:number;onPageChange?:(page:number)=>void};
 
-export default function EnergyPlanChecks({plan,data,error,disabled,scope,onBusy,saved,historyPage,setHistoryPage,page:controlledPage,onPageChange}:Props){
+export default function EnergyPlanChecks({plan,data,error,disabled:blocked,scope,onBusy,saved,historyPage,setHistoryPage,page:controlledPage,onPageChange}:Props){
+ const disabled=blocked||data?.can_review===false;
  const [localPage,setLocalPage]=useState(0),[selected,setSelected]=useState(''),[state,setState]=useState(''),[note,setNote]=useState(''),[saving,setSaving]=useState(false),[failure,setFailure]=useState(''),[message,setMessage]=useState(''),[history,setHistory]=useState(false),[evidencePage,setEvidencePage]=useState(0);
  const alive=useRef(true),working=useRef(false),heading=useRef<HTMLHeadingElement>(null),origin=useRef<HTMLButtonElement|null>(null),attempt=useRef<{body:string;key:string}|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);

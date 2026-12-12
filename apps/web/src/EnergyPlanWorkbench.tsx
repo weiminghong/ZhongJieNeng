@@ -60,7 +60,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
  const report=checks.data?.plan_id===plan.id?checks.data:null;
  const failed=plan.analysis.status==='provider_failed'||plan.analysis.status==='failed';
  const generationReason=position.readOnlyReason|| (resource.error?'方案读取失败，请稍后核对。':locked?activeTask?'本版研判正在执行。':'本版操作正在保存。':'');
- const approvalReason=position.readOnlyReason|| (resource.error?'方案读取失败，暂不能审核。':locked?activeTask?'本版研判正在执行，完成后审核输出。':'正在保存本版操作。':!ready?failed?'本版研判失败，尚无完整输出可审核。':'本版尚未生成完整输出，请先生成方案。':checks.error?'审核状态读取失败，请稍后核对。':!report?'正在读取本版审核状态。':!report.total?'本版没有可审核的完整输出，请重新生成方案。':!report.all_passed?`还有${report.total-report.passed}条输出未通过审核。`:!plan.points.some(p=>!timeBlocked(plan,p))?'当前没有可采用的未来时段。':note.trim().length<3?'请填写至少三个字的整版审核意见。':'');
+ const approvalReason=(report?.can_review===false?'当前身份没有业务审核权限。':'')||position.readOnlyReason|| (resource.error?'方案读取失败，暂不能审核。':locked?activeTask?'本版研判正在执行，完成后审核输出。':'正在保存本版操作。':!ready?failed?'本版研判失败，尚无完整输出可审核。':'本版尚未生成完整输出，请先生成方案。':checks.error?'审核状态读取失败，请稍后核对。':!report?'正在读取本版审核状态。':!report.total?'本版没有可审核的完整输出，请重新生成方案。':!report.all_passed?`还有${report.total-report.passed}条输出未通过审核。`:!plan.points.some(p=>!timeBlocked(plan,p))?'当前没有可采用的未来时段。':note.trim().length<3?'请填写至少三个字的整版审核意见。':'');
  const businessReason=business.error?'业务资料读取失败，暂不能归档。':business.data?.draft&&!business.data.analysis_current?'合同或申报草案已更新，请重新研判。':business.data?.draft&&!businessConfirmed?'请核对本版合同、申报草案与业务风险。':'';
  const windowReason=plan.simulation?.adoption_window?.allowed===false?plan.simulation.adoption_window.reason:'';
  const finalApprovalReason=windowReason||businessReason||approvalReason;

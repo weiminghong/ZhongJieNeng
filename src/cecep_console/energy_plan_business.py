@@ -37,13 +37,22 @@ def _site_binding(c,p):
 def _content(p,body,contract,binding=None):
     return digest({'source_id':p['source_id'],'bundle_id':p['bundle_id'],'points':p['points'],'body':body,'contract':contract,'site_binding':binding})
 
-def _links(c,pid):
+def _links(c,pid,boundary=None):
     result={}
-    for row in c.execute('SELECT id,at,detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id',(LINK,pid)):
+    for row in c.execute('SELECT id,at,detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id',(LINK,pid,boundary if boundary is not None else 2**63-1)):
         d=json.loads(row['detail']);record=d['record'];root=record
         while root.get('replaces'):root=_find(c,root['replaces'],record['source_id'])
         result[root['id']]={**d,'event_id':row['id'],'at':row['at']}
     return list(result.values())
+
+
+def _review_stale(c,p,draft,review,boundary=None):
+    from .energy_business_calculation import saved,PROGRAM
+    boundary=boundary if boundary is not None else 2**63-1
+    linked_hash=digest(_links(c,p['id'],boundary))
+    matching=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r['program']==PROGRAM and r.get('intent','current')=='current'
+                   and r.get('business_hash')==(draft or {}).get('content_hash') and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==linked_hash),None)
+    return review['record_hash']!=linked_hash or review.get('adopted_starts')!=_adopted_starts(c,p,boundary) or review.get('calculation_id')!=(matching['id'] if matching else None)
 
 def risks(p,body,contract):
     result=[]
@@ -83,10 +92,7 @@ def current(c,pid,draft_id=None):
     from .energy_contract_ledger import portfolio
     review=latest_reconciliation(c,pid)
     if review:
-        from .energy_business_calculation import PROGRAM
-        linked_hash=digest(_links(c,pid))
-        matching=next((r for r in compatible if r['phase']=='execution' and r['program']==PROGRAM and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==linked_hash),None)
-        review={**review,'stale':review['record_hash']!=linked_hash or review.get('adopted_starts')!=scope(c,p,draft)['effective']['starts'] or review.get('calculation_id')!=(matching['id'] if matching else None)}
+        review={**review,'stale':_review_stale(c,p,draft,review)}
     return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
@@ -288,13 +294,28 @@ def capture(c,scope):
         review=latest_reconciliation(c,item['plan_id'],event_max)
         item['reconciliation']=review if review and review['observed_until']<=scope['observed_until'] else None
         draft=item['archive'].get('draft')
-        item['calculations']=[x for x in saved_calculations(c,item['plan_id'],event_max)
+        item['reconciliation_stale']=_review_stale(c,p,draft,review,event_max) if item['reconciliation'] else False
+        compatible=[x for x in saved_calculations(c,item['plan_id'],event_max)
                               if draft and x['business_hash']==draft['content_hash']
                               and (not x.get('observed_until') or x['observed_until']<=scope['observed_until'])]
+        item['calculations']=[];seen=set()
+        for calculation in compatible:
+            if calculation.get('intent','current')!='current' or calculation['phase'] in seen:continue
+            seen.add(calculation['phase']);item['calculations'].append(calculation)
+        from .energy_business_comparison import KIND as comparison_kind,directory
+        eligible={r['id'] for r in directory(c,p) if r.get('observed_until') and r['observed_until']<=scope['observed_until']}
+        item['value_comparisons']=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id DESC',(comparison_kind,p['id'],event_max))]
+        item['value_comparisons']=[r for r in item['value_comparisons'] if r['baseline_id'] in eligible and r['candidate_id'] in eligible]
     return result
 
 def verify_capture(c,items):
     for item in items:
+        if 'reconciliation_stale' in item and item.get('reconciliation'):
+            if _review_stale(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['reconciliation'],item['captured_event_id'])!=item['reconciliation_stale']:raise ValueError('固定对账适用状态无法核验')
+        if 'value_comparisons' in item:
+            from .energy_business_comparison import KIND as comparison_kind
+            values=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=?',(comparison_kind,item['plan_id'],item['captured_event_id']))]
+            if any(r not in values for r in item['value_comparisons']):raise ValueError('价值比较回执与固定原记录不一致')
         if item.get('business_scope'):
             from .energy_business_scope import scope as business_scope
             if business_scope(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['captured_event_id'])!=item['business_scope']:raise ValueError('草案与采用数量范围无法核验')

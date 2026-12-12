@@ -15,7 +15,7 @@ def attach(app,path,scoped_access,actor,Command):
         a=scoped_access(request,source_id)
         from .energy_monitor_policy import view
         from .energy_store import opened
-        with opened(path) as c:return {**view(c,source_id),'can_write':'editor' in a.roles}
+        with opened(path) as c:return {**view(c,source_id),'can_write':'editor' in a.roles,'can_review':'editor' in a.roles and 'reviewer' in a.roles}
     @app.post('/api/v1/energy/monitor-policy')
     def save_monitor(b:Command,request:Request,source_id:str):
         who=actor(request);a=scoped_access(request,source_id)
@@ -48,7 +48,7 @@ def attach(app,path,scoped_access,actor,Command):
         return save(path,source_id,rid,b.payload,who,b.key)
     @app.get('/api/v1/energy/business-records')
     def directory(request:Request,source_id:str,day:str,page:int=Query(0,ge=0),kind:str='',q:str=''):
-        a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind,q),'can_write':'editor' in a.roles}
+        a=scoped_access(request,source_id);return {**records.listing(path,source_id,day,page,kind,q),'can_write':'editor' in a.roles,'can_review':'editor' in a.roles and 'reviewer' in a.roles}
     @app.get('/api/v1/energy/business-records/{rid}')
     def record(rid:str,request:Request,source_id:str,page:int=Query(0,ge=0)):
         scoped_access(request,source_id);return records.detail(path,source_id,rid,page)
@@ -65,7 +65,7 @@ def attach(app,path,scoped_access,actor,Command):
         return check(path,source_id,rid,b.payload,who,b.key,user.get('display_name') if user else '已登记操作人员')
     @app.get('/api/v1/energy/report-experiences')
     def cases(request:Request,source_id:str,page:int=Query(0,ge=0)):
-        a=scoped_access(request,source_id);return {**experiences.listing(path,source_id,page),'can_write':'editor' in a.roles}
+        a=scoped_access(request,source_id);return {**experiences.listing(path,source_id,page),'can_write':'editor' in a.roles,'can_review':'editor' in a.roles and 'reviewer' in a.roles}
     @app.get('/api/v1/energy/report-experiences/{lid}/references')
     def case_references(lid:str,request:Request,source_id:str,page:int=Query(0,ge=0)):
         scoped_access(request,source_id);return experiences.references(path,source_id,lid,page)

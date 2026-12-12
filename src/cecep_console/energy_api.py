@@ -2,6 +2,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import json
+import re
 import sqlite3
 import threading
 
@@ -28,6 +29,16 @@ def actor(request, write=True):
         auth.origin(request)
     access = access_from_request(request)
     require_role(access, "editor" if write else "reader")
+    if write:
+        route=request.url.path
+        review_routes=(r'/plans/[^/]+/(archive|checks)$',r'/reviews/[^/]+/confirm$',
+                       r'/plans/[^/]+/business/reconciliation$',r'/business-records/[^/]+/check$',
+                       r'/period-reports/[^/]+/(instances|archive|lessons)$',
+                       r'/report-experiences/[^/]+$',r'/improvements/[^/]+/acceptance$')
+        if any(re.search(pattern,route) for pattern in review_routes) and 'reviewer' not in access.roles:
+            raise PermissionError('当前身份可编辑资料，但没有业务审核与确认权限')
+        if re.search(r'/rules/(register|[^/]+/events)$',route) and 'publisher' not in access.roles:
+            raise PermissionError('当前身份没有规则版本发布权限')
     local = getattr(request.state, "local_user", None)
     if local:
         return "local:"+local["user_id"]

@@ -220,7 +220,7 @@ def run_one(path,*,job_id=None):
                     facts.append({'id':'report-calculation-'+calculation['id'],'kind':'research_calculation','name':'固定业务核算回执',
                                   'text':encoded({'phase':calculation['phase'],'program':calculation['program'],'totals':calculation['totals'],
                                                   'parameters':calculation['parameters'],'formal_net':None}),
-                                  'value':None,'unit':'美元','start':None})
+                                  'value':None,'unit':'人民币' if calculation.get('currency')=='CNY' else '美元','start':None})
         _stage(path,job,lease,3,'正在形成有依据的报告结论')
         from .energy_guidance import analyze
         from .energy_report_instances import candidates

@@ -91,6 +91,18 @@ class RemainingDesignTests(unittest.TestCase):
                     self.post('/api/v1/energy/plans/'+pid+'/business/'+operation,{},expected=403)
                 self.post('/api/v1/energy/input-contracts?source_id='+self.f.sid,{},expected=403)
 
+    def test_editor_cannot_bypass_review_or_rule_publish_authority(self):
+        import sqlite3,os,json
+        pid,p,c,b=self.seed()
+        with sqlite3.connect(self.f.root/'auth.sqlite3') as conn:who='local:'+conn.execute('SELECT user_id FROM auth_account').fetchone()[0]
+        self.client.headers['x-knowledge-token']='remaining-editor'
+        policy={'principal':who,'roles':['reader','editor'],'scopes':[self.f.sid],'visibilities':['public','internal'],'environments':['research','synthetic']}
+        with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps({'remaining-editor':policy})}):
+            self.get('/api/v1/energy/plans/'+pid+'/business')
+            for suffix in ('archive','checks','business/reconciliation'):
+                self.post('/api/v1/energy/plans/'+pid+'/'+suffix,{},expected=403)
+            self.post('/api/v1/energy/rules/register',{},expected=403)
+
 class ComparisonTests(unittest.TestCase):
     def test_value_comparison_checks_green_attribution_and_decision_time(self):
         from cecep_console.energy_business_comparison import compare

@@ -7,8 +7,8 @@ def attach(app, path, plan_access, actor, command_type):
 
     @app.get('/api/v1/energy/plans/{pid}/checks')
     def get_checks(pid: str, request: Request, page: int = Query(0, ge=0)):
-        plan_access(request, pid)
-        return listing(path, pid, page)
+        access=plan_access(request, pid)
+        return {**listing(path, pid, page),'can_review':'editor' in access.roles and 'reviewer' in access.roles}
 
     @app.post('/api/v1/energy/plans/{pid}/checks')
     def check_item(pid: str, b: command_type, request: Request):

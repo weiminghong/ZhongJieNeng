@@ -80,7 +80,7 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         d['operator_name']=display(d.pop('actor'))
         if d['archive']:d['archive']['operator_name']=display(d['archive'].pop('actor'))
         for item in d['lessons']:item['operator_name']=display(item.pop('actor'))
-        d['can_confirm']='editor' in a.roles
+        d['can_confirm']='editor' in a.roles and 'reviewer' in a.roles
         return d
     @app.post('/api/v1/energy/period-reports/{rid}/instances')
     def review_instance(rid:str,command:Command,request:Request):
