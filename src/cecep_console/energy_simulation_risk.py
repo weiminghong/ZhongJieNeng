@@ -87,9 +87,9 @@ def _rows(ctx,purpose,points):
         anchor=_anchor(base,purpose)
         original_rt=_number(spread.get('value'))
         business_rt=anchor['value']+raw_spread if anchor['kind']=='known_day_ahead_clearing' and raw_spread is not None else None
-        model_price=business_rt if business_rt is not None else original_rt if purpose=='intraday' and original_rt is not None else baseline_price
+        model_price=original_rt if purpose=='intraday' and original_rt is not None else baseline_price
         p={'start':start,'end':instant(base['end']),'baseline_pv':baseline_pv,'baseline_price':baseline_price,
-           'model_pv':model_pv,'model_price':model_price,'pv':model_pv,'price':model_price,'manual':{},
+           'model_pv':model_pv,'model_price':model_price,'pv':model_pv,'price':business_rt if purpose=='intraday' and business_rt is not None else model_price,'manual':{},
            'spread':raw_spread if purpose=='intraday' or (ctx.get('simulation') or {}).get('pre_declaration_spread',{}).get('qualified') is True else None,'price_anchor':anchor,
            'original_model_rt':original_rt if purpose=='intraday' else None,'business_rt':business_rt if purpose=='intraday' else None}
         if supplied:
@@ -220,6 +220,13 @@ def report(ctx,purpose,previous=None,points=None):
     if purpose=='day_ahead':
         capability=sim.get('pre_declaration_spread') or {}
         if capability.get('qualified') is not True or capability.get('state')!='succeeded' or not capability.get('forecast_count'):add(None,'pre_declaration_spread_missing','申报前价差资格或结果缺项','当前日内价差结果不自动具备申报前资格；日前功率和价格分析继续。',module='price_update',state='missing')
+        elif round_ok and len(active)>1 and all(p['spread'] is not None for p in active):
+            signals=[p['spread'] for p in active]
+            if max(signals)<0 or min(signals)>0:
+                direction='低于' if max(signals)<0 else '高于'
+                add(None,'one_sided_predeclaration','申报前价差方向集中',
+                    '全部可用时段的预测实时价均'+direction+'日前价。请核对统一增减报量的风险和维持原报量的备选。',
+                    module='price_update',values={'同向时段':{'value':len(signals),'unit':'段'}})
     for p in active:
         base=source_rows[p['start']]
         if p['pv'] is not None and p['pv']<0:add(p,'negative_power','功率参考为负','模型及采用功率须按已登记的非负约束核对；原始观测保留，不用缺容量资料编上限。',module='pv_update' if purpose=='intraday' else 'pv_day',values={'采用功率':{'value':p['pv'],'unit':'MW'}})

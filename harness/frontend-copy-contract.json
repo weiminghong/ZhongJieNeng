@@ -18,7 +18,7 @@
     {"key":"ee27de7471b6358d04f6","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"提示旧回放的负功率处理缺陷和重算动作"},
     {"key":"e39ade285ffc8d72cfff","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"回放的实际分母和两类样本排除量"},
     {"key":"df3131545705a3e63bdc","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"本次回放的容忍比例和扣款系数"},
-    {"key":"c47f02f64a0a47a1f51c","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"单位电量增量与原分母和绝对值分母的分别计算"},
+    {"key":"9e61cfeeb62e710041ce","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"单位电量增量与原分母和绝对值分母的分别计算"},
     {"key":"735a37957f6fc5430aa7","file":"apps/web/src/EnergyCandidateRelease.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"发布岗实际处理状态及依据"},
     {"key":"4f7d52921b291dec60c4","file":"apps/web/src/EnergyCandidateRelease.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"试运行批准失败反馈"},
     {"key":"bfbcaf11e0e2882618ca","file":"apps/web/src/EnergyBusinessDesign.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"账本比较保存或读取失败"},

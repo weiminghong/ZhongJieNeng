@@ -11,6 +11,26 @@ class BookFlow(unittest.TestCase):
     tearDown=fixture.PeriodReportTests.tearDown
     generate=fixture.PeriodReportTests.generate
 
+    def test_release_cannot_be_reassigned_before_withdrawal(self):
+        from cecep_console import energy_change_release as release,energy_candidate_acceptance as acceptance
+        from cecep_console.energy_store import digest
+        import json
+        oid='test-release'
+        with opened(self.f.db,write=True) as c:
+            m=c.execute('SELECT id,manifest FROM energy_model LIMIT 1').fetchone()
+            action(c,self.f.actor,'improvement_matched_validation_v1',oid,
+                {'decision':'accept_for_scope','id':'v1','validation_protocol':'same_target_point_v2','scope_hash':'s1',
+                 'candidate_report_id':'fixture','candidate_versions':[{'id':m['id'],'manifest_hash':digest(json.loads(m['manifest']))}]})
+        base=dict(confirmed=True,reason='隔离软件测试候选作用范围',expected_revision=0)
+        candidate=dict(base,decision='accept',validation_id='v1',target_version='候选甲')
+        acceptance.save(self.f.db,oid,candidate,self.f.actor,'qa-accept')
+        release.save(self.f.db,oid,dict(base,action='approve_trial'),self.f.actor,'qa-trial')
+        withdraw=dict(candidate,expected_revision=1,decision='withdraw')
+        with self.assertRaisesRegex(ValueError,'试运行'):acceptance.save(self.f.db,oid,withdraw,self.f.actor,'qa-early')
+        release.save(self.f.db,oid,dict(base,expected_revision=1,action='withdraw'),self.f.actor,'qa-withdraw')
+        with self.assertRaisesRegex(ValueError,'原验证'):acceptance.save(self.f.db,oid,dict(withdraw,target_version='候选乙'),self.f.actor,'qa-bad')
+        self.assertEqual(acceptance.save(self.f.db,oid,withdraw,self.f.actor,'qa-exit')['decision'],'withdraw')
+
     def test_one_request_freezes_approved_hours_before_a_second_archive(self):
         job=reports.enqueue(self.f.db,self.body,self.f.actor,'frozen-review',self.access)
         second=self.f.plan(key='late-archive')
@@ -63,6 +83,20 @@ class BookMeasures(unittest.TestCase):
                            ('已确认经验提示价差方向仍需核对',[dict(fact,experience_decision='excluded')]),
                            ('我已确认经验提示中的建议',[fact]),('已确认经验提示谨慎核对，我已确认经验',[fact])]:
             with self.assertRaises(ValueError):validate_action_claims(text,facts)
+
+    def test_single_direction_risk_uses_only_predeclaration_outputs(self):
+        from tests.test_energy_simulation_risk import fixture
+        from cecep_console.energy_simulation_risk import report
+        ctx=fixture()
+        ctx['simulation']['pre_declaration_spread']={'qualified':True,'state':'succeeded','forecast_count':3}
+        warnings=lambda:[w for w in report(ctx,'day_ahead')['warnings'] if w['rule']=='one_sided_predeclaration']
+        self.assertEqual(len(warnings()),1)
+        ctx['points'][-1]['predictions']['price_update']['correction']=-1
+        self.assertFalse(warnings())
+        ctx['points'][-1]['predictions']['price_update']=None
+        self.assertFalse(warnings())
+        p=report(fixture(),'intraday')['metrics']['current_points'][0]
+        self.assertEqual((p['model_price'],p['price']),(25,35))
 
     def test_direction_is_not_an_acceptance_claim(self):
         from cecep_console.energy_report_judgement import validate

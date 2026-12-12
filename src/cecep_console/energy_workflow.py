@@ -442,7 +442,7 @@ def review(c, pid, body, actor):
             visible={f['key']:qualify_field(raw_values.get(f['key']),f,timing.get(f['key']),target_start=row['start_at'],target_end=row['end_at'],cutoff=observed)['value'] for f in metadata['fields']}
             identities={f['key']:raw_values.get(f['key']) for f in metadata['fields'] if f.get('role') in ('timestamp','identity','location') or f['key'] in ('node','hub')}
             values=observation_values(metadata,{**visible,**identities})['values']
-            available=True  # Every value has already passed its own release check.
+            available=row['end_at']<=observed
         elif simulation_scope:
             from .energy_simulation import get_session
             from .energy_simulation_time import disclose

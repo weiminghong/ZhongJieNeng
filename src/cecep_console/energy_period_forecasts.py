@@ -12,6 +12,33 @@ def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
 
 
+def _published(c,scope,session,captured_at):
+    """Only runs attached to a completed step, not a partially computed graph."""
+    if not session or not session.get('joint_protocol'):
+        return None
+    rows=c.execute("""SELECT b.id,b.purpose,m.module,m.run_id
+        FROM energy_bundle b JOIN energy_action a ON a.object_id=b.id
+        JOIN energy_bundle_module m ON m.bundle_id=b.id
+        WHERE a.kind='simulation_bundle_bound' AND json_extract(a.detail,'$.session_id')=?
+        AND json_extract(a.detail,'$.state')='ready' AND b.source_id=? AND b.day=? AND b.mode=?
+        AND b.cutoff_at<=? AND b.created_at<=? AND a.at<=? AND m.state='succeeded'
+        ORDER BY b.cutoff_at DESC,a.id DESC""",
+        (session['id'],scope['source_id'],session['day'],scope['mode'],scope['observed_until'],captured_at,captured_at))
+    bundles={}
+    for r in rows:
+        bundles.setdefault((r['purpose'],r['id']),{})[r['module']]=r['run_id']
+    day=next((b for (stage,_),b in bundles.items() if stage=='day_ahead' and all(b.get(k) for k in ('pv_day','price_day','price_update'))),{})
+    result={k:day[k] for k in ('pv_day','price_day') if k in day}
+    if day:
+        result['price_predeclaration']=day['price_update']
+        for (stage,_),b in bundles.items():
+            if (stage=='intraday' and all(b.get(m)==day[m] for m in ('pv_day','price_day'))
+                    and b.get('pv_update') and b.get('price_update') and b['price_update']!=day['price_update']):
+                result.update(pv_update=b['pv_update'],price_update=b['price_update'])
+                break
+    return result
+
+
 def capture(c, scope, captured_at=None):
     captured_at = captured_at or now()
     original = source(c, scope['source_id'])
@@ -31,12 +58,15 @@ def capture(c, scope, captured_at=None):
             days.append(day_cursor.isoformat())
         day_cursor += timedelta(days=1)
     points, references = [], []
+    published=_published(c,scope,session,captured_at)
     for day in days:
         if session and day != session['day']:
             continue
         runs = {}
         for row in c.execute('SELECT * FROM energy_run WHERE source_id=? AND day=? AND mode=? ORDER BY rowid DESC', (scope['source_id'], day, scope['mode'])):
             run = dict(row)
+            if published is not None and run['id']!=published.get(run['module']):
+                continue
             if run['module'] not in MODULES or run['module'] in runs or instant(run['created_at']) > instant(captured_at):
                 continue
             inputs = json.loads(run['input_json'])
@@ -70,6 +100,7 @@ def capture(c, scope, captured_at=None):
         pre=None;pre_points={}
         if session and scope['mode']=='reconstruction':
             for r in c.execute("SELECT * FROM energy_run WHERE source_id=? AND day=? AND origin='inference' AND json_extract(input_json,'$.stage')='pre_declaration' ORDER BY rowid DESC",(scope['source_id'],day)):
+                if published is not None and r['id']!=published.get('price_predeclaration'):continue
                 data=json.loads(r['input_json'])
                 if (data.get('session_id')==session['id'] and r['created_at']<=captured_at
                         and r['cutoff_at']==session['policy']['day_ahead_cutoff']
