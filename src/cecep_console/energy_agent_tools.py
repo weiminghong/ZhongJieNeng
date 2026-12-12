@@ -212,7 +212,19 @@ class Tools:
         return output
 
     def inspect_context(self):
-        return [self.fact('scope','当前研究范围',text=self.src['metadata']['name']+'；UTC小时与美元；'+('后验研究，原发布时点未知' if self.ctx['mode']=='reconstruction' else '严格时点核验，不使用未证实可得的数据'),kind='scope'),self.fact('hours','原始小时数',len(self.ctx['points']),'小时',kind='coverage'),self.fact('money','正式金额依据缺项',text='主体权益、适用核算规则与费用未齐，仅限制金额，不阻断已有量价研究。',kind='gap')]
+        rolling=[]
+        if self.ctx.get('simulation') and self.ctx.get('bundle_id'):
+            from .energy_rolling_business import recorded,description
+            if self.plan:
+                frozen=(self.plan.get('analysis',{}).get('rolling_reference') or {}).get('receipt')
+                snapshots=[frozen] if frozen else []
+            else:
+                with opened(self.path) as c:
+                    snapshots=[x for x in recorded(c,self.ctx['bundle_id'])['items'] if x['source_adopted']]
+            for change in snapshots:
+                rolling.append(self.fact('rolling:'+change['hash'],'原采用方案与本次修订对照',
+                                         text=description(change),kind='relationship',rolling_hash=change['hash']))
+        return rolling+[self.fact('scope','当前研究范围',text=self.src['metadata']['name']+'；UTC小时与美元；'+('后验研究，原发布时点未知' if self.ctx['mode']=='reconstruction' else '严格时点核验，不使用未证实可得的数据'),kind='scope'),self.fact('hours','原始小时数',len(self.ctx['points']),'小时',kind='coverage'),self.fact('money','正式金额依据缺项',text='主体权益、适用核算规则与费用未齐，仅限制金额，不阻断已有量价研究。',kind='gap')]
 
     def source_quality(self):
         if self.ctx.get('simulation'):
@@ -330,6 +342,11 @@ class Tools:
         if self.business:
             from .energy_plan_business import grounding
             result.append(self.fact('plan-business:'+self.business['content_hash'],'所选合同与申报草案',text=grounding(self.business),kind='plan_business',business_hash=self.business['content_hash']))
+            linked=(p['analysis'].get('rolling_reference') or {}).get('receipt')
+            if linked:
+                from .energy_rolling_business import description
+                result.append(self.fact('rolling:'+linked['hash'],'原采用方案与本次修订对照',
+                                        text=description(linked),kind='relationship',rolling_hash=linked['hash']))
             rows=sorted(self.business['body']['rows'],key=lambda r:r['start']!=self.selected)
             for row in rows[:6]:result.append(self.fact('business-slot:'+self.business['content_hash']+':'+row['start'],row['start'][11:16]+' UTC · 合同与申报草案',row.get('quantity'),'MWh',text='计划报价 '+str(row.get('price','未填'))+' '+self.business['body']['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；填写依据 '+row['reason'],start=row['start'],kind='plan_business'))
             from .energy_business_evidence import points as record_points

@@ -234,6 +234,9 @@ def save(path,pid,body,actor,key):
 def require_archive(c,p,body):
     state=current(c,p['id']);d=state['draft']
     if not d:return None
+    if p['analysis'].get('rolling_reference'):
+        from .energy_rolling_business import require_current
+        require_current(c,p,d)
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
     from .energy_business_basis import require

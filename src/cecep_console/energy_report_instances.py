@@ -116,7 +116,7 @@ def candidates(body):
             else:facts.append({'label':'高价、低价、相邻时段变幅','text':' / '.join(number(r['threshold']) for r in events[key])+' 美元/MWh'})
             add('event-'+key,section,title,facts,['report-scope'])
     for r in (diagnostics.get('monitor') or {}).get('groups',[]):
-        add('monitor-'+str(r['revision']),'risk',r['name']+'监测反馈',[
+        add('monitor-'+str(r['revision'])+'-'+r.get('target','legacy'),'risk',r['name']+'监测反馈',[
             {'label':'条件版本','text':f"第{r['revision']}版，阈值 {number(r['threshold'])} {r['unit']}"},
             {'label':'机会','text':f"已核 {r['reviewed']}，待核 {r['unreviewed']}，缺共同样本 {r['unavailable']}，其中冷却抑制 {r['cooldown']}"},
             {'label':'人工判断','text':'、'.join(name+' '+str(r['feedback_counts'][k]) for k,name in [('confirmed','命中'),('false_alarm','误报'),('missed','漏报'),('correct_negative','正确未报')])}],['report-scope'])

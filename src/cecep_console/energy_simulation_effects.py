@@ -175,6 +175,14 @@ def finish_event(path, session, expected_revision):
         report=assess(ctx,purpose,json.loads(previous['detail'])['report'] if previous else None)
         from .energy_monitor_policy import evaluate as monitor_deviation
         monitor_event=monitor_deviation(c,ctx,session['actor'])
+        rolling=None
+        if purpose=='intraday' and state['state']=='ready' and at<session['policy']['end'] and counts.get('pv_update') and counts.get('price_update'):
+            from .energy_rolling_business import freeze,CHANGE
+            try:
+                rolling=freeze(c,ctx,monitor_event,session['actor'])
+            except ValueError as exc:
+                action(c,session['actor'],CHANGE,bid,{'session_id':session['id'],'bundle_id':bid,'cutoff':at,'items':[],
+                       'issues':[{'plan_id':None,'reason':str(exc)}]})
         report_signature=digest(sorted({(w['rule'],w['state']) for w in report['warnings']}))
         if not c.execute('SELECT 1 FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,\'$.bundle_id\')=?',(RISK,session['id'],bid)).fetchone():
             action(c,session['actor'],RISK,session['id'],{'bundle_id':bid,'risk_signature':report_signature,'report':report})
@@ -183,7 +191,7 @@ def finish_event(path, session, expected_revision):
         prior_effect=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_event_effects' AND object_id=? ORDER BY id DESC LIMIT 1",(bid,)).fetchone()
         same_advice=bool(prior_effect and json.loads(prior_effect['detail']).get('advice_protocol')==ADVICE_PROTOCOL)
         meaningful=not previous or json.loads(previous['detail'])['risk_signature']!=report_signature or at==session['policy']['end'] or (previous and json.loads(previous['detail'])['report']['purpose']!=purpose) or state.get('auto_plan_revision',0)!=automatic['revision'] or state.get('forecast_window_changed',False) or not same_advice
-        meaningful=meaningful or monitor_event.get('triggered',False)
+        meaningful=meaningful or monitor_event.get('triggered',False) or bool(rolling and rolling['items'])
         has_future=any(p['start']>at for p in ctx['points'])
         jid=json.loads(prior_effect['detail']).get('report_job_id') if same_advice else None
         if automatic['enabled'] and meaningful and has_future and at<session['policy']['end'] and counts.get('pv_day') and counts.get('price_day') and ctx.get('execution_contract',{}).get('qualified') is not False:

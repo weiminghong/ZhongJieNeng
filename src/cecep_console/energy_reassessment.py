@@ -50,7 +50,7 @@ def reassess(path,pid,body,actor,key,access,*,job_id=None,lease=None):
     if calculation:
         if not any(x.get('calculation_id')==calculation['id'] for x in result['evidence']):raise ValueError('研判未实际读取所选核算回执，不能标为已核对')
         analysis['calculation_input_hash']=calculation_hash
-    for annotation in ('counterfactual','adjustment_kind','clock_revision','clock_event_id','anchor_plan_id','original_bundle_id','business_time','adjustment_cutoff','publication_evidence_created','decision_eligible','simulation_basis','simulated_adoption','missing_items'):
+    for annotation in ('counterfactual','adjustment_kind','clock_revision','clock_event_id','anchor_plan_id','original_bundle_id','business_time','adjustment_cutoff','publication_evidence_created','decision_eligible','simulation_basis','simulated_adoption','missing_items','rolling_reference'):
         if annotation in p['analysis']:analysis[annotation]=p['analysis'][annotation]
     from .energy_plan_risk import evaluate as evaluate_plan_risk, facts as plan_risk_facts
     analysis['adopted_risk']=evaluate_plan_risk(p['points'],purpose=p['purpose'],cutoff=p['cutoff_at'],

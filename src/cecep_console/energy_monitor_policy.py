@@ -42,40 +42,80 @@ def outcomes(events):
 def capture(c,scope):
     events=events_for(c,scope['source_id'],scope)
     versions={}
-    for e in events:versions.setdefault(e['policy_revision'],[]).append(e)
-    return {'events':events,'groups':[dict(revision=k,name=v[0]['name'],threshold=v[0]['threshold'],
+    for e in events:versions.setdefault((e['policy_revision'],e['target']),[]).append(e)
+    return {'events':events,'groups':[dict(revision=k[0],target=k[1],name=v[0]['name'],threshold=v[0]['threshold'],
             unit=v[0]['unit'],**outcomes(v)) for k,v in versions.items()]}
+
+def rules(policy):
+    if 'rules' in policy:return policy['rules']
+    return [policy] if policy.get('target') else []
+
 
 def view(c,sid):
     source(c,sid)
     events=events_for(c,sid)
     policy=current(c,sid)
-    return {'policy':policy,'targets':[{'key':k,'name':v[0],'unit':v[2]} for k,v in TARGETS.items()],
-            'events':events,**outcomes([e for e in events if e['policy_revision']==policy['revision']])}
+    active={(r['revision'],r['target']) for r in rules(policy) if r['enabled']}
+    return {'policy':{**policy,'rules':rules(policy)},'targets':[{'key':k,'name':v[0],'unit':v[2]} for k,v in TARGETS.items()],
+            'events':events,**outcomes([e for e in events if (e['policy_revision'],e['target']) in active])}
+
 
 def save(path,sid,body,actor,key):
-    if set(body)-{'expected_revision','enabled','target','threshold','cooldown_seconds','reason'} or type(body.get('enabled')) is not bool or body.get('target') not in TARGETS:raise ValueError('请选择监测目标并明确是否启用')
-    if type(body.get('threshold')) not in (int,float) or not math.isfinite(body['threshold']) or body['threshold']<0 or type(body.get('cooldown_seconds')) is not int or not 0<=body['cooldown_seconds']<=86400:raise ValueError('请明确误差阈值及冷却秒数，不使用默认阈值')
-    if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写监测条件依据')
+    fields={'enabled','target','threshold','cooldown_seconds'}
+    if not isinstance(body,dict) or type(body.get('expected_revision')) is not int:
+        raise ValueError('请核对监测条件版本')
+    batch='rules' in body
+    if set(body)!=({'rules'} if batch else fields)|{'expected_revision','reason'}:
+        raise ValueError('请核对监测条件字段')
+    entries=body['rules'] if batch else [{k:body[k] for k in fields}]
+    if not isinstance(entries,list) or not 1<=len(entries)<=len(TARGETS):
+        raise ValueError('请明确选择要设置或停用的监测目标')
+    seen=set()
+    for row in entries:
+        if (not isinstance(row,dict) or set(row)!=fields or type(row['enabled']) is not bool
+                or not isinstance(row['target'],str) or row['target'] not in TARGETS or row['target'] in seen):
+            raise ValueError('请选择不重复的目标并明确启用状态')
+        seen.add(row['target'])
+        n=row['threshold'];cool=row['cooldown_seconds']
+        if type(n) not in (float,int) or not math.isfinite(n) or n<0 or type(cool) is not int or not 0<=cool<=86400:
+            raise ValueError('每项须明确非负阈值和冷却秒数')
+    if not isinstance(body['reason'],str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请填写监测条件依据')
     payload={'operation':POLICY,'source_id':sid,'body':body}
     with opened(path,write=True) as c:
         old=command_result(c,key,actor,payload)
         if old:return old
         source(c,sid);prior=current(c,sid)
-        if prior['revision']!=body.get('expected_revision'):raise ValueError('监测条件版本已变化')
-        result={k:body[k] for k in ('enabled','target','threshold','cooldown_seconds','reason')};result.update(revision=prior['revision']+1,created_at=now())
+        if prior['revision']!=body['expected_revision']:raise ValueError('监测条件版本已变化，请核对最新记录')
+        registered={r['target']:r for r in rules(prior)}
+        rev=prior['revision']+1
+        for row in entries:
+            prev=registered.get(row['target'])
+            if not prev or any(prev[k]!=row[k] for k in fields):
+                registered[row['target']]={**row,'revision':rev}
+        if list(registered.values())==rules(prior):raise ValueError('监测条件没有变化')
+        result={**entries[-1],'rules':list(registered.values()),'enabled':any(x['enabled'] for x in registered.values()),
+                'revision':rev,'reason':body['reason'].strip(),'created_at':now()}
         action(c,actor,POLICY,sid,result);remember(c,key,actor,payload,result);return result
 
+
 def evaluate(c,ctx,actor):
-    policy=current(c,ctx['source_id'])
-    if not policy['enabled']:return {'state':'disabled','triggered':False}
+    active=[r for r in rules(current(c,ctx['source_id'])) if r['enabled']]
+    if not active:return {'state':'disabled','triggered':False,'events':[]}
+    events=[_evaluate(c,ctx,actor,r) for r in active]
+    if len(events)==1:return events[0]
+    hit=[e for e in events if e['triggered']]
+    return {'state':'triggered' if hit else 'observed','triggered':bool(hit),'events':events,
+            'id':hit[0]['id'] if hit else None}
+
+
+def _evaluate(c,ctx,actor,policy):
     session_id=(ctx.get('simulation') or {}).get('id')
-    key=digest(['monitor_opportunity_v2',policy['revision'],ctx['source_id'],ctx['cutoff'],session_id or ctx.get('bundle_id')])
+    key=digest(['monitor_opportunity_v3',policy['revision'],policy['target'],ctx['source_id'],ctx['cutoff'],session_id or ctx.get('bundle_id')])
     old=c.execute("SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.dedup_key')=?",(EVENT,ctx['source_id'],key)).fetchone()
     if old:return json.loads(old['detail'])
     module=policy['target'];_,field,unit=TARGETS[module];pairs=[]
     if module=='price_update' and (ctx.get('simulation') or {}).get('pre_declaration_spread',{}).get('qualified'):
-        return {'state':'missing_parent_prediction','triggered':False}
+        ctx={**ctx,'points':[]}
     for p in (ctx['points'] if module not in SIGNALS else []):
         if p['end']>ctx['cutoff'] or not p.get('actual_visible'):continue
         actual=p.get('values',{}).get(field);forecast=(p.get('predictions',{}).get(module) or {}).get('value')
@@ -90,13 +130,13 @@ def evaluate(c,ctx,actor):
         pairs=list(monitor_points(checked,ctx['cutoff'],module))
     peak=max(pairs,key=lambda r:(r['end'],r['start'])) if pairs else None
     latest=max((p['end'] for p in ctx['points'] if p['end']<=ctx['cutoff']),default=None)
-    if module in SIGNALS and peak and peak['end']!=latest:
+    if peak and peak['end']!=latest:
         peak=None
         pairs=[]
     last=c.execute("""SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.triggered')=1
         AND json_extract(detail,'$.session_id') IS ? AND json_extract(detail,'$.policy_revision')=?
-        AND json_extract(detail,'$.cutoff')<=? ORDER BY json_extract(detail,'$.cutoff') DESC,id DESC LIMIT 1""",
-        (EVENT,ctx['source_id'],session_id,policy['revision'],ctx['cutoff'])).fetchone()
+        AND json_extract(detail,'$.target')=? AND json_extract(detail,'$.cutoff')<=? ORDER BY json_extract(detail,'$.cutoff') DESC,id DESC LIMIT 1""",
+        (EVENT,ctx['source_id'],session_id,policy['revision'],module,ctx['cutoff'])).fetchone()
     previous=json.loads(last['detail']) if last else None
     cooldown=bool(previous and previous['policy_revision']==policy['revision'] and previous.get('session_id')==(ctx.get('simulation') or {}).get('id') and 0<=(datetime.fromisoformat(ctx['cutoff'])-datetime.fromisoformat(previous['cutoff'])).total_seconds()<policy['cooldown_seconds'])
     cooldown=bool(cooldown and peak and peak['error']>=policy['threshold'])
@@ -107,21 +147,22 @@ def evaluate(c,ctx,actor):
 def before_prediction(c,session,state,at):
     policy=current(c,session['source_id'])
     if not policy['enabled']:return {'state':'scheduled','triggered':False}
-    rid=state.get('runs',{}).get(policy['target'])
-    if not rid and policy['target'] not in SIGNALS:return {'state':'missing_parent_prediction','triggered':False}
-    if policy['target']=='price_update':
-        info=c.execute('SELECT input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
-        if info and json.loads(info['input_json']).get('stage')=='pre_declaration':
-            return {'state':'missing_parent_prediction','triggered':False}
+    targets={r['target'] for r in rules(policy) if r['enabled']}
+    forecasts={}
+    for name in targets-SIGNALS.keys():
+        rid=state.get('runs',{}).get(name)
+        if not rid:continue
+        info=c.execute('SELECT source_id,module,input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
+        if not info or info['source_id']!=session['source_id'] or info['module']!=name:continue
+        if json.loads(info['input_json']).get('stage')=='pre_declaration':continue
+        forecasts[name]={x['start_at']:{'value':x['predicted']} for x in c.execute(
+            'SELECT start_at,predicted FROM energy_prediction WHERE run_id=? AND end_at<=?',(rid,at))}
     from .energy_simulation_time import disclose
     points=[]
     for row in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND end_at<=? AND start_at>=? ORDER BY start_at',(session['source_id'],at,session['policy']['start'])):
         values=disclose(dict(row),at,session['policy'])['values']
-        if policy['target'] in SIGNALS:
-            points.append({'start':row['start_at'],'end':row['end_at'],'values':values,'actual_visible':True})
-            continue
-        prediction=c.execute('SELECT predicted FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,row['start_at'])).fetchone()
-        if prediction:points.append({'start':row['start_at'],'end':row['end_at'],'actual_visible':True,'values':values,'predictions':{policy['target']:{'value':prediction['predicted']}}})
+        points.append({'start':row['start_at'],'end':row['end_at'],'actual_visible':True,'values':values,
+                       'predictions':{k:v.get(row['start_at']) for k,v in forecasts.items()}})
     return evaluate(c,{'source_id':session['source_id'],'cutoff':at,'bundle_id':'pre:'+session['id']+':'+at,'simulation':{'id':session['id']},'points':points},session['actor'])
 
 def feedback(path,sid,body,actor,key):
