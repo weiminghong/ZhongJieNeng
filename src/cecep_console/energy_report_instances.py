@@ -53,9 +53,25 @@ def candidates(body):
         else:facts.append({'label':'平均绝对误差','text':number(v.get('before_mae'))+' '+v.get('unit','')})
         add('metric-'+key,'adoption' if key.endswith(('_manual','_adoption','_anchor')) else 'prediction',labels.get(key,'预测分项'),facts,['report-'+key])
         from .energy_report_judgement import assess
+        if key in ('power_day','day_price','spread'):
+            result[-1]['facts'].append({'label':'结论范围','text':'单项误差，仅核对本期原始预测与实绩，未比较另一模型'})
+            continue
         judgement=assess(v);result[-1]['judgement']=judgement
         result[-1]['facts']+=[{'label':'指标判断','text':judgement['name']},{'label':'结论范围','text':judgement['scope']}]
     events=diagnostics.get('events',{})
+    scoring=diagnostics.get('scoring',{})
+    for i,d in enumerate(scoring.get('direction',[])):
+        if not d['count'] and not d['neutral']:continue
+        add('direction-'+str(i),'prediction',d['name']+'方向核对',[
+            {'label':'方向命中','text':f"{d['matches']} / {d['count']} 段，中性排除 {d['neutral']} 段"},
+            {'label':'预测实时高 / 低于日前','text':f"{d['positive']} / {d['negative']} 段"},
+            {'label':'实际实时高 / 低于日前','text':f"{d['actual_positive']} / {d['actual_negative']} 段"},
+            {'label':'适用范围','text':'仅本批同点方向，不能推断现场表现' if d['minimum_met'] else '未达最少样本数，不判定整体方向能力'}],['report-scope'])
+    if scoring.get('joint'):
+        add('joint-coverage','prediction','量价同点区间覆盖',[
+            {'label':x['name'],'text':f"{x['covered']} / {x['count']} 段，"+(
+                '未设目标或样本不足' if x['target_met'] is None else '当前样本达到研究目标' if x['target_met'] else '当前样本低于研究目标')}
+            for x in scoring['joint']]+[{'label':'解释','text':'两条边际区间同时覆盖的经验频率，未做联合概率校准'}],['report-scope'])
     for section,key,title in [('prediction','price_events','日前关键价格时段'),('risk','risk_events','量价组合风险核对')]:
         records=[r for r in events.get(key,[]) if r['count']]
         if records:

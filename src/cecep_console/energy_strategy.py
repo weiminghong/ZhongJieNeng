@@ -33,16 +33,18 @@ def deviation_cost(q,actual,day,rt,terms):
     return float(excess*abs(d-r)*m) if (q-a)*(d-r)>0 else 0.
 
 
+def _validate_terms(terms):
+    if (not isinstance(terms,dict) or set(terms)!={'tolerance','multiplier','fees_exclude_penalty'}
+            or terms['fees_exclude_penalty'] is not True
+            or any(number(terms[k]) is None or terms[k]<0 for k in ('tolerance','multiplier'))
+            or terms['tolerance']>1):
+        raise ValueError('请明确偏差容忍比例、扣款乘数，并确认费用未重复包含扣款')
+
 def save(path,pid,body,actor,key):
     required={'baseline_plan_id','business_draft_id','base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','basis'}
-    terms=body.get('deviation_terms')
     if 'deviation_terms' in body:
+        _validate_terms(body['deviation_terms'])
         required.add('deviation_terms')
-        if (not isinstance(terms,dict) or set(terms)!={'tolerance','multiplier','fees_exclude_penalty'}
-                or terms['fees_exclude_penalty'] is not True
-                or any(number(terms[k]) is None or terms[k]<0 for k in ('tolerance','multiplier'))
-                or terms['tolerance']>1):
-            raise ValueError('请明确偏差容忍比例、扣款乘数，并确认费用未重复包含扣款')
     if set(body)!=required or body.get('fill_assumption') not in ('all_accepted','price_taker'):raise ValueError('请明确基准方案、报量策略、费用和成交假设')
     if not isinstance(body.get('basis'),str) or not 3<=len(body['basis'].strip())<=1200:raise ValueError('请说明策略来源和成交假设依据')
     for field in ('base_ratio','adjustment_ratio','quantity_cap'):
@@ -98,7 +100,7 @@ def save(path,pid,body,actor,key):
         result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
 
 def evaluate(path,pid,body,actor,key):
-    if set(body)!={'strategy_id','observed_until','reason'} or not isinstance(body.get('reason'),str) or len(body['reason'].strip())<3:raise ValueError('请固定策略、观察截止与评价依据')
+    if set(body)-{'sensitivity_terms'}!={'strategy_id','observed_until','reason'} or not isinstance(body.get('reason'),str) or len(body['reason'].strip())<3:raise ValueError('请固定策略、观察截止与评价依据')
     from .energy_contracts import instant
     observed=instant(body['observed_until']);payload={'operation':REPLAY,'plan_id':pid,'body':body}
     with opened(path,write=True) as c:
@@ -110,6 +112,13 @@ def evaluate(path,pid,body,actor,key):
         from .energy_business_costs import allocate
         p=_plan(c,pid);frozen=next((s for s in history(c,pid) if s['id']==body['strategy_id']),None)
         if not frozen:raise ValueError('策略不属于当前方案')
+        if digest({k:v for k,v in frozen.items() if k!='content_hash'})!=frozen['content_hash'] or frozen['project_hash']!=digest(p['points']):
+            raise ValueError('冻结决策与当前方案原值不一致，请核对原版本')
+        terms=frozen['parameters'].get('deviation_terms')
+        if 'sensitivity_terms' in body:
+            if terms is not None or p['mode']=='strict':raise ValueError('不得替换已冻结的扣款条件或改写严格评价')
+            terms=body['sensitivity_terms']
+            _validate_terms(terms)
         if frozen['source_hash']!=source(c,p['source_id'])['content_hash']:raise ValueError('来源版本改变，不能复用旧策略作为同样本结果')
         if p.get('simulation') and observed>p['simulation']['current_business_time']:raise ValueError('评价观察截止超过本轮已揭示时刻')
         points={r['start']:r for r in p['points']};d=frozen['business_snapshot'];planned={r['start']:r for r in d['body']['rows']};rows=[];excluded=[]
@@ -137,7 +146,7 @@ def evaluate(path,pid,body,actor,key):
                 if frozen['parameters']['fill_assumption']=='price_taker':
                     curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
                 accepted=q*ratio;result=ledger(accepted,actual,D,R)
-                penalty=deviation_cost(accepted,actual,D,R,frozen['parameters'].get('deviation_terms'))
+                penalty=deviation_cost(accepted,actual,D,R,terms)
                 arms[arm]={'deviation_cost':penalty,'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
             rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})
         if not rows:raise ValueError('尚无同实绩同价格的完整共同样本')
@@ -150,15 +159,14 @@ def evaluate(path,pid,body,actor,key):
         actual=math.fsum(r['actual_quantity'] for r in rows)
         diff={'power':totals['power_only']-totals['baseline'],'price_strategy':totals['coupled']-totals['power_only'],'total':totals['coupled']-totals['baseline']}
         assert math.isclose(diff['power']+diff['price_strategy'],diff['total'],abs_tol=1e-8)
-        terms=frozen['parameters'].get('deviation_terms')
         breakdown={arm:{k:math.fsum(r['arms'][arm][k] for r in rows) if k!='deviation_cost' or terms else None
                         for k in ('day_ahead','real_time_difference','contract_difference','green_attribute','cost','deviation_cost','gross')}
                    for arm in totals}
         result={'id':ident('strategy_evaluation'),'strategy_id':frozen['id'],'strategy_hash':frozen['content_hash'],'created_at':now(),'observed_until':observed,'currency':frozen['currency'],'count':len(rows),'rows':rows,'excluded':excluded,'totals':totals,'differences':diff,
-                'replay_protocol':'paired_public_energy_v2','breakdown':breakdown,'deviation_terms':terms,
+                'replay_protocol':'paired_public_energy_v2','breakdown':breakdown,'deviation_terms':terms,'sensitivity_only':'sensitivity_terms' in body,
                 'generation_qualification':frozen['generation_qualification'],'decision_excluded':frozen['excluded'],
                 'fill_assumption':frozen['parameters']['fill_assumption'],'actual_quantity':actual,'per_mwh':{k:v/actual if actual else None for k,v in totals.items()},'formal_money':False,'causal_claim':False,
-                'qualification':('事后重建，' if frozen['generation_qualification']=='retrospective_frozen_input_replay' else '')+('按研究假设分列偏差扣款，' if terms else '未计偏差扣款，')+'按冻结报量和明确成交假设回放，未形成实际成交或正式净收益','reason':body['reason'].strip()}
+                'qualification':('事后扣款敏感性测算，' if 'sensitivity_terms' in body else '')+('事后重建，' if frozen['generation_qualification']=='retrospective_frozen_input_replay' else '')+('按研究假设分列偏差扣款，' if terms else '未计偏差扣款，')+'按冻结报量和明确成交假设回放，未形成实际成交或正式净收益','reason':body['reason'].strip()}
         base=totals['baseline']
         result['per_mwh_change']={'difference':diff['total']/actual if actual else None,
             'relative_signed':diff['total']/base if base and actual else None,

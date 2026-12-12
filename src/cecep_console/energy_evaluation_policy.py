@@ -56,7 +56,9 @@ def score(snapshot,policy,groups):
             samples=[p for p in snapshot['points'] if type(p.get(field)) in (float,int) and type(p.get('spread_actual')) in (float,int)]
             included=[p for p in samples if abs(p['spread_actual'])>=policy['neutral_band']]
             matches=sum(p[field]*p['spread_actual']>0 for p in included)
-            result['direction'].append({'name':name,'count':len(included),'matches':matches,'zero_count':sum(p[field]==0 or p['spread_actual']==0 for p in included),
+            result['direction'].append({'name':name,'positive':sum(p[field]>0 for p in included),
+                                        'negative':sum(p[field]<0 for p in included),'actual_positive':sum(p['spread_actual']>0 for p in included),
+                                        'actual_negative':sum(p['spread_actual']<0 for p in included),'count':len(included),'matches':matches,'zero_count':sum(p[field]==0 or p['spread_actual']==0 for p in included),
                                         'minimum_met':len(included)>=minimum,'neutral':len(samples)-len(included),'accuracy':matches/len(included) if included else None})
     return result
 
