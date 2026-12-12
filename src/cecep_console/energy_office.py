@@ -147,7 +147,9 @@ def plan_file(c,pid,revision,checks,archived):
         for item in a['items']:
             v=item.get('details') or {}
             doc.body(item['title']+'　'+item['text'])
+            doc.doc.paragraphs[-1].paragraph_format.keep_with_next=True
             doc.note('动作　'+text(v.get('action'))+'　适用条件　'+text(v.get('condition'))+'　备选　'+text(v.get('alternative')))
+            doc.doc.paragraphs[-1].paragraph_format.keep_with_next=True
             review=item['review'] or {}
             doc.note('依据　'+('、'.join(f['name'] for f in item['evidence']) or '待补')+'　'+review.get('state_name','待核验')+'　'+review.get('actor_name','')+' '+(review.get('reason') or '')+' '+(stamp(review['at']) if review.get('at') else ''))
     else:doc.note('待按当前业务资料重新研判。')
@@ -157,13 +159,24 @@ def plan_file(c,pid,revision,checks,archived):
         r=x['record'];detail=r.get('contract_details',{});terms=r.get('annex',{})
         doc.body(text(detail.get('name'))+'　'+text(detail.get('number'))+f"　原件第 {r['version']} 版　"+x['check']['name'])
         doc.note('交付　'+MODES.get(terms.get('mode'),'交付方式待核')+'　'+stamp(r['start'])+' 至 '+stamp(r['end'])+'　原件依据　'+text(r['basis']))
-        if terms:doc.note('购售双方　'+terms['buyer']+' / '+terms['seller']+'　交割点　'+terms['node']+'　条款　'+terms['clause'])
+        if terms:
+            doc.note('购售双方　'+terms['buyer']+' / '+terms['seller']+'　交割点　'+terms['node']+'　条款　'+terms['clause'])
+            doc.note('输配电方　'+terms['grid']+'　交易单元　'+terms['trading_unit']+'　计量点　'+terms['meter']+'　确认单　'+terms['confirmation'])
+            doc.note('合同总量　'+text(r['values'].get('quantity'))+' '+detail.get('quantity_unit','MWh')+'　报价下限　'+text(terms.get('bid_floor'))+'　报价上限　'+text(terms.get('bid_cap'))+' '+money(data.get('quote_currency'))+'/MWh')
         doc.note('付款　'+text(detail.get('payment_terms'))+'　偏差责任　'+text(detail.get('deviation_terms')))
     if not data.get('contracts'):doc.note('本版未关联合同，覆盖量和权益待核。')
     for v in state['risks']:doc.note(v)
     if p['archive']:
         doc.body('采用意见　'+p['archive']['reason']+'　'+actor_name(p['archive'].get('actor'))+'　'+stamp(p['archive']['created_at']))
-    doc.heading('附件　分时预测与申报依据',True)
+    limits={z['start']:z for z in state['trade_limits']}
+    doc.heading('分时合同与报价')
+    doc.note('电量单位 MWh，报价为'+money(data.get('quote_currency'))+'/MWh。确认采用的时段按本版归档记录列示。')
+    if not data.get('rows'):doc.note('未登记业务草案，不以预测填充报量报价。')
+    doc.table(['小时','合同量','另计实物量','可报上限','计划报量','计划报价','采用'],
+              [[r['start'][11:16],r.get('contract_quantity'),limits[r['start']]['reserved'] if limits[r['start']]['items'] else None,limits[r['start']]['cap'],r.get('quantity'),r.get('price'),'是' if r['start'] in scope['confirmed']['starts'] else '—'] for r in data.get('rows',[])],[17,24,31,29,27,28,18])
+    for curve in data.get('quote_curves',[]):
+        doc.note(curve['start'][11:16]+'　'+('旧曲线待重核　' if data.get('quote_curve_stale') else '')+'　'.join(text(t['quantity'])+' MWh × '+text(t['price']) for t in curve['segments']))
+    doc.heading('附件　分时预测与申报依据',len(p['points'])>10)
     doc.note('功率用 MW，电量用 MWh。模型价为美元/MWh，价差按实时减日前保存。计划报价币种为'+money(data.get('quote_currency'))+'。')
     points=p['points']
     run=c.execute('SELECT * FROM energy_run WHERE id=?',(p['runs'].get('price_update'),)).fetchone()
@@ -171,20 +184,13 @@ def plan_file(c,pid,revision,checks,archived):
     forecasts=[]
     for x in points:
         band=interval(c,run,x['start'],'correction') if native and x.get('spread') is not None else {}
-        forecasts.append([x['start'][11:16],x['model_pv'],x['pv'],x['baseline_price'],x.get('spread'),x.get('pre_declaration_price_reference') if stage=='日前' else x['price'],
+        forecasts.append([x['start'][11:16],x['model_pv'],x['pv'],x['baseline_price'],x.get('spread'),x.get('pre_declaration_price_reference') if stage=='日前' else x['price'] if x.get('updated_price') is not None else '未修订',
                           (text(band['q10'])+' 至 '+text(band['q90'])) if band.get('available') else '未提供'])
     doc.table(['小时','模型出力','采用参考','日前价','价差','实时参考','价差分位区间'],forecasts,[17,24,24,21,20,24,44])
-    limits={z['start']:z for z in state['trade_limits']}
-    doc.heading('分时合同与报价')
-    if not data.get('rows'):doc.note('未登记业务草案，不以预测填充报量报价。')
-    doc.table(['小时','合同量','另计实物量','可报上限','计划报量','计划报价'],
-              [[r['start'][11:16],r.get('contract_quantity'),limits[r['start']]['reserved'] if limits[r['start']]['items'] else None,limits[r['start']]['cap'],r.get('quantity'),r.get('price')] for r in data.get('rows',[])],[18,28,35,33,30,30])
-    for curve in data.get('quote_curves',[]):
-        doc.note(curve['start'][11:16]+'　'+('旧曲线待重核　' if data.get('quote_curve_stale') else '')+'　'.join(text(t['quantity'])+' MWh × '+text(t['price']) for t in curve['segments']))
     return doc.file(f"{p['day']}-{stage}量价方案-第{p['version']}版-业务{revision}版")
 
 
-def report_file(c,rid,workspace_hash,archived):
+def report_file(c,rid,workspace_hash,archived,full=False):
     from .energy_period_report import detail,report_evidence
     from .energy_report_instances import workspace,SECTIONS,FIELDS
     from .energy_performance import contributions
@@ -231,7 +237,30 @@ def report_file(c,rid,workspace_hash,archived):
                 g=cash['green']
                 doc.note(f"核销 {g['count']} 张　结转 {text(g['carry_mwh'])} MWh　核销金额 {text(g['amount'])} 已替换属性估算 {text(cash['prior_attribute'])}")
         else:doc.note('本版尚未绑定收付与核销凭据。')
-    for section,label in SECTIONS.items():
+    states={'approved':'已通过','needs_info':'待补充','legacy_archived':'原版已归档'}
+    if not full:
+        doc.heading('分项目标与同点结论',True)
+        for section,label in SECTIONS.items():
+            entries=[x for x in review['items'] if x['section']==section]
+            decisions=[x for x in entries if not x['id'].startswith('record-') or x['history'] or x['state']=='needs_info']
+            if not entries:continue
+            doc.heading(label)
+            doc.table(['项目与审核','复盘结论','建议或后续验证'],[
+                [x['title']+' · '+states.get(x['state'],'待审核'),x['fields'].get('conclusion'),
+                 x['fields'].get('action') or x['fields'].get('verification')] for x in decisions],[45,66,63])
+            if len(entries)>len(decisions):
+                doc.note(f"另有 {len(entries)-len(decisions)} 条原件核对，逐笔量价见执行表，完整依据见审核明细。")
+            for x in decisions:
+                if x['history']:
+                    h=x['history'][-1]
+                    doc.note(x['title']+'　修订 '+stamp(h['at'])+'　'+h['operator_name']+'　'+h['reason'])
+                if x.get('review') and x['state']=='needs_info':doc.note('待补　'+x['review']['reason'])
+        scoring=(b.get('forecast_diagnostics') or {}).get('scoring') or {}
+        if scoring.get('direction'):
+            doc.heading('价差方向核对')
+            doc.table(['时点','命中','有效时段','中性时段','准确率'],[
+                [d['name'],str(d['matches']),str(d['count']),str(d['neutral']),text(d['accuracy']*100)+'%' if d.get('accuracy') is not None else '无样本'] for d in scoring['direction']],[46,30,33,33,32])
+    for section,label in (SECTIONS.items() if full else []):
         entries=[x for x in review['items'] if x['section']==section]
         doc.heading(label)
         if not entries:doc.note('本版无该项记录。')
@@ -251,4 +280,4 @@ def report_file(c,rid,workspace_hash,archived):
     doc.note('价格和价差用美元/MWh，功率用 MW。价差为实时减日前。')
     doc.table(['小时','申报前价差','实际价差','日前功率','修正功率','原始实绩'],
               [[stamp(q['start']),q.get('predeclaration_spread'),q.get('spread_actual'),q.get('baseline_pv'),q.get('updated_pv'),q.get('raw_pv_actual')] for q in ev.get('forecasts') or [] if q['end']<=r['observed_until']],[40,30,26,26,26,26])
-    return doc.file(f"{r['period_start'][:10]}-交易{period}-第{r['revision']}版")
+    return doc.file(f"{r['period_start'][:10]}-交易{period}-第{r['revision']}版"+('审核明细' if full else '总结'))

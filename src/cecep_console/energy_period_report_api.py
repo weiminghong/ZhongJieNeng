@@ -83,10 +83,10 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         d['can_confirm']='editor' in a.roles and 'reviewer' in a.roles
         return d
     @app.get('/api/v1/energy/period-reports/{rid}/document')
-    def export_report(rid:str,request:Request,workspace_hash:str,archived:bool):
+    def export_report(rid:str,request:Request,workspace_hash:str,archived:bool,full:bool=False):
         report_access(request,rid)
         from .energy_office import report_file
-        with opened(path) as c:return report_file(c,rid,workspace_hash,archived)
+        with opened(path) as c:return report_file(c,rid,workspace_hash,archived,full)
 
     @app.post('/api/v1/energy/period-reports/{rid}/instances')
     def review_instance(rid:str,command:Command,request:Request):
