@@ -17,7 +17,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,
  const night=view==='night',steps=view==='step';
  const seriesColor=(line:Line)=>color(plotColor(line,view));
  const pair=view==='band'||night?comparisonPair(lines,intraday,spread):null;
- const custom=pair?(night?movementBars(pair):differenceBand(pair)):null;
+ const layers=()=>pair?[night?movementBars(pair):differenceBand(pair)]:[];
  const axisInk=()=>color(night?'chart-night-text':'on-surface-variant');
  const gridInk=()=>color(night?'chart-night-grid':'chart-grid');
  const markerInk=()=>color(night?'chart-rise':'primary');
@@ -66,7 +66,7 @@ export function EnergyLine({labels,lines,unit,selected,onPoint,height=270,label,
    areaStyle:!night&&!columns&&!pair&&l.style==='model'?lineWash(plotColor(l,view)):undefined,
    emphasis:{focus:'none',lineStyle:{width:2.8}},
    markLine:i===0?{symbol:'none',silent:true,label:{show:false},data:[{yAxis:0,lineStyle:{color:night?axisInk():color('outline'),width:1,type:'solid'}},...(labels.includes(selected)?[{xAxis:selected,lineStyle:{color:markerInk(),width:1.2,type:'dashed'}}]:[]),...(cutoff&&labels.includes(cutoff)?[{xAxis:cutoff,lineStyle:{color:axisInk(),width:1,type:'dashed'},label:{show:true,formatter:'截至 '+cutoff,color:axisInk(),fontSize:12,position:'end' as const,distance:4}}]:[])]}:undefined,
-  })),...(custom?[custom]:[]),...(plotted.length?[{type:'scatter',silent:true,symbolSize:0,tooltip:{show:false,trigger: "none"},data:plotted.map(w=>[labels[w.index],w.value])}]:[])],
+  })),...layers(),...(plotted.length?[{type:'scatter',silent:true,symbolSize:0,tooltip:{show:false,trigger: "none"},data:plotted.map(w=>[labels[w.index],w.value])}]:[])],
  } as EChartsOption)}/><EnergyChartNotices key={warningScope??label+labels.join('|')} warnings={plotted} positions={layout.positions} width={layout.width} height={layout.height} labels={labels} choose={onPoint}/></div></div>;
 }
 

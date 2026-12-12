@@ -109,3 +109,36 @@
  .energy-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs .energy-view-picker {margin-left:0}
  .mq-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs .mq-model-trigger {margin-left:auto}
 }
+.mq-app.energy-app .energy-content .energy-core-forecast[data-graph-view=night] .energy-linked-chart[aria-label]>header {background:var(--ce-color-chart-night);color:var(--ce-color-chart-night-text);border-color:var(--ce-color-chart-night-grid)}
+.mq-app.energy-app .energy-content .energy-core-forecast[data-graph-view=night] .energy-linked-chart[aria-label]>header :is(h2,span){background:none;color:inherit}
+.mq-app.energy-app .energy-content .energy-core-forecast[data-graph-view=night] .energy-linked-chart[aria-label]>header h2 {color:var(--ce-color-chart-night-text)}
+.mq-app.energy-app .energy-content .energy-core-forecast[data-graph-view=night] .energy-linked-charts:has(.mq-readings),
+.mq-app.energy-app .energy-content .energy-core-forecast[data-graph-view=night] .energy-meeting-forecast:has(.mq-readings) {background:var(--ce-color-surface)}
+.mq-app .energy-content .energy-meeting-forecast .energy-linked-charts[data-single=true] {grid-template-rows:auto auto}
+.mq-app .energy-content .energy-linked-chart .energy-line-with-warnings[data-plot-view=night] .energy-chart-condition-icon {color:var(--ce-color-chart-fall);background:var(--ce-color-chart-night);border-color:var(--ce-color-chart-fall)}
+.mq-app .energy-content .energy-linked-chart .energy-line-with-warnings[data-plot-view=night] .energy-line-legend span:not(.series-increase,.series-decrease) {color:var(--ce-color-chart-night-text)}
+.mq-app .energy-content .energy-linked-chart .energy-line-with-warnings[data-plot-view=night] .energy-line-legend span[data-style=model] {color:var(--ce-color-chart-rise)}
+.mq-app .energy-core-forecast .energy-linked-chart .energy-chart {min-width:0}
+.chart-business-preview {padding:15px 18px;border:1px solid var(--ce-color-outline);border-radius:10px;background:var(--ce-color-surface);min-width:0;margin:14px 0}
+.chart-business-preview .chart-business-head {display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.chart-business-preview .chart-business-head h3 {font-size:16px;margin:0;font-weight:600}
+.chart-business-preview .chart-business-head>span {font-size:13px;color:var(--ce-color-on-surface-variant)}
+.chart-business-preview .chart-business-head select {min-width:0;width:auto;max-width:100%}
+.chart-business-preview .chart-business-head>div {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.chart-business-preview .series-profile {padding:0;--series-cell:39px}
+.energy-app .chart-business-preview .quote-segments,.energy-dialog .chart-business-preview .quote-segments {height:210px;min-width:0}
+.chart-business-preview .quote-segments>.chart {height:100%;min-height:0}
+.chart-business-preview .quote-price-steps {display:flex;gap:14px 26px;flex-wrap:wrap;font-size:13px;align-items:baseline;line-height:1.7}
+.chart-business-preview .quote-price-steps strong {font-size:15px;color:var(--ce-color-primary);font-weight:600}
+.chart-business-preview .series-day {font-size:13px;display:flex;align-items:center;gap:6px}
+.chart-business-preview .series-day button {padding:4px 8px;min-height:30px}
+.chart-business-preview .series-profile>header span {font-size:13px}
+.chart-business-preview .series-profile>header b {color:var(--ce-color-primary)}
+.chart-business-preview .series-profile>header strong {color:var(--ce-color-on-surface);font-size:14px}
+@media(max-width:760px){
+ .chart-business-preview {padding:12px;margin:12px 0}
+ .chart-business-preview .chart-business-head {align-items:flex-start}
+ .chart-business-preview .chart-business-head h3 {font-size:15px}
+ .energy-dialog .chart-business-preview .quote-segments {height:174px}
+ .chart-business-preview .series-profile>header {flex-wrap:wrap}
+}

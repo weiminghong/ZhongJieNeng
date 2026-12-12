@@ -35,13 +35,13 @@ function Pages({page,total,label,change}:{page:number;total:number;label:string;
 
 function chartOption(report:Report,comparison:Comparison,selected:string):EChartsOption{
  const common=new Set(comparison.starts),rows=report.points;
- const line=(name:string,key:string,token:string,type:'solid'|'dotted'|'dashed')=>({name,type:'line' as const,data:rows.map(p=>common.has(p.start)?p.values[key]:null),connectNulls:false,showSymbol:false,lineStyle:{width:2,type},itemStyle:{color:color(token)}});
+ const line=(name:string,key:string,token:string,type:'solid'|'dotted'|'dashed')=>({name,type:'line' as const,data:rows.map(p=>common.has(p.start)?p.values[key]:null),connectNulls:false,showSymbol:true,symbol:'circle' as const,symbolSize:(_v:unknown,p:{dataIndex:number})=>same(rows[p.dataIndex]?.start,selected)?8:(!common.has(rows[p.dataIndex-1]?.start)&&!common.has(rows[p.dataIndex+1]?.start)?5:0),lineStyle:{width:token==='chart-update'?2.6:1.9,type,color:color(token)},itemStyle:{color:color('surface'),borderWidth:2,borderColor:color(token)}});
  return {...baseOption(),legend:{type:'scroll',top:2,left:0,right:0,textStyle:{color:color('on-surface-variant'),fontSize:11}},grid:{left:56,right:20,top:65,bottom:34},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',valueFormatter:(v:unknown)=>typeof v==='number'?fmt(v)+' '+comparison.unit:'未配对'},
   xAxis:{type:'category',data:rows.map(p=>hour(p.start)),boundaryGap:false,axisLabel:{interval:3,hideOverlap:true,color:color('on-surface-variant')}},
   yAxis:{type:'value',name:comparison.unit,min:(range:{min:number})=>Math.min(0,range.min),axisLabel:{color:color('on-surface-variant')},splitLine:{lineStyle:{color:color('chart-grid')}}},
-  series:[line(comparison.left_name,comparison.left,'chart-baseline','dotted'),...(comparison.right&&comparison.right_name?[line(comparison.right_name,comparison.right,'chart-update','solid')]:[]),
-   {...line('同目标实际',comparison.actual,'chart-actual','dashed'),markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:color('outline'),type:'dashed'},data:[{yAxis:0},...(rows.some(p=>same(p.start,selected))?[{xAxis:hour(selected)}]:[])]}}]};
+  series:[line(comparison.left_name,comparison.left,'chart-baseline','dashed'),...(comparison.right&&comparison.right_name?[line(comparison.right_name,comparison.right,'chart-update','solid')]:[]),
+   {...line('同目标实际',comparison.actual,'chart-actual','solid'),markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:color('outline'),type:'dashed'},data:[{yAxis:0},...(rows.some(p=>same(p.start,selected))?[{xAxis:hour(selected)}]:[])]}}]};
 }
 
 function PointTrace({point,comparison,openPlan}:{point:Point;comparison:Comparison;openPlan?:EnergyDailyReviewProps['openPlan']}){
