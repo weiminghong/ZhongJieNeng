@@ -46,6 +46,22 @@ class ArchitectureTests(unittest.TestCase):
         policy={'power_denominator':'actual_energy','minimum_samples':1,'neutral_band':1}
         result=score({'points':[{'predeclaration_spread':0,'spread_actual':0},{'predeclaration_spread':2,'spread_actual':2}]},policy,groups)
         self.assertEqual(result['joint'][0]['covered'],0);self.assertEqual(result['direction'][0]['neutral'],1);self.assertEqual(result['direction'][0]['accuracy'],1)
+
+    def test_strategy_generation_freezes_decisions_before_matching_actuals(self):
+        import json
+        from cecep_console.energy_strategy import save,evaluate
+        from cecep_console.energy_store import opened,action,source,digest
+        pid,p,c,b=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        p=deepcopy(p);p['purpose']='day_ahead';p['cutoff_at']='2024-12-31T12:00:00+00:00'
+        point=p['points'][12];point.update(model_pv=10,baseline_price=20,pre_declaration_price_reference=10)
+        p['points']=[point];d=deepcopy(d);d['body']['rows']=[{**b['rows'][0],'entitled_quantity':20,'contract_quantity':0}]
+        with patch('cecep_console.energy_plan_business._plan',return_value=p),patch('cecep_console.energy_plan_business.current',return_value={'draft':d,'editable':True}):
+            frozen=save(self.f.db,pid,{'baseline_plan_id':pid,'business_draft_id':d['id'],'base_ratio':.5,'adjustment_ratio':.1,'quantity_cap':20,'fee_items':[{'name':'隔离费用','basis':'per_mwh','rate':0,'allocation':'by_energy','currency':'USD','evidence':'隔离明确零费'}],'fill_assumption':'all_accepted','basis':'固定生成策略，不读取未来实绩'},'test:isolated','fixture-strategy')
+        self.assertEqual((frozen['rows'][0]['baseline'],frozen['rows'][0]['coupled']),(5,6))
+        with patch('cecep_console.energy_plan_business._plan',return_value=p),patch('cecep_console.energy_business_calculation._observations',return_value={'power':0,'day_price':-2,'rt_price':0}),patch('cecep_console.energy_business_terms.contract_difference',return_value={'amount':0}):
+            r=evaluate(self.f.db,pid,{'strategy_id':frozen['id'],'observed_until':p['coverage_end'],'reason':'核对负价与零实际'},'test:isolated','fixture-strategy-eval')
+        self.assertEqual(r['totals']['baseline'],-10);self.assertEqual(r['differences']['price_strategy'],-2);self.assertIsNone(r['per_mwh']['baseline'])
+        self.assertFalse(r['causal_claim']);self.assertEqual(frozen['rows'][0]['coupled'],6)
     def test_components_coexist_and_resave_keeps_each_constraint(self):
         from cecep_console.energy_business_profiles import COMMON
         pid,p,c,b=self.seed();root='/api/v1/energy/plans/'+pid+'/business'
