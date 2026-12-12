@@ -20,7 +20,7 @@ import EnergyReviewWorkbench from './EnergyReviewWorkbench';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import EnergyLinkedHome,{overviewPlan} from './EnergyLinkedHome';
 import OverviewIcon from './OverviewIcon';
-import {ArrowUpRight} from 'lucide-react';
+import {ArrowUpRight,Clock3} from 'lucide-react';
 import EnergyModelOperations from './EnergyModelOperations';
 import EnergySimulationModels from './EnergySimulationModels';
 import EnergyAnalysisEntry from './EnergyAnalysisEntry';
@@ -131,6 +131,7 @@ export default function EnergyWorkspace({account,logout}:{account:Account;logout
  <div className="energy-main"><div className="mq-page-head"><header className="energy-topbar">
  {small&&<button type="button" aria-label="展开导航" aria-haspopup="dialog" aria-controls="energy-primary-navigation" onClick={()=>menu.current?.showModal()}><Menu size={22}/></button>}
  <div className="energy-page-identity"><h1>{title}</h1></div></header>
+ {page==='home'&&<Clock3 aria-hidden="true" size={19} className="overview-clock"/>}
  {!standalone&&(page!=='review'||!ctx||!s||restoring||!!scopeProblem)&&<EnergyTimeContext wallClock={ctx?.day_ahead_baseline?.wall_clock||ctx?.simulation?.wall_clock} day={day} minDay={s?.start} maxDay={s?.end} changeDay={changeDate} disabled={!s||restoring} cutoff={ctx?.simulation?(ctx.simulation.current_business_time||ctx.simulation.business_time):(['plan','review','evidence'].includes(page)||day===s?.end&&!ctx)?undefined:ctx?.cutoff||cutoffIso} cutoffName={ctx?.simulation?'模拟时点':mode==='strict'?'信息截止':historicalRecord?'实绩截至':'观察截至'}>{(page==='day'||page==='intraday')&&<div className="energy-analysis-toolbar"><nav className="energy-tabs" aria-label="预测分析内容">{[['curves','量价联动'],['data','关联数据'],['history','历史结果']].map(([key,name])=><button key={key} aria-current={forecastView===key||(key==='curves'&&forecastView==='risk')?'page':undefined} onClick={()=>key==='models'?void showModelExecution():setForecastView(key as ForecastView)}>{name}</button>)}</nav><div className="energy-page-actions">{bundleId?<button onClick={()=>{setBundleId('');setPlanId('');setMessage('已切换当前预测');}}>返回当前预测</button>:null}</div></div>}{s&&day===s.end&&!ledger&&['day','intraday','plan'].includes(page)&&<EnergyAutoPlanToggle key={s.id} sourceId={s.id}/>}</EnergyTimeContext>}
  {page==='home'&&<button type="button" className="primary-button overview-open-plan" disabled={!ctx||restoring||!!scopeProblem} onClick={()=>{
    const saved=ctx&&overviewPlan(ctx,module);

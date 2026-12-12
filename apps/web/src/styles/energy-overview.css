@@ -104,6 +104,29 @@
 .mq-app .overview-inspector[data-expanded=false] .energy-detail-concise :is(.energy-slot-metric .energy-slot-actual+.energy-slot-actual,.energy-selected-error,.energy-slot-original-correction) {display:none}
 .mq-app .overview-inspector .energy-slot-spread {display:flex;flex-direction:column;border:0;padding:0}
 .mq-app .overview-inspector .energy-slot-spread small {display:none}
+.overview-inspector[data-expanded=false][data-spread=false] .energy-slot-spread {display:none}
+.mq-app .energy-content .overview-inspector[data-expanded=false] .energy-slot-metric table.energy-slot-comparison :is(th,td):nth-child(3) {display:none}
+.mq-app .overview-inspector[data-expanded=false] .energy-slot-actual strong>small {display:inline;font-size:12px;margin-left:4px}
+.mq-app .overview-inspector .energy-slot-actual strong {display:flex;gap:5px;align-items:baseline}
+.mq-app .overview-inspector .energy-slot-actual strong>small {display:inline-block}
+.mq-app .overview-inspector .energy-slot-actual strong>small:only-child {white-space:normal}
+.mq-app .overview-inspector .energy-slot-metric:nth-of-type(2) {margin-bottom:0}
+.mq-app .overview-inspector .energy-slot-metric:has(+.energy-slot-actual) {margin-bottom:0}
+.mq-app .overview-inspector .energy-detail-concise .energy-slot-risk:not(:empty) {background:none;font-size:13px;line-height:1.4;gap:4px;padding:5px 0 2px}
+.mq-app .overview-inspector .energy-detail-concise .energy-detail-actions {justify-content:start;display:flex;margin:0;padding:0}
+.mq-app .overview-inspector .energy-detail-actions button {background:none;color:var(--ce-color-primary);width:fit-content;border:none;padding:0;min-height:25px;font-size:13px}
+.mq-app .overview-inspector .energy-detail-concise:not(.energy-forecast-risk-panel) {gap:0}
+.mq-app .energy-content .overview .overview-body .energy-core-forecast[data-primary] .energy-linked-chart[aria-label]>header {padding-left:0;border-left:0;background:transparent}
+.mq-app[data-page=home] .mq-page-head .overview-clock {margin-left:auto;margin-right:-8px;color:var(--ce-color-on-surface-variant)}
+.energy-app.mq-app[data-page=home] .mq-page-head:has(.overview-clock)>.energy-time-context {flex:0 1 auto}
+.mq-app .overview-plan-option .energy-auto-plan label {display:flex;align-items:center;gap:9px;font-size:14px}
+.mq-app .overview-plan-option .energy-auto-plan input[role=switch] {appearance:none;position:relative;box-sizing:border-box;width:36px;min-width:36px;height:22px;min-height:22px;max-height:22px;margin:0;padding:0;border:var(--overview-line);border-radius:12px;background:var(--ce-color-surface-container);cursor:pointer;flex-shrink:0}
+.mq-app .overview-plan-option .energy-auto-plan input[role=switch]:checked {background:var(--ce-color-primary);border-color:var(--ce-color-primary)}
+.mq-app .overview-plan-option .energy-auto-plan input[role=switch]:disabled {cursor:default}
+.overview-issues article {padding:16px 0;border-bottom:var(--mq-border);display:grid;gap:10px}
+.overview-issues article h3 {margin:0;font-weight:600;font-size:17px}
+.overview-issues article:first-child {padding-top:0}
+.overview-issues article button {display:inline-flex;align-items:center;gap:6px;justify-self:start}
 .mq-app .overview-inspector .energy-slot-risk {margin:5px 0 0;padding:0}
 .mq-app .overview-inspector .energy-slot-risk:empty {display:none}
 .mq-app .overview-inspector .energy-detail-actions {margin:5px 0 0;padding:0}
@@ -136,6 +159,7 @@
  .mq-app .overview .overview-plot-heading h2 {font-size:18px}
 }
 @media (max-width:1050px) {
+ .mq-app[data-page=home] .overview-clock {display:none}
  .mq-app .energy-content .overview .overview-body.energy-forecast-grid {grid-template-columns:minmax(0,1fr)}
  .overview-inspector {border:0;border-top:var(--overview-line)}
  .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -164,6 +188,18 @@
  .overview-row {grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:14px}
  .overview-row .overview-state {grid-area:1/2;justify-self:end}
  .mq-app .overview .overview-link {font-size:13px}
+}
+@media(min-width:1051px) and (max-height:840px) {
+ .mq-app .overview .energy-meeting-forecast {padding:14px 18px}
+ .mq-app .overview-inspector {padding:14px 18px}
+ .mq-app .overview-inspector .energy-detail-heading {padding-bottom:6px}
+ .mq-app .overview-inspector .energy-slot-metric {margin-bottom:7px}
+ .mq-app .overview-inspector>footer {margin-top:7px}
+ .mq-app .energy-content .overview-inspector table.energy-slot-comparison :is(th,td),.mq-app .energy-content .overview-inspector .energy-slot-actual {padding-block:2px}
+ .overview-plot-heading {margin-bottom:6px}
+ .mq-app .overview-metrics>button {padding-block:12px 15px;gap:6px 9px}
+ .mq-app .energy-content .overview .overview-body .energy-linked-chart+.energy-linked-chart {margin-top:4px}
+ .energy-app.mq-app[data-page=home] .mq-page-head {padding-block:10px;min-height:65px}
 }
 @media(max-width:370px) {
  .energy-app.mq-app[data-page=home] .mq-page-head .energy-topbar {padding-right:125px}

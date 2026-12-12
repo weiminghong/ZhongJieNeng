@@ -11,6 +11,7 @@ import './styles/energy-forecast-errors.css';
 import type {EnergyPage} from './energyNavigation';
 import {useResource} from './api';
 import EnergyDetail from './EnergyPointDetail';
+import {Pages} from './EnergyDetail';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import type {AdoptedWarning} from './EnergyAdoptedRisk';
 import type {EContext, Module} from './energyTypes';
@@ -62,36 +63,45 @@ function MiniTrend({values}:{values:(number|null)[]}){
 }
 
 function OverviewRecords({ctx,warnings,openPlan,locate,planToggle}:{ctx:EContext;warnings:AdoptedWarning[];openPlan:Props['openPlan'];locate:(hour:string)=>void;planToggle?:ReactNode}){
- const [all,setAll]=useState(false);
+ const [list,setList]=useState<{title:string;items:AdoptedWarning[];page:number}|null>(null);
  const active=warnings.filter(item=>item.transition!=='resolved');
  const groups=[...new Map(active.map(item=>[item.name,item])).values()];
- const plans=ctx.plans;
- if(!groups.length&&!plans.length&&!planToggle)return null;
+ if(!groups.length&&!ctx.plans.length&&!planToggle&&!list)return null;
  return <div className="overview-records">
   {groups.length>0&&<section aria-label="风险提示">
    <header><h2>{groups.some(item=>item.requires_human)?'待核对事项':'风险提示'} <span>{groups.length}</span></h2>
-    {groups.length>2&&<button type="button" className="overview-link" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'收起事项':'全部事项'}<ChevronDown size={16}/></button>}
+    <button type="button" className="overview-link" aria-haspopup="dialog" onClick={()=>setList({title:'全部事项',items:active,page:0})}>全部事项<ChevronRight size={16}/></button>
    </header>
-   {groups.slice(0,all?groups.length:2).map(item=>{
+   {groups.slice(0,2).map(item=>{
     const row=active.find(w=>w.name===item.name&&ctx.points.some(p=>p.start===w.start));
     const starts=new Set(active.filter(w=>w.name===item.name&&w.start).map(w=>w.start));
     return <div className="overview-row" key={item.name}>
      <strong><OverviewIcon name={item.quantity==='price'?'price_update':'risk'} size={22}/>{item.quantity==='price'?'价格风险':item.quantity==='pv'?'出力风险':'量价风险'}</strong>
      <span>{businessText(item.name)}{starts.size>0?' · '+starts.size+' 个时段':''}</span>
      <span className="overview-state" data-warn="true">{item.state==='missing'?'资料缺项':item.requires_human?'待核对':'关注'}</span>
-     {row?.start?<button type="button" className="overview-link" onClick={()=>locate(row.start!)}>查看时段<ChevronRight size={17}/></button>:<span/>}
+     {row?.start?<button type="button" className="overview-link" onClick={()=>locate(row.start!)}>查看时段<ChevronRight size={17}/></button>:<button type="button" className="overview-link" aria-haspopup="dialog" onClick={()=>setList({title:'风险详情',items:active.filter(w=>w.name===item.name),page:0})}>查看详情<ChevronRight size={17}/></button>}
     </div>;
    })}
   </section>}
-  {plans.length>0&&<section aria-label="保存方案">
+  {ctx.plans.length>0&&<section aria-label="保存方案">
    <header><h2>保存方案</h2></header>
-   {plans.slice(0,3).map(plan=><div className="overview-row" key={plan.id}>
+   {ctx.plans.slice(0,3).map(plan=><div className="overview-row" key={plan.id}>
     <strong><OverviewIcon name="plan" size={22}/>{plan.purpose==='day_ahead'?'日前量价':'日内调整'}</strong>
     <span>第{plan.version}版 · {plan.created_at?plan.created_at.slice(0,16).replace('T',' ')+' UTC':'保存时间未记录'}</span>
     <span className="overview-state">{plan.archived_at?'已归档':'已保存草稿'}</span>
     <button type="button" className="overview-link" onClick={()=>openPlan(plan.id)}>查看方案<ChevronRight size={17}/></button>
    </div>)}
   </section>}
+  {list&&<EnergyDialog title={list.title} close={()=>setList(null)}>
+   <div className="overview-issues">
+    {list.items.slice(list.page*5,list.page*5+5).map((w,i)=><article key={w.key+i}>
+     <h3>{businessText(w.name)}</h3>
+     <div>{businessText(w.text)}</div>
+     {w.start&&ctx.points.some(p=>p.start===w.start)&&<button type="button" className="energy-text-button" onClick={()=>{setList(null);locate(w.start!);}}>定位 {w.start.slice(11,16)} UTC <ArrowRight size={15}/></button>}
+    </article>)}
+    {list.items.length>5&&<Pages page={list.page} pages={Math.ceil(list.items.length/5)} total={list.items.length} set={page=>setList({...list,page})}/>}
+   </div>
+  </EnergyDialog>}
   {planToggle&&<div className="overview-plan-option">{planToggle}</div>}
  </div>;
 }
@@ -136,7 +146,7 @@ export default function EnergyLinkedHome(props: Props) {
     </nav>
     <div className="energy-forecast-grid energy-linked-home-grid overview-body" ref={charts}>
      <EnergyLinkedForecast overview ctx={ctx} module={activeModule} selected={selected} choose={choose} warnings={warnings} priceMeasure={priceMeasure} onPriceViewChange={view=>selectTask(activeModule,view)}/>
-     <div className="overview-inspector" data-expanded={more}>
+     <div className="overview-inspector" data-expanded={more} data-spread={activeModule==='price_update'&&priceMeasure==='spread'}>
       <header><h2>所选时段</h2><div>
        <button type="button" aria-label="上一时段" disabled={index<=0} onClick={()=>choose(ctx.points[index-1].start)}><ChevronLeft size={18}/></button>
        <button type="button" aria-label="下一时段" disabled={index<0||index>=ctx.points.length-1} onClick={()=>choose(ctx.points[index+1].start)}><ChevronRight size={18}/></button>
@@ -148,7 +158,7 @@ export default function EnergyLinkedHome(props: Props) {
       </footer>
      </div>
     </div>
-    <OverviewRecords ctx={ctx} warnings={warnings} openPlan={props.openPlan} planToggle={props.planToggle} locate={start=>{choose(start);charts.current?.scrollIntoView({block:'nearest'});}}/>
+    <OverviewRecords key={ctx.source_id+ctx.day} ctx={ctx} warnings={warnings} openPlan={props.openPlan} planToggle={props.planToggle} locate={start=>{choose(start);charts.current?.scrollIntoView({block:'nearest'});}}/>
     {basis&&basis.snapshot.source_id===ctx.source_id&&basis.snapshot.day===ctx.day&&<EnergyDialog wide title="预测依据" close={()=>setBasis(null)}>
       <EnergyForecastBasis ctx={basis.snapshot} module={basis.task} selected={basis.start} choose={start=>setBasis({...basis,start})}/>
     </EnergyDialog>}
