@@ -49,7 +49,6 @@ def save(path,pid,body,actor,key):
                 value=item[k]
                 if k in r['values']:
                     if type(value) not in (int,float) or not math.isfinite(value) or k=='quantity' and value<0:raise ValueError('分配数值须明确且电量非负')
-                    if k=='amount' and r['values'][k]>=0 and value<0 or k=='amount' and r['values'][k]<0 and value>0:raise ValueError('分配金额方向须与原件一致')
                     v[k]=value
                 elif value is not None:raise ValueError('原件没有该分项，不能自行填入')
             clean.append({'start':a,'end':b,'values':v})
@@ -65,6 +64,9 @@ def save(path,pid,body,actor,key):
             if k not in r['values']:continue
             total=math.fsum(x['values'][k] for x in existing+clean)
             original=r['values'][k]
+            if k=='amount' and any(x['values'][k]*original<0 for x in existing+clean):
+                if not math.isclose(total,original,abs_tol=1e-8):raise ValueError('含反向调整的原件分配须完整对平总额')
+                continue
             if k=='amount' and original<0:
                 if total<original-1e-8 or total>1e-8:raise ValueError('分配金额超出原件总额')
             elif total>original+1e-8:raise ValueError('跨方案分配合计超出原件可用总量')

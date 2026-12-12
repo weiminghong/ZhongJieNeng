@@ -16,6 +16,12 @@ def candidates(body):
     def add(key,section,title,facts,refs):
         result.append({'id':key,'section':section,'title':title,'facts':facts,'evidence':refs,'fields':{k:'' for k in FIELDS}})
     labels={'power_day':'日前功率','power_revision':'日内功率修正','power_adoption':'功率人工采用','price_revision':'实时价格修正','price_adoption':'价格人工采用','day_price':'日前电价','spread':'日前—实时价差'}
+    for value in body.get('strategy_evaluations',[]):
+        add('global-strategy-'+value['id'],'settlement','申报前策略共同样本回放',[
+            {'label':'共同区间','text':str(value['count'])+' 个'},
+            {'label':'现行 / 功率 / 协同','text':' / '.join(number(value['totals'][k]) for k in ('baseline','power_only','coupled'))+' '+value['currency']},
+            {'label':'分步增量','text':'；'.join({'power':'功率分步增量','price_strategy':'电价策略增量','total':'总差额'}[k]+' '+number(v) for k,v in value['differences'].items())},
+            {'label':'适用范围','text':value['qualification']}],['report-scope'])
     for key,v in body.get('metrics',{}).items():
         if not v.get('count'):continue
         facts=[{'label':'共同样本','text':str(v['count'])+' 小时'}]

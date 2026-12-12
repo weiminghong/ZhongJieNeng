@@ -9,6 +9,10 @@ REPLAY='business_strategy_evaluation_v1'
 def history(c,pid,kind=KIND):
     return [json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(kind,pid))]
 
+def capture(c,scope):
+    rows=c.execute('SELECT a.detail FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.day>=? AND p.day<? ORDER BY a.id DESC',(REPLAY,scope['source_id'],scope['period_start'][:10],scope['period_end'][:10]))
+    return [v for row in rows if (v:=json.loads(row['detail']))['observed_until']<=scope['observed_until']]
+
 def catalog(c,pid):
     from .energy_plan_business import _plan
     p=_plan(c,pid);rows=c.execute('SELECT id,version,created_at FROM energy_plan WHERE source_id=? AND day=? AND cutoff_at=? AND purpose=? AND mode=? ORDER BY rowid DESC',(p['source_id'],p['day'],p['cutoff_at'],'day_ahead',p['mode']))

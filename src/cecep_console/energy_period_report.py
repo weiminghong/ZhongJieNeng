@@ -70,6 +70,8 @@ def enqueue(path,body,actor,key,access):
         scope['_forecast_snapshot']=capture(c,scope)
         from .energy_evaluation_policy import current as evaluation_policy
         scope['_forecast_snapshot']['evaluation_policy']=evaluation_policy(c,scope['source_id'])
+        from .energy_strategy import capture as capture_strategies
+        scope['_forecast_snapshot']['strategy_evaluations']=capture_strategies(c,scope)
         from .energy_business_records import capture as capture_business
         scope['_business_snapshot']=capture_business(c,scope)
         from .energy_plan_business import capture as capture_plan_business
@@ -227,6 +229,7 @@ def run_one(path,*,job_id=None):
         from .energy_guidance import analyze
         from .energy_report_instances import candidates
         body['business_records']=business or [];body['business_plans']=business_plans
+        body['strategy_evaluations']=(forecasts or {}).get('strategy_evaluations',[])
         instance_inputs=candidates(body)
         for index,item in enumerate(instance_inputs):
             fid='report-instance-'+str(index)
@@ -301,6 +304,10 @@ def report_evidence(c,report):
         selected.append({'sample':sample,'plan_id':item['plan_id'],'review_id':item['review_id'],'version':snapshot['version'],'observed_until':snapshot['observed_until']})
         points.append({**sample,'plan_ref':item['plan_id'],'plan_version':snapshot['version'],'purpose':snapshot['purpose']})
     forecasts=report['body'].get('forecast_snapshot')
+    for value in (forecasts or {}).get('strategy_evaluations',[]):
+        from .energy_strategy import REPLAY
+        original=c.execute("SELECT a.detail,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND json_extract(a.detail,'$.id')=?",(REPLAY,value['id'])).fetchone()
+        if not original or original['source_id']!=report['source_id'] or json.loads(original['detail'])!=value:issues.append({'start':None,'reason':'固定策略回放原回执无法核验'})
     expected_count=report['body'].get('adoption_hours',report['body']['covered_hours'])
     business=report['body'].get('business_records',[])
     business_plans=report['body'].get('business_plans',[])

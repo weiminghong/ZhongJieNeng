@@ -116,6 +116,11 @@ def validate(c,p,d,kind,values):
                 if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:
                     if v.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的可售权益口径不一致')
                     amount=v.get('allocated_mwh',0)
+                    original_plan=c.execute('SELECT id FROM energy_plan WHERE family_id=? ORDER BY version DESC LIMIT 1',(family,)).fetchone()
+                    if original_plan and c.execute('SELECT 1 FROM energy_archive WHERE plan_id=?',(original_plan['id'],)).fetchone():
+                        from .energy_plan_business import _plan,_adopted_starts
+                        active=_adopted_starts(c,_plan(c,original_plan['id']),2**63-1)
+                        amount=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start'] in active)
                     if fork_data.get('archived_plan_id'):
                         previous=c.execute('SELECT family_id FROM energy_plan WHERE id=?',(fork_data['archived_plan_id'],)).fetchone()
                         if previous and previous['family_id']==family:
