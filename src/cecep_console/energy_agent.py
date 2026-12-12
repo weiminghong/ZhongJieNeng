@@ -124,7 +124,17 @@ def start(path,body,actor,key,access):
     from .energy_workflow import experience_choices
     with opened(path) as c:
         from .energy_business_profiles import common_values
-        scope['_report_experience_choices']=capture_report_experiences(c,{**env.ctx,'business_profile':{'values':common_values(env.business['body'])} if env.business else {}})
+        protocols=set()
+        for coverage in env.ctx.get('coverage',[]):
+            m=c.execute('SELECT manifest FROM energy_model WHERE id=(SELECT model_id FROM energy_run WHERE id=?)',(coverage.get('run_id'),)).fetchone()
+            if m:
+                protocol=json.loads(m['manifest']).get('joint_protocol')
+                if protocol:protocols.add(protocol)
+        rule_versions={r['hash'] for r in env.business['body'].get('rule_receipts',[])} if env.business else set()
+        experience_ctx={**env.ctx,'business_profile':{'values':common_values(env.business['body'])} if env.business else {}}
+        if len(protocols)==1:experience_ctx['model_protocol']=next(iter(protocols))
+        if len(rule_versions)==1:experience_ctx['rule_version']=next(iter(rule_versions))
+        scope['_report_experience_choices']=capture_report_experiences(c,experience_ctx)
         scope['_experience_choices']=experience_choices(c,env.ctx)
     required_checks=skill.required
     if env.plan and 'read_plan' in skill.tools and 'read_plan' not in required_checks:required_checks=(*required_checks,'read_plan')

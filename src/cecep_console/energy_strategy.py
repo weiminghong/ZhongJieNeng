@@ -37,9 +37,12 @@ def save(path,pid,body,actor,key):
         items=fees({'fee_items':body['fee_items']},d['body']['quote_currency'])
         if not items:raise ValueError('比较须明确费用，零费用也须有依据')
         if d['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率的电量换算假设')
+        if d['body']['quote_currency']!='USD':raise ValueError('公开源价格使用美元，策略回放不得跨币种混算')
         oldpoints={r['start']:r for r in baseline['points']};planned={r['start']:r for r in d['body']['rows']};rows=[];excluded=[]
         limit_values=component(d['body'],'generation').get('values',{})
         for point in p['points']:
+            if point['start']<p['cutoff_at']:
+                excluded.append({'start':point['start'],'reason':'目标时段早于策略信息截止'});continue
             oldpoint=oldpoints.get(point['start']);planrow=planned.get(point['start'],{});spread=point.get('pre_declaration_price_reference')
             if not oldpoint or any(number(v) is None for v in (oldpoint.get('model_pv'),point.get('model_pv'),point.get('baseline_price'),spread,planrow.get('entitled_quantity'))):
                 excluded.append({'start':point['start'],'reason':'缺原预测、项目预测、申报前价格或明确可交易权益'});continue
@@ -86,13 +89,21 @@ def evaluate(path,pid,body,actor,key):
             contract=contract_difference(d,planned.get(r['start'],{}),D,R)
             if contract['amount'] is None:
                 excluded.append({'start':r['start'],'reason':'合同价格或分时量缺项'});continue
+            from .energy_business_profiles import component
+            green=component(d['body'],'green')
+            attribute=0.
+            if green:
+                v=green['values'];q=next((x['quantity'] for x in v.get('green_rows',[]) if x['start']==r['start']),None)
+                if number(q) is None or number(v.get('attribute_price')) is None or q>actual:
+                    excluded.append({'start':r['start'],'reason':'属性分时量或价格缺项，或超过实际电量'});continue
+                attribute=q*v['attribute_price']
             arms={}
             for arm in ('baseline','power_only','coupled'):
                 q=r[arm];ratio=1.
                 if frozen['parameters']['fill_assumption']=='price_taker':
                     curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
                 accepted=q*ratio;result=ledger(accepted,actual,D,R)
-                arms[arm]={'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount'],'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount']}
+                arms[arm]={'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
             rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})
         if not rows:raise ValueError('尚无同实绩同价格的完整共同样本')
         costs=allocate(frozen['parameters']['fee_items'],[r['actual_quantity'] for r in rows])
