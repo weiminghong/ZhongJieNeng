@@ -197,9 +197,8 @@ def require_archive(c,p,body):
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
     if d['body'].get('profile',{}).get('missing'):raise ValueError('所选业务任务仍缺必要条件：'+'、'.join(d['body']['profile']['missing']))
     if d['body'].get('profile',{}).get('kind')=='generation':
-        from .energy_business_profiles import derived
-        curve=derived(p,d,'generation',d['body']['profile']['values']);points={x['start']:x for x in p['points']}
-        if any(x['planned_power'] is None or points[x['start']].get('pv') is None or abs(points[x['start']]['pv']-x['planned_power'])>1e-8 for x in curve):raise ValueError('采用功率尚未符合本任务登记的容量及调度约束，请另存调整并重新研判')
+        limits=d['body']['profile']['values'];upper=min(limits['available_capacity'],limits['dispatch_limit'])
+        if any(x.get('pv') is None or x['pv']>upper+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>=p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
     values=d['body'].get('profile',{}).get('values',{})
     for field in ('deadline','execution_deadline'):
         if p.get('simulation') and values.get(field) and values[field]<=p['simulation']['current_business_time']:raise ValueError('本业务任务已过执行截止，不能确认采用')
