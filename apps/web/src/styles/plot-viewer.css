@@ -103,7 +103,8 @@ html[data-theme="situational-light"] dialog.plot-viewer>.energy-dialog-content {
 .plot-inspection>.plot-caption+.plan-change-chart,.plot-inspection>.plot-caption+.energy-line-with-warnings {display:flex;flex-direction:column}
 .plot-inspection>.plot-caption+.plan-change-chart>.plan-change-canvas,.plot-inspection>.plot-caption+.energy-line-with-warnings>.energy-chart {flex:1;min-height:220px;height:auto!important}
 .balance-caption {display:flex;align-items:center;justify-content:space-between;gap:12px}
-html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer-compact[open] {width:min(980px,95vw);min-width:0;max-width:96vw;height:auto;max-height:94dvh;inset:0;margin:auto;border-radius:12px}
+html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer-compact[open] {width:min(980px,95vw);min-width:0;max-width:96vw;height:fit-content;min-height:0;max-height:92dvh;grid-template-rows:auto auto;inset:0;margin:auto;border-radius:12px}
+html[data-theme="situational-light"] dialog.plot-viewer-compact>.energy-dialog-content {height:auto;max-height:calc(92dvh - 72px)}
 .plot-viewer-compact .plot-inspection {height:auto;padding:12px 0}
 .plot-viewer-compact .mq-contract-balance {padding:0;border:0;gap:22px}
 .plot-viewer-compact .mq-contract-balance .mq-balance-bar {height:56px}
