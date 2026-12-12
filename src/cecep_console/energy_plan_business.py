@@ -393,4 +393,6 @@ def grounding(d):
         parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+displayed(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
     for receipt in body.get('rule_receipts',[]):
         r=receipt['report'];parts.append('已选规则回执：'+r['rule_name']+'；程序：'+r['program_name']+'；核验'+('通过' if r['execution']['state']=='succeeded' else '未通过')+'；仅按原快照解释，不推定正式结算资格')
+    for curve in body.get('quote_curves',[]):
+        parts.append(curve['start'][11:16]+' UTC 研究分段报价：'+'；'.join(format(r['quantity'],'.5g')+' MWh，报价 '+format(r['price'],'.5g')+' '+body['quote_currency']+'/MWh' for r in curve['segments'])+'；报价不是模型预测价格或市场出清价')
     return '。'.join(parts)+'。这是已保存的研究草案及未核验声明，不是已申报或已结算。'
