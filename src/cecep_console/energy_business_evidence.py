@@ -21,6 +21,7 @@ def intervals(body,values,start,end):
         for key,value in v.items():
             if key in ('quantity','price','amount'):
                 if type(value) not in (int,float) or not math.isfinite(value):raise ValueError('分时数值必须明确，不能用空值或默认值补齐')
+                if key=='quantity' and value<0:raise ValueError('分时电量不能为负，请使用补正版本')
             elif value!=values[key]:raise ValueError('分时明细的币种、市场环节与金额口径须一致')
         clean.append({'start':a,'end':b,'values':v.copy()})
     clean.sort(key=lambda x:x['start'])

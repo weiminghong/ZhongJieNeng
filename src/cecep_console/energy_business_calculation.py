@@ -112,6 +112,18 @@ def calculate(c,p,state,body):
     if phase=='expected' or (phase=='observed' and p['purpose']=='intraday'):
         from .energy_business_basis import require
         require(p,draft,starts)
+    option=draft['body'].get('optimization') or {}
+    frozen=option.get('center_rows') if option.get('pricing_version')==2 and p['purpose']=='day_ahead' and phase!='execution' else None
+    if frozen:
+        starts=[s for s in starts if s in frozen]
+        if not starts:raise ValueError('本次范围没有已冻结的寻优时段')
+        scope_hash=digest([scope_hash,starts,option['search_hash']])
+        scope_kind='optimized_'+scope_kind
+        if fee_items is None:
+            fee_items=option['fee_items']
+        if any(x['basis']=='fixed' and x['rate'] for x in fee_items) and (set(starts)!=set(frozen)
+                or observed and any(x['end']>observed for x in p['points'] if x['start'] in starts)):
+            raise ValueError('观察范围已变化，不能重复分摊候选整期固定费用')
     rows=[]
     for point in p['points']:
         if point['start'] not in starts or phase!='expected' and point['end']>observed:continue
@@ -138,6 +150,15 @@ def calculate(c,p,state,body):
             inputs.update(quantity=data.get('day_ahead_cleared_quantity'),target_quantity=data.get('metered_quantity'),
                           day_price=data.get('day_ahead_cleared_price') if currency_ok else None,
                           rt_price=data.get('real_time_cleared_price') if currency_ok else None,origin='linked_execution_declarations',record_ids=data.get('record_ids',[]))
+        penalty=None
+        if frozen:
+            from .energy_dispatch_search import filled
+            from .energy_strategy import deviation_cost
+            center=frozen[point['start']]
+            if phase=='expected':
+                inputs.update(target_quantity=center['target'],day_price=center['day'],rt_price=center['rt'])
+            inputs.update(offered_quantity=center['quantity'],segments=center['segments'],fill_assumption=option['fill_assumption'])
+            inputs['quantity']=filled(center['segments'],inputs['day_price'],option['fill_assumption']) if inputs['day_price'] is not None else None
         terms=contract_difference(draft,{**plan,'delivery_end':point['end']},inputs['day_price'],inputs['rt_price'])
         inputs['contract_parts']=terms['parts']
         if any(x['record'].get('annex') for x in draft['body'].get('contracts',[])):
@@ -145,6 +166,10 @@ def calculate(c,p,state,body):
             inputs['physical_delivery']=boundary(draft['body'],plan,point)['reserved']
         inputs['record_ids']=sorted(set(inputs['record_ids']+[x['record_id'] for x in terms['parts']]))
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
+        if frozen and all(inputs[k] is not None for k in ('quantity','target_quantity','day_price','rt_price')):
+            penalty=deviation_cost(inputs['quantity'],max(0.,inputs['target_quantity']-inputs.get('physical_delivery',0.)),
+                                   inputs['day_price'],inputs['rt_price'],option['deviation_terms'])
+        output['deviation_cost']=penalty
         output['contract_difference']=terms['amount'];output['missing']+=terms['missing']
         if inputs.get('raw_power') is not None and inputs['raw_power']<0:
             output['missing'].append('原始功率为负，不能当作零上网电量')
@@ -161,6 +186,9 @@ def calculate(c,p,state,body):
         output['green_applicability']='not_selected' if green is None else 'applies'
         if green is not None:
             quantity=next((r['quantity'] for r in green.get('green_rows',[]) if r['start']==point['start']),None);price=green.get('attribute_price')
+            if frozen and quantity is not None and inputs['target_quantity'] is not None:
+                inputs['attribute_planned']=quantity
+                quantity=min(quantity,inputs['target_quantity'])
             if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=inputs['target_quantity']+1e-8:output['green_attribute']=quantity*price
             else:output['missing'].append('属性分时量、价格或同点目标电量支持不足')
             inputs['green_attribute']={'quantity':quantity,'price':price,'batch':green.get('attribute_batch'),'rights_owner':green.get('rights_owner')}
@@ -181,6 +209,7 @@ def calculate(c,p,state,body):
     valid=[r for r in rows if r['outputs']['gross'] is not None]
     costs=allocate(fee_items,[r['inputs']['target_quantity'] for r in rows])
     for row,cost in zip(rows,costs):
+        if cost is not None:cost+=row['outputs']['deviation_cost'] or 0.
         row['outputs']['cost']=cost;row['outputs']['net_reference']=row['outputs']['gross']-cost if row['outputs']['gross'] is not None and cost is not None else None
         row['outputs']['missing']=[x for x in row['outputs']['missing'] if x!='完整费用假设']+(['完整费用假设或固定费分配依据'] if cost is None else [])
         row['outputs']['state']='missing' if row['outputs']['gross'] is None else 'partial' if row['outputs']['missing'] else 'calculated'
@@ -190,7 +219,7 @@ def calculate(c,p,state,body):
         bill.update(difference=bill['amount']-target if qualified else None,qualification='同币种同口径研究核对' if qualified else '缺同币种同口径原件或完整费用依据，未比较')
     gross=sum(r['outputs']['gross'] for r in valid) if valid else None
     complete=bool(rows) and len(valid)==len(rows)
-    cost=sum(costs) if rows and all(v is not None for v in costs) else None
+    cost=math.fsum(r['outputs']['cost'] for r in rows) if rows and all(v is not None for v in costs) else None
     matched=[r for r in valid if len(r['comparisons'])==2 and all(x['gross'] is not None for x in r['comparisons'])]
     totals={'gross':gross,'cost':cost,'net_reference':gross-cost if complete and gross is not None and cost is not None else None,
             'covered':len(valid),'expected':len(rows),'complete':complete,
@@ -199,9 +228,10 @@ def calculate(c,p,state,body):
     formula=FORMULA
     if any(x['record'].get('annex',{}).get('mode')=='physical' for x in draft['body'].get('contracts',[])):
         formula='日前收入 + 实时差量 + 差价合同量×(合同价−日前价) + 另计实物量×(合同价−实时价) + 环境属性 − 明确费用'
+    if frozen:formula+='。按冻结的分段报价与受理假设计量，偏差费用按原条款另扣'
     return {'program':PROGRAM,'formula':formula,'phase':phase,'intent':intent,'observed_until':observed,'rows':rows,'totals':totals,
             'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
-            'parameters':{'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
+            'parameters':{'pricing':{k:option[k] for k in ('pricing_version','fill_assumption','deviation_terms','search_hash')} if frozen else None,'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',
                           'comparison_basis':'日内固定日前持仓，不以改变预测功率虚构交易收益差异' if p['purpose']=='intraday' else '同目标实际或预测量下的不同申报量研究假设'},
             'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],

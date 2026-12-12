@@ -25,7 +25,7 @@ def evaluate(c,p,state,observed):
                       and r.get('execution_record_hash')==digest(state['executions'])),None)
     calculated={r['start']:r for r in calculation['rows']} if calculation else {}
     for row in rows:
-        if row.get('submission_status') in ('rejected','cancelled'):
+        if set(row.get('submission_quantities',{})) & {'rejected','cancelled'}:
             issues.append({'start':row['start'],'field':'submission_status','kind':'process','name':'申报原件为拒绝或撤销状态，须核对后续执行关联'})
         for key,label in [('submitted_quantity','申报电量'),('day_ahead_cleared_quantity','日前出清电量'),('metered_quantity','计量电量'),('original_bill_amount','账单金额')]:
             if row[key] is None:issues.append({'start':row['start'],'field':key,'kind':'missing','name':'缺'+label})

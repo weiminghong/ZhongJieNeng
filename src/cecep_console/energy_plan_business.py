@@ -309,6 +309,8 @@ def link(path,pid,body,actor,key):
         if not isinstance(expected,str) or not expected.strip() or record['kind']=='contract' or record['object_name']!=expected or body.get('object_name',expected)!=expected:raise ValueError('请明确选择同一业务对象的执行记录')
         if not record['start']<p['coverage_end'] or not record['end']>p['coverage_start']:raise ValueError('执行记录与方案时段无重叠')
         if any(x['record']['id']==record['id'] for x in state['executions']):raise ValueError('此执行版本已关联')
+        from .energy_execution_lines import guard_link
+        guard_link(c,p,state['draft'],record)
         if not _last(c,EXECUTION_SCOPE,pid):action(c,actor,EXECUTION_SCOPE,pid,{'object_name':expected,'source_id':p['source_id'],'plan_id':pid,'archive_hash':p['archive']['snapshot_hash'],'object_qualification':'declared_not_verified'})
         action(c,actor,LINK,pid,{'business_draft_id':state['draft']['id'] if state['draft'] else None,'record':record,'check':check});result={'plan_id':pid,'message':'执行原件版本已关联，归档方案原值未修改'}
         if state['draft']:
@@ -470,7 +472,8 @@ def reconcile(p,draft,links,observed,adopted_starts):
             'day_ahead_currency':value('clearing','currency','day_ahead'),'real_time_currency':value('clearing','currency','real_time'),
             'original_bill_amount':value('settlement','amount'),'bill_currency':value('settlement','currency'),'bill_basis':value('settlement','amount_basis'),
             'record_ids':[r['id'] for r in records],'unit':'MWh','verification':'declared_not_verified','formal_net':None})
-        from .energy_execution_lines import unambiguous
+        from .energy_execution_lines import unambiguous,submission_totals
+        result[-1]['submission_quantities']=submission_totals(records)
         result[-1]['ambiguous_records']=[kind+(':'+stage if stage else '') for kind,stage in [('submission',None),('clearing','day_ahead'),('clearing','real_time'),('metering',None),('settlement',None)]
             if not unambiguous(records,kind,stage)]
     return result

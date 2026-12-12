@@ -105,7 +105,7 @@ def validate(c,p,d,kind,values):
             prior_values=component(d['body'],'green').get('values',{})
             if prior_values.get('attribute_batch')==clean['attribute_batch'] and prior_values.get('rights_owner')==clean['rights_owner'] and prior_values.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的权益总量不能由方案改大，请先补正权益原件')
             latest={}
-            for row in c.execute("SELECT a.detail,p.family_id,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='plan_business_draft_v1' AND p.source_id=? ORDER BY a.id DESC",(p['source_id'],)):
+            for row in c.execute("SELECT a.detail,p.family_id,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='plan_business_draft_v1' ORDER BY a.id DESC"):
                 latest.setdefault(row['family_id'],json.loads(row['detail']))
             used=0
             fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(p['family_id'],)).fetchone()
@@ -115,6 +115,9 @@ def validate(c,p,d,kind,values):
                 entry=component(other['body'],'green');v=entry.get('values',{})
                 if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:
                     if v.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的可售权益口径不一致')
+                    from .energy_contract_ledger import STATE,last
+                    allocation=last(c,STATE,family)
+                    if allocation and allocation['state']=='released' and allocation.get('business_hash')==other['content_hash']:continue
                     amount=v.get('allocated_mwh',0)
                     original_plan=c.execute('SELECT id FROM energy_plan WHERE family_id=? ORDER BY version DESC LIMIT 1',(family,)).fetchone()
                     if original_plan and c.execute('SELECT 1 FROM energy_archive WHERE plan_id=?',(original_plan['id'],)).fetchone():
@@ -127,9 +130,11 @@ def validate(c,p,d,kind,values):
                             begin=json.loads(other_fork['detail'])['decision_time'];amount=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start']>=begin)
                     if fork_data.get('archived_plan_id'):
                         previous=c.execute('SELECT family_id FROM energy_plan WHERE id=?',(fork_data['archived_plan_id'],)).fetchone()
-                        if previous and previous['family_id']==family:
+                        if previous and previous['family_id']==family and original_plan and original_plan['id']==fork_data['archived_plan_id']:
                             replaced={r['start'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']}
-                            amount-=sum(r['quantity'] for r in v.get('green_rows',[]) if r['start'] in replaced)
+                            proposed_by_hour={x['start']:x['quantity'] for x in clean.get('green_rows',[])}
+                            amount-=sum(min(r['quantity'],proposed_by_hour[r['start']]) for r in v.get('green_rows',[])
+                                        if r['start'] in replaced and r['start'] in active)
                     used+=max(0,amount)
             proposed=sum(r['quantity'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']) if fork_data else clean['allocated_mwh']
             if used+proposed>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
@@ -157,6 +162,7 @@ def save(path,pid,body,actor,key):
             if body['kind'] not in saved:raise ValueError('本分项尚未登记')
             del saved[body['kind']]
             normalized={**d['body'],'components':saved}
+            normalized.pop('optimization',None)
             if normalized.get('profile',{}).get('kind')==body['kind']:normalized['profile']=next(iter(saved.values()),None)
             copy={k:v for k,v in d.items() if k not in ('event_id','at')}
             copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=body['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
@@ -169,6 +175,7 @@ def save(path,pid,body,actor,key):
         if previous.get('kind')==body['kind'] and previous.get('values')==values:raise ValueError('任务内容未变化')
         profile={'kind':body['kind'],'name':SCHEMAS[body['kind']][0],'values':values,'derived':derived(p,d,body['kind'],values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review','revision':previous.get('revision',0)+1,'reason':body['reason'].strip(),'at':now()}
         normalized={**d['body'],'profile':profile,'components':{**components(d['body']),body['kind']:profile}}
+        normalized.pop('optimization',None)
         common_values(normalized)
         copy={k:v for k,v in d.items() if k not in ('event_id','at')}
         copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=profile['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))

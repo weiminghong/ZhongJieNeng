@@ -127,7 +127,7 @@ def boundary(body,row,point):
         if a.get('bid_floor') is not None:floors.append(a['bid_floor'])
         if a.get('bid_cap') is not None:caps.append(a['bid_cap'])
         items.append({'name':r['contract_details']['name'],'mode':MODES[a['mode']],**piece})
-    available=min(limits) if limits[0] is not None else None
+    available=min((x for x in limits if x is not None),default=None)
     return dict(start=point['start'],items=items,reserved=reserve,available=available,
                 cap=max(available-reserve,0) if available is not None else None,
                 floor=max(floors) if floors else None,ceiling=min(caps) if caps else None)
@@ -144,15 +144,14 @@ def validate_offers(p,d,*,adopting=False):
     curves={r['start']:r['segments'] for r in d['body'].get('quote_curves',[]) if not d['body'].get('quote_curve_stale')}
     for bound in limits(p,d):
         row=rows[bound['start']]
-        if not bound['items']:continue
-        if adopting and (row.get('quantity') is None or (row.get('price') is None and not curves.get(row['start']))):
+        if adopting and bound['items'] and (row.get('quantity') is None or (row.get('price') is None and not curves.get(row['start']))):
             raise ValueError('仍缺合同覆盖时段的报量或报价')
         if bound['available'] is None:
-            if adopting:raise ValueError('关联合同后请明确各时段可售权益')
+            if adopting and bound['items']:raise ValueError('关联合同后请明确各时段可售权益')
         elif bound['reserved']>bound['available']+EPS or (row.get('quantity') is not None and row['quantity']>bound['cap']+EPS):
             raise ValueError(row['start'][11:16]+' 报量超出扣除实物交付后的可用电量')
         floor,cap=bound['floor'],bound['ceiling']
         if floor is not None and cap is not None and floor>cap:raise ValueError('多份合同的报价范围没有交集')
         for v in [row.get('price')]+[x['price'] for x in curves.get(row['start'],[])]:
             if v is not None and ((floor is not None and v<floor) or (cap is not None and v>cap)):
-                raise ValueError(row['start'][11:16]+' 报价超出合同允许区间')
+                raise ValueError(row['start'][11:16]+' 报价超出允许区间')

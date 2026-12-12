@@ -55,14 +55,32 @@ def occupied(c,sid,override=None,boundary=None):
         if status=='fulfilled':
             from .energy_execution_reconciliation import latest as latest_reconciliation
             review=latest_reconciliation(c,pid,boundary)
-            from .energy_plan_business import _links
-            links_hash=digest(_links(c,pid))
-            from .energy_business_calculation import saved as calculations
-            matching=next((r for r in calculations(c,pid,boundary) if r['phase']=='execution' and r.get('intent','current')=='current' and r['business_hash']==d['content_hash'] and review and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==links_hash),None)
-            if not review or review.get('adopted_starts')!=starts or review['record_hash']!=links_hash or review.get('calculation_id')!=(matching['id'] if matching else None):status='adopted'
+            from .energy_plan_business import _review_stale
+            if not review or _review_stale(c,p,d,review,boundary):status='adopted'
         out+=allocations(c,p,d,starts,status)
     if override:out+=allocations(c,*override)
-    return out
+    return out if override else net_replacements(c,out,boundary)
+
+
+def net_replacements(c,rows,boundary=None):
+    # Retain the adopted obligation until a new adoption actually supersedes it.
+    occupied={(x['plan_id'],x['root_id'],x['start'],x['end']):x['quantity']
+              for x in rows if x['state'] in ('adopted','fulfilled')}
+    forks={}
+    result=[]
+    for row in rows:
+        if row['state']=='reserved':
+            fam=row['family_id']
+            if fam not in forks:
+                fork=c.execute("""SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive'
+                    AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) AND id<=? ORDER BY id LIMIT 1""",
+                    (fam,boundary if boundary is not None else 2**63-1)).fetchone()
+                forks[fam]=json.loads(fork[0])['archived_plan_id'] if fork else None
+            key=(forks[fam],row['root_id'],row['start'],row['end'])
+            if key in occupied:
+                row={**row,'proposed_quantity':row['quantity'],'quantity':max(0.,row['quantity']-occupied[key])}
+        result.append(row)
+    return result
 
 
 def check(c,p,draft,starts=None):
@@ -75,7 +93,7 @@ def check(c,p,draft,starts=None):
     # intervals. The old reservation still counts outside that replacement.
     fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(p['family_id'],)).fetchone()
     replaced=json.loads(fork['detail'])['archived_plan_id'] if fork else None
-    existing=[r for r in existing if r['plan_id']!=p['id'] and not (r['plan_id']==replaced and any(x['root_id']==r['root_id'] and x['start']==r['start'] for x in proposed))]+proposed
+    existing=net_replacements(c,[r for r in existing if r['plan_id']!=p['id']]+proposed)
     records=_all(c,p['source_id'])
     for cid in {r['root_id'] for r in proposed}:
         matching=[r for r in records if r['kind']=='contract' and root_id(c,r)==cid];record=matching[0]
@@ -88,7 +106,7 @@ def check(c,p,draft,starts=None):
         if limit is not None and record.get('contract_details',{}).get('quantity_unit')=='kWh':limit/=1000
         if limit is not None and total>limit+1e-8:raise ValueError('合同跨方案占用超过可用总量，请先释放未采用草案或补正合同依据')
         for item in proposed:
-            if item['root_id']==cid and any(r['plan_id']!=p['id'] and r['start']<item['end'] and r['end']>item['start'] for r in used):
+            if item['root_id']==cid and any(r['plan_id'] not in (p['id'],replaced) and r['start']<item['end'] and r['end']>item['start'] for r in used):
                 raise ValueError('此合同同一时段已有其他方案占用，请先释放或明确从原采用方案另存调整')
 
 
@@ -124,7 +142,11 @@ def change(path,pid,body,actor,key):
         old=last(c,STATE,p['family_id'])
         state='released' if body['action']=='release' else 'reserved'
         if old and old.get('business_hash')==d['content_hash'] and old['state']==state:raise ValueError('占用状态未变化')
-        if state=='reserved':check(c,p,d)
+        if state=='reserved':
+            check(c,p,d)
+            from .energy_business_profiles import component,validate
+            green=component(d['body'],'green')
+            if green:validate(c,p,d,'green',green['values'])
         allocation_state(c,p,d,state,actor,body['reason'].strip());result={'state':state,'portfolio':portfolio(c,p,d)}
         remember(c,key,actor,payload,result);return result
 

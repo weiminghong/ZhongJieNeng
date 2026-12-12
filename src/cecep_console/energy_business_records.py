@@ -85,7 +85,7 @@ def save(path,body,actor,key,actor_name):
             if value is None:raise ValueError('数值不可缺失或无效')
             clean[name]=value
     if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
-    if body['kind']=='contract' and clean.get('quantity',0)<0:raise ValueError('合同可分配总电量不能为负数')
+    if clean.get('quantity',0)<0:raise ValueError('电量不能为负数，冲正请关联原件并填写补正后电量')
     if body['kind']=='submission' and values.get('status') is not None:
         if values['status'] not in ('submitted','accepted','rejected','cancelled'):raise ValueError('请按外部原件选择申报送出、受理、拒绝或撤销状态')
         clean['status']=values['status']
@@ -133,9 +133,16 @@ def save(path,body,actor,key,actor_name):
         external=body.get('external')
         if external is not None:
             if not isinstance(external,dict) or set(external)!={'institution','document_number','line_number','revision'} or any(not isinstance(v,str) or not 1<=len(v.strip())<=160 for v in external.values()):raise ValueError('外部凭据须明确机构、单号、行号和原件版次')
-            for record in _all(c,body['source_id']):
-                if record.get('external')==external and record['kind']==body['kind']:
-                    raise ValueError('相同外部凭据已登记，请选择原记录或补充版本')
+            from .energy_execution_lines import line_key
+            external={k:v.strip() for k,v in external.items()}
+            matches=[x for x in rows if x['kind']==body['kind'] and x.get('external')
+                     and line_key(x['external'])==line_key(external)]
+            if any(r['external']['revision'].strip()==external['revision'] for r in matches):
+                raise ValueError('相同外部凭据已登记，请选择原记录或补充版本')
+            if matches and (not previous or matches[0]['id']!=previous['id']):
+                raise ValueError('该单据行已登记，请从最新版本补正，独立分笔须填写不同的行号')
+        if previous and previous.get('external') and (not external or line_key(previous['external'])!=line_key(external)):
+            raise ValueError('补正须保留原机构、单号和行号，并提供新版次')
         related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None
         if (previous or related) and (previous or related)['object_name']!=body['object_name'].strip():raise ValueError('接续或补充记录须属于同一业务对象')
         oid=ident('business_record')

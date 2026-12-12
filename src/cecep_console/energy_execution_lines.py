@@ -4,11 +4,54 @@ from .energy_store import opened,action,remember,command_result,ident,digest,now
 from .energy_contracts import instant
 KIND='business_document_allocation_v1'
 
+def line_key(ref):
+    return tuple(ref.get(k,'').strip() for k in ('institution','document_number','line_number'))
+
+
+def guard_link(c,p,draft,record,rows=None):
+    """A whole receipt and its allocations consume the same versioned balance."""
+    from .energy_plan_business import _adopted_starts,LINK
+    from .energy_business_records import ACTION
+    from .energy_business_evidence import points
+    from .energy_business_profiles import common_values
+    if c.execute("SELECT 1 FROM energy_action WHERE kind=? AND json_extract(detail,'$.replaces')=?",
+                 (ACTION,record['id'])).fetchone():
+        raise ValueError('原件已有补正版本，请选择最新原件')
+    mapping=(draft or {}).get('body',{})
+    binding={**mapping.get('object_mapping',{}).get('values',{}),**common_values(mapping)}
+    for field,key in [('trading_unit','trading_unit'),('node','market_node'),('market','market')]:
+        value=record.get('market_scope',{}).get(field)
+        if value and binding.get(key) and binding[key]!=value:
+            raise ValueError('执行单据与方案交易单元、节点或市场不一致')
+    starts=set(_adopted_starts(c,p,2**63-1))
+    allowed={x['start']:x['end'] for x in p['points'] if x['start'] in starts}
+    targets=rows if rows is not None else points(record)
+    if not targets or any(allowed.get(x['start'])!=x['end'] for x in targets):
+        raise ValueError('请仅关联本版当前有效采用时段，跨段原件须按实际时段分配')
+    latest={}
+    for ev in c.execute("""SELECT object_id,detail FROM energy_action WHERE kind=?
+          AND json_extract(detail,'$.record.id')=? ORDER BY id DESC""",(LINK,record['id'])):
+        latest.setdefault(ev['object_id'],json.loads(ev['detail']))
+    if latest and (rows is None or any(not x.get('allocation_id') for x in latest.values())):
+        raise ValueError('原件已全量关联或分配，请核对原件余额，不能重复占用')
+    return [item for pid,entry in latest.items() if pid!=p['id'] for item in entry['record']['intervals']]
+
+
+def submission_totals(records):
+    result={}
+    for row in records:
+        if row['kind']!='submission':continue
+        v=row['values'];key=v.get('status') or 'unknown'
+        result[key]=math.fsum([result.get(key,0.),v['quantity']])
+    return result
+
+
 def unambiguous(records,kind,stage=None):
     rows=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
     if len(rows)<=1:return True
     refs=[r.get('external') for r in rows]
-    return all(refs) and len({digest(r) for r in refs})==len(refs)
+    if kind=='submission' and len(submission_totals(rows))>1:return False
+    return all(refs) and len({line_key(r) for r in refs})==len(refs)
 
 def aggregate(records,kind,key,stage=None):
     chosen=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
@@ -53,13 +96,7 @@ def save(path,pid,body,actor,key):
                 elif value is not None:raise ValueError('原件没有该分项，不能自行填入')
             clean.append({'start':a,'end':b,'values':v})
         # A replacement within this plan supersedes its prior allocation only.
-        existing=[]
-        latest={}
-        for event in c.execute('SELECT object_id,detail FROM energy_action WHERE kind=? ORDER BY id DESC',(KIND,)):
-            value=json.loads(event['detail'])
-            if value['record_id']==r['id']:latest.setdefault(event['object_id'],value)
-        for other,entry in latest.items():
-            if other!=pid:existing+=entry['rows']
+        existing=guard_link(c,p,bs['draft'],r,clean)
         for k in ('quantity','amount'):
             if k not in r['values']:continue
             total=math.fsum(x['values'][k] for x in existing+clean)

@@ -112,9 +112,13 @@ def quote(amount,prices,mode,low,high):
     return pieces
 
 
+def filled(segments,price,assumption):
+    if assumption not in ('price_taker','all_accepted'):raise ValueError('未指定受理方式')
+    return math.fsum(x['quantity'] for x in segments if assumption=='all_accepted' or x['price']<=price)
+
+
 def _cash(d,row,A,D,R,params,fee):
-    q=math.fsum(x['quantity'] for x in row['segments']
-                if params['fill_assumption']=='all_accepted' or x['price']<=D)
+    q=filled(row['segments'],D,params['fill_assumption'])
     terms=contract_difference(d,{**row['input'],'delivery_end':row['end']},D,R)
     if terms['amount'] is None:raise ValueError('合同分项缺有效计价口径')
     penalty=deviation_cost(q,max(0.,A-row['physical']),D,R,params.get('deviation_terms'))
@@ -232,7 +236,7 @@ def solve(c,p,d,strategy):
     result=dict(strategy_trial=trial,candidates=entries,skipped=len(excluded),gaps=sorted(set(excluded)),scenario_count=27,
                 plan_id=p['id'],source_id=p['source_id'],business_hash=d['content_hash'],strategy_id=strategy['id'],
                 strategy_hash=strategy['content_hash'],material=material,parameters=params,
-                forecast_hash=digest(p['points']),cutoff=p['cutoff_at'],criterion='worst_then_mean_v1',
+                forecast_hash=digest(p['points']),cutoff=p['cutoff_at'],criterion='worst_then_mean_v1',pricing_version=2,
                 formal_money=False,market_submission_performed=False)
     result['hash']=digest(result)
     return result
@@ -355,7 +359,13 @@ def _apply(c,p,d,search,index,actor,why):
                        b.get('contracts'),b.get('quote_curves'),component(b,'green').get('values'))
     if changes(body)==changes(d['body']):raise ValueError('报量、报价、合同和权益均未变化')
     body['optimization']={'search_hash':search['hash'],'index':index,'name':selected['name'],
-                          'worst':selected['worst'],'center':selected['center'],'reason':why}
+                          'worst':selected['worst'],'center':selected['center'],'reason':why,
+                          'pricing_version':2,'fill_assumption':search['parameters']['fill_assumption'],
+                          'deviation_terms':search['parameters'].get('deviation_terms'),
+                          'fee_items':search['parameters']['fee_items'],
+                          'center_rows':{r['start']:dict(quantity=r['quantity'],segments=r['segments'],
+                              target=r['supply'][1],day=r['prices'][1],rt=r['prices'][1]+r['spread'][1])
+                              for r in selected['rows']}}
     updated=dict(id=ident('business_draft'),revision=d['revision']+1,body=body,contract=contract,
                  site_binding=d.get('site_binding'),created_at=now(),reason=why,
                  content_hash=_content(p,body,contract,d.get('site_binding')))
@@ -364,6 +374,9 @@ def _apply(c,p,d,search,index,actor,why):
     allocation_state(c,p,updated,'reserved',actor,why)
     calculation=calculate(c,p,{'draft':updated},{'phase':'expected','business_draft_id':updated['id'],
                                                'fee_items':search['parameters']['fee_items']})
+    net=calculation['totals']['net_reference']
+    if net is None or not math.isclose(net,selected['center'],rel_tol=1e-12,abs_tol=1e-7):
+        raise ValueError('另存后的受理量、合同或费用与候选预估不一致，请重新寻优')
     calculation.update(id=ident('calculation'),created_at=now(),reason=why)
     calculation['input_hash']=digest({k:calculation[k] for k in ('program','phase','observed_until','parameters','rows','business_hash','source_hash')})
     calculation['content_hash']=digest(calculation)
@@ -481,8 +494,18 @@ def view(c,pid):
         rows=[{k:x[k] for k in ('start','quantity','price','segments','physical','green','cap')} for x in entry['rows']]
         candidates.append({**entry,'rows':rows})
     latest=_stored(c,pid,IMPACT) or _stored(c,owner,IMPACT)
-    active=bool(d and d['content_hash']==s.get('business_hash'))
-    return dict(plan_id=pid,impact=latest,trigger=s.get('trigger'),problem=s.get('error'),hash=s.get('hash'),
+    problem=s.get('error')
+    active=bool(d and d['content_hash']==s.get('business_hash') and candidates)
+    if active and not p['archive']:
+        try:
+            _guard(c,p,d)
+            if s.get('pricing_version')!=2:raise ValueError('计价程序已更新，原候选只读，请重新寻优')
+            if s['hash']!=solve(c,p,d,_stored(c,pid,STRATEGY))['hash']:
+                raise ValueError('时段、合同或策略依据已变化，请重新寻优')
+        except ValueError as exc:
+            active=False
+            problem=str(exc)
+    return dict(plan_id=pid,impact=latest,trigger=s.get('trigger'),problem=problem,hash=s.get('hash'),
                 candidates=candidates,applied=_stored(c,owner,APPLIED),draft_id=d and d['id'],current=active,
                 observed_limit=(p.get('simulation') or {}).get('current_business_time',p['coverage_end']),
                 strategy_trial=s.get('strategy_trial'),scenario_count=s.get('scenario_count'),eligible=p['purpose']=='day_ahead' and bool(d),

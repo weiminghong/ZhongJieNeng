@@ -386,6 +386,7 @@ def _narrow(d,starts):
     if body.get('quote_curves'):
         body['quote_curves']=[r for r in body['quote_curves'] if r['start'] in starts]
     body.pop('trade_limits',None)
+    body.pop('optimization',None)
     body['components']=components(body)
     green=component(body,'green').get('values')
     if green and 'green_rows' in green:

@@ -35,7 +35,7 @@ def save(path,pid,body,actor,key):
         if p.get('simulation') and any(s<p['simulation']['current_business_time'] and s not in seen for s in old):raise ValueError('过去区间的报价曲线不能删除')
         clean.sort(key=lambda x:x['start'])
         if clean==d['body'].get('quote_curves'):raise ValueError('报价内容未变化')
-        normalized={**d['body'],'quote_curves':clean,'quote_curve_stale':False};new={k:v for k,v in d.items() if k not in ('at','event_id')}
+        normalized={**d['body'],'quote_curves':clean,'quote_curve_stale':False};normalized.pop('optimization',None);new={k:v for k,v in d.items() if k not in ('at','event_id')}
         new.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=body['reason'].strip(),content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
         from .energy_contract_ledger import check,allocation_state
         check(c,p,new);action(c,actor,DRAFT,pid,new);allocation_state(c,p,new,'reserved',actor,body['reason'].strip())
