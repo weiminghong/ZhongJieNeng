@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {ChevronDown,FileText,Landmark,LogOut,PanelLeftClose,PanelLeftOpen,Sunrise,TrendingUp,X} from 'lucide-react';
+import OverviewIcon from './OverviewIcon';
 import type {Account} from './AuthGate';
 import type {EnergyPage} from './energyNavigation';
 
@@ -26,16 +27,16 @@ export default function EnergyRail({account,logout,collapsed,toggle,page,ledger,
  }
  const shortName=Array.from(account.display_name.trim()).slice(0,2).join('').toUpperCase();
  return <aside id="energy-primary-navigation" className="energy-navigation" aria-label="工作台导航">
-  <div className="energy-brand"><Sunrise size={37} strokeWidth={1.5}/><div><strong>中节能</strong><span>光伏交易工作台</span></div>
+  <div className="energy-brand">{page==='home'?<OverviewIcon name="pv_day" size={46}/>:<Sunrise size={37} strokeWidth={1.5}/>}<div><strong>中节能</strong><span>光伏交易工作台</span></div>
    <button type="button" className="mq-close-menu" aria-label="关闭导航" onClick={closeMenu}><X size={20}/></button>
   </div>
   <nav aria-label="业务导航">
    {main}
-   <button type="button" className="mq-forecast-trigger" aria-controls="mq-tasks" aria-expanded={!compact&&expanded} aria-label="量价预测" title="量价预测" data-active={forecastPage} onClick={toggleTasks}><TrendingUp size={20}/><span>量价预测</span><ChevronDown size={16}/></button>
+   <button type="button" className="mq-forecast-trigger" aria-controls="mq-tasks" aria-expanded={!compact&&expanded} aria-label="量价预测" title="量价预测" data-active={forecastPage} onClick={toggleTasks}>{page==='home'?<OverviewIcon name="trend"/>:<TrendingUp size={20}/>}<span>量价预测</span><ChevronDown size={16}/></button>
    <div id="mq-tasks" role="group" aria-label="核心预测" hidden={compact||!expanded}>{forecasts}</div>
    {plan}
-   <button type="button" title="合同管理" aria-label="合同管理" aria-current={ledger==='contracts'?'page':undefined} onClick={()=>onLedger('contracts')}><FileText size={20}/><span>合同管理</span></button>
-   <button type="button" title="执行对账" aria-label="执行对账" aria-current={ledger==='execution'?'page':undefined} onClick={()=>onLedger('execution')}><Landmark size={20}/><span>执行对账</span></button>
+   <button type="button" title="合同管理" aria-label="合同管理" aria-current={ledger==='contracts'?'page':undefined} onClick={()=>onLedger('contracts')}>{page==='home'?<OverviewIcon name="contracts"/>:<FileText size={20}/>}<span>合同管理</span></button>
+   <button type="button" title="执行对账" aria-label="执行对账" aria-current={ledger==='execution'?'page':undefined} onClick={()=>onLedger('execution')}>{page==='home'?<OverviewIcon name="execution"/>:<Landmark size={20}/>}<span>执行对账</span></button>
    {review}
   </nav>
   <div className="energy-navigation-foot">

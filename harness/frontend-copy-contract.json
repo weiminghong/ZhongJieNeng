@@ -27,7 +27,6 @@
     {"key":"32423502b0d1768a348a","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"来源或版本不符时提示重新选择"},
     {"key":"4b8d7fdb5d82f418cf32","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"缺少草案时保留原件查看入口"},
     {"key":"f025fd3974ab619b0572","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"提示执行核对需要已采用的方案"},
-    {"key":"fcddbc2ac747f07316c6","file":"apps/web/src/EnergyLinkedHome.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"总览显示已有方案覆盖时间和实际风险类别数"},
     {"key":"243ba3c0ee53da7c7015","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"annotation","occurrences":1,"category":"value","reviewedPurpose":"逐条校验时查看引用的依据与原值"},
     {"key":"fcaf15ddca408910376b","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"显示引用数量、缺项与审核人和时间"},
     {"key":"aa61653757ae4ce7d243","file":"apps/web/src/EnergyPlanRange.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"方案电量使用兆瓦时"},
@@ -1716,38 +1715,6 @@
       "occurrences": 1,
       "category": "state",
       "reviewedPurpose": "关联日内预测的真实读取错误"
-    },
-    {
-      "key": "6f79a84f2a5cd6158894",
-      "file": "apps/web/src/EnergyLinkedHome.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "四项预测各自的原生单位"
-    },
-    {
-      "key": "2bd6b882ef020bce8a56",
-      "file": "apps/web/src/EnergyLinkedHome.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "accessibility",
-      "reviewedPurpose": "当日误差统计的无障碍名称"
-    },
-    {
-      "key": "8836f5662ffb492d295a",
-      "file": "apps/web/src/EnergyLinkedHome.tsx",
-      "kind": "small",
-      "occurrences": 1,
-      "category": "value",
-      "reviewedPurpose": "已保存方案的原始时间"
-    },
-    {
-      "key": "800c9f72189166031c41",
-      "file": "apps/web/src/EnergyLinkedHome.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "state",
-      "reviewedPurpose": "实际错误、缺项或进度"
     },
     {
       "key": "0c5501b7e1bc2cf99aa0",
