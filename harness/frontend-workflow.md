@@ -90,6 +90,7 @@
 | `apps/web/src/EnergyExperienceManager.tsx` | date | 2 | 经验适用起止日期 | 当前入口可达 |
 | `apps/web/src/EnergyModelOperations.tsx` | datetime-local | 2 | 模型目标窗口起止 | 当前入口可达 |
 | `apps/web/src/EnergyOperatingDay.tsx` | datetime-local | 2 | 业务对象映射的UTC有效起止，独立于交付日历 | 当前入口可达 |
+| `apps/web/src/EnergyPerformance.tsx` | datetime-local | 2 | 履约付款到期与实际收付原件时间，使用独立UTC时刻 | 当前入口可达 |
 | `apps/web/src/EnergyRecordIntervals.tsx` | datetime-local | 2 | 原件分时明细UTC起止，须在原件覆盖内连续且合计守恒 | 当前入口可达 |
 | `apps/web/src/EnergyStrategyComparison.tsx` | datetime-local | 1 | 冻结策略回放的独立观察截止 | 当前入口可达 |
 | `apps/web/src/EnergyTimeContext.tsx` | date | 1 | 全局业务日 | 当前入口可达 |

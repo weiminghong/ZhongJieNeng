@@ -34,6 +34,8 @@ def save(path,sid,rid,body,actor,key):
         if prior:return prior
         r=_find(c,rid,sid);old=current(c,rid)
         if r['kind']!='contract':raise ValueError('计价条款仅用于所选合同')
+        if any('price' in t for t in r.get('annex',{}).get('curve',[])):
+            raise ValueError('原生曲线已有分时电价，请补正合同原件，不能另设覆盖价')
         from .energy_business_evidence import state
         if state(c,rid)['state'] in ('void','needs_correction'):raise ValueError('作废或待补正合同不能新增计价条款')
         if body.get('expected_revision')!=(old['revision'] if old else 0):raise ValueError('计价条款版本已变化，请核对当前保存内容')

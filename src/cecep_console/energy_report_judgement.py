@@ -20,6 +20,15 @@ def assess(metric):
 
 def validate(item,fields):
     conclusion=fields.get('conclusion','')
+    cash=item.get('settlement_check')
+    if cash:
+        if cash['carry']==0 and re.search('有结转|存在结转|尚需结转|仍需结转|仍待结转|有余量',conclusion):
+            raise ValueError('凭据结转为零，不得声称有结转')
+        if cash['carry'] and re.search('无结转|没有结转|全部核销|无需结转',conclusion):
+            raise ValueError('还有结转权益，不得声称已全部核销')
+        if (not cash['balanced'] and re.search('已核平|已结清|已付清|无未结差额|没有差额',conclusion)) or (
+                cash['balanced'] and re.search('存在未结|仍有差额|尚未结清',conclusion)):
+            raise ValueError('收付判断与本版未结差额不符')
     if item.get('id','').startswith('direction-'):
         claim=re.search(r'达标|达成目标|达到目标|未达(?:到)?(?:预期|目标|要求)|(?:通过|达到)验收',conclusion)
         if claim:raise ValueError('请删除“'+claim.group()+'”。方向命中未绑定验收阈值及企业对照，仅描述本批预测方向与实际的差异')

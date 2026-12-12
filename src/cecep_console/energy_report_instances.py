@@ -10,6 +10,9 @@ KINDS=('period_instance_revision_v1','period_instance_review_v1')
 def number(value):
     return '—' if value is None else format(value,'.5g') if isinstance(value,(int,float)) else str(value)
 
+def amount(value):
+    return '待核' if value is None else f'{value:,.2f}'
+
 def candidates(body):
     """Only facts and field names are deterministic; no invented narrative."""
     result=[]
@@ -100,15 +103,17 @@ def candidates(body):
         for j,term in enumerate(contributions(item)):
             add(f'contract-result-{i}-{j}','settlement',term['name']+'履约与差额',[
                 {'label':'本次分解','text':number(term['quantity'])+' MWh'},
-                {'label':'合同差额','text':number(term['difference'])+' '+term['currency']},
+                {'label':'合同差额','text':amount(term['difference'])+' '+term['currency']},
                 {'label':'对账状态','text':'已复核销项' if term['closed'] else '核对中'}],['report-scope'])
         paid=item.get('performance')
         if paid:
-            facts=[{'label':k,'text':number(paid[key])+' '+paid['currency']} for key,k in
+            facts=[{'label':k,'text':amount(paid[key])+' '+paid['currency']} for key,k in
                    [('recovery','回收'),('penalty','考核'),('adjustment','补退'),('receivable','本版应收'),('paid','累计实收'),('balance','未结差额')]]
             if paid['green']:
-                facts.append({'label':'绿证核销','text':str(paid['green']['count'])+' 张，结转 '+number(paid['green']['carry_mwh'])+' MWh'})
+                carry=paid['green']['carry_mwh']
+                facts.append({'label':'绿证核销','text':str(paid['green']['count'])+' 张，'+('结转 '+number(carry)+' MWh' if carry else '无结转')})
             add(f'payment-{i}','settlement','收付与权益核销',facts,['report-scope'])
+            result[-1]['settlement_check']={'balanced':paid['matched'],'carry':paid['green']['carry_mwh'] if paid['green'] else None}
         review=item.get('reconciliation')
         if review:
             add('reconciliation-'+review['id'],'settlement','执行对账与差异处理',[
@@ -125,9 +130,9 @@ def candidates(body):
             add('calculation-'+calculation['id'],'settlement',phase,[
                 {'label':'固定版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
                 {'label':'完整区间','text':str(totals['covered'])+' / '+str(totals['expected'])},
-                {'label':'研究毛额','text':number(totals['gross'])+' '+currency_name},
-                {'label':'明确费用','text':number(totals['cost'])+' '+currency_name},
-                {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' '+currency_name},
+                {'label':'研究毛额','text':amount(totals['gross'])+' '+currency_name},
+                {'label':'明确费用','text':amount(totals['cost'])+' '+currency_name},
+                {'label':'扣除已填费用后参考','text':amount(totals['net_reference'])+' '+currency_name},
                 {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
                 ['report-business-'+str(i)] if i<6 else ['report-scope'])
         for value in item.get('strategy_evaluations',[])[:3]:

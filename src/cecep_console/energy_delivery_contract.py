@@ -104,10 +104,10 @@ def bind(p,contracts,row,start,end,currency):
 
 
 def boundary(body,row,point):
-    from .energy_business_profiles import component
+    from .energy_business_profiles import component,common_values
     gen=component(body,'generation').get('values',{})
     quote=component(body,'quotation').get('values',{})
-    mapping=body.get('object_mapping',{}).get('values',{})
+    mapping={**body.get('object_mapping',{}).get('values',{}),**common_values(body)}
     limits=[row.get('entitled_quantity')]
     hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
     limits.extend(gen[k]*hours for k in ('dispatch_limit','available_capacity') if k in gen)
@@ -145,6 +145,8 @@ def validate_offers(p,d,*,adopting=False):
     for bound in limits(p,d):
         row=rows[bound['start']]
         if not bound['items']:continue
+        if adopting and (row.get('quantity') is None or (row.get('price') is None and not curves.get(row['start']))):
+            raise ValueError('仍缺合同覆盖时段的报量或报价')
         if bound['available'] is None:
             if adopting:raise ValueError('关联合同后请明确各时段可售权益')
         elif bound['reserved']>bound['available']+EPS or (row.get('quantity') is not None and row['quantity']>bound['cap']+EPS):

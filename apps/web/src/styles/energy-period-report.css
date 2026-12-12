@@ -265,6 +265,8 @@
 .energy-period-report .epr-toolbar-record small { font-size:12px; color:var(--ce-color-on-surface-variant); }
 .energy-period-report .epr-toolbar-cutoff { font-size:12px; color:var(--ce-color-on-surface-variant); white-space:nowrap; }
 .energy-period-report .epr-toolbar-actions { display:flex; align-items:center; gap:8px; margin-left:auto; flex-shrink:0; }
+.trade-word-download { white-space:nowrap; display:inline-flex; gap:6px; align-items:center; justify-content:center; }
+@media(max-width:760px){.trade-word-download span{display:none}.trade-word-download svg{flex:none}}
 .energy-period-report .epr-toolbar-actions button { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 9px; font-size:12px; }
 .energy-period-report .epr-scope-difference { margin:8px 0; font-size:13px; line-height:1.6; color:var(--ce-color-warning); }
 .energy-period-report .epr-chapter-panel { padding-top:16px; }

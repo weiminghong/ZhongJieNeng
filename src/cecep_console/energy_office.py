@@ -199,12 +199,15 @@ def report_file(c,rid,workspace_hash,archived):
     doc=Office('光伏交易执行与复盘总结',f"{period}   /   {r['period_start'][:10]} 起   /   观察截止 {stamp(r['observed_until'])}   /   第 {r['revision']} 版",status+' · 研究核对')
     doc.heading('本期结果')
     if b['analysis']['status']=='provider_failed':doc.note('本版文字生成未完成，仅供核对固定记录。')
-    else:doc.body(b.get('summary'))
+    else:
+        statements=(b.get('summary') or '').replace('。；','。').split('。')
+        doc.body('。'.join(statements[:2])+('。' if len(statements)>1 else ''))
     doc.note(f"已配对 {b['covered_hours']} / {b['expected_hours']} 小时　逐条通过 {review['approved']} / {review['total']}　生成 {stamp(r['created_at'])}")
     if archived:
         ar=r['archive']
         doc.body('归档意见　'+ar['opinion']+'　'+actor_name(ar.get('actor'))+'　'+stamp(ar['confirmed_at']))
     doc.heading('执行与合同核对')
+    doc.note('电量单位 MWh，账单与收付保留原币种。')
     active=[item for item in b.get('business_plans',[]) if item.get('adopted_starts')]
     if not active:doc.note('本期无关联采用记录，经营金额未核算。')
     for item in active:
@@ -233,8 +236,12 @@ def report_file(c,rid,workspace_hash,archived):
         doc.heading(label)
         if not entries:doc.note('本版无该项记录。')
         for x in entries:
-            doc.body(x['title']+'　'+{'approved':'已通过','needs_info':'待补充','legacy_archived':'原版已归档'}.get(x['state'],'待审核'))
+            title=doc.doc.add_paragraph()
+            title.paragraph_format.keep_with_next=True
+            title.paragraph_format.space_before=Pt(8)
+            write(title,x['title']+'　'+{'approved':'已通过','needs_info':'待补充','legacy_archived':'原版已归档'}.get(x['state'],'待审核'),11,INK,True)
             doc.note('　'.join(y['label']+' '+y['text'] for y in x.get('facts',[])) or '依据见原版报告')
+            doc.doc.paragraphs[-1].paragraph_format.keep_with_next=True
             doc.table(['内容','本版意见'],[[name,x['fields'][k]] for k,name in FIELDS.items() if x['fields'].get(k)],[30,144])
             for change in x.get('history',[]):
                 doc.note('修订 '+stamp(change['at'])+'　'+change['operator_name']+'　'+change['reason'])

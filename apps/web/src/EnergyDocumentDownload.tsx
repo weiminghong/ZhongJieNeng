@@ -22,5 +22,5 @@ export default function EnergyDocumentDownload({path,name,disabled}:{path:string
   }catch{if(!op.signal.aborted)setError('文档生成失败，请重试。');}
   finally{if(pending.current===op){pending.current=null;setBusy(false);}}
  }
- return <><button type="button" disabled={disabled||busy} onClick={()=>void run()} aria-label={'导出'+name} title="Word 文档"><Download aria-hidden="true" size={15}/>{busy?'导出中':'导出'+name}</button>{error&&<span role="alert" className="energy-error">{error}</span>}</>;
+ return <><button className="trade-word-download" type="button" disabled={disabled||busy} onClick={()=>void run()} aria-label={'导出'+name} title="Word 文档"><Download aria-hidden="true" size={15}/><span>{busy?'导出中':'导出'+name}</span></button>{error&&<span role="alert" className="energy-error">{error}</span>}</>;
 }

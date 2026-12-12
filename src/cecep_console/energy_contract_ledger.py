@@ -80,6 +80,8 @@ def check(c,p,draft,starts=None):
     for cid in {r['root_id'] for r in proposed}:
         matching=[r for r in records if r['kind']=='contract' and root_id(c,r)==cid];record=matching[0]
         life=last(c,LIFECYCLE,cid)
+        if any(r['root_id']==cid and r['contract_id']!=record['id'] for r in proposed):
+            raise ValueError('该合同已被补正，请选择最新原件')
         if life and life['state']=='terminated':raise ValueError('合同已终止，不能新增占用；已有采用与履约记录保留')
         used=[r for r in existing if r['root_id']==cid];total=sum(r['quantity'] for r in used)
         limit=record['values'].get('quantity')

@@ -115,7 +115,7 @@ def current(c,pid,draft_id=None):
         'risks':risks(p,draft['body'],draft['contract']) if draft else [],'formal_settlement':False}
 
 def save(path,pid,body,actor,key):
-    allowed={'expected_revision','object_name','contract_id','contract_ids','commitment_ids','quote_currency','average_power_assumption','rows','reason','fill_from_plan'}
+    allowed={'expected_revision','object_name','contract_id','contract_ids','commitment_ids','quote_currency','average_power_assumption','rows','reason','fill_from_plan','apply_limits'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务草案含未登记字段')
     if not isinstance(body.get('reason'),str) or not isinstance(body.get('object_name'),str):raise ValueError('请填写有效业务对象和保存理由')
     why=body['reason'].strip()
@@ -136,6 +136,9 @@ def save(path,pid,body,actor,key):
         from .energy_business_terms import selection,allocations
         contracts,commitments=selection(c,p,body,name)
         contract=contracts[0]['record'] if contracts else None
+        if 'apply_limits' in body and type(body['apply_limits']) is not bool:raise ValueError('请明确是否采用合同报量边界')
+        if body.get('apply_limits') and (p['purpose']!='day_ahead' or not any(x['record'].get('annex') for x in contracts)):
+            raise ValueError('仅日前合同曲线可以生成受限报量')
         if contract:
             if contract['kind']!='contract' or contract['object_name']!=name:raise ValueError('合同须与当前业务对象及来源一致')
             if not contract['start']<p['coverage_end'] or not contract['end']>p['coverage_start']:raise ValueError('合同有效期与方案无重叠')
@@ -147,7 +150,9 @@ def save(path,pid,body,actor,key):
             if rows:raise ValueError('从方案取数不能同时夹带人工分时数值，请保存后另行修改')
             rows=[]
             for point in p['points']:
-                if p.get('simulation') and point['start']<p['simulation']['current_business_time']:continue
+                if p.get('simulation') and point['start']<p['simulation']['current_business_time']:
+                    rows.extend(r for r in (previous or {}).get('body',{}).get('rows',[]) if r['start']==point['start'])
+                    continue
                 hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
                 item={'start':point['start'],'reason':'所选方案采用值；明确区间平均功率假设'}
                 old=next((r for r in previous['body']['rows'] if r['start']==point['start']),{}) if previous else {}
@@ -178,6 +183,16 @@ def save(path,pid,body,actor,key):
                 if 'contract_quantity' in item and abs(item['contract_quantity']-total)>1e-8:raise ValueError('合同分解合计与总合同量不一致')
                 item['contract_quantity']=total
             if len(contracts)>1 and item.get('contract_quantity') is not None and split is None:raise ValueError('多个合同须逐项分解，不能只填总合同量')
+            if body.get('apply_limits') and (not p.get('simulation') or start>=p['simulation']['current_business_time']):
+                from .energy_delivery_contract import boundary
+                bound=boundary({**(previous or {}).get('body',{}),'contracts':contracts},item,points[start])
+                if bound['items']:
+                    if bound['cap'] is None or item.get('quantity') is None:raise ValueError('请先明确计划电量和可售权益')
+                    item['quantity']=min(item['quantity'],bound['cap'])
+                    if item.get('price') is not None:
+                        if bound['floor'] is not None:item['price']=max(item['price'],bound['floor'])
+                        if bound['ceiling'] is not None:item['price']=min(item['price'],bound['ceiling'])
+                    item['reason']=why
             if len(item)==2:continue
             if not 3<=len(item['reason'])<=1200:raise ValueError('填写申报或合同分解数值时须说明依据')
             if 'price' in item and not body.get('quote_currency'):raise ValueError('请明确计划报价币种')

@@ -68,3 +68,10 @@ class DeliveryTests(unittest.TestCase):
             payment_reference='虚构',due_at='2025-02-01T00:00:00Z',paid_at=None,paid=0,
             recovery=0,penalty=0,adjustment=0,currency='USD',basis='测试凭证',reason='测试范围',
             confirmed=True,charges_separate=True,green=None),expected=409)
+
+    def test_reviewer_cannot_claim_carry_or_receipt_without_evidence(self):
+        from cecep_console.energy_report_judgement import validate
+        item={'settlement_check':{'balanced':False,'carry':0}}
+        for claim in ('尚有结转','账款已结清'):
+            with self.assertRaises(ValueError):validate(item,{'conclusion':claim})
+        validate(item,{'conclusion':'存在未结差额，绿证无结转'})
