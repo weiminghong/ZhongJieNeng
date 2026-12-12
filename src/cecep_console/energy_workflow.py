@@ -379,6 +379,8 @@ def archive(c, pid, body, actor):
     require_adoption_checks(c, pid)
     from .energy_plan_business import require_archive,archived
     business_draft=require_archive(c,p,body)
+    from .energy_adoption_scope import require as require_scope
+    require_scope(p,business_draft,body)
     future=None
     if simulation_scope:
         from .energy_simulation_effects import adoption_window

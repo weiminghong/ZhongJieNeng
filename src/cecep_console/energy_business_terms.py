@@ -28,11 +28,12 @@ def selection(c,p,body,name):
         if not r.get('available_at'):raise ValueError('日前出清记录缺可得时间，不能作为截止前持仓')
         if not r['start']<p['coverage_end'] or not r['end']>p['coverage_start']:raise ValueError('日前持仓与方案覆盖无重叠')
         positions.append(freeze(c,p,r,name))
-    starts=set()
+    starts={}
     for item in positions:
         for r in points(item['record']):
-            if (r['start'],r['end']) in starts:raise ValueError('同一时段存在多个日前出清版本，请明确唯一有效记录')
-            starts.add((r['start'],r['end']))
+            interval=(r['start'],r['end']);prior=starts.get(interval)
+            if prior and (not prior.get('external') or not r.get('external') or prior['external']==r['external']):raise ValueError('同一时段存在多个日前出清版本，请明确唯一有效记录')
+            starts[interval]=r
     return contracts,positions
 
 
@@ -53,7 +54,13 @@ def allocations(row,contracts,start,end):
 def position(draft,point):
     matches=[r for item in draft['body'].get('commitments',[]) for r in points(item['record'])
              if r['start']==point['start'] and r['end']==point['end']]
-    if len(matches)!=1:return {'quantity':None,'day_price':None,'record_ids':[],'commitment_state':'missing' if not matches else 'ambiguous'}
+    if len(matches)>1:
+        from .energy_execution_lines import aggregate
+        currencies={r['values'].get('currency') for r in matches}
+        available=[r.get('available_at') for r in matches]
+        return {'quantity':aggregate(matches,'clearing','quantity','day_ahead'),'day_price':aggregate(matches,'clearing','price','day_ahead') if currencies=={draft['body']['quote_currency']} else None,
+                'record_ids':[r['id'] for r in matches],'commitment_state':'declared_frozen','available_at':max(available) if all(available) else None}
+    if not matches:return {'quantity':None,'day_price':None,'record_ids':[],'commitment_state':'missing'}
     r=matches[0];v=r['values']
     return {'quantity':v.get('quantity'),'day_price':v.get('price') if v.get('currency')==draft['body']['quote_currency'] else None,
             'record_ids':[r['id']],'commitment_state':'declared_frozen','available_at':r.get('available_at')}

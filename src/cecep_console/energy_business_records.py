@@ -53,7 +53,7 @@ def capture(c,scope,asof=None):
 
 
 def save(path,body,actor,key,actor_name):
-    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals'}
+    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals','external'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务记录包含未登记字段')
     if not isinstance(body.get('source_id'),str) or not body['source_id']:raise ValueError('请选择资料来源')
     if not isinstance(body.get('object_name'),str) or not 2<=len(body['object_name'].strip())<=120:raise ValueError('请填写原件中的业务对象名称')
@@ -115,6 +115,12 @@ def save(path,body,actor,key,actor_name):
                 if limit is not None and limit<used-1e-8:raise ValueError('修订合同总量低于跨方案占用与履约量，请先处理占用影响')
             if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
             if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular:raise ValueError('记录内容未变化，无需新增版本')
+        external=body.get('external')
+        if external is not None:
+            if not isinstance(external,dict) or set(external)!={'institution','document_number','line_number','revision'} or any(not isinstance(v,str) or not 1<=len(v.strip())<=160 for v in external.values()):raise ValueError('外部凭据须明确机构、单号、行号和原件版次')
+            for record in _all(c,body['source_id']):
+                if record.get('external')==external and record['kind']==body['kind']:
+                    raise ValueError('相同外部凭据已登记，请选择原记录或补充版本')
         related=_find(c,body['related_id'],body['source_id']) if body.get('related_id') else None
         if (previous or related) and (previous or related)['object_name']!=body['object_name'].strip():raise ValueError('接续或补充记录须属于同一业务对象')
         oid=ident('business_record')
@@ -124,6 +130,7 @@ def save(path,body,actor,key,actor_name):
             'replaces':previous['id'] if previous else None,'version':previous['version']+1 if previous else 1,
             'reason':body.get('reason','').strip(),'operator_name':actor_name,'verification':'unverified','market_submission_performed':False,'settlement_calculated':False}
         if details is not None:record['contract_details']=details
+        if external is not None:record['external']=external
         if available:record['available_at']=available
         if granular:record['intervals']=granular
         action(c,actor,ACTION,oid,record)

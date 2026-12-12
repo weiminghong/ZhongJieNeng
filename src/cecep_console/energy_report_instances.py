@@ -58,6 +58,12 @@ def candidates(body):
                 {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' '+currency_name},
                 {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
                 ['report-business-'+str(i)] if i<6 else ['report-scope'])
+        for value in item.get('strategy_evaluations',[])[:3]:
+            add('strategy-'+value['id'],'settlement','冻结策略同样本回放',[
+                {'label':'共同区间','text':str(value['count'])+' 个'},
+                {'label':'现行 / 功率 / 协同','text':' / '.join(number(value['totals'][k]) for k in ('baseline','power_only','coupled'))+' '+value['currency']},
+                {'label':'总差额','text':number(value['differences']['total'])+' '+value['currency']},
+                {'label':'成交假设与范围','text':value['qualification']}],['report-business-'+str(i)] if i<6 else ['report-scope'])
         for value in item.get('value_comparisons',[])[:3]:
             currency='人民币' if value.get('currency')=='CNY' else '美元'
             labels={'day_ahead':'日前分项','real_time_difference':'实时偏差','contract_difference':'合同分项','green_attribute':'环境属性','fees':'费用'}

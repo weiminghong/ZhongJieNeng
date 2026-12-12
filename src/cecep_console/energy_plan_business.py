@@ -94,7 +94,8 @@ def current(c,pid,draft_id=None):
     if review:
         review={**review,'stale':_review_stale(c,p,draft,review)}
     from .energy_business_basis import issues as basis_issues
-    return {'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
+    from .energy_adoption_scope import preview
+    return {'adoption_previews':{s:preview(p,draft,s) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
@@ -173,6 +174,7 @@ def save(path,pid,body,actor,key):
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
         normalized.update(contract_ids=[x['record']['id'] for x in contracts],contracts=contracts,
                           commitment_ids=[x['record']['id'] for x in commitments],commitments=commitments)
+        if previous and previous['body'].get('object_mapping'):normalized['object_mapping']=previous['body']['object_mapping']
         if previous and previous['body'].get('rule_receipts'):normalized['rule_receipts']=previous['body']['rule_receipts']
         if previous and previous['body'].get('quote_curves'):
             bystart={r['start']:r for r in clean}
@@ -315,10 +317,18 @@ def capture(c,scope):
         eligible={r['id'] for r in directory(c,p) if r.get('observed_until') and r['observed_until']<=scope['observed_until']}
         item['value_comparisons']=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id DESC',(comparison_kind,p['id'],event_max))]
         item['value_comparisons']=[r for r in item['value_comparisons'] if r['baseline_id'] in eligible and r['candidate_id'] in eligible]
+        from .energy_strategy import history as strategy_history,REPLAY
+        item['strategy_evaluations']=[r for r in strategy_history(c,p['id'],REPLAY) if r['observed_until']<=scope['observed_until']]
+        from .energy_operating_day import scope as day_scope
+        item['operating_day']=day_scope(p,draft)
     return result
 
 def verify_capture(c,items):
     for item in items:
+        if 'strategy_evaluations' in item:
+            from .energy_strategy import history as strategy_history,REPLAY
+            original=strategy_history(c,item['plan_id'],REPLAY)
+            if any(r not in original for r in item['strategy_evaluations']):raise ValueError('策略评价的固定回执无法核验')
         if 'reconciliation_stale' in item and item.get('reconciliation'):
             if _review_stale(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['reconciliation'],item['captured_event_id'])!=item['reconciliation_stale']:raise ValueError('固定对账适用状态无法核验')
         if 'value_comparisons' in item:
@@ -353,7 +363,13 @@ def verify_capture(c,items):
             row=c.execute('SELECT detail FROM energy_action WHERE id=? AND kind=? AND object_id=?',(link['event_id'],LINK,item['plan_id'])).fetchone()
             if not row or any(json.loads(row['detail']).get(k)!=v for k,v in link.items() if k not in ('event_id','at')):raise ValueError('执行关联原版本无法核验')
             original=_find(c,link['record']['id'],_plan(c,item['plan_id'])['source_id'])
-            if original!=link['record']:raise ValueError('执行原件保存值已改变')
+            if link.get('allocation_id'):
+                from .energy_execution_lines import KIND as allocation_kind
+                event=c.execute("SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.id')=?",(allocation_kind,item['plan_id'],link['allocation_id'])).fetchone()
+                if not event:raise ValueError('执行分配原回执不存在')
+                a=json.loads(event['detail'])
+                if digest(original)!=a['original_hash'] or a['rows']!=link['record'].get('intervals'):raise ValueError('执行分配与原件不一致')
+            elif original!=link['record']:raise ValueError('执行原件保存值已改变')
 
 
 def _plain_archive(p):
@@ -380,8 +396,8 @@ def reconcile(p,draft,links,observed,adopted_starts):
         plan=planned.get(point['start'],{})
         if not records and not plan:continue
         def value(kind,key,stage=None):
-            selected=[r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)]
-            return selected[0]['values'].get(key) if len(selected)==1 else None
+            from .energy_execution_lines import aggregate
+            return aggregate(records,kind,key,stage)
         def delta(left,right):return right-left if type(left) in (int,float) and type(right) in (int,float) else None
         submitted=value('submission','quantity');cleared=value('clearing','quantity','day_ahead');meter=value('metering','quantity')
         estimated=point['pv']*(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600 if draft and draft['body']['average_power_assumption'] and point['pv'] is not None else None
@@ -394,8 +410,9 @@ def reconcile(p,draft,links,observed,adopted_starts):
             'day_ahead_currency':value('clearing','currency','day_ahead'),'real_time_currency':value('clearing','currency','real_time'),
             'original_bill_amount':value('settlement','amount'),'bill_currency':value('settlement','currency'),'bill_basis':value('settlement','amount_basis'),
             'record_ids':[r['id'] for r in records],'unit':'MWh','verification':'declared_not_verified','formal_net':None})
+        from .energy_execution_lines import unambiguous
         result[-1]['ambiguous_records']=[kind+(':'+stage if stage else '') for kind,stage in [('submission',None),('clearing','day_ahead'),('clearing','real_time'),('metering',None),('settlement',None)]
-            if len([r for r in records if r['kind']==kind and (stage is None or r['values'].get('stage')==stage)])>1]
+            if not unambiguous(records,kind,stage)]
     return result
 
 

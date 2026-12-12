@@ -108,6 +108,9 @@ def _enqueue(c, session, state, at, phase):
     request = {'kind': PROTOCOL, 'session_id': session['id'], 'revision': revision, 'at': at, 'phase': phase, 'visible_version': visible}
     if session.get('joint_protocol'):request['joint_protocol']=session['joint_protocol']
     if phase=='intraday':
+        from .energy_monitor_policy import before_prediction
+        admission=before_prediction(c,session,state,at)
+        request['admission']={'event_id':admission.get('id'),'state':admission['state'],'triggered':admission['triggered'],'forecast_schedule_preserved':True}
         from .energy_intraday_forecaster import ROLLING_PROTOCOL
         from .energy_simulation_effects import ADVICE_PROTOCOL
         request.update(rolling_protocol=session.get('joint_protocol') or ROLLING_PROTOCOL,rolling_window_hours=session.get('rolling_window_hours',4),advice_protocol=ADVICE_PROTOCOL)

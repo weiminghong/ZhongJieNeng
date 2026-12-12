@@ -42,7 +42,8 @@ def evaluate(c,snapshot):
     spreads=[r for r in snapshot['points'] if finite(r.get('spread')) and finite(r.get('spread_actual'))]
     pre=[r for r in snapshot['points'] if finite(r.get('predeclaration_spread')) and finite(r.get('spread_actual'))]
     sign=lambda x:1 if x>0 else -1 if x<0 else 0
-    return {'protocol':'fixed_forecast_diagnostics_v1','groups':results,'excluded':excluded,
+    from .energy_evaluation_policy import score
+    return {'scoring':score(snapshot,snapshot.get('evaluation_policy'),results),'protocol':'fixed_forecast_diagnostics_v1','groups':results,'excluded':excluded,
             'predeclaration_sign':{'count':len(pre),'matches':sum(sign(r['predeclaration_spread'])==sign(r['spread_actual']) for r in pre),'basis':'申报前独立截止，仅与已结束的同目标实际比较'},
             'spread_sign':{'count':len(spreads),'matches':sum(sign(r['spread'])==sign(r['spread_actual']) for r in spreads),'basis':'按原价差正、零、负符号核对；不是市场交易阈值'},
             'interpretation':'分位覆盖为当前共同样本的单变量经验值，不代表量价联合概率已校准'}

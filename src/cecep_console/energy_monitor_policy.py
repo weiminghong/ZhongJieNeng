@@ -51,6 +51,19 @@ def evaluate(c,ctx,actor):
     result={'id':ident('monitor_event'),'dedup_key':key,'policy_revision':policy['revision'],'cutoff':ctx['cutoff'],'session_id':(ctx.get('simulation') or {}).get('id'),'target':module,'name':TARGETS[module][0],'unit':unit,'paired':len(pairs),'peak':peak,'threshold':policy['threshold'],'triggered':fired,'state':'missing_pairs' if not peak else 'cooldown' if cooldown else 'triggered' if fired else 'below_threshold','created_at':now()}
     action(c,actor,EVENT,ctx['source_id'],result);return result
 
+def before_prediction(c,session,state,at):
+    policy=current(c,session['source_id'])
+    if not policy['enabled']:return {'state':'scheduled','triggered':False}
+    rid=state.get('runs',{}).get(policy['target'])
+    if not rid:return {'state':'missing_parent_prediction','triggered':False}
+    from .energy_simulation_time import disclose
+    points=[]
+    for row in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND end_at<=? AND start_at>=? ORDER BY start_at',(session['source_id'],at,session['policy']['start'])):
+        values=disclose(dict(row),at,session['policy'])['values']
+        prediction=c.execute('SELECT predicted FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,row['start_at'])).fetchone()
+        if prediction:points.append({'start':row['start_at'],'end':row['end_at'],'actual_visible':True,'values':values,'predictions':{policy['target']:{'value':prediction['predicted']}}})
+    return evaluate(c,{'source_id':session['source_id'],'cutoff':at,'bundle_id':'pre:'+session['id']+':'+at,'simulation':{'id':session['id']},'points':points},session['actor'])
+
 def feedback(path,sid,body,actor,key):
     if set(body)-{'event_id','expected_revision','result','reason','confirmed'} or body.get('result') not in ('confirmed','false_alarm','missed') or body.get('confirmed') is not True:raise ValueError('请明确确认此监测事件的业务反馈')
     if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('请说明业务判断及核对依据')

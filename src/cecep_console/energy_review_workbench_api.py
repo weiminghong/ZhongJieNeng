@@ -3,6 +3,18 @@ from fastapi import Request, Query
 
 
 def attach(app,path,scoped_access,actor,Command):
+    @app.get('/api/v1/energy/evaluation-policy')
+    def evaluation_policy(request:Request,source_id:str):
+        a=scoped_access(request,source_id)
+        from .energy_evaluation_policy import current
+        from .energy_store import opened
+        with opened(path) as c:return {'policy':current(c,source_id),'can_write':'editor' in a.roles}
+    @app.post('/api/v1/energy/evaluation-policy')
+    def set_evaluation_policy(b:Command,request:Request,source_id:str):
+        a=scoped_access(request,source_id);who=actor(request)
+        if who!=a.principal:raise PermissionError('评分协议身份与授权不一致')
+        from .energy_evaluation_policy import save
+        return save(path,source_id,b.payload,who,b.key)
     from . import energy_business_records as records,energy_report_experiences as experiences
     @app.post('/api/v1/energy/monitor-policy/feedback')
     def monitor_feedback(b:Command,request:Request,source_id:str):

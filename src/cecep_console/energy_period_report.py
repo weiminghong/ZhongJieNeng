@@ -68,6 +68,8 @@ def enqueue(path,body,actor,key,access):
             return {'job_id':old['id']}
         from .energy_period_forecasts import capture
         scope['_forecast_snapshot']=capture(c,scope)
+        from .energy_evaluation_policy import current as evaluation_policy
+        scope['_forecast_snapshot']['evaluation_policy']=evaluation_policy(c,scope['source_id'])
         from .energy_business_records import capture as capture_business
         scope['_business_snapshot']=capture_business(c,scope)
         from .energy_plan_business import capture as capture_plan_business

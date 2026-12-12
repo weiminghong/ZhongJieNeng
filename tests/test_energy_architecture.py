@@ -11,6 +11,41 @@ class ArchitectureTests(unittest.TestCase):
     get=auth.ReviewWorkbenchTests.get
     post=auth.ReviewWorkbenchTests.post
     seed=base.PlanBusinessTests.seed
+
+    def test_market_calendar_handles_dst_and_freezes_mapping(self):
+        from cecep_console.energy_operating_day import intervals
+        self.assertEqual(len(intervals('2025-03-09','America/Los_Angeles',15)),92)
+        self.assertEqual(len(intervals('2025-11-02','America/Los_Angeles',60)),25)
+        pid,p,c,b=self.seed();root='/api/v1/energy/plans/'+pid+'/business';d=self.get(root)['draft']
+        values={'market':'隔离研究市场','legal_entity':'隔离主体','trading_unit':'隔离交易单元','site':'隔离场站','dispatch_unit':'隔离调度单元','metering_point':'隔离计量点','market_node':'隔离节点','mapping_basis':'隔离原件声明'}
+        self.post(root+'/day',{'business_draft_id':d['id'],'values':values,'valid_from':'2025-01-01T00:00:00Z','valid_until':'2025-01-02T00:00:00Z','timezone':'UTC','interval_minutes':60,'reason':'隔离运行日对象映射'})
+        view=self.get(root+'/day');self.assertEqual(view['scope']['unit'],'隔离交易单元');self.assertEqual(view['calendar_intervals'],24)
+        self.assertIsNone(self.get(root,{'draft_id':d['id']})['draft']['body'].get('object_mapping'))
+
+    def test_adoption_preview_does_not_silently_drop_elapsed_hour(self):
+        from cecep_console.energy_adoption_scope import preview,require
+        p={'id':'fixture','purpose':'intraday','cutoff_at':'2025-01-01T09:00:00+00:00','coverage_start':'2025-01-01T10:00:00+00:00','simulation':{'current_business_time':'2025-01-01T09:00:00+00:00'},'points':[{'start':'2025-01-01T10:00:00+00:00','end':'2025-01-01T11:00:00+00:00','pv':1,'price':0,'updated_pv':1},{'start':'2025-01-01T11:00:00+00:00','end':'2025-01-01T12:00:00+00:00','pv':1,'price':0,'updated_pv':1}]}
+        d={'content_hash':'fixture','body':{'rows':[{'start':x['start'],'quantity':1} for x in p['points']]}}
+        original=preview(p,d);p['simulation']['current_business_time']='2025-01-01T10:15:00+00:00'
+        with self.assertRaisesRegex(ValueError,'可采用时段或数量已变化'):require(p,d,{'adoption_scope_hash':original['scope_hash']})
+        new=preview(p,d);self.assertEqual((new['count'],new['quantity']),(1,1))
+
+    def test_partial_fills_and_duplicate_external_document(self):
+        from cecep_console.energy_execution_lines import aggregate
+        records=[{'kind':'clearing','values':{'quantity':5,'price':2,'currency':'USD','stage':'day_ahead'},'external':{'number':'one'}},{'kind':'clearing','values':{'quantity':4,'price':3,'currency':'USD','stage':'day_ahead'},'external':{'number':'two'}}]
+        self.assertEqual(aggregate(records,'clearing','quantity','day_ahead'),9);self.assertAlmostEqual(aggregate(records,'clearing','price','day_ahead'),22/9)
+        records[1]['external']=records[0]['external'];self.assertIsNone(aggregate(records,'clearing','quantity','day_ahead'))
+        body={'source_id':self.f.sid,'object_name':'隔离外部凭据对象','kind':'submission','start':'2025-01-01T12:00:00Z','end':'2025-01-01T13:00:00Z','origin':'research','basis':'隔离原件','values':{'quantity':12},'external':{'institution':'隔离机构','document_number':'fixture-order','line_number':'1','revision':'1'}}
+        self.post('/api/v1/energy/business-records',body)
+        self.post('/api/v1/energy/business-records',body,expected=409)
+
+    def test_joint_coverage_and_neutral_band_do_not_relabel_marginal_coverage(self):
+        from cecep_console.energy_evaluation_policy import score
+        row=lambda value:{'start':'fixture','actual':value,'absolute_error':0,'interval':{'available':True,'q10':0,'q90':10}}
+        groups=[{'module':'pv_day','dimension':'all','rows':[row(1)]},{'module':'price_day','dimension':'all','rows':[row(11)]}]
+        policy={'power_denominator':'actual_energy','minimum_samples':1,'neutral_band':1}
+        result=score({'points':[{'predeclaration_spread':0,'spread_actual':0},{'predeclaration_spread':2,'spread_actual':2}]},policy,groups)
+        self.assertEqual(result['joint'][0]['covered'],0);self.assertEqual(result['direction'][0]['neutral'],1);self.assertEqual(result['direction'][0]['accuracy'],1)
     def test_components_coexist_and_resave_keeps_each_constraint(self):
         from cecep_console.energy_business_profiles import COMMON
         pid,p,c,b=self.seed();root='/api/v1/energy/plans/'+pid+'/business'
@@ -42,6 +77,8 @@ class ArchitectureTests(unittest.TestCase):
     def test_explicit_fee_completion_recomputes_row_state(self):
         from cecep_console.energy_business_calculation import calculate
         pid,p,c,b=self.seed();d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        p=deepcopy(p);p['purpose']='day_ahead'
+        for point in p['points']:point['pre_declaration_price_reference']=2
         from cecep_console.energy_store import opened
         with opened(self.f.db) as conn:
             r=calculate(conn,p,{'draft':d,'executions':[]},{'business_draft_id':d['id'],'phase':'expected','fee_per_mwh':0,'fixed_fee':0})

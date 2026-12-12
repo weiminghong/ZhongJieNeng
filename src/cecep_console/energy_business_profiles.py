@@ -27,7 +27,7 @@ def component(body,kind):
     return components(body).get(kind,{})
 
 def common_values(body):
-    values={}
+    values={k:v for k,v in body.get('object_mapping',{}).get('values',{}).items() if k in {x[0] for x in COMMON}}
     for item in components(body).values():
         for key,_,_ in COMMON:
             value=item['values'].get(key)
@@ -102,6 +102,8 @@ def validate(c,p,d,kind,values):
         if 'green_rows' in clean and abs(sum(r['quantity'] for r in clean['green_rows'])-clean['allocated_mwh'])>1e-8:raise ValueError('分时属性电量合计须与本方案属性总量一致')
         if clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('本方案环境属性分配超过批次可售权益')
         if clean.get('attribute_batch') and clean.get('rights_owner'):
+            prior_values=component(d['body'],'green').get('values',{})
+            if prior_values.get('attribute_batch')==clean['attribute_batch'] and prior_values.get('rights_owner')==clean['rights_owner'] and prior_values.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的权益总量不能由方案改大，请先补正权益原件')
             latest={}
             for row in c.execute("SELECT a.detail,p.family_id,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='plan_business_draft_v1' AND p.source_id=? ORDER BY a.id DESC",(p['source_id'],)):
                 latest.setdefault(row['family_id'],json.loads(row['detail']))
@@ -109,7 +111,9 @@ def validate(c,p,d,kind,values):
             for family,other in latest.items():
                 if family==p['family_id']:continue
                 entry=component(other['body'],'green');v=entry.get('values',{})
-                if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:used+=v.get('allocated_mwh',0)
+                if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:
+                    if v.get('entitled_mwh')!=clean['entitled_mwh']:raise ValueError('同一属性批次的可售权益口径不一致')
+                    used+=v.get('allocated_mwh',0)
             if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
     missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
     if kind in ('contract','green') and not d['body'].get('contracts'):missing.append('已绑定合同原件版本')
