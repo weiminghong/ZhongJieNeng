@@ -110,6 +110,10 @@ class ArchitectureTests(unittest.TestCase):
         self.post(root,{**b,'expected_revision':d['revision'],'rows':[{**b['rows'][0],'price':-1}]})
         after=self.get(root)['draft'];self.assertEqual(set(after['body']['components']),{'generation','quotation'})
         self.assertEqual(after['body']['components']['generation']['values']['dispatch_limit'],150)
+        self.post(root+'/profile',{'kind':'quotation','operation':'retire','business_draft_id':after['id'],'reason':'本版撤下报价分项，其他条件保留'})
+        retired=self.get(root)['draft']
+        self.assertEqual(set(retired['body']['components']),{'generation'})
+        self.assertIn('quotation',self.get(root,{'draft_id':after['id']})['draft']['body']['components'])
         self.assertEqual(self.get(root,{'draft_id':original['id']})['draft']['body'],original['body'])
         self.assertEqual(self.get('/api/v1/energy/plans/'+pid)['points'],p['points'])
         self.post(root+'/profile',{'kind':'settlement','business_draft_id':after['id'],'values':{**common,'site':'另一个站'},'reason':'异对象不能夹进同一方案'},expected=409)
