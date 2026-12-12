@@ -2,6 +2,13 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"710c9ba2dd3da9472a1e","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"区分人工压力假设与概率模型结论"},
+    {"key":"d75c27b0307a48edf00d","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"content","reviewedPurpose":"保存的情景依据"},
+    {"key":"7c1e7dd30fbfa92fb65a","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"核算或保存失败的可见反馈"},
+    {"key":"2f31245a43e06a4ff1d5","file":"apps/web/src/EnergyForecastEvaluation.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"申报前价差独立截止和共同样本符号指标"},
+    {"key":"5446f03f268e2be60eff","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"所选监测策略的明确阈值和冷却时间"},
+    {"key":"41f184f14bba137938f1","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"监测事件使用的最新结束时段误差"},
+    {"key":"b23f959160436bef29ff","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"策略或反馈保存失败"},
     {
       "key": "7b2f58c27685e20e1140",
       "file": "apps/web/src/EnergyBusinessCalculation.tsx",
@@ -83,12 +90,12 @@
       "reviewedPurpose": "分位经验覆盖的统计口径"
     },
     {
-      "key": "c730e9b9780e0630c4ad",
+      "key": "8369174aba92156efd8f",
       "file": "apps/web/src/EnergyForecastEvaluation.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "value",
-      "reviewedPurpose": "价差符号配对样本计数"
+      "reviewedPurpose": "日内价差独立配对样本计数"
     },
     {
       "key": "6afc7affdc1a0ce2d1eb",
@@ -5142,7 +5149,7 @@
     {"key":"28e6e2be69a89aeb5fbb","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"无业务草案时给出唯一可执行的前置操作"},
     {"key":"abde37ddd5e1d70a473b","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"核算窗标明当前业务对象与草案版本"},
     {"key":"668bc1b75a84c25a7960","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"展示本次真实核算失败及处理提示"},
-    {"key":"b60373f80dce205b0ec2","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"金额单位与数值相邻"},
+    {"key":"9dcfbb7dd9dd8cd1d487","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"金额单位与数值相邻"},
     {"key":"179f61ef54e424b24e23","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"金额合计明确完整区间分母和费用缺项，防止把部分毛额当净额"},
     {"key":"8662843a134e24d6a5dc","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"逐时显示实际阻断该项金额的缺失输入"},
     {"key":"32496eb465f139f75c58","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"content","reviewedPurpose":"回读用户保存的计算假设与用途"},
