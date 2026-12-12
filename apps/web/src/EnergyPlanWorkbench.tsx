@@ -4,6 +4,7 @@ import {businessText} from './presentation';
 import BusinessSelect from './BusinessSelect';
 import EnergyPlanDetails from './EnergyPlanDetails';
 import EnergyPlanRange from './EnergyPlanRange';
+import EnergyRollingBusiness from './EnergyRollingBusiness';
 import EnergyPlanChecks,{type PlanChecks} from './EnergyPlanChecks';
 import EnergyPlanReferences from './EnergyPlanReferences';
 import EnergyPlanImprovements from './EnergyPlanImprovements';
@@ -97,6 +98,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   {!matches&&<p className="energy-error" role="alert">当前日期或截止与本方案不同，已暂停操作。<button type="button" onClick={()=>setPlanId(plan.id)}>返回本版范围</button></p>}
   {(error||resource.error||task.error)&&<p className="energy-error" role="alert">{error||resource.error||task.error}</p>}{message&&<p className="energy-success" role="status">{message}</p>}
   {(activeTask||busy==='reassess')&&<div className="plan-office-progress" role="status" aria-busy="true"><strong>{task.data?.state==='running'?'正在核对依据并生成建议':'等待研判执行'}</strong><span>{task.data?.message||'正在提交当前固定版本。'}</span></div>}
+  {plan.simulation&&<EnergyRollingBusiness key={plan.id} planId={plan.id} revision={[revision,localRevision,plan.simulation.current_revision].join(':')} locked={locked} pick={id=>{setPlanId(id);changed();}}/>}
   <EnergyPlanRange plan={plan} business={business.data} point={point.start} choose={choose}/>
   {primary&&<p className="plan-clean-primary"><strong>主建议</strong>{businessText(primary.title)}</p>}
   <section className="mq-plan-audit" aria-label="本版方案审核">

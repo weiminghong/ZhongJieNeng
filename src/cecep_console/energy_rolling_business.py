@@ -110,6 +110,10 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
         before.append({**prev,'pv':first['power']});after.append({**point,'pv':last['power']})
         rows[start]=dict(start=start,end=point['end'],before=first,after=last,manual=bool(prev.get('manual')))
     if not rows:return None
+    if p.get('archive') and not any(
+            row['before']['power']!=row['after']['power'] or row['before']['price']!=row['after']['price']
+            or row['before']['spread']!=row['after']['spread'] for row in rows.values()):
+        blockers.append('本轮量价没有有效变化，保留原采用方案')
     projected={**p,'purpose':'intraday','cutoff_at':ctx['cutoff'],'points':after}
     blockers.extend(x['name'] for x in basis_issues(projected,d))
     blockers.extend(issues(c,d))
@@ -221,7 +225,7 @@ def freeze(c,ctx,monitor,actor):
                 if p['cutoff_at']>=ctx['cutoff']:continue
                 from .energy_contract_ledger import last,STATE
                 if not p['archive'] and (last(c,STATE,p['family_id']) or {}).get('state')=='released':continue
-                receipt=compare(c,p,d,ctx,points,_eligible(p,d,active),events,calc)
+                receipt=compare(c,p,d,ctx,points,_eligible(p,d,active), events,calc)
                 if receipt:result['items'].append(receipt)
             except ValueError as exc:
                 result['issues'].append({'plan_id':pid,'reason':str(exc)})
@@ -355,7 +359,7 @@ def prepare(path,pid,body,actor,key):
         runs={r['key']:r['run_id'] for r in ctx['coverage']}
         c.execute('INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             (oid,family,1,now(),actor,p['source_id'],bid,p['day'],ctx['cutoff'],p['mode'],'intraday',points[0]['start'],
-             points[-1]['end'],encoded(runs),p['id'],why,encoded(analysis),encoded(points),encoded(facts),encoded(candidate_summary(points))))
+             points[-1]['end'],encoded(runs),None,why,encoded(analysis),encoded(points),encoded(facts),encoded(candidate_summary(points))))
         action(c,actor,'simulation_plan_forked_from_archive',oid,{'archived_plan_id':p['id'],'session_id':decision['id'],
                'decision_time':decision['current_business_time'],'future_starts':sorted(starts)})
         new=_plan(c,oid);material=_narrow(d,starts)

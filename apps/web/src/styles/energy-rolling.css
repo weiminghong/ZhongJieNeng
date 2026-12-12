@@ -1,0 +1,61 @@
+.rolling-line, .rolling-actions, .rolling-title, .rolling-signals {
+  display:flex;
+  align-items:center;
+  gap:10px 20px;
+  flex-wrap:wrap;
+  font-variant-numeric:tabular-nums;
+}
+.rolling-line {
+  padding:10px 16px;
+  border:1px solid var(--ce-color-outline);
+  border-inline-start:3px solid var(--ce-color-primary);
+  background:var(--ce-color-surface);
+  font-size:14px;
+}
+.rolling-line > button { margin-inline-start:auto }
+.rolling-actions { align-items:end; margin-block:12px 4px }
+.rolling-title { justify-content:space-between; margin:14px 0 }
+.rolling-title h3 { margin:0; font-size:16px }
+.rolling-signals { margin-bottom:18px; font-size:13px; color:var(--ce-color-on-surface-variant) }
+.rolling-signals b { color:var(--ce-color-on-surface) }
+.rolling-dialog .energy-dialog-content { background:var(--ce-color-surface); padding:18px 24px }
+.rolling-before tr[aria-selected="true"] > * { background:var(--ce-color-primary-container) }
+.rolling-detail { margin-top:22px }
+.rolling-metrics {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  margin:0;
+  gap:1px;
+  background:var(--ce-color-outline);
+  border:1px solid var(--ce-color-outline);
+}
+.rolling-metrics div { padding:10px 14px; background:var(--ce-color-surface) }
+.rolling-metrics dt { font-size:13px; color:var(--ce-color-on-surface-variant) }
+.rolling-metrics dd { margin:4px 0 0; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.rolling-risk { margin:12px 0; color:var(--ce-color-warning); font-size:14px }
+.rolling-monitor { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px }
+.rolling-condition {
+  display:grid;
+  grid-template-columns:minmax(120px,1.5fr) minmax(96px,1fr) minmax(82px,.85fr);
+  gap:10px;
+  align-items:end;
+  padding-block:10px;
+  border-bottom:1px solid var(--ce-color-outline);
+}
+.rolling-condition label,.rolling-actions label { display:grid; gap:5px; font-size:13px; min-width:0 }
+.rolling-actions label { flex:1 1 260px }
+.rolling-condition label.rolling-toggle { display:flex; align-items:center; min-height:38px; gap:8px }
+.rolling-condition input[type="checkbox"] { width:17px; height:17px; min-height:0; flex:none }
+.rolling-condition input[type="number"],.rolling-actions input { width:100%; min-width:0; min-height:36px }
+@media(max-width:1040px){
+  .rolling-monitor { grid-template-columns:1fr }
+  .rolling-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:620px){
+  .rolling-dialog .energy-dialog-content { padding:12px }
+  .rolling-condition { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px }
+  .rolling-toggle { grid-column:1/-1 }
+  .rolling-metrics div { padding:8px }
+  .rolling-line > button { margin-inline-start:0 }
+  .rolling-actions button { width:100% }
+}
