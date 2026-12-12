@@ -34,10 +34,13 @@ def compare(left,right):
 
 
 def directory(c,p):
+    from .energy_decision_scope import round_id
+    selected=round_id(c,p['id'])
     rows=c.execute("SELECT a.detail,p.version,p.day FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind='business_calculation_v1' AND p.source_id=? AND p.day=? AND p.mode=? ORDER BY a.id DESC",(p['source_id'],p['day'],p['mode']))
     result=[]
     for r in rows:
         value=json.loads(r['detail'])
+        if round_id(c,value['plan_id'])!=selected:continue
         original=c.execute('SELECT purpose,cutoff_at FROM energy_plan WHERE id=?',(value['plan_id'],)).fetchone()
         draft=c.execute("SELECT detail FROM energy_action WHERE kind='plan_business_draft_v1' AND object_id=? AND json_extract(detail,'$.id')=?",(value['plan_id'],value['business_draft_id'])).fetchone()
         if not draft:continue
@@ -62,6 +65,8 @@ def save(path,pid,body,actor,key):
         from .energy_plan_business import _plan
         p=_plan(c,pid);available={r['id']:r for r in directory(c,p)}
         if any(body.get(k) not in available for k in ('baseline_id','candidate_id')):raise ValueError('所选核算不属于同来源、同日期与研究模式')
-        a,b=(available[body[k]] for k in ('baseline_id','candidate_id'));result=compare(a,b)
+        a,b=(available[body[k]] for k in ('baseline_id','candidate_id'))
+        if pid not in (a['plan_id'],b['plan_id']):raise ValueError('至少一份核算必须属于当前方案')
+        result=compare(a,b)
         result.update(id=ident('business_comparison'),baseline_id=a['id'],candidate_id=b['id'],baseline_hash=a['content_hash'],candidate_hash=b['content_hash'],reason=body['reason'].strip(),created_at=now())
         result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result

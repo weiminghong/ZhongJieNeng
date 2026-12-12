@@ -26,6 +26,28 @@ def _point_run(c,ref,start):
     return dict(result) if result else None
 
 
+def direction_change(matched, snapshots):
+    bands=[(s.get('evaluation_policy') or {}).get('neutral_band') for s in snapshots]
+    if bands[0]!=bands[1]:
+        raise ValueError('两版中性价差口径不一致，不能判定方向改善')
+    band=bands[0]
+    rows=[r for r in matched if band is None or abs(r['actual'])>=band]
+    a,b=(sum(r[k]*r['actual']>0 for r in rows) for k in ('before','after'))
+    return dict(count=len(rows),before=a,after=b,neutral=len(matched)-len(rows),
+                neutral_band=band,change=b-a)
+
+
+def check_direction(result,minimum,*,direction_required=False):
+    if result.get('target') not in ('spread','predeclaration_spread'):return
+    counts=result.get('direction_change')
+    if not counts or not counts['count'] or counts['count']<minimum:
+        raise ValueError('扣除中性价差后方向样本不足，请继续观察')
+    if counts['change']<0:
+        raise ValueError('共同样本价差方向命中减少，不能仅凭绝对误差改善接收')
+    if direction_required and not counts['change']:
+        raise ValueError('本事项核对方向命中，持平不能作为改善接收')
+
+
 def evaluate(c,original,candidate,target):
     from .energy_period_report import report_evidence
     if target not in TARGETS:raise ValueError('请选择同一预测目标')
@@ -64,7 +86,8 @@ def evaluate(c,original,candidate,target):
     for mid in sorted({row['after_model'] for row in matched}):
         row=c.execute('SELECT id,name,status,manifest FROM energy_model WHERE id=?',(mid,)).fetchone()
         if row:versions.append({'id':mid,'name':row['name'],'status':row['status'],'manifest_hash':digest(json.loads(row['manifest']))})
-    return {'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,
+    direction=direction_change(matched,snapshots) if target in ('spread','predeclaration_spread') else None
+    return {'direction_change':direction,'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,
             'before_max_error':max(abs(r['before']-r['actual']) for r in matched),'after_max_error':max(abs(r['after']-r['actual']) for r in matched),
             'result':'improved' if after<before-1e-9 else 'degraded' if after>before+1e-9 else 'unchanged',
             'max_point_increase':max(abs(r['after']-r['actual'])-abs(r['before']-r['actual']) for r in matched),
@@ -94,6 +117,10 @@ def save(path,oid,body,actor,key):
         if body['decision']=='accept_for_scope':
             minimum=body.get('minimum_samples');limit=number(body.get('max_error_increase'))
             if type(minimum) is not int or minimum<1 or limit is None or limit<0:raise ValueError('接受前须明确最少共同样本和最大单点误差可增加量；不能使用默认阈值')
+            required={'direction-0':'predeclaration_spread','direction-1':'spread'}.get(link.get('instance_id'))
+            if required and result['target']!=required:
+                raise ValueError('方向改进事项须验证原实例的价差目标')
+            check_direction(result,minimum,direction_required=bool(required))
             if result['count']<minimum:raise ValueError('共同样本未达到本次明确的最低要求，请继续观察')
             if result['max_point_increase']>limit:raise ValueError('存在单个时段误差增量超过允许退化范围，请退回或继续观察')
             if len(result['candidate_versions'])!=len({r['after_model'] for r in result['matched']}):raise ValueError('候选模型版本缺登记，不能接收')

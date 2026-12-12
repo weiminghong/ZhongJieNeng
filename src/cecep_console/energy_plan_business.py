@@ -359,8 +359,8 @@ def capture(c,scope):
         eligible={r['id'] for r in directory(c,p) if r.get('observed_until') and r['observed_until']<=scope['observed_until']}
         item['value_comparisons']=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=? ORDER BY id DESC',(comparison_kind,p['id'],event_max))]
         item['value_comparisons']=[r for r in item['value_comparisons'] if r['baseline_id'] in eligible and r['candidate_id'] in eligible]
-        from .energy_strategy import history as strategy_history,REPLAY
-        item['strategy_evaluations']=[r for r in strategy_history(c,p['id'],REPLAY) if r['observed_until']<=scope['observed_until']]
+        from .energy_strategy import history as strategy_history,REPLAY,applicable
+        item['strategy_evaluations']=[r for r in strategy_history(c,p['id'],REPLAY) if r['observed_until']<=scope['observed_until'] and applicable(c,p['id'],r)]
         from .energy_operating_day import scope as day_scope
         item['operating_day']=day_scope(p,draft)
     return result

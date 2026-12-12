@@ -233,6 +233,9 @@ def run_one(path,*,job_id=None):
             if forecasts:
                 from .energy_forecast_evaluation import evaluate
                 body['forecast_diagnostics']=evaluate(c,forecasts)
+                from .energy_market_diagnostics import summarize, evidence_coverage
+                body['forecast_diagnostics']['market']=summarize(forecasts['points'],scope['observed_until'])
+                body['forecast_diagnostics']['trace']=evidence_coverage(business_plans,scope['observed_until'])
         _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
         labels={'power_day':'日前功率独立误差','power_revision':'日前与日内功率修正比较','power_adoption':'模型功率与人工采用比较','price_revision':'同一实时价格目标的修正比较','price_adoption':'实时价格人工采用比较','day_price':'日前价格独立误差','spread':'直接价差独立误差'}
         labels.update(power_adoption='模型功率与全部采用值',price_adoption='模型价格与全部采用值',

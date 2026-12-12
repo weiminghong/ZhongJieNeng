@@ -5,6 +5,9 @@ from .energy_store import opened,source,action,command_result,remember,now,ident
 POLICY='deviation_monitor_policy_v1';EVENT='deviation_monitor_event_v1';REVIEW='deviation_monitor_review_v1'
 TARGETS={'pv_day':('日前功率误差','solar_actual_mw','MW'),'pv_update':('日内功率误差','solar_actual_mw','MW'),'price_day':('日前电价误差','dam_lmp','美元/MWh'),'price_update':('日内价格误差','rt_lmp','美元/MWh')}
 
+from .energy_market_diagnostics import SIGNALS, monitor_points
+TARGETS.update(SIGNALS)
+
 def current(c,sid):
     r=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC LIMIT 1',(POLICY,sid)).fetchone()
     return json.loads(r['detail']) if r else {'revision':0,'enabled':False,'target':None,'threshold':None,'cooldown_seconds':None}
@@ -73,13 +76,19 @@ def evaluate(c,ctx,actor):
     module=policy['target'];_,field,unit=TARGETS[module];pairs=[]
     if module=='price_update' and (ctx.get('simulation') or {}).get('pre_declaration_spread',{}).get('qualified'):
         return {'state':'missing_parent_prediction','triggered':False}
-    for p in ctx['points']:
+    for p in (ctx['points'] if module not in SIGNALS else []):
         if p['end']>ctx['cutoff'] or not p.get('actual_visible'):continue
         actual=p.get('values',{}).get(field);forecast=(p.get('predictions',{}).get(module) or {}).get('value')
         if any(type(v) not in (float,int) or not math.isfinite(v) for v in (actual,forecast)):continue
         if module.startswith('pv'):actual=max(0.,actual)
         pairs.append({'start':p['start'],'end':p['end'],'error':abs(forecast-actual)})
+    if module in SIGNALS:
+        pairs=list(monitor_points(ctx['points'],ctx['cutoff'],module))
     peak=max(pairs,key=lambda r:(r['end'],r['start'])) if pairs else None
+    latest=max((p['end'] for p in ctx['points'] if p['end']<=ctx['cutoff']),default=None)
+    if module in SIGNALS and peak and peak['end']!=latest:
+        peak=None
+        pairs=[]
     last=c.execute("""SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.triggered')=1
         AND json_extract(detail,'$.session_id') IS ? AND json_extract(detail,'$.policy_revision')=?
         AND json_extract(detail,'$.cutoff')<=? ORDER BY json_extract(detail,'$.cutoff') DESC,id DESC LIMIT 1""",
@@ -95,7 +104,7 @@ def before_prediction(c,session,state,at):
     policy=current(c,session['source_id'])
     if not policy['enabled']:return {'state':'scheduled','triggered':False}
     rid=state.get('runs',{}).get(policy['target'])
-    if not rid:return {'state':'missing_parent_prediction','triggered':False}
+    if not rid and policy['target'] not in SIGNALS:return {'state':'missing_parent_prediction','triggered':False}
     if policy['target']=='price_update':
         info=c.execute('SELECT input_json FROM energy_run WHERE id=?',(rid,)).fetchone()
         if info and json.loads(info['input_json']).get('stage')=='pre_declaration':
@@ -104,6 +113,9 @@ def before_prediction(c,session,state,at):
     points=[]
     for row in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND end_at<=? AND start_at>=? ORDER BY start_at',(session['source_id'],at,session['policy']['start'])):
         values=disclose(dict(row),at,session['policy'])['values']
+        if policy['target'] in SIGNALS:
+            points.append({'start':row['start_at'],'end':row['end_at'],'values':values,'actual_visible':True})
+            continue
         prediction=c.execute('SELECT predicted FROM energy_prediction WHERE run_id=? AND start_at=?',(rid,row['start_at'])).fetchone()
         if prediction:points.append({'start':row['start_at'],'end':row['end_at'],'actual_visible':True,'values':values,'predictions':{policy['target']:{'value':prediction['predicted']}}})
     return evaluate(c,{'source_id':session['source_id'],'cutoff':at,'bundle_id':'pre:'+session['id']+':'+at,'simulation':{'id':session['id']},'points':points},session['actor'])

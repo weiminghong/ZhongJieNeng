@@ -23,6 +23,9 @@ def save(path,oid,body,actor,key):
         if body['decision']=='accept' and validation['decision']!='accept_for_scope':raise ValueError('验证尚未达到明确接收条件，不能接收候选')
         if body['decision']=='accept' and (not validation.get('candidate_versions') or validation.get('validation_protocol')!='same_target_point_v2'):
             raise ValueError('候选缺少逐时退化校验或模型版本，请按相同起报重新验证')
+        if body['decision']=='accept' and validation.get('target') in ('spread','predeclaration_spread'):
+            from .energy_improvement_validation import check_direction
+            check_direction(validation,validation.get('acceptance_policy',{}).get('minimum_samples') or 1)
         if body['decision']=='withdraw' and (not prior or prior['decision']!='accept'):raise ValueError('只有已接收候选可撤回')
         if body['decision']=='withdraw' and (prior['validation_id']!=body['validation_id'] or prior['target_version']!=body['target_version'].strip()):
             raise ValueError('撤回必须对应当前接收的原验证和目标版本')

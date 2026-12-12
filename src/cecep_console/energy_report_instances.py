@@ -63,6 +63,35 @@ def candidates(body):
         result[-1]['facts']+=[{'label':'指标判断','text':judgement['name']},{'label':'结论范围','text':judgement['scope']}]
     events=diagnostics.get('events',{})
     scoring=diagnostics.get('scoring',{})
+    market=diagnostics.get('market') or {}
+    if market:
+        quality=market['radiation']
+        facts=[{'label':'总、直、散辐射核对','text':f"一致 {quality['passed']} 段，异常 {quality['failed']} 段，缺项 {quality['missing']} 段"},
+               {'label':'价差与两价不符','text':str(market['spread_conflicts'])+' 段，冲突不计入方向评分'},
+               {'label':'资料时标','text':'已揭示再分析背景，辐射按时间戳前一小时归属，非场站预报'}]
+        add('market-quality','improvement','观测质量与异常排查',facts,['report-scope'])
+        facts=[]
+        for k,name in [('renewable_gap','风光出力'),('net_gap','净负荷')]:
+            s=market['supply'][k]
+            if s['count']:facts.append({'label':name+'相对日前源预报','text':str(s['count'])+' 段，均差 '+number(s['mean'])+' MW，平均绝对偏差 '+number(s['mae'])+' MW'})
+        if market['parts_count']:
+            terms=market['price_parts']
+            facts.append({'label':'实时减日前 · '+str(market['parts_count'])+' 段均值','text':'、'.join(
+                label+' '+number(terms[k]) for k,label in [('energy','能量'),('congestion','阻塞'),('loss','网损'),('unallocated','未分解')])+' 美元/MWh'})
+        if facts:
+            facts.append({'label':'解释范围','text':'同点市场分项与系统偏差，不据此判断因果'})
+            add('market-drivers','prediction','供需偏差与价差分解',facts,['report-scope'])
+        if market['weather_effects']:
+            facts=[{'label':r['name']+' · '+str(r['count'])+' 段','text':number(r['before'])+' → '+number(r['after'])+' '+r['unit']+
+                    ('，降幅 '+number(r['reduction']*100)+'%' if r['reduction'] is not None else '，基准为零')} for r in market['weather_effects']]
+            facts.append({'label':'比较口径','text':'相邻小时云量分组，同目标下日前与日内平均绝对误差，样本仅作诊断'})
+            add('market-weather','prediction','云量变化与日内修正',facts,['report-scope'])
+    trace=diagnostics.get('trace') or {}
+    if trace.get('count'):
+        facts=[{'label':label,'text':str(trace[k])+' / '+str(trace['count'])+' 段'} for k,label in
+               [('original','执行单据齐全'),('calculated','分项可复算'),('closed','对账销项'),('rule','适用条款与计算回执'),('complete','条款至销项完整关联')]]
+        facts.append({'label':'范围','text':'本轮已采用且已结束的方案时段，声明记录不作现场验收依据'})
+        add('market-trace','settlement','规则与执行依据覆盖',facts,['report-scope'])
     for i,d in enumerate(scoring.get('direction',[])):
         if not d['count'] and not d['neutral']:continue
         add('direction-'+str(i),'prediction',d['name']+'方向核对',[

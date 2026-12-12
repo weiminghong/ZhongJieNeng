@@ -143,6 +143,11 @@ def capture(c, scope, captured_at=None):
                 'spread_actual': number(actuals.get('rt_minus_da_lmp')), 'price_actual': None,
                 'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}
             point['background_weather']={k:number(values.get(k)) if end<=scope['observed_until'] else None for k in ('cloud_cover','shortwave_radiation','temperature_2m')}
+            if end<=scope['observed_until']:
+                from .energy_market_diagnostics import observations
+                point['market_context']=observations(values)
+                if point['market_context'].get('spread_ok') is False:
+                    point['spread_actual']=None
             point['background_weather_role']='历史背景分组，不作为当时预报或因果证据'
             point['predeclaration_spread']=number(pre_points.get(start,{}).get('raw_prediction'))
             if pre and start in pre_points:point['prediction_refs']['price_predeclaration']=pre['id']

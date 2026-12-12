@@ -3,7 +3,7 @@ import {operationKey,request,useResource} from './api';
 import BusinessSelect from './BusinessSelect';
 import {Pages} from './EnergyDetail';
 
-export type ImprovementValidation={id:string;target_name:string;count:number;before_mae:number;after_mae:number;change:number;result:string;decision:string;reason:string;created_at:string};
+export type ImprovementValidation={direction_change?:{before:number;after:number;count:number;neutral:number}|null;id:string;target_name:string;count:number;before_mae:number;after_mae:number;change:number;result:string;decision:string;reason:string;created_at:string};
 type Link={kind:string;report_id?:string;instance_id?:string;title?:string};
 export default function EnergyImprovementValidation({item,sourceId,saved}:{item:{id:string;links?:Link[];validations?:ImprovementValidation[]};sourceId:string;saved:()=>void}){
  const [page,setPage]=useState(0),[report,setReport]=useState(''),[target,setTarget]=useState(''),[decision,setDecision]=useState('observe'),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(false);
@@ -22,7 +22,7 @@ export default function EnergyImprovementValidation({item,sourceId,saved}:{item:
   catch(e){if(live.current)setError((e as Error).message);}finally{working.current=false;if(live.current)setBusy(false);}
  }
  if(!origin)return null;
- return <section className="business-matched-validation"><h4>固定实例与改后验证</h4><p>原复盘实例：{origin.title}</p>{v&&<p>{v.target_name} · 同样本 {v.count} 个区间 · 平均绝对误差 {n(v.before_mae)} → {n(v.after_mae)}；{({improved:'改善',degraded:'退化',unchanged:'持平'} as Record<string,string>)[v.result]}。{v.reason}</p>}
+ return <section className="business-matched-validation"><h4>固定实例与改后验证</h4><p>原复盘实例：{origin.title}</p>{v&&<p>{v.target_name} · 同样本 {v.count} 个区间 · 平均绝对误差 {n(v.before_mae)} → {n(v.after_mae)}{v.direction_change&&<> · 方向命中 {v.direction_change.before} → {v.direction_change.after} / {v.direction_change.count} 段，中性 {v.direction_change.neutral} 段</>} · {({improved:'改善',degraded:'退化',unchanged:'持平'} as Record<string,string>)[v.result]}。{v.reason}</p>}
   <button type="button" onClick={()=>setOpen(!open)}>{open?'收起验证表单':'关联改后报告并验证'}</button>
   {open&&<div className="review-business-form"><p>服务端核对同来源、同期间、同实际与同信息截止。处理关闭与效果验证分别留痕。</p>
    {reports.error&&<p className="energy-error" role="alert">{reports.error}</p>}

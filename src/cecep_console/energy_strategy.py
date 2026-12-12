@@ -4,26 +4,37 @@ from datetime import datetime
 from decimal import Decimal
 from .energy_store import opened,action,command_result,remember,ident,now,digest,source
 from .energy_business_calculation import number
+from .energy_decision_scope import round_id, same_round
 KIND='business_strategy_set_v1'
 REPLAY='business_strategy_evaluation_v1'
 
 def history(c,pid,kind=KIND):
     return [json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(kind,pid))]
 
+def applicable(c,pid,replay,sets=None):
+    if sets is None:sets=history(c,pid)
+    frozen=next((s for s in sets if s['id']==replay.get('strategy_id')),None)
+    return bool(frozen and frozen.get('content_hash')==replay.get('strategy_hash')
+                and round_id(c,pid)==round_id(c,frozen['baseline_plan_id']))
+
 def capture(c,scope):
-    rows=c.execute("""SELECT a.detail FROM energy_action a JOIN energy_plan p ON p.id=a.object_id
+    rows=c.execute("""SELECT a.detail,p.id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id
         WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<?
         AND (SELECT json_extract(b.detail,'$.session_id') FROM energy_action b
              WHERE b.kind='simulation_bundle_bound' AND b.object_id=p.bundle_id ORDER BY b.id LIMIT 1) IS ?
         ORDER BY a.id DESC""",(REPLAY,scope['source_id'],scope['mode'],scope['period_start'][:10],
                               scope['period_end'][:10],scope.get('simulation_id')))
-    return [v for row in rows if (v:=json.loads(row['detail']))['observed_until']<=scope['observed_until']]
+    return [v for row in rows if (v:=json.loads(row['detail']))['observed_until']<=scope['observed_until'] and applicable(c,row['id'],v)]
 
 def catalog(c,pid):
     from .energy_plan_business import _plan
     p=_plan(c,pid);rows=c.execute('SELECT id,version,created_at FROM energy_plan WHERE source_id=? AND day=? AND cutoff_at=? AND purpose=? AND mode=? ORDER BY rowid DESC',(p['source_id'],p['day'],p['cutoff_at'],'day_ahead',p['mode']))
+    selected=round_id(c,pid)
+    rows=[r for r in rows if round_id(c,r['id'])==selected]
+    sets=history(c,pid)
+    for entry in sets:entry['same_round']=round_id(c,entry['baseline_plan_id'])==selected
     return {'plans':[{'id':r['id'],'name':'日前第'+str(r['version'])+'版 · '+r['created_at'][:19].replace('T',' ')} for r in rows],
-            'sets':history(c,pid),'evaluations':history(c,pid,REPLAY),'eligible':p['purpose']=='day_ahead'}
+            'sets':sets,'evaluations':history(c,pid,REPLAY),'eligible':p['purpose']=='day_ahead'}
 
 def deviation_cost(q,actual,day,rt,terms):
     """Group application §666. Research parameters must be set before replay."""
@@ -60,6 +71,7 @@ def save(path,pid,body,actor,key):
         if not d or d['id']!=body['business_draft_id'] or not state['editable']:raise ValueError('请选择当前可编辑的业务方案版本')
         if p['purpose']!='day_ahead' or baseline['purpose']!='day_ahead':raise ValueError('成交后持仓固定，策略报量生成仅用于申报前方案')
         if any(p[k]!=baseline[k] for k in ('source_id','day','cutoff_at','mode')):raise ValueError('基准与项目方案须同来源、目标日、信息截止及模式')
+        same_round(c,pid,baseline['id'])
         late=bool(p.get('simulation') and p['simulation']['current_business_time']>=p['coverage_start'])
         if late and p['mode']=='strict':raise ValueError('已进入交付日，不能追认申报前策略')
         from .energy_business_costs import fees
@@ -118,6 +130,9 @@ def evaluate(path,pid,body,actor,key):
         from .energy_business_costs import allocate
         p=_plan(c,pid);frozen=next((s for s in history(c,pid) if s['id']==body['strategy_id']),None)
         if not frozen:raise ValueError('策略不属于当前方案')
+        same_round(c,pid,frozen['baseline_plan_id'])
+        if digest(_plan(c,frozen['baseline_plan_id'])['points'])!=frozen['baseline_hash']:
+            raise ValueError('冻结基准与原保存方案不匹配')
         if digest({k:v for k,v in frozen.items() if k!='content_hash'})!=frozen['content_hash'] or frozen['project_hash']!=digest(p['points']):
             raise ValueError('冻结决策与当前方案原值不一致，请核对原版本')
         terms=frozen['parameters'].get('deviation_terms')
