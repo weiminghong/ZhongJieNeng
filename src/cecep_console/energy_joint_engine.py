@@ -158,11 +158,14 @@ def run_event(path,job,lease):
     with opened(path,write=True) as c:
         _lease(c,job,lease);current=get_state(c,session['id']);active=('pv_day','price_day') if request['phase']=='day_ahead' else ('pv_update','price_update') if request['phase']=='intraday' else ()
         counts={m:c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?',(rid,)).fetchone()[0] for m,rid in runs.items()}
-        complete=all(counts.get(m)==24 for m in ('pv_day','price_day','pv_update','price_update'))
+        from .energy_simulation import prediction_coverage
+        coverage=prediction_coverage(c,_targets(c,session),runs,{'pv_update','price_update'})
+        complete=all(not v['missing'] and v['expected']>0 and outcomes.get(m,{}).get('state')=='succeeded'
+                     for m,v in coverage.items())
         calls=c.execute("SELECT count(*) FROM energy_run WHERE origin='inference' AND json_extract(input_json,'$.session_id')=?",(session['id'],)).fetchone()[0]
         final={**current,'revision':current['revision']+1,'runs':runs,'modules':outcomes,'joint_protocol':PROTOCOL,'joint_baseline_history':history,
                'state':('ended' if complete else 'ended_incomplete') if request['phase']=='review' else 'ready','processed_at':now(),'successful_model_calls':calls,
-               'output_counts':counts,'prediction_complete':complete,'current_window_complete':all(outcomes.get(m,{}).get('state')=='succeeded' for m in active),
+               'output_counts':counts,'prediction_coverage':coverage,'prediction_complete':complete,'current_window_complete':all(outcomes.get(m,{}).get('state')=='succeeded' for m in active),
                'historical_outputs_used':False,'new_predictions':bool(fresh),'forecast_window_changed':runs!=current['runs']}
         _save_state(c,session,final)
         c.execute("UPDATE energy_job SET state='succeeded',updated_at=?,result_json=?,lease_until=NULL WHERE id=?",(now(),encoded({'session_id':session['id'],'revision':final['revision'],'joint_protocol':PROTOCOL}),job['id']))

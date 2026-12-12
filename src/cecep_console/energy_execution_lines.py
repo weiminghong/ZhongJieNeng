@@ -5,6 +5,7 @@ from .energy_contracts import instant
 KIND='business_document_allocation_v1'
 
 def line_key(ref):
+    if not ref.get('document_number'):return ('legacy',digest(ref))
     return tuple(ref.get(k,'').strip() for k in ('institution','document_number','line_number'))
 
 

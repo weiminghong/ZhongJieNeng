@@ -34,6 +34,9 @@ def evaluate(c,p,state,observed):
         if row.get('ambiguous_records'):issues.append({'start':row['start'],'field':'record_versions','kind':'ambiguous','name':'同环节存在多个原件，不能任选一个'})
         bill=calculated.get(row['start'],{}).get('bill_comparison',{})
         row['bill_difference']=bill.get('difference')
+        short=calculated.get(row['start'],{}).get('inputs',{}).get('attribute_shortfall')
+        if short and short>1e-8:
+            issues.append(dict(start=row['start'],field='attribute_shortfall',kind='difference',name='绿电分配超过同点上网量，超出部分不能核销',difference=short,unit='MWh'))
         if row['original_bill_amount'] is not None:
             if row['bill_difference'] is None:issues.append({'start':row['start'],'field':'bill_difference','kind':'missing','name':'缺同版本同截止、同币种同口径的账单核对计算'})
             elif abs(row['bill_difference'])>1e-8:issues.append({'start':row['start'],'field':'bill_difference','kind':'difference','name':'账单声明金额与研究核算存在差异','difference':row['bill_difference'],'unit':row['bill_currency']})

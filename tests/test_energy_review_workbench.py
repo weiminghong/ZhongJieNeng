@@ -44,7 +44,11 @@ class ReviewWorkbenchTests(unittest.TestCase):
         old=self.get('/api/v1/energy/business-records/'+first,{'source_id':self.f.sid})
         self.assertEqual(old['values']['price'],-3)
         self.assertEqual(old['operator_name'],'隔离主流程验收')
-        net=self.post('/api/v1/energy/business-records',self.record('metering',related_id=first)|{'values':{'quantity':-2}})['id']
+        reverse=self.record('metering',related_id=first)|{'values':{'quantity':-2}}
+        self.post('/api/v1/energy/business-records',reverse,expected=409)
+        reverse['values']['direction']='import'
+        reverse['external']=dict(institution='隔离单位',document_number='reverse',line_number='1',revision='1')
+        net=self.post('/api/v1/energy/business-records',reverse)['id']
         self.assertEqual(self.get('/api/v1/energy/business-records/'+net,{'source_id':self.f.sid})['values']['quantity'],-2)
 
     def test_version_retry_and_no_change(self):

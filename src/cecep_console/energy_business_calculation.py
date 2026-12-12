@@ -186,10 +186,11 @@ def calculate(c,p,state,body):
         output['green_applicability']='not_selected' if green is None else 'applies'
         if green is not None:
             quantity=next((r['quantity'] for r in green.get('green_rows',[]) if r['start']==point['start']),None);price=green.get('attribute_price')
-            if frozen and quantity is not None and inputs['target_quantity'] is not None:
+            if (frozen or phase=='execution') and quantity is not None and inputs['target_quantity'] is not None:
                 inputs['attribute_planned']=quantity
-                quantity=min(quantity,inputs['target_quantity'])
-            if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=inputs['target_quantity']+1e-8:output['green_attribute']=quantity*price
+                quantity=min(quantity,max(0.,inputs['target_quantity']))
+                inputs['attribute_shortfall']=inputs['attribute_planned']-quantity
+            if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=max(0.,inputs['target_quantity'])+1e-8:output['green_attribute']=quantity*price
             else:output['missing'].append('属性分时量、价格或同点目标电量支持不足')
             inputs['green_attribute']={'quantity':quantity,'price':price,'batch':green.get('attribute_batch'),'rights_owner':green.get('rights_owner')}
             output['gross']=output['gross']+output['green_attribute'] if output['gross'] is not None and output['green_attribute'] is not None else None
@@ -207,7 +208,12 @@ def calculate(c,p,state,body):
                         'difference':bill['original_bill_amount']-output['gross'] if bill_qualified and bill.get('original_bill_amount') is not None else None,
                         'qualification':'研究毛额与声明毛额同口径核对' if bill_qualified else '缺同币种同口径原件；净额须先明确费用归属，未比较'}})
     valid=[r for r in rows if r['outputs']['gross'] is not None]
-    costs=allocate(fee_items,[r['inputs']['target_quantity'] for r in rows])
+    quantities=[r['inputs']['target_quantity'] for r in rows]
+    if phase=='execution' and any(x is not None and x<0 for x in quantities):
+        if any(x['basis']=='per_mwh' and x['rate'] or x['basis']=='fixed' and x['allocation']=='by_energy' and x['rate'] for x in fee_items or []):
+            raise ValueError('含反向计量时须先按购售方向拆分费用，不能自动抵扣')
+        quantities=[abs(x) if x is not None else None for x in quantities]
+    costs=allocate(fee_items,quantities)
     for row,cost in zip(rows,costs):
         if cost is not None:cost+=row['outputs']['deviation_cost'] or 0.
         row['outputs']['cost']=cost;row['outputs']['net_reference']=row['outputs']['gross']-cost if row['outputs']['gross'] is not None and cost is not None else None

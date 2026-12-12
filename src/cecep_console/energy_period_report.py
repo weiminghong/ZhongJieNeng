@@ -72,19 +72,26 @@ def enqueue(path,body,actor,key,access):
         from .energy_evaluation_policy import current as evaluation_policy
         scope['_forecast_snapshot']['evaluation_policy']=evaluation_policy(c,scope['source_id'])
         from .energy_strategy import capture as capture_strategies
-        scope['_forecast_snapshot']['strategy_evaluations']=capture_strategies(c,scope)
+        sessions=scope['_forecast_snapshot']['coverage_days']['sessions']
+        scopes=[{**scope,'simulation_id':sid,'period_start':bounds('day',day)[0],'period_end':bounds('day',day)[1],
+                 'observed_until':min(bounds('day',day)[1],scope['observed_until'])}
+                for day,sid in sorted(sessions.items()) if day<=scope['observed_until'][:10]] if sessions and scope['period']!='day' else [scope]
+        scope['_forecast_snapshot']['strategy_evaluations']=[x for part in scopes for x in capture_strategies(c,part)]
         from .energy_business_records import capture as capture_business
         from .energy_plan_business import capture as capture_plan_business
-        scope['_plan_business_snapshot']=capture_plan_business(c,scope)
+        scope['_plan_business_snapshot']=[x for part in scopes for x in capture_plan_business(c,part)]
         scope['_business_snapshot']=capture_business(c,scope)
         from .energy_monitor_policy import capture as capture_monitor
         scope['_forecast_snapshot']['monitor']=capture_monitor(c,scope)
         from .energy_feedback_trial import capture_replays
-        scope['_forecast_snapshot']['offer_replays']=capture_replays(c,scope)
+        scope['_forecast_snapshot']['offer_replays']=[x for part in scopes for x in capture_replays(c,part)]
         # Use a single transaction for the chosen adoption, evidence and risk
         # handling. Worker startup time must not change a queued report.
-        failures=prepare_snapshots(c,scope,actor)
-        selected,excluded,_=collect(c,scope,allow_empty=True)
+        failures=[];selected=[];excluded=[]
+        for part in scopes:
+            failures.extend(prepare_snapshots(c,part,actor))
+            paired,missing,_=collect(c,part,allow_empty=True)
+            selected.extend(paired);excluded.extend(missing)
         scope['_adoption_snapshot']={'selected':selected,'excluded':excluded,'failures':failures,
             'event_max':c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]}
         job=ident('period_report_job');stamp=now()
@@ -186,6 +193,10 @@ def calculate(c,scope,selected,excluded,plans,forecasts=None,event_max=2**63-1):
             actual_hours=sum(any(number(p.get(k)) is not None for k in ('pv_actual','day_price_actual','rt_price_actual')) for p in raw),
             summary='已按保存预测与实际观测形成复盘，方案采用和人工处置作为可选补充。')
         sections[0]['rows']=[{'label':'复盘输入','text':'已保存模型预测与合格实际，不要求先建方案'},{'label':'共同样本','text':str(paired)+'小时'}]
+        span=forecasts.get('coverage_days')
+        if span and scope['period']!='day':
+            sections[0]['rows'].append({'label':'截至观察日','text':f"应有 {len(span['expected_days'])} 天，实测 {len(span['observed_days'])} 天，配对 {len(span['paired_days'])} 天"})
+            if span['unpaired_days']:sections[0]['rows'].append({'label':'未配对日期','text':'、'.join(span['unpaired_days'])})
         if not selected:
             sections[1]['rows']=[{'label':'方案记录','text':'本报告未使用方案采用记录；预测复盘已独立完成'}]
         sections[4]['rows'][0]={'label':'未配对小时','text':str(expected-result['covered_hours'])+'个期间小时尚无合格预测与实际配对'}

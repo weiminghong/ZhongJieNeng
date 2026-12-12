@@ -76,6 +76,7 @@ def save(path,body,actor,key,actor_name):
     values=body.get('values')
     if not isinstance(values,dict):raise ValueError('请填写本环节对应数值')
     fields={'submission':{'quantity','price','currency','status'},'clearing':{'quantity','price','currency','stage'},'metering':{'quantity'},'contract':{'quantity','price','currency'},'settlement':{'amount','currency','amount_basis'}}[body['kind']]
+    if body['kind']=='metering':fields.add('direction')
     if set(values)-fields:raise ValueError('数值字段与所选业务环节不同')
     clean={}
     for name in ('quantity','price','amount'):
@@ -85,7 +86,13 @@ def save(path,body,actor,key,actor_name):
             if value is None:raise ValueError('数值不可缺失或无效')
             clean[name]=value
     if body['kind'] in ('submission','clearing','metering') and 'quantity' not in clean:raise ValueError('请填写电量，真实零值可保留')
-    if clean.get('quantity',0)<0:raise ValueError('电量不能为负数，冲正请关联原件并填写补正后电量')
+    if 'direction' in values:
+        if values['direction'] not in ('import','export'):raise ValueError('计量方向须为正向上网或反向购电')
+        clean['direction']=values['direction']
+    if clean.get('quantity',0)<0:
+        if clean.get('direction')!='import' or not body.get('external'):
+            raise ValueError('负电量须为明确反向计量并登记原件版次，冲正请另存补正后电量')
+    elif clean.get('direction')=='import' and clean['quantity']>0:raise ValueError('反向计量请保留原件负号')
     if body['kind']=='submission' and values.get('status') is not None:
         if values['status'] not in ('submitted','accepted','rejected','cancelled'):raise ValueError('请按外部原件选择申报送出、受理、拒绝或撤销状态')
         clean['status']=values['status']

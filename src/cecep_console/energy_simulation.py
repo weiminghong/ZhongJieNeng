@@ -95,6 +95,23 @@ def _targets(c, session):
     return [dict(r) for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at', (session['source_id'], session['day']))]
 
 
+def prediction_coverage(c,targets,runs,rolling):
+    """Compare exact hours. A pre-declaration spread cannot count as a revision."""
+    starts={row['start_at'] for row in targets}
+    result={}
+    for module in ORDER:
+        required=starts-{min(starts)} if starts and module in rolling else starts
+        rid=runs.get(module)
+        actual={x[0] for x in c.execute("""SELECT p.start_at FROM energy_prediction p
+            JOIN energy_run r ON r.id=p.run_id WHERE r.id=? AND r.module=?
+            AND coalesce(json_extract(r.input_json,'$.stage'),'')!='pre_declaration'
+            AND p.predicted IS NOT NULL""",(rid,module))} if rid else set()
+        result[module]=dict(expected=len(required),covered=len(required&actual),
+                            missing=sorted(required-actual),excluded=sorted(starts-required),
+                            reason='零点前无本日滚动起报' if required!=starts else None)
+    return result
+
+
 def _visible_version(c, session, at):
     # Older intervals are already revealed at the first cutoff. Their immutable
     # values are bound by source_hash, so only later intervals need projection.
@@ -407,12 +424,17 @@ def run_step(path, job, lease):
         current = get_state(c, session['id'])
         if current['revision'] != request['revision']: raise ValueError('仿真事件已切换，未把回执贴到另一轮次')
         counts = {m: c.execute('SELECT count(*) FROM energy_prediction WHERE run_id=?', (rid,)).fetchone()[0] for m, rid in runs.items()}
-        complete = all(counts.get(m) == len(targets) and outcomes.get(m,{}).get('state')=='succeeded' for m in ORDER)
+        rolling=set()
+        for m in ('pv_update','price_update'):
+            model=c.execute('SELECT manifest FROM energy_model WHERE id=?',(session['model_ids'].get(m),)).fetchone()
+            if model and json.loads(model[0]).get('original_multivariate_protocol'):rolling.add(m)
+        coverage=prediction_coverage(c,targets,runs,rolling)
+        complete = all(not coverage[m]['missing'] and outcomes.get(m,{}).get('state')=='succeeded' for m in ORDER)
         calls = c.execute("SELECT count(*) FROM energy_run WHERE origin='inference' AND json_extract(input_json,'$.session_id')=?", (session['id'],)).fetchone()[0]
         final = {**current, 'revision': current['revision']+1, 'runs': runs, 'modules': outcomes,
                  'state': ('ended' if complete else 'ended_incomplete') if request['phase'] == 'review' else 'ready' if all(outcomes.get(m, {}).get('state') == 'succeeded' for m in active) else 'blocked',
                  'successful_model_calls': calls, 'output_counts': counts,
-                 'processed_at': now(), 'prediction_complete': complete, 'historical_outputs_used': False}
+                 'processed_at': now(), 'prediction_coverage':coverage, 'prediction_complete': complete, 'historical_outputs_used': False}
         final['new_predictions']=new_calls>0
         final['current_window_complete']=all(outcomes.get(m,{}).get('state')=='succeeded' for m in active)
         final['forecast_window_changed']=runs!=current.get('runs',{}) and any(any(start>at for start in outcomes.get(m,{}).get('target_starts',[])) for m in active)

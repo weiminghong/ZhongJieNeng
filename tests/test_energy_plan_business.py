@@ -82,7 +82,7 @@ class PlanBusinessTests(unittest.TestCase):
         for rid in records:self.post('/api/v1/energy/plans/'+pid+'/business/executions',{'business_draft_id':d['id'],'record_id':rid})
         report_body={'source_id':self.f.sid,'period':'day','date':'2025-01-01','observed_until':'2025-01-02T00:00:00Z','mode':'reconstruction'}
         job=self.post('/api/v1/energy/period-reports',report_body,key='fixed-business-loop-report')
-        late=record('metering',{'quantity':-2})
+        late=record('metering',{'quantity':2})
         self.post('/api/v1/energy/plans/'+pid+'/business/executions',{'business_draft_id':d['id'],'record_id':late})
         self.assertEqual(job,self.post('/api/v1/energy/period-reports',report_body,key='fixed-business-loop-report'))
         with sqlite3.connect(self.f.root/'auth.sqlite3') as db:who='local:'+db.execute('SELECT user_id FROM auth_account').fetchone()[0]

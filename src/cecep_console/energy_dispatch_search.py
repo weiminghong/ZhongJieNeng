@@ -225,11 +225,11 @@ def solve(c,p,d,strategy):
     entries.sort(key=lambda r:(-r['worst'],-r['mean'],r['scale'],r['mode']))
     trial=None
     if p.get('simulation'):
-        from .energy_feedback_trial import active,identity,assumptions
+        from .energy_feedback_trial import active,identity,assumptions,safe_strategy
         from .energy_simulation import get_session
         run=active(c,get_session(c,p['simulation']['id']),p['cutoff_at'])
         rule=run['evidence'].get('strategy') if run and 'strategy' in run['parts'] else None
-        if (rule and p['created_at']>=run['at'] and rule['identity']==identity(material['body'])
+        if (safe_strategy(rule) and p['created_at']>=run['at'] and rule['identity']==identity(material['body'])
                 and rule['params']==assumptions(params)):
             trial={'revision':run['revision'],'report_id':run['report_id'],'name':rule['name'],'applied':False}
             trial['applied']=promote(entries,rule)

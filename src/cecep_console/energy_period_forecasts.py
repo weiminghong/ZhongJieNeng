@@ -39,6 +39,22 @@ def _published(c,scope,session,captured_at):
     return result
 
 
+def period_sessions(c,anchor,days,captured_at):
+    """Keep the explicit round. Earlier days need a completed, compatible round."""
+    from .energy_simulation import SESSION,STATE
+    selected={anchor['day']:anchor}
+    for row in c.execute("""SELECT object_id,detail FROM energy_action WHERE kind=? AND at<=?
+            AND json_extract(detail,'$.source_id')=? ORDER BY id DESC""",(SESSION,captured_at,anchor['source_id'])):
+        entry=json.loads(row['detail']);day=entry['day']
+        if day not in days or day>=anchor['day'] or day in selected:continue
+        if any(entry.get(k)!=anchor.get(k) for k in ('source_hash','model_ids','joint_protocol','joint_graph_key','clock_policy','rolling_window_hours')):continue
+        state=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND at<=? ORDER BY id DESC LIMIT 1',
+                        (STATE,row['object_id'],captured_at)).fetchone()
+        if state and json.loads(state[0]).get('state') in ('ended','ended_incomplete'):
+            selected[day]=entry
+    return selected
+
+
 def capture(c, scope, captured_at=None):
     captured_at = captured_at or now()
     original = source(c, scope['source_id'])
@@ -58,10 +74,12 @@ def capture(c, scope, captured_at=None):
             days.append(day_cursor.isoformat())
         day_cursor += timedelta(days=1)
     points, references = [], []
-    published=_published(c,scope,session,captured_at)
+    anchor=session
+    sessions=period_sessions(c,anchor,days,captured_at) if anchor and scope.get('period') in ('week','month') else {anchor['day']:anchor} if anchor else {}
     for day in days:
-        if session and day != session['day']:
-            continue
+        session=sessions.get(day)
+        published=_published(c,scope,session,captured_at)
+        if anchor and not session:published={}
         runs = {}
         for row in c.execute('SELECT * FROM energy_run WHERE source_id=? AND day=? AND mode=? ORDER BY rowid DESC', (scope['source_id'], day, scope['mode'])):
             run = dict(row)
@@ -152,7 +170,11 @@ def capture(c, scope, captured_at=None):
             point['predeclaration_spread']=number(pre_points.get(start,{}).get('raw_prediction'))
             if pre and start in pre_points:point['prediction_refs']['price_predeclaration']=pre['id']
             points.append(point)
-    return {'protocol': 'saved_forecast_observation_v1', 'source_id': scope['source_id'], 'captured_at': captured_at,
+    paired_days=sorted({p['start'][:10] for p in points if paired_hours([p])})
+    observed_days=sorted({p['start'][:10] for p in points if any(p.get(k) is not None for k in ('pv_actual','day_price_actual','rt_price_actual'))})
+    coverage_days=dict(expected_days=days,observed_days=observed_days,paired_days=paired_days,
+                       unpaired_days=sorted(set(days)-set(paired_days)),sessions={d:s['id'] for d,s in sessions.items()})
+    return {'protocol': 'saved_forecast_observation_v1', 'source_id': scope['source_id'], 'captured_at': captured_at,'coverage_days':coverage_days,
             'observed_until': scope['observed_until'], 'mode': scope['mode'], 'runs': references, 'points': points}
 
 

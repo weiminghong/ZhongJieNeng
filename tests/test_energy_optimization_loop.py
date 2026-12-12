@@ -41,7 +41,7 @@ class OptimizationTests(unittest.TestCase):
     def test_rank_requires_improvement_and_sample_size(self):
         def ranked(scores,minimum=4,selected=0):
             r=dict(count=4,hash='ok',applied_index=selected,values=[
-                dict(index=i,name='显式参数',net=v,scale=1,mode=2) for i,v in enumerate(scores)])
+                dict(index=i,name='显式参数',net=v,scale=1,mode=2,rows=[dict(start=str(h),net=v/4) for h in range(4)]) for i,v in enumerate(scores)])
             return trial.ranked([dict(replay=r,identity='same',params='fixed',object_name='隔离对象')],minimum)
         self.assertFalse(ranked([1,3],5)['eligible'])
         self.assertFalse(ranked([1,1])['eligible'])
@@ -74,6 +74,7 @@ class OptimizationTests(unittest.TestCase):
 
     def test_approved_candidate_comparison_uses_real_chosen_strategy(self):
         v=dict(hash='isolated',count=4,applied_index=1,values=[dict(index=0,name='甲',net=5,scale=0,mode=0),dict(index=1,name='乙',net=3,scale=1,mode=2)])
+        for arm in v['values']:arm['rows']=[dict(start=str(h),net=arm['net']/4) for h in range(4)]
         result=trial.ranked([dict(replay=v,identity='user',params='terms',object_name='scope')],4)
         self.assertEqual(result['change'],2)
         self.assertTrue(result['eligible'])

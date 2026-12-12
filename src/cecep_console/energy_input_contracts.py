@@ -8,6 +8,31 @@ TYPES={'nwp':('数值天气预报',['辐射','温度','云量'],'forecast'),'clo
        'market':('市场成交与回执',['成交量','成交价','受理状态'],'market_result'),'metering':('原始计量',['计量电量'],'actual'),
        'settlement':('账单费用明细',['金额','费用类别'],'actual')}
 
+UNITS={
+    '辐射':('W/m²','W/m2'),'水平直接辐射':('W/m²','W/m2'),'法向直接辐射':('W/m²','W/m2'),
+    '温度':('℃','°C'),'云量':('%','比例'),'风速':('m/s',),'功率':('MW','kW'),
+    '可用容量':('MW','kW'),'指令上限':('MW','kW'),'计量电量':('MWh','kWh'),
+    '成交量':('MWh','kWh'),'日前成交量':('MWh','kWh','MW'),'实时成交量':('MWh','kWh','MW'),
+    '成交价':('USD/MWh','CNY/MWh','元/MWh','美元/MWh'),'金额':('USD','CNY','元','美元'),
+    **{k:('状态','无量纲','文本') for k in ('状态','执行状态','受理状态','费用类别')}}
+EXTRA={'nwp':{'水平直接辐射','法向直接辐射','风速'},'equipment':{'功率'},'market':{'日前成交量','实时成交量'}}
+
+
+def quality_issues(kind,row):
+    field,unit,value=row['field'],row['unit'],row['value']
+    if field not in set(TYPES[kind][1])|EXTRA.get(kind,set()):yield '变量不属于所选资料类别'
+    if unit not in UNITS.get(field,()):yield '计量单位与所选变量不符'
+    if row['quality'] not in ('原值','合格','已核验','通过','good','valid','verified','ok'):yield '质量未通过或质量标记未登记'
+    if value is None:return
+    if field in ('状态','执行状态','受理状态','费用类别'):
+        if not isinstance(value,str) or not value.strip():yield '状态或类别须填写有效文字'
+    elif type(value) not in (int,float):yield '物理量须填写数值'
+    elif field=='云量' and not 0<=value<=(1 if unit=='比例' else 100):yield '云量超出单位允许范围'
+    elif field not in ('温度','金额','成交价','功率') and value<0:yield '该物理量不能为负'
+    if row['role']=='forecast' and row['available_at'] and row['available_at']>row['start']:
+        yield '晚到预报不能用于原时点决策'
+
+
 def inspect(kind,rows):
     if kind not in TYPES or not isinstance(rows,list) or not 1<=len(rows)<=3000:raise ValueError('请选择已登记资料类别并提供有限样例')
     required={'object','field','value','unit','start','end','issued_at','available_at','role','quality'};clean=[];issues=[]
@@ -25,6 +50,7 @@ def inspect(kind,rows):
         if not r['available_at']:issues.append({'row':i+1,'reason':'缺资料可得时间，不满足严格时点资格'})
         if r['role'] in ('forecast','instruction') and not r['issued_at']:issues.append({'row':i+1,'reason':'缺起报或指令发布时间'})
         if value is None:issues.append({'row':i+1,'reason':'变量原值缺项'})
+        issues.extend({'row':i+1,'reason':msg} for msg in quality_issues(kind,r))
         clean.append(r)
     identities=[(r['object'],r['field'],r['start'],r['end'],r['issued_at']) for r in clean]
     if len(set(identities))!=len(identities):raise ValueError('同一批次含重复对象、变量和原生区间')
@@ -44,9 +70,18 @@ def save(path,sid,body,actor,key):
         old=command_result(c,key,actor,payload)
         if old:return old
         source(c,sid)
+        history=[json.loads(r[0]) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,sid))]
+        for old in history:
+            if old['kind']!=body['kind'] or old['origin']!=body['origin']:continue
+            if old['rows']==rows and old.get('replaces')==body.get('replaces') and old['basis']==body['basis'].strip():
+                remember(c,key,actor,payload,old)
+                return old
+            if body.get('replaces') and old.get('replaces')==body['replaces']:raise ValueError('该版本已补正，请从最新版本继续')
+            if old['basis']==body['basis'].strip() and not body.get('replaces'):
+                raise ValueError('同一原件已有记录，请明确要补正的版本')
         if body.get('replaces'):
             previous=c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,\'$.id\')=?',(KIND,sid,body['replaces'])).fetchone()
-            if not previous or json.loads(previous['detail'])['kind']!=body['kind']:raise ValueError('补正版本必须属于同一来源与类别')
+            if not previous or json.loads(previous['detail'])['kind']!=body['kind'] or json.loads(previous['detail'])['origin']!=body['origin']:raise ValueError('补正版本必须属于同一来源与类别')
         record={'id':ident('input_sample'),'kind':body['kind'],'origin':body['origin'],'basis':body['basis'].strip(),'rows':rows,'row_count':len(rows),'issues':issues,'issue_count':len(issues),
                 'state':'needs_correction' if issues else 'schema_validated_pending_binding','replaces':body.get('replaces'),'created_at':now(),'model_input_enabled':False,'new_predictions':False}
         record['content_hash']=digest(record);action(c,actor,KIND,sid,record);remember(c,key,actor,payload,record);return record

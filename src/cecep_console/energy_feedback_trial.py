@@ -119,6 +119,10 @@ def assumptions(params):
 def ranked(replays,minimum):
     if not replays:return None
     # Never pool alternatives from overlapping plans or different subjects.
+    if len(replays)>1:
+        groups=[ranked([entry],minimum) for entry in replays]
+        return dict(count=0,name='多组回放，请按方案分别核对',eligible=False,groups=groups,
+                    excluded_other_plans=len(groups),change=None,base=None,net=None)
     entry=replays[0]
     replay=entry['replay'];values=replay['values']
     order=sorted(values,key=lambda r:(-r['net'],r['index']))
@@ -126,10 +130,20 @@ def ranked(replays,minimum):
     index=replay.get('applied_index')
     base=values[index] if type(index) is int and 0<=index<len(values) else values[0]
     ranked_gain=selected['net']-base['net']
+    prior=base.get('rows',[]);candidate=selected.get('rows',[])
+    paired=len(prior)==len(candidate)==replay['count'] and all(
+        a.get('start')==b.get('start') and a.get('end')==b.get('end') for a,b in zip(prior,candidate))
+    changes=[b['net']-a['net'] for a,b in zip(prior,candidate)] if paired else []
+    loss=min(changes,default=None)
+    verified=bool(paired and type(index) is int and 0<=index<len(values)
+                  and math.isclose(math.fsum(changes),ranked_gain,abs_tol=EPS))
     return dict(count=replay['count'],mode=selected['mode'],scale=selected['scale'],name=selected['name'],
                 base=base['net'],net=selected['net'],change=ranked_gain,object_name=entry['object_name'],
                 params=entry['params'],identity=entry['identity'],source_hash=replay['hash'],
-                eligible=bool(minimum and replay['count']>=minimum and ranked_gain>EPS),
+                paired=verified,worst_change=loss,regressed_hours=sum(d < -EPS for d in changes),
+                worst_start=candidate[changes.index(loss)].get('start') if changes else None,
+                eligible=bool(minimum and replay['count']>=minimum and ranked_gain>EPS
+                              and verified and loss is not None and loss>=-EPS),
                 excluded_other_plans=len(replays)-1)
 
 
@@ -146,7 +160,7 @@ def compute(c,scope,snap):
     return dict(version=VERSION,model_ids=session['model_ids'],source_hash=session['source_hash'],
                 minimum=limit,until=scope['observed_until'],model=model_score(samples,limit),matched=samples,
                 thresholds={key:dict(count=len(rows),p90=quantile([x[1] for x in rows]),
-                                     eligible=bool(limit and len(rows)>=limit)) for key,rows in history.items() if rows},
+                                     eligible=bool(limit and len(rows)>=limit and quantile([x[1] for x in rows])>0)) for key,rows in history.items() if rows},
                 series=history,strategy=ranked(snap.get('offer_replays',[]),limit))
 
 
@@ -159,9 +173,15 @@ def candidate(c,r):
     return f
 
 
+def safe_strategy(item):
+    return bool(item and item.get('eligible') and item.get('paired') and item.get('worst_change') is not None
+                and item['worst_change']>=-EPS and item.get('regressed_hours')==0)
+
+
 def enabled_parts(f):
     if not f:return []
-    parts=[k for k in ('model','strategy') if (f.get(k) or {}).get('eligible')]
+    parts=['model'] if (f.get('model') or {}).get('eligible') else []
+    if safe_strategy(f.get('strategy')):parts.append('strategy')
     if any(x['eligible'] for x in f.get('thresholds',{}).values()):parts.append('thresholds')
     return parts
 
@@ -235,6 +255,7 @@ def adaptive(c,ctx,rule):
     sample=sorted(sample.items())[-max(f['minimum'],48):]
     if len(sample)<f['minimum']:return None
     q=quantile([v for _,v in sample])
+    if q<=0:return None
     return {'trial_revision':trial['revision'],'count':len(sample),'last':sample[-1][0],'raw':q,
             'configured':rule['threshold'],'threshold':min(rule['threshold'],q),'sample_hash':digest(sample)}
 

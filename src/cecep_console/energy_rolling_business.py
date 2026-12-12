@@ -182,7 +182,7 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
                 rows=list(rows.values()),paired=len(matched),fee_scope_changed=reduced,
                 gross_change=math.fsum(x['delta']['gross'] for x in matched) if matched else None,
                 source_adopted=bool(p.get('archive')),blockers=list(dict.fromkeys(blockers)),formal_money=False,
-                market_action=False,protocol='rolling_business_v1')
+                market_action=False,protocol='rolling_business_v2')
     result['hash']=digest(result)
     return result
 
@@ -322,6 +322,8 @@ def view(c,pid):
         existing=c.execute("SELECT object_id FROM energy_action WHERE kind=? AND json_extract(detail,'$.receipt.hash')=? ORDER BY id LIMIT 1",(FORK,x['hash'])).fetchone()
         live=(latest==x['bundle_id'] and state['state']=='ready' and latest_session(c,p['source_id'])['id']==scope['id']
               and all(r['start']>scope['current_business_time'] for r in x['rows']))
+        if x.get('protocol')!='rolling_business_v2':
+            x={**x,'blockers':[*x['blockers'],'原版计算口径已更新，仅供回读，请按当前时段重算']}
         if x.get('trial_hash'):
             from .energy_feedback_trial import recent,TRIAL
             if x['trial_hash']!=(recent(c,TRIAL,p['source_id']) or {}).get('hash'):
