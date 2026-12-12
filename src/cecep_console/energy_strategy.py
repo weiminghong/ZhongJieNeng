@@ -14,7 +14,8 @@ def history(c,pid,kind=KIND):
 def applicable(c,pid,replay,sets=None):
     if sets is None:sets=history(c,pid)
     frozen=next((s for s in sets if s['id']==replay.get('strategy_id')),None)
-    return bool(frozen and frozen.get('content_hash')==replay.get('strategy_hash')
+    return bool(frozen and frozen.get('baseline_plan_id') and frozen.get('content_hash')==replay.get('strategy_hash')
+                and digest({k:v for k,v in frozen.items() if k!='content_hash'})==frozen['content_hash']
                 and round_id(c,pid)==round_id(c,frozen['baseline_plan_id']))
 
 def capture(c,scope):

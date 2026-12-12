@@ -43,14 +43,19 @@ class BookFlow(unittest.TestCase):
         self.assertEqual(self.generate('later')['body']['adoption_hours'],0)
 
     def test_comparison_does_not_leak_between_sessions_modes_and_dates(self):
-        from cecep_console.energy_strategy import REPLAY,capture
+        from cecep_console.energy_strategy import KIND,REPLAY,capture
+        from cecep_console.energy_store import digest
         with opened(self.f.db,write=True) as c:
             scope=reports.normalize(c,self.body)
             bid=c.execute('SELECT bundle_id FROM energy_plan WHERE id=?',(self.pid,)).fetchone()[0]
             action(c,self.f.actor,'simulation_bundle_bound',bid,{'session_id':'fixture-a'})
-            action(c,self.f.actor,REPLAY,self.pid,{'id':'one','observed_until':scope['observed_until']})
+            frozen={'id':'same','baseline_plan_id':self.pid}
+            frozen['content_hash']=digest(frozen)
+            action(c,self.f.actor,KIND,self.pid,frozen)
+            action(c,self.f.actor,REPLAY,self.pid,{'id':'one','strategy_id':'same','strategy_hash':frozen['content_hash'],'observed_until':scope['observed_until']})
+            action(c,self.f.actor,REPLAY,self.pid,{'id':'orphan','strategy_id':'lost','observed_until':scope['observed_until']})
             active=dict(scope,simulation_id='fixture-a')
-            self.assertEqual(len(capture(c,active)),1)
+            self.assertEqual([r['id'] for r in capture(c,active)],['one'])
             for other in (scope,dict(active,simulation_id='fixture-b'),dict(active,mode='strict'),
                           dict(active,observed_until='2025-01-01T21:00:00+00:00')):
                 self.assertFalse(capture(c,other))

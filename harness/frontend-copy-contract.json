@@ -69,7 +69,8 @@
     {"key":"7c1e7dd30fbfa92fb65a","file":"apps/web/src/EnergyBusinessStress.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"核算或保存失败的可见反馈"},
     {"key":"2f31245a43e06a4ff1d5","file":"apps/web/src/EnergyForecastEvaluation.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"申报前价差独立截止和共同样本符号指标"},
     {"key":"5446f03f268e2be60eff","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"所选监测策略的明确阈值和冷却时间"},
-    {"key":"41f184f14bba137938f1","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"监测事件使用的最新结束时段误差"},
+    {"key":"eb874ee35cf5945a8711","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"误差或相邻变化所属的原始小时，区别监测截止"},
+    {"key":"3d0967f10037bf6b3435","file":"apps/web/src/EnergyStrategyComparison.tsx","kind":"visible_sentence","occurrences":1,"category":"state","reviewedPurpose":"跨轮历史基准仅允许读原回执，提示选择同轮基准"},
     {"key":"b23f959160436bef29ff","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"策略或反馈保存失败"},
     {
       "key": "26bcf935e821df67da85",
@@ -5112,7 +5113,7 @@
     {"key":"8662843a134e24d6a5dc","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"state","reviewedPurpose":"逐时显示实际阻断该项金额的缺失输入"},
     {"key":"32496eb465f139f75c58","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"content","reviewedPurpose":"回读用户保存的计算假设与用途"},
     {"key":"3fb2f470317916699793","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"value","reviewedPurpose":"定位改进事项绑定的原报告实例"},
-    {"key":"68905a8e3f01eeab5293","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"value","reviewedPurpose":"显示同样本改前改后误差及已保存人工处理意见"},
+    {"key":"d675f771749cb221f669","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"value","reviewedPurpose":"显示同样本误差、价差方向命中和中性样本及人工处理意见"},
     {"key":"1378a0ac4eaeb592433e","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"提交改后报告前明确匹配范围及关闭与验证的区别"},
     {"key":"9024bec6e536eaf7e6eb","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"改后报告选项真实读取失败"},
     {"key":"49e8cefb24e2a06e7576","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"同样本验证或处理操作真实失败"},
