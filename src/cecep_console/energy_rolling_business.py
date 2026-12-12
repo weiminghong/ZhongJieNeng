@@ -270,7 +270,7 @@ def view(c,pid):
 
 
 def description(receipt):
-    parts=['上次采用与新起报的同点试算，未替换成交持仓。按传入的当前业务版本复核。']
+    parts=['上次采用与新起报的同点试算，持仓固定，执行状态尚未确认。按传入的当前业务版本复核。']
     parts.extend(x['name']+'触发' for x in receipt['triggers'])
     def change(v):return format(v,'.5g') if v is not None else '未能比较'
     for row in receipt['rows']:

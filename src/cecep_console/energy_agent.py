@@ -277,8 +277,13 @@ def execute(path,rid,access):
                 check_live()
                 if time.monotonic()-started>skill.max_seconds:raise ValueError('本次研判已达到时间上限，保留已执行核查')
                 body={'model':settings.model,'messages':messages,'tools':definitions(skill),'tool_choice':'auto','temperature':0.1,'max_tokens':settings.max_output_tokens}
-                if len(calls)>=skill.max_calls or turn==skill.max_turns-1 or (forecast_modules and checks):
+                rolling_ready=(row['skill'] in ('plan_research','plan_reassessment')
+                               and any(x.get('rolling_hash') for x in tools.facts.values())
+                               and not any(outstanding()))
+                if len(calls)>=skill.max_calls or turn==skill.max_turns-1 or (forecast_modules and checks) or (rolling_ready and turn>=skill.max_turns-3):
                     body.pop('tools');body.pop('tool_choice');body['response_format']={'type':'json_object'}
+                    if rolling_ready:
+                        messages.append({'role':'user','content':'请以本次滚动前后变化为依据，重点说明固定持仓下尚未执行时段的偏差、合同约束及备选。每条只引用最关键的一至两项事实。持仓只称“固定持仓”，执行情况写“执行状态尚未确认”。'})
                     reminder='上次校验问题：'+'。'.join(dict.fromkeys(checks[-3:]))+'。同时检查所有字段，不得用其他因果词替换原断言。' if checks else ''
                     messages.append({'role':'user','content':reminder+'本轮工具核查已结束，只基于已经返回的事实输出规定JSON。未执行的进一步核查列为下一步，不能声称已做。'})
                 if settings.model.lower().startswith('qwen'):body['enable_thinking']=False
