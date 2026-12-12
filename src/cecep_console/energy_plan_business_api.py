@@ -4,6 +4,17 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.get('/api/v1/energy/plans/{pid}/business/stress')
+    def stress_history(pid:str,request:Request):
+        access=plan_access(request,pid)
+        from .energy_business_stress import history
+        with opened(path) as c:return {'items':history(c,pid),'can_write':'editor' in access.roles}
+    @app.post('/api/v1/energy/plans/{pid}/business/stress')
+    def stress(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('压力情景身份与授权不一致')
+        from .energy_business_stress import save
+        return save(path,pid,b.payload,who,b.key)
     @app.post('/api/v1/energy/plans/{pid}/business/rules')
     def bind_rules(pid:str,b:Command,request:Request):
         access=plan_access(request,pid);who=actor(request)
