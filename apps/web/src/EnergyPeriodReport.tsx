@@ -15,7 +15,8 @@ import type {EContext,ReviewSample} from './energyTypes';
 import './styles/energy-period-report.css';
 
 type Section={key:string;name:string;rows:{label:string;text:string}[];agent_items?:{title:string;text:string;evidence:string[]}[]};
-type FixedSample=ReviewSample & {price_anchor?:{kind:string;business_value:number|null};day_price_actual:number|null;rt_price_actual:number|null;plan_ref?:string;plan_version:number|null;purpose:string;sample_kind?:string};
+type MarketContext={direct?:number;diffuse?:number;total?:number;radiation_ok?:boolean;spread_ok?:boolean;cloud?:number;renewable_gap?:number;net_gap?:number;price_parts?:{energy:number;congestion:number;loss:number;unallocated:number}};
+type FixedSample=ReviewSample & {market_context?:MarketContext;predeclaration_spread?:number|null;price_anchor?:{kind:string;business_value:number|null};day_price_actual:number|null;rt_price_actual:number|null;plan_ref?:string;plan_version:number|null;purpose:string;sample_kind?:string};
 type DecisionContext={plan_ref:string;version:number;status:string;purpose?:string;mode?:string;created_at?:string;cutoff_at?:string;reason?:string;archived_at?:string;archive_reason?:string;analysis?:{mode?:string;status?:string;intent?:string;summary?:string;manual_revision?:boolean;recommendations?:{title:string;text:string;evidence:string[]}[];counterview?:{title:string;text:string;evidence:string[]}[]};evidence?:{id:string;name:string;text:string;start:string|null;kind:string}[]};
 type RiskRecord={start:string|null;end:string|null;name:string;text:string;handling:{at:string;state_name:string;reason:string}|null};
 type BusinessRecordSnapshot={contract_details?:Record<string,string>;id:string;object_name:string;kind_name:string;version:number;start:string;end:string;origin_name:string;basis:string;values:Record<string,string|number>};
@@ -77,6 +78,36 @@ function EvidenceTable({name,labels,rows,selected,locateVersion=0}:{name:string;
  const index=selected?rows.findIndex(r=>r.key===selected):-1;
  useEffect(()=>{if(index>=0)setPage(Math.floor(index/5));},[selected,index,locateVersion]);
  return <><table className="epr-evidence-table" aria-label={name}><thead><tr>{labels.map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rows.slice(current*5,current*5+5).map(row=><tr key={row.key} aria-selected={selected?row.key===selected:undefined}>{row.cells.map((cell,i)=>i===0?<th scope="row" key={i}>{cell}</th>:<td key={i} data-label={labels[i]}>{cell}</td>)}</tr>)}</tbody></table>{rows.length>5&&<nav className="epr-pages" aria-label={name+'分页'}><button type="button" disabled={current===0} onClick={()=>setPage(current-1)}>上一页</button><span>第{current+1}/{pages}页 · 共{rows.length}项</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(current+1)}>下一页</button></nav>}</>;
+}
+function SourceEvidence({report:p,focus}:{report:Report;focus:string}){
+ if(p.evidence?.status!=='verified')return <EvidenceUnavailable report={p}/>;
+ const known=forecastRows(p).filter(r=>r.end<=p.observed_until);
+ const label=(x:boolean|undefined|null)=>x==null?'缺项':x?'一致':'异常';
+ const time=(r:{start:string})=>clock(r.start).slice(5,16);
+ if(focus==='market-trace'){
+  const rows=p.body.forecast_diagnostics?.trace?.rows;
+  if(!rows?.length)return <EvidenceUnavailable report={p}/>;
+  return <EvidenceTable name="逐时执行追溯" labels={['时段 · UTC','方案','执行单据','分项计算','销项','规则依据','完整关联']} rows={rows.map((r,i)=>({key:r.start+i,cells:[time(r),'第'+r.plan_version+'版',r.original?'齐全':'待核',r.calculated?'可复算':'待核',r.closed?'已销项':'待核',r.rule?'已关联':'缺依据',r.complete?'是':'否']}))}/>;
+ }
+ if(focus.startsWith('direction-')){
+  const day=focus==='direction-0',band=p.body.forecast_diagnostics?.scoring?.policy?.neutral_band;
+  return <EvidenceTable name="逐时价差方向" labels={['时段 · UTC',day?'申报前价差':'日内价差','实际价差','方向核对']} rows={known.map(r=>{
+   const q=day?r.predeclaration_spread:r.spread,v=r.spread_actual;
+   return {key:r.start,cells:[time(r),signed(q),signed(v),!numeric(q)||!numeric(v)?'缺项':numeric(band)&&Math.abs(v)<band?'中性排除':q*v>0?'命中':'未命中']};
+  })}/>;
+ }
+ const contexts=known.filter(r=>r.market_context);
+ if(focus==='market-quality')return <EvidenceTable name="逐时观测核对" labels={['记录时标 · UTC','总辐射','直接辐射','散射辐射','辐射核对 · W/m²','两价与价差']} rows={contexts.map(r=>{const v=r.market_context!;return {key:r.start,cells:[time(r),measure(v.total),measure(v.direct),measure(v.diffuse),label(v.radiation_ok),label(v.spread_ok)]};})}/>;
+ if(focus==='market-weather'){
+  const previous=new Map(contexts.map(r=>[r.end,r.market_context!]));
+  const error=(a:number|null,b:number|null,c:number|null)=>numeric(a)&&numeric(b)&&numeric(c)?measure(Math.abs(a-c))+' → '+measure(Math.abs(b-c)):'—';
+  return <EvidenceTable name="相邻云量与修正误差" labels={['时段 · UTC','云量变化 · 百分点','总辐射变化 · W/m²','功率绝对误差 · MW','实时价绝对误差 · 美元/MWh']} rows={contexts.flatMap(r=>{
+   const prev=previous.get(r.start),v=r.market_context!;
+   if(!numeric(v.cloud)||!numeric(prev?.cloud)||!prev.radiation_ok||!v.radiation_ok||!numeric(v.total)||!numeric(prev.total))return [];
+   return [{key:r.start,cells:[time(r),signed(v.cloud-prev.cloud),signed(v.total-prev.total),[r.raw_pv_actual,r.baseline_pv,r.updated_pv].every(x=>numeric(x)&&x>=0)?error(r.baseline_pv,r.updated_pv,r.raw_pv_actual):'—',error(r.baseline_price,r.updated_price,r.rt_price_actual)]}];
+  })}/>;
+ }
+ return <EvidenceTable name="逐时供需与价差" labels={['时段 · UTC','风光偏差 · MW','净负荷偏差 · MW','能量','阻塞','网损','未分解','价差 · 美元/MWh']} rows={contexts.map(r=>{const v=r.market_context!,x=v.price_parts;return {key:r.start,cells:[time(r),signed(v.renewable_gap),signed(v.net_gap),signed(x?.energy),signed(x?.congestion),signed(x?.loss),signed(x?.unallocated),signed(r.spread_actual)]};})}/>;
 }
 function PredictionResults({report:p}:{report:Report}){
  if(p.evidence?.status!=='verified')return <EvidenceUnavailable report={p}/>;
@@ -182,7 +213,11 @@ export function PeriodReportToolbar({report:p,period,observed,pending=false,subm
 export function PeriodReportReader({report:p,children,changed,editingChanged,keepExperience}:{report:Report;children?:ReactNode;changed:()=>void;editingChanged:(value:boolean)=>void;keepExperience:(item:ReportInstance)=>void}){
  const [view,setView]=useState(''),[inspection,setInspection]=useState<Inspection|null>(null),[chosen,setChosen]=useState('');
  const cases=decisionCases(p),noPairs=!Object.values(p.body.metrics).some(metric=>metric.count>0);
+ const [focus,setFocus]=useState('');
  function evidence(item:ReportInstance){
+  if(item.id.startsWith('market-')||item.id.startsWith('direction-')){setFocus(item.id);setView('source');return;}
+  setFocus('');
+  if(item.id==='joint-coverage'||item.id.startsWith('event-')||item.id.startsWith('monitor-')){setView('diagnostics');return;}
   if(item.section==='risk'){setView('risk');return;}
   if(item.section==='settlement'){setView('business');return;}
   if(item.section==='adoption'){setView('records');return;}
@@ -193,6 +228,7 @@ export function PeriodReportReader({report:p,children,changed,editingChanged,kee
  }
  return <><EnergyReportInstances report={p} changed={changed} editingChanged={editingChanged} evidence={evidence} keepExperience={keepExperience}>{children}</EnergyReportInstances>
   {view&&<EnergyReportEvidence reportId={p.id} scope={`${names[p.period]}报 · 第${p.revision}版 · ${reportRange(p)} · 观察截止 ${clock(p.observed_until)}`} view={view} choose={setView} close={()=>setView('')} panels={[
+   ...(focus?[{key:'source',name:'本项明细',content:<SourceEvidence key={focus} report={p} focus={focus}/>}]:[]),
    {key:'diagnostics',name:'分层评价',content:<EnergyForecastEvaluation data={p.body.forecast_diagnostics}/>},
    {key:'results',name:'效果汇总',empty:noPairs?{title:'暂无共同样本',detail:'本报告尚无可配对的预测与实绩。'}:undefined,content:<PredictionResults report={p}/>},
    {key:'records',name:'调整记录',empty:cases.length?undefined:{title:'暂无调整记录',detail:'本报告未保存人工调整或采用差异。'},content:<DecisionReview cases={cases} chosen={chosen} choose={setChosen} inspect={(start,target,comparison)=>{setInspection({start,target,comparison,serial:Date.now()});setView('hours');}}/>},

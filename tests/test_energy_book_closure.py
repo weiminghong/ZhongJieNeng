@@ -22,6 +22,31 @@ class BookClosure(unittest.TestCase):
         for pid in ('a','d','unknown'):
             with self.assertRaises(ValueError):scope.same_round(c,'b',pid)
 
+    def test_unavailable_and_corrected_lines_do_not_enter_later_calculations(self):
+        from cecep_console.energy_business_evidence import eligible_execution, CHECK
+        from cecep_console.energy_business_records import ACTION
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.row_factory=sqlite3.Row
+        c.execute('create table energy_action(id integer primary key,object_id,kind,at,detail)')
+        links=[dict(at='01',record=dict(id='a',origin='document',available_at='02'))]
+        self.assertFalse(eligible_execution(c,links,'01','strict'))
+        c.execute('insert into energy_action values (1,?,?,?,?)',('b',ACTION,'03',json.dumps(dict(replaces='a',available_at='04'))))
+        self.assertEqual(eligible_execution(c,links,'03','strict'),links)
+        with self.assertRaisesRegex(ValueError,'补正'):
+            eligible_execution(c,links,'04','strict',require_all=True)
+        c.execute('insert into energy_action values (2,?,?,?,?)',('a',CHECK,'04',json.dumps(dict(state='void'))))
+        self.assertFalse(eligible_execution(c,links,'03','reconstruction'))
+        self.assertEqual(eligible_execution(c,links,'03','reconstruction',1),links)
+
+    def test_forecast_and_weather_roles_cannot_be_assumed_from_field_name(self):
+        v=dict(cloud_cover=45,solar_da_forecast_mw=23)
+        spec=dict(key='cloud_cover',role='reanalysis',unit='%')
+        result=market.qualified_values({'fields':[spec]},v,{})
+        self.assertEqual(result['cloud_cover'],45)
+        self.assertIsNone(result['solar_da_forecast_mw'])
+        self.assertIsNone(market.qualified_values({'fields':[spec,spec]},v,{})['cloud_cover'])
+
     def test_negative_prices_and_supply_balance_use_source_not_adopted_power(self):
         values=dict(solar_actual_mw=2,solar_da_forecast_mw=5,wind_actual_mw=10,
                     wind_da_forecast_mw=9,load_actual_mw=101,load_da_forecast_mw=100,

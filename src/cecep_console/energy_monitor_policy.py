@@ -83,7 +83,11 @@ def evaluate(c,ctx,actor):
         if module.startswith('pv'):actual=max(0.,actual)
         pairs.append({'start':p['start'],'end':p['end'],'error':abs(forecast-actual)})
     if module in SIGNALS:
-        pairs=list(monitor_points(ctx['points'],ctx['cutoff'],module))
+        from .energy_market_diagnostics import qualified_values
+        meta=source(c,ctx['source_id'])['metadata']
+        checked=[{**p,'values':qualified_values(meta,p['values'])} for p in ctx['points']
+                 if p.get('actual_visible') and p['end']<=ctx['cutoff']]
+        pairs=list(monitor_points(checked,ctx['cutoff'],module))
     peak=max(pairs,key=lambda r:(r['end'],r['start'])) if pairs else None
     latest=max((p['end'] for p in ctx['points'] if p['end']<=ctx['cutoff']),default=None)
     if module in SIGNALS and peak and peak['end']!=latest:

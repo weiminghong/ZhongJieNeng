@@ -23,8 +23,26 @@ def valid_radiation(v):
     return min(total, direct, diffuse) >= 0 and abs(total-direct-diffuse) <= 1.5
 
 
+def qualified_values(metadata, values, actuals=None):
+    """Keep observed targets, reanalysis and external forecasts in their own roles."""
+    if actuals is None:
+        from .energy_observations import observation_values
+        actuals=observation_values(metadata,values)['values']
+    out=dict(actuals)
+    allowed={f'{name}_da_forecast_mw':('external_forecast','MW') for name in ('solar','wind','load')}
+    allowed.update({name+'_radiation':('reanalysis','W/m²') for name in ('direct','diffuse','shortwave')})
+    allowed['cloud_cover']=('reanalysis','%')
+    for key,spec in allowed.items():
+        roles=[(f.get('role'),f.get('unit')) for f in metadata.get('fields',[]) if f.get('key')==key]
+        out[key]=values.get(key) if roles==[spec] else None
+    return out
+
+
 def observations(v):
     out = {'radiation_ok': valid_radiation(v)}
+    out['direct']=v.get('direct_radiation') if finite(v.get('direct_radiation')) else None
+    out['diffuse']=v.get('diffuse_radiation') if finite(v.get('diffuse_radiation')) else None
+    out['total']=v.get('shortwave_radiation') if finite(v.get('shortwave_radiation')) else None
     def gap(name):
         a, b = v.get(name+'_actual_mw'), v.get(name+'_da_forecast_mw')
         return a-b if finite(a) and finite(b) else None
@@ -118,6 +136,7 @@ def summarize(points, observed_until):
 def evidence_coverage(items, cutoff):
     """Unit = one adopted, ended plan-hour. Missing receipts stay in the denominator."""
     units = {}
+    versions={item['plan_id']:item.get('plan_version') for item in items if 'plan_id' in item}
     for item in items:
         adopted = set(item.get('adopted_starts', []))
         comparison = {r['start']:r for r in item.get('comparisons', [])}
@@ -148,5 +167,6 @@ def evidence_coverage(items, cutoff):
             covered = any(any(x.get('start')==start and x.get('end')==p['end'] and x.get('state')=='available' and finite(x.get('value')) for x in r['execution'].get('points',[])) for r in applicable)
             units[(item['plan_id'],start)] = dict(original=original, calculated=calculated, closed=closed,
                                                    rule=covered, complete=covered and closed)
-    return {'count':len(units), **{k:sum(r[k] for r in units.values()) for k in
+    rows=[dict(start=start,plan_version=versions[pid],**status) for (pid,start),status in sorted(units.items(),key=lambda kv:kv[0][1])]
+    return {'count':len(units), 'rows':rows, **{k:sum(r[k] for r in units.values()) for k in
             ('original','calculated','closed','rule','complete')}, 'formal_acceptance':False}

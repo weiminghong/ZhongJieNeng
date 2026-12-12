@@ -66,6 +66,29 @@ def check(path,sid,rid,body,actor,key,name):
         action(c,actor,CHECK,rid,result);remember(c,key,actor,payload,result);return result
 
 
+def eligible_execution(c,links,observed,mode,boundary=None,*,require_all=False):
+    """Check declared time, status and supersession without changing frozen receipts."""
+    from .energy_business_records import ACTION
+    maximum=boundary if boundary is not None else 2**63-1
+    result=[]
+    for link in links:
+        record=link['record']
+        available=record.get('available_at')
+        if (available and available>observed) or (mode=='strict' and (
+                not available or record.get('origin')!='document' or link.get('at','')>observed)):
+            if require_all:raise ValueError('执行原件晚于观察截止或缺可得依据，请先核对截止')
+            continue
+        superseded=c.execute("""SELECT 1 FROM energy_action WHERE kind=? AND id<=?
+            AND json_extract(detail,'$.replaces')=? AND (json_extract(detail,'$.available_at') IS NULL
+            OR json_extract(detail,'$.available_at')<=?) AND (?!='strict' OR at<=?) LIMIT 1""",
+            (ACTION,maximum,record['id'],observed,mode,observed)).fetchone()
+        if superseded or state(c,record['id'],maximum)['state'] in ('void','needs_correction'):
+            if require_all:raise ValueError('关联原件已补正、待补正或作废，请关联有效原件再核对')
+            continue
+        result.append(link)
+    return result
+
+
 def freeze(c,p,record,object_name):
     if record['source_id']!=p['source_id'] or record['object_name']!=object_name:raise ValueError('业务资料必须属于同一来源与业务对象')
     s=state(c,record['id'])

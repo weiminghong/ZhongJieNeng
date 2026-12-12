@@ -104,6 +104,9 @@ def calculate(c,p,state,body):
         from .energy_plan_business import reconcile,_adopted_starts
         maximum=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
         starts=_adopted_starts(c,p,maximum)
+        if phase=='execution':
+            from .energy_business_evidence import eligible_execution
+            eligible_execution(c,state['executions'],observed,p['mode'],maximum,require_all=True)
         executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)} if phase=='execution' else {}
     else:executions={}
     if phase=='expected' or (phase=='observed' and p['purpose']=='intraday'):

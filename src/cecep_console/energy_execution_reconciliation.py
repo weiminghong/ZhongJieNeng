@@ -15,6 +15,8 @@ def latest(c,pid,boundary=None):
 def evaluate(c,p,state,observed):
     from .energy_plan_business import reconcile,_adopted_starts
     boundary=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
+    from .energy_business_evidence import eligible_execution
+    eligible_execution(c,state['executions'],observed,p['mode'],boundary,require_all=True)
     starts=_adopted_starts(c,p,boundary)
     rows=reconcile(p,state['draft'],state['executions'],observed,starts);issues=[]
     from .energy_business_calculation import saved,PROGRAM

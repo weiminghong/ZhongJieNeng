@@ -144,8 +144,8 @@ def capture(c, scope, captured_at=None):
                 'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}
             point['background_weather']={k:number(values.get(k)) if end<=scope['observed_until'] else None for k in ('cloud_cover','shortwave_radiation','temperature_2m')}
             if end<=scope['observed_until']:
-                from .energy_market_diagnostics import observations
-                point['market_context']=observations(values)
+                from .energy_market_diagnostics import observations,qualified_values
+                point['market_context']=observations(qualified_values(original['metadata'],values,actuals))
                 if point['market_context'].get('spread_ok') is False:
                     point['spread_actual']=None
             point['background_weather_role']='历史背景分组，不作为当时预报或因果证据'

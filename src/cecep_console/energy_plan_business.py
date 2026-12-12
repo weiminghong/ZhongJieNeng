@@ -49,10 +49,13 @@ def _links(c,pid,boundary=None):
     return list(result.values())
 
 
-def _review_stale(c,p,draft,review,boundary=None):
+def _review_stale(c,p,draft,review,boundary=None,*,check_eligibility=True):
     from .energy_business_calculation import saved
     boundary=boundary if boundary is not None else 2**63-1
-    linked_hash=digest(_links(c,p['id'],boundary))
+    from .energy_business_evidence import eligible_execution
+    links=_links(c,p['id'],boundary)
+    if check_eligibility and len(eligible_execution(c,links,review['observed_until'],p['mode'],boundary))!=len(links):return True
+    linked_hash=digest(links)
     matching=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r.get('intent','current')=='current'
                    and r.get('business_hash')==(draft or {}).get('content_hash') and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==linked_hash),None)
     return review['record_hash']!=linked_hash or review.get('adopted_starts')!=_adopted_starts(c,p,boundary) or review.get('calculation_id')!=(matching['id'] if matching else None)
@@ -311,7 +314,7 @@ def link(path,pid,body,actor,key):
         remember(c,key,actor,payload,result);return result
 
 def capture(c,scope):
-    from .energy_business_evidence import points as record_points
+    from .energy_business_evidence import points as record_points,eligible_execution
     result=[];event_max=c.execute('SELECT coalesce(max(id),0) FROM energy_action').fetchone()[0]
     rows=c.execute('SELECT a.object_id,a.at,p.source_id,p.day,p.mode FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND p.source_id=? AND p.mode=? AND p.day>=? AND p.day<? ORDER BY a.id',(ARCHIVE,scope['source_id'],scope['mode'],scope['period_start'][:10],scope['period_end'][:10])).fetchall()
     for row in rows:
@@ -319,7 +322,8 @@ def capture(c,scope):
         if (p.get('simulation') or {}).get('id')!=scope.get('simulation_id'):continue
         a=_last(c,ARCHIVE,p['id'])
         if scope['mode']=='strict' and a['at']>scope['observed_until']:continue
-        links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        links=[x for x in eligible_execution(c,_links(c,p['id']),scope['observed_until'],p['mode'],event_max)
+               if any(r['end']<=scope['observed_until'] for r in record_points(x['record']))]
         starts=_adopted_starts(c,p,event_max)
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive':a,'executions':links,'captured_event_id':event_max,'observed_until':scope['observed_until'],
                        'adopted_starts':starts,'comparisons':reconcile(p,a['draft'],links,scope['observed_until'],starts)})
@@ -328,7 +332,8 @@ def capture(c,scope):
         p=_plan(c,row['id'])
         if (p.get('simulation') or {}).get('id')!=scope.get('simulation_id'):continue
         if scope['mode']=='strict' and p['archive']['created_at']>scope['observed_until']:continue
-        links=[x for x in _links(c,p['id']) if any(r['end']<=scope['observed_until'] for r in record_points(x['record'])) and (scope['mode']!='strict' or x['at']<=scope['observed_until'])]
+        links=[x for x in eligible_execution(c,_links(c,p['id']),scope['observed_until'],p['mode'],event_max)
+               if any(r['end']<=scope['observed_until'] for r in record_points(x['record']))]
         starts=_adopted_starts(c,p,event_max)
         result.append({'plan_id':p['id'],'plan_version':p['version'],'points':p['points'],'archive_kind':'adoption_only','archive':_plain_archive(p),
                        'execution_context':_execution_scope(c,p,event_max),'captured_event_id':event_max,'executions':links,'observed_until':scope['observed_until'],
@@ -340,12 +345,15 @@ def capture(c,scope):
         item['business_scope']=business_scope(c,p,item['archive'].get('draft'),event_max)
         from .energy_execution_reconciliation import latest as latest_reconciliation
         review=latest_reconciliation(c,item['plan_id'],event_max)
-        item['reconciliation']=review if review and review['observed_until']<=scope['observed_until'] else None
+        item['execution_eligibility']='declared_time_and_status_v1'
+        item['reconciliation']=review if (review and review['observed_until']<=scope['observed_until']
+            and set(review.get('record_ids',[]))<={x['record']['id'] for x in item['executions']}) else None
         draft=item['archive'].get('draft')
         item['reconciliation_stale']=_review_stale(c,p,draft,review,event_max) if item['reconciliation'] else False
         compatible=[x for x in saved_calculations(c,item['plan_id'],event_max)
                               if draft and x['business_hash']==draft['content_hash']
-                              and (not x.get('observed_until') or x['observed_until']<=scope['observed_until'])]
+                              and (not x.get('observed_until') or x['observed_until']<=scope['observed_until'])
+                              and (x['phase']!='execution' or x.get('execution_record_hash')==digest(item['executions']))]
         from .energy_performance import latest as performance
         receipt=performance(c,p['id'],event_max)
         item['performance']=receipt if (receipt and item['reconciliation'] and not item['reconciliation_stale']
@@ -375,8 +383,11 @@ def verify_capture(c,items):
             from .energy_strategy import history as strategy_history,REPLAY
             original=strategy_history(c,item['plan_id'],REPLAY)
             if any(r not in original for r in item['strategy_evaluations']):raise ValueError('策略评价的固定回执无法核验')
+        if item.get('execution_eligibility') and item['executions'] and 'observed_until' in item:
+            from .energy_business_evidence import eligible_execution
+            eligible_execution(c,item['executions'],item['observed_until'],_plan(c,item['plan_id'])['mode'],item['captured_event_id'],require_all=True)
         if 'reconciliation_stale' in item and item.get('reconciliation'):
-            if _review_stale(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['reconciliation'],item['captured_event_id'])!=item['reconciliation_stale']:raise ValueError('固定对账适用状态无法核验')
+            if _review_stale(c,_plan(c,item['plan_id']),item['archive'].get('draft'),item['reconciliation'],item['captured_event_id'],check_eligibility=bool(item.get('execution_eligibility')))!=item['reconciliation_stale']:raise ValueError('固定对账适用状态无法核验')
         if 'value_comparisons' in item:
             from .energy_business_comparison import KIND as comparison_kind
             values=[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND id<=?',(comparison_kind,item['plan_id'],item['captured_event_id']))]
