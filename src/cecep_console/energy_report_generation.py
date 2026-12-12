@@ -29,7 +29,8 @@ def _batch(facts,context,settings):
         '返回JSON：summary一句；instances数组。必须逐一返回所有给定id，不增删实例。每项只有id,title,fields,evidence。'
         'fields只有conclusion（结论）,cause（原因分析或原因假设）,action（具体改进动作）,condition（适用前提及不适用边界）,verification（后续需核对的对象、证据和判断方式）。每字段不超过六十个汉字，title不超过三十个汉字。'
         '缺原因证据须明确未确认；处置意见不等于已处置，候选经验不等于人工确认。'
-        '方向命中只说明同向或反向分布，不说未达预期或达标。联合覆盖只表述本批经验频率与研究目标的差异，不能认定通过验收。'
+        '方向核对的结论须写明预测价差集中方向与实绩同向或反向分布。联合覆盖写明经验频率及其样本范围。'
+        '禁止在方向和联合覆盖条目中使用以下字词，否定句也禁用：达标、达到目标、未达预期、未达到预期、通过验收、达到验收。'
         '严格遵守实例judgement：零误差须说清无改善空间，不得说模型或修正无效；持平不等于失效。少样本只描述当前样本，不推广整体。结论方向必须和固定指标一致。'
         '所有自由文字不写数字、日期、时刻、比例、金额、单位缩写或内部标记，数值由固定事实字段展示。'
         '自由文字中完全不要使用“导致”“造成”“已申报”“已成交”“已提交交易”“已取得收益”，即使是否定句或描述缺少这些证据也不要使用；缺原因证据直接说明原因未确认。'
@@ -63,7 +64,7 @@ def _batch(facts,context,settings):
                     from .energy_report_judgement import validate
                     validate(original,fields)
                     accepted[item['id']]={**original,'title':item['title'],'fields':fields,'evidence':item['evidence']}
-                except (ValueError,KeyError,TypeError) as exc:invalid.append(str(exc))
+                except (ValueError,KeyError,TypeError) as exc:invalid.append(original['id']+'：'+str(exc))
             if invalid:raise ValueError('；'.join(dict.fromkeys(invalid)))
             return {'mode':'llm_assisted','status':'succeeded','model':settings.model,'summary':parsed['summary'],'instances':[accepted[x['id']] for x in items],'recommendations':[],'risks':[],'counterview':[]}
         except (ValueError,KeyError,TypeError,IndexError) as exc:
@@ -73,9 +74,9 @@ def _batch(facts,context,settings):
                 if isinstance(item,dict):
                     fragments.append(item.get('title',''))
                     if isinstance(item.get('fields'),dict):fragments.extend(item['fields'].values())
-            unsafe=list(dict.fromkeys(re.findall(r'\d+(?:\.\d+)?|导致|造成|已申报|已成交|已提交交易|已取得收益',' '.join(x for x in fragments if isinstance(x,str)))))
+            unsafe=list(dict.fromkeys(re.findall(r'\d+(?:\.\d+)?|导致|造成|已申报|已成交|已提交交易|已取得收益|达标|达到目标|未达(?:到)?(?:预期|要求|目标)|(?:通过|达到)验收',' '.join(x for x in fragments if isinstance(x,str)))))
             remaining=[x for x in items if x['id'] not in accepted]
-            messages.append({'role':'user','content':'请只重写以下尚未通过实例，其他已通过条目不要再返回：'+json.dumps(remaining,ensure_ascii=False)+'。问题：'+str(exc)[:240]+'。自由文字中需移除：'+('、'.join(unsafe[:12]) or '不合格结构或引用')+'。每字段一句短话，不编列表序号、不抄数值、不声称原因确认；数字只在固定事实。仅返回summary及这些实例。'})
+            messages.append({'role':'user','content':'请只重写以下尚未通过实例，其他已通过条目不要再返回。方向核对只比较预测及实际的高低分布，不能给方向指定任何评价目标。需修复的实例：'+json.dumps(remaining,ensure_ascii=False)+'。问题：'+str(exc)[:240]+'。自由文字中需移除：'+('、'.join(unsafe[:12]) or '不合格结构或引用')+'。每字段一句短话，不编列表序号、不抄数值、不声称原因确认；数字只在固定事实。仅返回summary及这些实例。'})
         except Exception as exc:
             errors.append({'stage':'provider','reason':type(exc).__name__});break
     return {**empty,'mode':'llm_assisted','status':'provider_failed','checks':errors}
