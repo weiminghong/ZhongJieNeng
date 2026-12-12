@@ -65,6 +65,7 @@
     "apps/web/src/EnergyBusinessTasks.tsx": {"datetime-local": {"count": 1, "role": "业务分项申报或处置截止，使用所选资料UTC时标"}},
     "apps/web/src/EnergyOperatingDay.tsx": {"datetime-local": {"count": 2, "role": "业务对象映射的UTC有效起止，独立于交付日历"}},
     "apps/web/src/EnergyStrategyComparison.tsx": {"datetime-local": {"count": 1, "role": "冻结策略回放的独立观察截止"}},
+    "apps/web/src/EnergyPerformance.tsx": {"datetime-local": {"count": 2, "role": "履约付款到期与实际收付原件时间，使用独立UTC时刻"}},
     "apps/web/src/EnergyExecutionRecords.tsx": {"datetime-local": {"count": 3, "role": "业务记录UTC覆盖起止及声明可得时间，独立于全局资料日"}},
     "apps/web/src/EnergyRecordIntervals.tsx": {"datetime-local": {"count": 2, "role": "原件分时明细UTC起止，须在原件覆盖内连续且合计守恒"}},
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},

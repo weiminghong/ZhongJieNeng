@@ -9,6 +9,7 @@ import EnergyPlanReferences from './EnergyPlanReferences';
 import EnergyPlanImprovements from './EnergyPlanImprovements';
 import EnergyPlanFocus from './EnergyPlanFocus';
 import EnergyBusinessCalculation from './EnergyBusinessCalculation';
+import EnergyDocumentDownload from './EnergyDocumentDownload';
 import EnergyPlanBusinessFields,{type PlanBusinessState} from './EnergyPlanBusinessFields';
 import './styles/energy-plan-unified.css';
 import {analysisReady,fullTime,planActions,sameScope,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
@@ -88,6 +89,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
  return <section className="plan-workbench plan-office plan-office-clean" aria-label="量价方案工作区">
   <header className="plan-office-heading"><div><h2>{plan.purpose==='day_ahead'?'日前量价方案':'日内调整方案'}</h2><span>第{plan.version}版</span><span className="mq-plan-state">{status}</span></div><div className="plan-office-tools">
    {choices.length>1&&<BusinessSelect aria-label="选择保存方案" value={plan.id} disabled={locked} onChange={e=>setPlanId(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>第{p.version}版 · {p.purpose==='day_ahead'?'日前':'日内'} · {fullTime(p.created_at).slice(5,16)} UTC · {'archived_at' in p?p.archived_at?'已归档':'待核对':p.archive?'已归档':'待核对'}</option>)}</BusinessSelect>}
+   <EnergyDocumentDownload path={'/api/v1/energy/plans/'+plan.id+'/document?'+new URLSearchParams({revision:String(business.data?.draft?.revision||0),checks:String(report?.history_total||0),archived:String(!!plan.archive)})} name="方案" disabled={locked||!report||!business.data||!matches}/>
    <button type="button" onClick={()=>showOverlay('opinions')}>改进意见</button><button type="button" onClick={()=>showOverlay('detail','support')}>依据与记录</button>
    <button type="button" className="primary-button" disabled={!!generationReason} title={generationReason||undefined} aria-describedby={position.readOnlyReason?'plan-generation-reason':undefined} onClick={()=>void command('reassess')}>{busy==='reassess'?'正在提交…':activeTask?'正在研判…':ready?'重新研判':'生成方案'}</button>
   </div></header>
