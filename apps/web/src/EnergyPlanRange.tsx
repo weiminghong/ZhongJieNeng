@@ -8,6 +8,7 @@ function formatQuantity(n:number){
 
 export default function EnergyPlanRange({plan,business,point,choose}:{plan:WorkbenchPlan;business:PlanBusinessState|null;point:string;choose:(start:string)=>void}) {
  const scope=business?.scope;
+ const ready=!!scope;
  const group=plan.archive?scope?.confirmed:plan.purpose==='intraday'?scope?.revised:scope?.draft;
  const starts=group?.starts??(plan.archive?[]:plan.purpose==='intraday'?plan.simulation?.adoption_window?.revised_starts:plan.points.map(p=>p.start))??[];
  const chosen=new Set(starts.map(Date.parse));
@@ -17,8 +18,8 @@ export default function EnergyPlanRange({plan,business,point,choose}:{plan:Workb
   ?slot({start:covered[0].start,end:covered[covered.length-1].end}):null;
  return <section className="mq-plan-range" aria-label="本版方案时段与电量">
   <dl>
-   <div><dt>{label} · UTC</dt><dd>{range||((group?.count??chosen.size)+' 个时段')}</dd></div>
-   <div><dt>{label}电量</dt><dd>{group?.quantity==null?(group?.missing_quantity_count?'电量未齐':'暂无电量'):<>{formatQuantity(group.quantity)} <small>MWh</small></>}</dd></div>
+   <div><dt>{label} · UTC</dt><dd>{ready?range||((group?.count??chosen.size)+' 个时段'):business?'范围待核对':'读取中'}</dd></div>
+   <div><dt>{label}电量</dt><dd>{!ready?(business?'电量待核对':'读取中'):group?.quantity==null?(group?.missing_quantity_count?'电量未齐':'暂无电量'):<>{formatQuantity(group.quantity)} <small>MWh</small></>}</dd></div>
    <div><dt>信息截止 · UTC</dt><dd>{fullTime(plan.cutoff_at).replace(/\s*UTC$/,'').slice(0,16)}</dd></div>
   </dl>
   <div className="mq-hour-strip" role="group" aria-label={label+'时段，按原始 UTC 小时选择'}>
