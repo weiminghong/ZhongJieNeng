@@ -116,7 +116,10 @@ def save(path,pid,body,actor,key):
                 'parameters':body,'rows':rows,'excluded':excluded,'currency':d['body']['quote_currency'],'scope':'现行、仅更换功率、加入电价策略；固定成交假设','formal_money':False,'training_started':False}
         result['decision_protocol']='frozen_offer_v3'
         result['generation_qualification']='retrospective_frozen_input_replay' if late else 'frozen_predeclaration_inputs'
-        result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
+        result['content_hash']=digest(result);action(c,actor,KIND,pid,result)
+        from .energy_dispatch_search import refresh
+        refresh(c,pid,actor,'策略假设冻结')
+        remember(c,key,actor,payload,result);return result
 
 def evaluate(path,pid,body,actor,key):
     if set(body)-{'sensitivity_terms'}!={'strategy_id','observed_until','reason'} or not isinstance(body.get('reason'),str) or len(body['reason'].strip())<3:raise ValueError('请固定策略、观察截止与评价依据')

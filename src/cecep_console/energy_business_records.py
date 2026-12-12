@@ -159,5 +159,8 @@ def save(path,body,actor,key,actor_name):
         if available:record['available_at']=available
         if granular:record['intervals']=granular
         action(c,actor,ACTION,oid,record)
+        if previous and record['kind']=='contract':
+            from .energy_dispatch_search import contract_changed
+            contract_changed(c,{**record,'id':oid},actor,'合同原件补正')
         result={'id':oid,'message':'记录已保存；原件声明待核验，未执行市场申报或收益核算'}
         remember(c,key,actor,payload,result);return result

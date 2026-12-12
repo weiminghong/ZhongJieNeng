@@ -63,7 +63,11 @@ def check(path,sid,rid,body,actor,key,name):
                 'reason':body['reason'].strip(),'evidence':body['evidence'].strip(),'operator_name':name,
                 'record_hash':digest(record),'verification':'human_checked' if body['state']=='checked' else 'unverified',
                 'external_authenticity_verified':False,'market_submission_performed':False}
-        action(c,actor,CHECK,rid,result);remember(c,key,actor,payload,result);return result
+        action(c,actor,CHECK,rid,result)
+        if record['kind']=='contract':
+            from .energy_dispatch_search import contract_changed
+            contract_changed(c,record,actor,'合同核验状态变化')
+        remember(c,key,actor,payload,result);return result
 
 
 def eligible_execution(c,links,observed,mode,boundary=None,*,require_all=False):

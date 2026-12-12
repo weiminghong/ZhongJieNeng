@@ -145,4 +145,7 @@ def lifecycle(path,sid,rid,body,actor,key):
         if body['state']=='terminated' and any(a['state']=='reserved' for a in affected):raise ValueError('合同仍有未采用草案占用，请先逐方案释放，再终止；已有履约记录保留')
         result={'revision':prior['revision']+1,'state':body['state'],'record_id':rid,'reason':body['reason'].strip(),'at':now(),
                 'affected_plans':sorted({a['plan_id'] for a in affected}),'committed_quantity':sum(a['quantity'] for a in affected),'unit':'MWh'}
-        action(c,actor,LIFECYCLE,cid,result);remember(c,key,actor,payload,result);return result
+        action(c,actor,LIFECYCLE,cid,result)
+        from .energy_dispatch_search import contract_changed
+        contract_changed(c,r,actor,'合同状态变化')
+        remember(c,key,actor,payload,result);return result

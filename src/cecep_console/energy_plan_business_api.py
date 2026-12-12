@@ -4,6 +4,19 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.get('/api/v1/energy/plans/{pid}/business/optimization')
+    def optimization_view(pid:str,request:Request):
+        access=plan_access(request,pid)
+        from .energy_dispatch_search import view
+        with opened(path) as c:return {**view(c,pid),'can_write':'editor' in access.roles}
+
+    @app.post('/api/v1/energy/plans/{pid}/business/optimization')
+    def optimization(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if who!=access.principal or 'editor' not in access.roles:raise PermissionError('请由有权编辑方案的人员操作')
+        from .energy_dispatch_search import execute
+        return execute(path,pid,b.payload,who,b.key)
+
     @app.get('/api/v1/energy/plans/{pid}/business/rolling')
     def rolling_view(pid:str,request:Request):
         from .energy_rolling_business import view

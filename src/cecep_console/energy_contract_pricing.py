@@ -41,7 +41,10 @@ def save(path,sid,rid,body,actor,key):
         if body.get('expected_revision')!=(old['revision'] if old else 0):raise ValueError('计价条款版本已变化，请核对当前保存内容')
         if old and old['rule']==rule and old['basis']==body['basis'].strip():raise ValueError('计价内容未变化')
         result={'revision':(old['revision'] if old else 0)+1,'rule':rule,'basis':body['basis'].strip(),'reason':body['reason'].strip(),'at':now(),'research_only':True}
-        result['content_hash']=digest(result);action(c,actor,KIND,rid,result);remember(c,key,actor,payload,result);return result
+        result['content_hash']=digest(result);action(c,actor,KIND,rid,result)
+        from .energy_dispatch_search import contract_changed
+        contract_changed(c,r,actor,'计价条款更新')
+        remember(c,key,actor,payload,result);return result
 
 
 def resolve(record,clause,day_price,rt_price,currency):

@@ -243,7 +243,7 @@ def require_archive(c,p,body):
     require(p,d)
     from .energy_delivery_contract import validate_offers
     validate_offers(p,d,adopting=True)
-    if any(x['record'].get('annex') for x in d['body'].get('contracts',[])):
+    if d['body'].get('contracts'):
         from .energy_business_terms import selection
         from .energy_contract_ledger import check
         current_terms,_=selection(c,p,{'contract_ids':d['body']['contract_ids']},d['body']['object_name'])
@@ -511,6 +511,9 @@ def grounding(d):
             if isinstance(value,list):return '；'.join(x['start'][11:16]+' UTC '+format(x['quantity'],'.5g')+' MWh' for x in value)
             return format(value,'.5g') if type(value) in (int,float) else str(value)
         parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+displayed(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
+    if body.get('optimization'):
+        x=body['optimization']
+        parts.append('报价试算候选 '+x['name']+'，已按该候选另存报量、报价与分时权益，尚未申报。')
     for receipt in body.get('rule_receipts',[]):
         r=receipt['report'];parts.append('已选规则回执：'+r['rule_name']+'；程序：'+r['program_name']+'；核验'+('通过' if r['execution']['state']=='succeeded' else '未通过')+'；仅按原快照解释，不推定正式结算资格')
     for curve in body.get('quote_curves',[]):
