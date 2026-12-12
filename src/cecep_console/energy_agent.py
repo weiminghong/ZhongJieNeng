@@ -187,6 +187,10 @@ def execute(path,rid,access):
     scope=json.loads(row['context_json']);tools=Tools(path,scope,access);tools.execution_key=rid;settings=load_settings();ordinal=0;calls=[];call_args=[];checks=[];started=time.monotonic();seen_ids=set()
     from .energy_agent_references import References
     references=References()
+    from .energy_time_policy import stage_modules
+    forecast_modules=()
+    if 'read_forecasts' in required_checks:
+        forecast_modules=stage_modules('day_ahead',tools.ctx) if scope['purpose']=='day_ahead' else ('pv_update','price_update')
     def step(kind,label,payload):
         nonlocal ordinal
         ordinal+=1;append_step(path,rid,attempt,ordinal,kind,label,payload)
@@ -204,7 +208,7 @@ def execute(path,rid,access):
         pending=set(required_checks)-completed
         modules=set()
         if 'read_forecasts' in required_checks:
-            modules=set(('pv_day','price_day') if scope['purpose']=='day_ahead' else ('pv_update','price_update'))
+            modules=set(forecast_modules)
             modules-={a.get('module') for n,a,status in call_args if n=='read_forecasts' and status in ('succeeded','missing')}
             pending.discard('read_forecasts')
         return pending,modules
@@ -237,7 +241,7 @@ def execute(path,rid,access):
             # Explicit workflow fallback; never label this as model-selected tools.
             for name in required_checks:
                 if name=='read_forecasts':
-                    for module in (('pv_day','price_day') if scope['purpose']=='day_ahead' else ('pv_update','price_update')):call(name,{'module':module,'hours':[]},'fixed-'+str(len(calls)),'workflow_without_llm')
+                    for module in forecast_modules:call(name,{'module':module,'hours':[]},'fixed-'+str(len(calls)),'workflow_without_llm')
                     continue
                 args={'module':'pv_day','hours':[]} if name=='read_forecasts' else {'question':row['question']} if name=='search_documents' else {'kind':'power'} if name=='compare_updates' else {}
                 call(name,args,'fixed-'+str(len(calls)),'workflow_without_llm')
@@ -256,6 +260,10 @@ def execute(path,rid,access):
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
             system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'
             required='、'.join(CATALOG[k][0] for k in required_checks)
+            if forecast_modules:
+                required+='。必须分别调用 read_forecasts，module 依次为 '+ '、'.join(forecast_modules)+'。先完成以上每项核查再补查可选工具。'
+                if scope['purpose']=='day_ahead' and 'price_update' in forecast_modules:
+                    required+='这里的 price_update 是本次申报前独立预测，不能混作日内新信息。'
             messages=[{'role':'system','content':system+'\n当前业务技能：'+skill.name+'。任务：'+skill.purpose+'。必要核查：'+required},
                       {'role':'user','content':encoded({'question':row['question'],'context':{'source':tools.src['metadata']['name'],'day':scope['day'],'cutoff':scope['cutoff'],'mode':scope['mode'],'purpose':scope['purpose'],'selected_hour':tools.selected[11:16],'saved_plan_selected':bool(tools.plan)}})}]
             for turn in range(skill.max_turns):
@@ -283,15 +291,13 @@ def execute(path,rid,access):
                         if len(tools.facts)>180:raise ValueError('事实数量达到本次范围上限，请缩小问题')
                         messages.append({'role':'tool','tool_call_id':item['id'],'name':name,'content':encoded(references.wire(value))})
                     continue
-                completed={n for n,a,status in call_args if status!='denied'}
-                missing=[n for n in required_checks if n not in completed]
-                required_modules=({'pv_day','price_day'} if scope['purpose']=='day_ahead' else {'pv_update','price_update'}) if row['skill'] in ('day_ahead','intraday','plan_research') else set()
-                if required_modules and scope['purpose']=='day_ahead':
-                    from .energy_time_policy import stage_modules
-                    required_modules=set(stage_modules('day_ahead',tools.ctx))
-                read_modules={a.get('module') for n,a,status in call_args if n=='read_forecasts' and status!='denied'}
-                missing_modules=required_modules-read_modules
+                missing,missing_modules=outstanding()
                 if missing or missing_modules:
+                    if len(calls)>=skill.max_calls or turn==skill.max_turns-1:
+                        raise ValueError('研判缺少必要依据，请重新核对：'+'、'.join([CATALOG[n][0] for n in sorted(missing)]+[
+                            '申报前价差' if n=='price_update' and scope['purpose']=='day_ahead' else
+                            {'pv_day':'日前功率','price_day':'日前价格','pv_update':'日内功率','price_update':'日内价差'}[n]
+                            for n in sorted(missing_modules)]))
                     messages.append({'role':'assistant','content':content});messages.append({'role':'user','content':'还未实际完成必要核查：'+'、'.join(CATALOG[n][0] for n in missing)+'；仍需read_forecasts的模块：'+','.join(sorted(missing_modules))+'。请先执行对应工具，不能仅描述调用。'});continue
                 try:
                     if data['choices'][0].get('finish_reason')=='length':raise ValueError('输出达到长度限制，JSON未完整结束；请缩短文字，每条evidence最多三个最相关引用，重新输出完整JSON')
