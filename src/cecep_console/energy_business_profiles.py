@@ -64,7 +64,7 @@ def derived(p,d,kind,values):
 def view(c,pid):
     from .energy_plan_business import current,_plan
     p=_plan(c,pid);s=current(c,pid);d=s['draft'];profile=d['body'].get('profile') if d else None
-    return {'schemas':schema(),'profile':profile,'components':list(components(d['body']).values()) if d else [],'common_values':common_values(d['body']) if d else {},'editable':s['editable'],'requires_business_draft':not d,'facts':{
+    return {'business_draft_id':d['id'] if d else None,'schemas':schema(),'profile':profile,'components':list(components(d['body']).values()) if d else [],'common_values':common_values(d['body']) if d else {},'editable':s['editable'],'requires_business_draft':not d,'facts':{
        'day':p['day'],'purpose':p['purpose'],'cutoff':p['cutoff_at'],'scope':s['scope'],'contract_count':len((d or {}).get('body',{}).get('contracts',[])),
        'calculation':s['calculation'],'reconciliation':s['reconciliation']},'history':[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,pid))]}
 

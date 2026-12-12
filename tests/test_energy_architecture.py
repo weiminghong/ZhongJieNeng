@@ -109,6 +109,7 @@ class ArchitectureTests(unittest.TestCase):
         d=self.get(root)['draft']
         self.post(root,{**b,'expected_revision':d['revision'],'rows':[{**b['rows'][0],'price':-1}]})
         after=self.get(root)['draft'];self.assertEqual(set(after['body']['components']),{'generation','quotation'})
+        self.assertEqual(self.get(root+'/profile')['business_draft_id'],after['id'])
         self.assertEqual(after['body']['components']['generation']['values']['dispatch_limit'],150)
         self.post(root+'/profile',{'kind':'quotation','operation':'retire','business_draft_id':after['id'],'reason':'本版撤下报价分项，其他条件保留'})
         retired=self.get(root)['draft']

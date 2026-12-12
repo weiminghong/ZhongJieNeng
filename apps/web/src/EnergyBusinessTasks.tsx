@@ -6,7 +6,7 @@ import {businessNumber,type PlanBusinessState} from './EnergyPlanBusinessFields'
 type Field={key:string;name:string;kind:string};
 type Point={start:string;end:string;[key:string]:string|number|null};
 type Part={kind:string;name:string;values:Record<string,string|number|{start:string;quantity:number}[]>;missing:string[];revision:number;state:string;derived?:Point[]};
-type Data={schemas:{key:string;name:string;fields:Field[]}[];profile:Part|null;components:Part[];common_values:Record<string,string>;editable:boolean;can_write:boolean;requires_business_draft:boolean};
+type Data={business_draft_id:string|null;schemas:{key:string;name:string;fields:Field[]}[];profile:Part|null;components:Part[];common_values:Record<string,string>;editable:boolean;can_write:boolean;requires_business_draft:boolean};
 export default function EnergyBusinessTasks({planId,state,changed}:{planId:string;state:PlanBusinessState|null;changed:()=>void}){
  const [revision,setRevision]=useState(0),[selected,setSelected]=useState(''),[editing,setEditing]=useState(false),[values,setValues]=useState<Record<string,string>>({}),[curve,setCurve]=useState<Record<string,string>>({}),[page,setPage]=useState(0),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const route='/api/v1/energy/plans/'+planId+'/business/profile',resource=useResource<Data>(route,revision);
@@ -21,7 +21,7 @@ export default function EnergyBusinessTasks({planId,state,changed}:{planId:strin
    const value=values[field.key];if(field.kind==='curve'){typed[field.key]=Object.entries(curve).filter(([,v])=>v.trim()).map(([start,v])=>({start,quantity:Number(v)}));continue;}
    if(!value?.trim())continue;typed[field.key]=field.kind==='number'?Number(value):field.kind==='time'?new Date(value.replace(/(?:Z|\+00:00)$/,'')+'Z').toISOString():value;
   }
-  const payload={kind,values:typed,...(retire?{operation:"retire"}:{}),business_draft_id:state?.draft?.id,reason},signature=JSON.stringify(payload);
+  const payload={kind,values:typed,...(retire?{operation:"retire"}:{}),business_draft_id:data?.business_draft_id||state?.draft?.id,reason},signature=JSON.stringify(payload);
   if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};working.current=true;setBusy(true);setError('');
   try{await request(route,{key:attempt.current.key,payload});if(live.current){setRevision(n=>n+1);changed();setEditing(false);setReason('');attempt.current=null;}}
   catch(e){if(live.current)setError((e as Error).message);}finally{working.current=false;if(live.current)setBusy(false);}
