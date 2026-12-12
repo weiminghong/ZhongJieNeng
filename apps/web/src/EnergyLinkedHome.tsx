@@ -37,7 +37,7 @@ export default function EnergyLinkedHome(props: Props) {
     <section className="mq-home-lead" aria-label="当前业务">
       <div>
        <h2>{currentPlan?(currentPlan.purpose==='day_ahead'?'日前量价方案':'日内调整方案')+' · 第'+currentPlan.version+'版'+(currentPlan.archived_at?'已归档':'已保存'):definitions.find(d=>d.module===activeModule)?.name}</h2>
-       <p>{ctx.day}　{currentPlan?currentPlan.coverage_start.slice(11,16)+'–'+(currentPlan.coverage_end.slice(11,16)==='00:00'?'次日 00:00':currentPlan.coverage_end.slice(11,16))+' UTC':('所选时段 '+selected.slice(11,16)+' UTC')}{warnings.length>0?'　'+new Set(warnings.map(w=>w.name)).size+' 类风险提示':''}</p>
+       <p>{ctx.day}　{currentPlan?currentPlan.coverage_start.slice(11,16)+'–'+(currentPlan.coverage_end.slice(11,16)==='00:00'?'次日 00:00':currentPlan.coverage_end.slice(11,16))+' UTC':(ctx.history_view?'保存预测与实绩':'当日量价联动')}{warnings.length>0?'　'+new Set(warnings.map(w=>w.name)).size+' 类风险提示':''}</p>
       </div>
       {currentPlan?<button type="button" onClick={()=>props.openPlan(currentPlan.id)}>查看方案</button>:<button type="button" onClick={()=>navigate('data')}>查看基础数据</button>}
     </section>

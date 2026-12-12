@@ -8,9 +8,10 @@ import {forecastErrorRows,forecastErrorTarget} from './energyForecastErrors';
 import {linkedValues, type LinkedMeasure} from './energyLinkedPresentation';
 import {currentRecordWarnings,isHistoricalRecord} from './energyRecordScope';
 import './styles/energy-linked-workspace.css';
+import EnergyForecastReadings from './EnergyForecastReadings';
 import EnergyErrorAnalysis from './EnergyErrorAnalysis';
 
-type Props = {ctx: EContext; module: Module; selected: string; choose: (start: string) => void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
+type Props = {individual?:boolean; ctx: EContext; module: Module; selected: string; choose: (start: string) => void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
 
 export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:LinkedMeasure):Line[]{
  const historical=isHistoricalRecord(ctx),power=quantity==='power',spread=quantity==='spread';
@@ -26,10 +27,12 @@ export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:Linke
  return lines.filter(line=>line.values.some(v=>typeof v==='number'&&Number.isFinite(v)));
 }
 
-export default function EnergyLinkedForecast({ctx, module, selected, choose, warnings:providedWarnings = [], priceMeasure, onPriceViewChange}: Props) {
+export default function EnergyLinkedForecast({individual=false, ctx, module, selected, choose, warnings:providedWarnings = [], priceMeasure, onPriceViewChange}: Props) {
   const warnings=currentRecordWarnings(ctx,providedWarnings);
   const intraday = module.endsWith('update');
+  const [compare,setCompare]=useState(false);
   const [errorView,setErrorView]=useState(false);
+  const single=individual&&!compare&&!errorView;
   const [priceView, setPriceView] = useState<'price' | 'spread'>(() => module === 'price_update' ? 'spread' : 'price');
   useEffect(() => {setPriceView(module === 'price_update' ? 'spread' : 'price');}, [module]);
   useEffect(()=>{if(priceMeasure!==undefined)setPriceView(priceMeasure==='spread'?'spread':'price');},[priceMeasure,module]);
@@ -47,20 +50,22 @@ export default function EnergyLinkedForecast({ctx, module, selected, choose, war
 
   return <section className="energy-linked-workspace energy-dual-forecast energy-direct-forecast energy-core-forecast" aria-label="量价联动工作区" data-primary={module.startsWith('pv')?'power':'price'}>
     <div className="energy-meeting-forecast">
-    <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView?'page':undefined} onClick={()=>setErrorView(false)}>预测曲线</button><button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button></nav>
-    {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts">
-      <section className="energy-linked-chart" aria-label="功率联动图">
+    <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button></nav>
+    {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts" data-single={single}>
+      {(!single||module.startsWith('pv'))&&<section className="energy-linked-chart" aria-label="功率联动图">
         <header><div><h2>{intraday?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>
         {ctx.simulation&&!hasValues(series('power'))?missing(intraday?'pv_update':'pv_day'):<EnergyLine label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={series('power')}
           onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} warningScope={ctx.context_key}
           warnings={warningMarkers(markers, warnings, 'pv', index => {const row = reading(ctx.points[index], 'power'); return intraday ? row.updated : row.baseline;})}/>}
-      </section>
-      <section className="energy-linked-chart" aria-label="价格联动图">
+      </section>}
+      {(!single||module.startsWith('price'))&&<section className="energy-linked-chart" aria-label="价格联动图">
         <header><div><h2>{priceView === 'spread' ? '日前—实时价差' : '电价'}</h2></div>{intraday&&<nav className="energy-linked-price-view" aria-label="价格图内容">{(['price','spread'] as const).map(next=><button key={next} aria-pressed={priceView===next} onClick={()=>{setPriceView(next);onPriceViewChange?.(next==='spread'?'spread':'level');}}>{next==='price'?'价格':'价差'}</button>)}</nav>}<span>美元/MWh</span></header>
-        {ctx.simulation&&!hasValues(series(priceView))?missing(intraday?'price_update':'price_day'):<EnergyLine label={priceView === 'spread' ? '预测价差与已到实际' : '电价预测与已到实际'} height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="美元/MWh" lines={series(priceView)}
+        {ctx.simulation&&!hasValues(series(priceView))?missing(intraday?'price_update':'price_day'):<EnergyLine signedBars={single&&priceView==='spread'} label={priceView === 'spread' ? '预测价差与已到实际' : '电价预测与已到实际'} height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="美元/MWh" lines={series(priceView)}
           onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} warningScope={ctx.context_key}
           warnings={warningMarkers(markers, warnings, 'price', index => {const row = reading(ctx.points[index], priceView); return intraday ? row.updated : row.baseline;})}/>}
-      </section>
+      </section>}
+      {single&&<EnergyForecastReadings key={ctx.source_id+ctx.day+module+priceView} ctx={ctx} selected={selected} choose={choose}
+        unit={module.startsWith('pv')?'MW':'美元/MWh'} lines={series(module.startsWith('pv')?'power':priceView)}/>}
     </div>}
     </div>
 

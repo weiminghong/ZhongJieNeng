@@ -38,9 +38,9 @@ export default function EnergyReportInstances({report:p,children,changed,editing
  const readonly=!!p.archive||!p.can_confirm||p.evidence?.status!=='verified';
  return <div className="epr-reader report-instance-reader" data-report-id={p.id}>
   {!!p.body.instance_protocol&&state&&state.items.length>0&&<header className="mq-report-lead">
-   <div><span>本期复盘</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
+   <div><span>{state.items[0].title}</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
    <h2>{state.items[0].fields.conclusion||state.items[0].title}</h2>
-   <p>{state.items[0].title}{state.items[0].facts[0]?' · '+state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
+   <p>{state.items[0].facts[0]?state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
   </header>}
   {!p.body.instance_protocol&&p.body.analysis.mode==='llm_assisted'&&p.body.analysis.status==='succeeded'&&p.body.summary&&<p className="report-instance-summary">{p.body.summary}</p>}
   {p.body.analysis.mode==='deterministic_tools_only'&&<p className="report-instance-mode" role="status">专业文字未生成</p>}
@@ -54,7 +54,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
      const unchanged=active&&JSON.stringify(active.fields)===JSON.stringify(item.fields);
      return <article className="report-instance" key={item.id} aria-label={item.title} data-instance-id={item.id}>
       <header className="report-instance-heading"><h3>{item.title}</h3><span className="report-instance-state" data-state={active?'editing':item.state}>{stateName}</span>{item.revision>0&&<span className="report-instance-revision">人工修订第{item.revision}版</span>}</header>
-      {!!item.facts.length&&<dl className="report-instance-facts">{item.facts.map((fact,index)=><div key={index} data-metric={fact.label.includes('平均绝对误差')}><dt>{fact.label}</dt><dd>{fact.text}</dd></div>)}</dl>}
+      {!!item.facts.length&&<InstanceFacts facts={item.facts}/>}
       <div className="report-instance-analysis">{(Object.keys(fields) as (keyof Fields)[]).filter(key=>key in item.fields).map(key=><div className="report-instance-field" key={key}>{edit?<label>{fields[key]}<textarea aria-label={fields[key]} value={active.fields[key]} maxLength={4000} disabled={busy} rows={3} onChange={e=>setDraft({...active,fields:{...active.fields,[key]:e.target.value}})}/></label>:<><span>{fields[key]}</span><p>{item.fields[key]||'未生成'}</p></>}</div>)}</div>
       <div className="report-instance-evidence"><button type="button" className="energy-text-button" onClick={()=>evidence(item)}>查看关联依据</button>{(item.revision>0||edit)&&<button type="button" className="energy-text-button" onClick={()=>setHistory(item)}>查看生成原稿与修订记录</button>}</div>
       {item.review&&<p className="report-instance-review-record">{item.state==='approved'?'审核':'补充要求'} {item.review.operator_name} · {time(item.review.at)}{item.review.reason&&' · '+item.review.reason}</p>}
@@ -69,4 +69,19 @@ export default function EnergyReportInstances({report:p,children,changed,editing
   <div className="report-instance-archive"><strong>{p.archive&&state?.items.some(x=>x.state==='legacy_archived')?'原报告已整版归档':<>本版审核 {state?.approved||0} / {state?.total||0} 项通过</>}</strong>{children}</div>
   {history&&<EnergyDialog title="生成原稿与人工修订" close={()=>setHistory(null)}><div className="report-instance-history"><h3>生成原稿</h3>{(Object.keys(fields) as (keyof Fields)[]).filter(key=>key in history.original_fields).map(key=><div key={key}><b>{fields[key]}</b><p>{history.original_fields[key]||'未生成'}</p></div>)}{history.history.map(item=><section key={item.revision}><h3>人工修订第{item.revision}版</h3><p>{item.operator_name} · {time(item.at)} · {item.reason}</p>{(Object.keys(fields) as (keyof Fields)[]).filter(key=>key in item.fields).map(key=><div key={key}><b>{fields[key]}</b><p>{item.fields[key]||'未填写'}</p></div>)}</section>)}</div></EnergyDialog>}
  </div>;
+}
+
+function InstanceFacts({facts}:{facts:ReportInstance['facts']}){
+ // Preserve the reported text. Draw only when both displayed MAE values have the same explicit unit.
+ const metrics=facts.filter(f=>f.label.includes('平均绝对误差'));
+ const pairs=metrics.map(f=>f.text.match(/^(\d+(?:\.\d+)?)\s+(MW|美元\/MWh)$/));
+ const maximum=pairs.length===2&&pairs[0]&&pairs[1]&&pairs[0][2]===pairs[1][2]?Math.max(Number(pairs[0][1]),Number(pairs[1][1])):0;
+ return <dl className="report-instance-facts">{facts.map((fact,index)=>{
+  const position=metrics.indexOf(fact);
+  const value=pairs[position];
+  return <div key={index} data-metric={position>=0}>
+   <dt>{fact.label}</dt><dd>{fact.text}</dd>
+   {maximum>0&&value&&<div className="mq-metric-track" aria-hidden="true"><span data-series={position} style={{width:(Number(value[1])/maximum*100)+'%'}}/></div>}
+  </div>;
+ })}</dl>;
 }

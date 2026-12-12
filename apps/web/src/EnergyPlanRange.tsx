@@ -2,6 +2,10 @@ import type {WorkbenchPlan} from './energyPlanWorkbenchState';
 import {fullTime,slot} from './energyPlanWorkbenchState';
 import {businessNumber,type PlanBusinessState} from './EnergyPlanBusinessFields';
 
+function formatQuantity(n:number){
+ return Math.abs(n)>=0.01||n===0?n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):businessNumber(n);
+}
+
 export default function EnergyPlanRange({plan,business,point,choose}:{plan:WorkbenchPlan;business:PlanBusinessState|null;point:string;choose:(start:string)=>void}) {
  const scope=business?.scope;
  const group=plan.archive?scope?.confirmed:plan.purpose==='intraday'?scope?.revised:scope?.draft;
@@ -14,7 +18,7 @@ export default function EnergyPlanRange({plan,business,point,choose}:{plan:Workb
  return <section className="mq-plan-range" aria-label="本版方案时段与电量">
   <dl>
    <div><dt>{label} · UTC</dt><dd>{range||((group?.count??chosen.size)+' 个时段')}</dd></div>
-   <div><dt>{label}电量</dt><dd>{group?.quantity==null?(group?.missing_quantity_count?'电量未齐':'暂无电量'):<>{businessNumber(group.quantity)} <small>MWh</small></>}</dd></div>
+   <div><dt>{label}电量</dt><dd>{group?.quantity==null?(group?.missing_quantity_count?'电量未齐':'暂无电量'):<>{formatQuantity(group.quantity)} <small>MWh</small></>}</dd></div>
    <div><dt>信息截止 · UTC</dt><dd>{fullTime(plan.cutoff_at).replace(/\s*UTC$/,'').slice(0,16)}</dd></div>
   </dl>
   <div className="mq-hour-strip" role="group" aria-label={label+'时段，按原始 UTC 小时选择'}>

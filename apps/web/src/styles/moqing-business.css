@@ -141,3 +141,55 @@
  .mq-ledger .mq-ledger-head label {width:100%}
  .mq-app .energy-content .review-business-records {padding:12px}
 }
+.mq-app .plan-office-clean .plan-office-heading>div:first-child {display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.mq-app .plan-office-clean .plan-office-heading>div:first-child>span {display:inline-flex;align-items:center;font-size:14px;line-height:1.4}
+.mq-app .plan-office-clean .plan-office-heading .mq-plan-state::before {margin-left:5px}
+.mq-app .plan-office-clean .plan-office-checks>header>div>span {background:none;display:flex;align-items:center;border:0;flex-wrap:wrap;padding:0;font-weight:500;font-size:14px;gap:10px}
+.mq-check-list .plan-office-item-review {grid-column:1/-1;scroll-margin-block:40px;min-width:0}
+.mq-check-list .plan-office-item-review h4 {font-size:17px;outline:none;line-height:1.5}
+.mq-check-list .plan-office-item-review h4:focus-visible {text-decoration:underline;text-decoration-color:var(--ce-color-primary);text-underline-offset:5px}
+.mq-source-notes {margin:12px 0;overflow-wrap:anywhere}
+.mq-source-notes summary {width:fit-content;cursor:pointer;font-size:14px;color:var(--ce-color-primary);font-weight:550}
+.mq-source-notes .plan-office-evidence li {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.mq-source-notes .plan-office-evidence li span {font-size:14px;line-height:1.8}
+.mq-app .mq-ledger .mq-ledger-head label {display:flex;align-items:center;flex-direction:row;gap:10px;font-size:14px}
+.mq-app .mq-ledger .mq-ledger-head label select {width:min(320px,100%)}
+.mq-app .mq-ledger .mq-ledger-head .energy-tabs button {font-size:15px}
+.mq-app .mq-ledger .mq-paper .plan-business-editor {gap:18px}
+.mq-app .mq-ledger .mq-paper table {border:0;border-collapse:collapse;width:100%}
+.mq-app .mq-ledger .mq-paper table :is(th,td) {border:0;border-bottom:var(--mq-border);font-weight:400}
+.mq-app .mq-ledger .mq-paper table thead th {font-weight:600}
+.mq-app .mq-ledger .mq-paper table :is(th,td):not(:first-child) {text-align:right}
+.mq-app .mq-ledger .mq-paper .plan-business-site {font-size:14px;padding:14px 18px;border-radius:6px}
+.mq-app .mq-ledger .mq-paper .plan-business-site p {font-size:14px}
+.mq-app .mq-ledger .mq-paper label {font-size:14px}
+.mq-app .mq-ledger .mq-paper .mq-contract-balance dl {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mq-app .energy-content .review-workbench-compact .epr-saved-workspace {background:transparent;border:none;border-radius:0;padding:0}
+.mq-app .energy-content .review-workbench-compact .epr-saved-workspace .epr-toolbar {padding:0;margin:0 0 var(--mq-space);background:none;border:none}
+.mq-app .energy-content .review-workbench-compact .epr-toolbar-scope {padding-bottom:0}
+.mq-app .review-workbench-compact .epr-toolbar .epr-period {background:var(--ce-color-surface);border-radius:7px}
+.mq-app .review-workbench-compact .epr-period button[aria-pressed=true] {background:var(--ce-color-primary);color:var(--ce-color-on-primary)}
+.mq-app .report-instance-reader .report-instance-facts>div[data-metric=true] {flex:0 1 215px}
+.mq-metric-track {height:7px;background:var(--ce-color-outline);border-radius:2px;overflow:hidden}
+.mq-metric-track>span {display:block;height:100%;background:var(--ce-color-brand-deep)}
+.mq-metric-track>span[data-series="1"] {background:var(--ce-color-success)}
+.mq-app .report-instance-reader .report-instance-facts>div:not([data-metric=true]) dd {font-size:15px;font-weight:450}
+.mq-app .report-instance-reader .report-instance-facts>div:not([data-metric=true]) {max-width:480px}
+@media(max-width:760px){
+ .mq-app .mq-ledger .mq-paper .mq-contract-balance dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .mq-app .mq-ledger .mq-paper table td[data-label] {display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:right}
+ .mq-app .mq-ledger .mq-paper table td[data-label]::before {text-align:left}
+ .mq-app .plan-office-clean .plan-office-heading .plan-office-tools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:7px}
+ .mq-app .plan-office-clean .plan-office-heading .plan-office-tools>select,.mq-app .plan-office-clean .plan-office-heading .plan-office-tools>.bounded-picker {grid-column:1/-1;width:100%;max-width:100%}
+ .mq-app .plan-office-clean .plan-office-heading .plan-office-tools button {min-width:0;width:100%;padding:5px;white-space:normal;font-size:13px}
+ .mq-app .energy-content .saved-plan-activity {font-size:13px;padding:8px 10px;margin-bottom:10px;gap:5px 10px}
+ .mq-app .plan-office-clean .plan-office-checks>header>div>span {font-size:13px;gap:6px}
+ .mq-app .plan-office-clean .plan-office-checks progress {width:54px;margin:0}
+ .mq-app .plan-office-clean .plan-office-checks>header {gap:8px}
+ .mq-check-list .plan-office-item-review {padding:12px}
+ .mq-app .report-instance-reader .report-instance-facts>div[data-metric=true] {flex:1 0 108px}
+ .mq-app .report-instance-reader .report-instance-facts>div:first-child {display:flex;flex-direction:row;flex-basis:100%;gap:10px}
+ .mq-app .report-instance-reader .report-instance-facts dt {font-size:13px}
+ .mq-app .report-instance-reader .report-instance-facts dd {overflow-wrap:anywhere}
+ .mq-app .mq-plan-range p {font-size:12px;line-height:1.55}
+}
