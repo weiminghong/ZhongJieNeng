@@ -4,7 +4,7 @@ from collections import defaultdict
 import math
 import json
 
-TARGETS=[('pv_day','baseline_pv','pv_actual','日前功率','MW'),('pv_update','updated_pv','pv_actual','日内功率','MW'),('price_day','baseline_price','day_price_actual','日前电价','美元/MWh'),('price_update','updated_price','rt_price_actual','日内模型价格','美元/MWh')]
+TARGETS=[('pv_day','baseline_pv','pv_actual','日前功率','MW'),('pv_update','updated_pv','pv_actual','日内功率','MW'),('price_day','baseline_price','day_price_actual','日前电价','美元/MWh'),('price_update','updated_price','rt_price_actual','日内模型价格','美元/MWh'),('price_predeclaration','predeclaration_spread','spread_actual','申报前独立价差','美元/MWh')]
 def finite(v):return type(v) in (float,int) and math.isfinite(v)
 
 def evaluate(c,snapshot):
@@ -18,7 +18,7 @@ def evaluate(c,snapshot):
             run=c.execute('SELECT * FROM energy_run WHERE id=?',(rid,)).fetchone()
             if not run:continue
             from .energy_joint_contract import READABLE_PROTOCOLS
-            band=interval(c,run,point['start']) if run['origin']=='inference' and json.loads(run['input_json']).get('joint_protocol') in READABLE_PROTOCOLS else {'available':False}
+            band=interval(c,run,point['start'],'correction' if module=='price_predeclaration' else 'adopted') if run['origin']=='inference' and json.loads(run['input_json']).get('joint_protocol') in READABLE_PROTOCOLS else {'available':False}
             original=run
             if band.get('source_run_id') and band['source_run_id']!=rid:original=c.execute('SELECT * FROM energy_run WHERE id=?',(band['source_run_id'],)).fetchone()
             lead=(datetime.fromisoformat(point['start'])-datetime.fromisoformat(original['cutoff_at'])).total_seconds()/3600
@@ -40,7 +40,9 @@ def evaluate(c,snapshot):
                         'rmse':math.sqrt(sum(r['absolute_error']**2 for r in rows)/len(rows)),'interval_count':len(intervals),'q10_q90_empirical_coverage':coverage,'mean_interval_width':widths,
                         'joint_calibration_claimed':False,'rows':rows})
     spreads=[r for r in snapshot['points'] if finite(r.get('spread')) and finite(r.get('spread_actual'))]
+    pre=[r for r in snapshot['points'] if finite(r.get('predeclaration_spread')) and finite(r.get('spread_actual'))]
     sign=lambda x:1 if x>0 else -1 if x<0 else 0
     return {'protocol':'fixed_forecast_diagnostics_v1','groups':results,'excluded':excluded,
+            'predeclaration_sign':{'count':len(pre),'matches':sum(sign(r['predeclaration_spread'])==sign(r['spread_actual']) for r in pre),'basis':'申报前独立截止，仅与已结束的同目标实际比较'},
             'spread_sign':{'count':len(spreads),'matches':sum(sign(r['spread'])==sign(r['spread_actual']) for r in spreads),'basis':'按原价差正、零、负符号核对；不是市场交易阈值'},
             'interpretation':'分位覆盖为当前共同样本的单变量经验值，不代表量价联合概率已校准'}

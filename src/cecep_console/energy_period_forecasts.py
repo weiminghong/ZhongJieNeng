@@ -63,6 +63,15 @@ def capture(c, scope, captured_at=None):
                 del runs[update]
         predicted = {m: {r['start_at']: dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?', (run['id'],))} for m, run in runs.items()}
         references.extend({k: run[k] for k in ('id', 'source_id', 'model_id', 'module', 'day', 'mode', 'origin', 'baseline_id', 'cutoff_at', 'input_hash')} for run in runs.values())
+        pre=None;pre_points={}
+        if session and scope['mode']=='reconstruction':
+            for r in c.execute("SELECT * FROM energy_run WHERE source_id=? AND day=? AND origin='inference' AND json_extract(input_json,'$.stage')='pre_declaration' ORDER BY rowid DESC",(scope['source_id'],day)):
+                data=json.loads(r['input_json'])
+                if data.get('session_id')==session['id'] and r['created_at']<=captured_at and r['cutoff_at']==session['policy']['day_ahead_cutoff']:
+                    pre=dict(r);break
+            if pre:
+                pre_points={r['start_at']:dict(r) for r in c.execute('SELECT * FROM energy_prediction WHERE run_id=?',(pre['id'],))}
+                references.append({**{k:pre[k] for k in ('id','source_id','model_id','module','day','mode','origin','baseline_id','cutoff_at','input_hash')},'stage':'pre_declaration'})
         records = {r['start_at']: r for r in c.execute('SELECT * FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=? ORDER BY start_at', (scope['source_id'], day))}
         for hour in hours(day):
             start, end = hour['start'], hour['end']
@@ -95,6 +104,8 @@ def capture(c, scope, captured_at=None):
                 'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}
             point['background_weather']={k:number(values.get(k)) if end<=scope['observed_until'] else None for k in ('cloud_cover','shortwave_radiation','temperature_2m')}
             point['background_weather_role']='历史背景分组，不作为当时预报或因果证据'
+            point['predeclaration_spread']=number(pre_points.get(start,{}).get('raw_prediction'))
+            if pre and start in pre_points:point['prediction_refs']['price_predeclaration']=pre['id']
             points.append(point)
     return {'protocol': 'saved_forecast_observation_v1', 'source_id': scope['source_id'], 'captured_at': captured_at,
             'observed_until': scope['observed_until'], 'mode': scope['mode'], 'runs': references, 'points': points}

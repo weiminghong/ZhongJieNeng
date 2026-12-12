@@ -41,7 +41,7 @@ def evaluate(c,original,candidate,target):
     before=sum(abs(r['before']-r['actual']) for r in matched)/len(matched)
     after=sum(abs(r['after']-r['actual']) for r in matched)/len(matched)
     versions=[]
-    for mid in sorted({r['model_id'] for s in refs for r in s.values() if r['module']==module}):
+    for mid in sorted({refs[i][row[key]]['model_id'] for row in matched for i,key in enumerate(('before_run_id','after_run_id'))}):
         row=c.execute('SELECT id,name,status,manifest FROM energy_model WHERE id=?',(mid,)).fetchone()
         if row:versions.append({'id':mid,'name':row['name'],'status':row['status'],'manifest_hash':digest(json.loads(row['manifest']))})
     return {'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,

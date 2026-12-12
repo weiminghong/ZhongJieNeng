@@ -31,7 +31,7 @@ def register(c,report,lid,body,actor,actor_name='已登记操作人员'):
     if model_scope not in ('source_version','same_models'):raise ValueError('请选择同来源版本或相同模型版本的经验复用范围')
     valid_until=instant(body['valid_until']) if body.get('valid_until') else None
     if valid_until and valid_until<=report['observed_until']:raise ValueError('经验有效截止须晚于报告样本截止')
-    models=sorted({r['model_id'] for r in report['body'].get('forecast_snapshot',{}).get('runs',[])})
+    models=sorted({r['model_id'] for r in report['body'].get('forecast_snapshot',{}).get('runs',[]) if r.get('stage')!='pre_declaration'})
     if model_scope=='same_models' and not models:raise ValueError('原报告缺模型版本，不能声明按同模型复用')
     section=next((s for s in report['body']['sections'] if s['key']==body['section_key']),None)
     if not section:raise ValueError('经验内容不属于该报告')
