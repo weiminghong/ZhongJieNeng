@@ -1,5 +1,9 @@
 # 中节能光伏数据研究工作台设计系统
 
+## 量价图表统一样式（2026-12-12）
+
+量价总览和四个预测模块共用图形选择。默认保留日前、日内、已揭示实际与出清的原始身份及单位。带状区域只连接同一时段成对的数值，单点与缺项保持可辨。分时报价按各段电量累计到横轴，计划或参考曲线不代替报价。复盘热力矩阵只读取报告已核实的固定样本，逐时哑铃图在调整详情复用原有比较对象。图表样式只影响呈现，不改变资料、截止、筛选、审核和归档。
+
 ## 墨青版工作台（2026-12-12）
 
 以本次确认的墨青版图册为当前视觉基准。浅色工作区配墨青单侧导航，操作随页面标题和当前版本排列。照片仅用作登录与总览的装饰。预测图保留实测、基线和修订各自的时段与单位。方案时间带和合同占用图只读取已返回的范围、电量与状态，缺值不补零。报告优先展示已生成的结论、事实与逐条审核。窄屏按单列阅读，详情使用大窗。
@@ -132,7 +136,16 @@
     "chart-power": "#377fa1",
     "chart-price": "#b87532",
     "chart-update": "#1b8b80",
-    "chart-spread": "#a85662"
+    "chart-spread": "#a85662",
+    "chart-step": "#515fc6",
+    "chart-step-point": "#aa5529",
+    "chart-night": "#102634",
+    "chart-night-text": "#d2e0eb",
+    "chart-night-grid": "#324b5d",
+    "chart-rise": "#46d9ae",
+    "chart-fall": "#ffa663",
+    "chart-observed": "#9cbcff",
+    "chart-heat": "#08685d"
   },
   "high-contrast-light": {
     "background": "#e9eeea",
@@ -164,7 +177,16 @@
     "chart-power": "#1e5f88",
     "chart-price": "#8f4e16",
     "chart-update": "#0b6c68",
-    "chart-spread": "#8f3340"
+    "chart-spread": "#8f3340",
+    "chart-step": "#515fc6",
+    "chart-step-point": "#aa5529",
+    "chart-night": "#102634",
+    "chart-night-text": "#d2e0eb",
+    "chart-night-grid": "#324b5d",
+    "chart-rise": "#46d9ae",
+    "chart-fall": "#ffa663",
+    "chart-observed": "#9cbcff",
+    "chart-heat": "#08685d"
   },
   "situational-light": {
     "background": "#edf5f2",
@@ -196,7 +218,16 @@
     "chart-power": "#00654a",
     "chart-price": "#a76319",
     "chart-update": "#13734b",
-    "chart-spread": "#974434"
+    "chart-spread": "#974434",
+    "chart-step": "#515fc6",
+    "chart-step-point": "#aa5529",
+    "chart-night": "#102634",
+    "chart-night-text": "#d2e0eb",
+    "chart-night-grid": "#324b5d",
+    "chart-rise": "#46d9ae",
+    "chart-fall": "#ffa663",
+    "chart-observed": "#9cbcff",
+    "chart-heat": "#08685d"
   }
 }
 ```

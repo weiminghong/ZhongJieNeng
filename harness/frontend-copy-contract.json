@@ -2,6 +2,9 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"f84b85b8ad16f78c87d6","file":"apps/web/src/EnergyBusinessPlots.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"报告核对时区分尚未配对的时段和有实绩的真实零"},
+    {"key":"6ad921b551a44036574d","file":"apps/web/src/EnergyBusinessPlots.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"固定报告所选日期与目标下的实际配对小时数"},
+    {"key":"3d9fb2bfa2c1927d42f9","file":"apps/web/src/EnergyBusinessPlots.tsx","kind":"sentence","occurrences":1,"category":"accessibility","reviewedPurpose":"区分本报告已经配对的热力图与当前运行数据"},
     {"key":"2e6c174776f0d74fe1f0","file":"apps/web/src/EnergyBusinessCalculation.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"逐段敞口及相对日前价影响"},
     {"key":"2d3000a0023b2bed0538","file":"apps/web/src/EnergyEvaluationPolicy.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"价格识别条件缺项时说明未参与评价的分项"},
     {"key":"75ad23fa3d7fa359565e","file":"apps/web/src/EnergyForecastEvaluation.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"百分误差不含的零值样本量"},

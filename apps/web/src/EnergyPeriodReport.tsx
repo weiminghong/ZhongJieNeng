@@ -1,3 +1,4 @@
+import {ReportHeatmap} from './EnergyBusinessPlots';
 import EnergyForecastEvaluation,{type ForecastDiagnostics} from './EnergyForecastEvaluation';
 import EnergyExperienceConditions,{type MatchCondition} from './EnergyExperienceConditions';
 import {useEffect,useRef,useState} from 'react';
@@ -86,7 +87,7 @@ function PredictionResults({report:p}:{report:Report}){
   {key:'spread',name:'日前—实时价差',unit:'美元/MWh',data:paired(intra,'spread','spread','spread_actual'),revision:false},
   {key:'price_update',name:'实时参考价修正',unit:'美元/MWh',data:paired(intra,'baseline_price','updated_price','rt_price_actual'),revision:true},
  ];
- return <><EvidenceTable name="各目标共同样本结果" labels={['评价对象','共同小时','原值误差','修订误差','判断']} rows={targets.map(t=>{const d=statistics(t.data);return {key:t.key,cells:[<>{t.name}<small>{t.unit}</small></>,d.count,measure(d.before),t.revision?measure(d.after):'—',t.revision&&d.count?<>{differenceName(d.after!-d.before!)}<small>改善{d.improved} / 退化{d.degraded}</small></>:d.count?'预测误差':'未配对']};})}/></>;
+ return <><EvidenceTable name="各目标共同样本结果" labels={['评价对象','共同小时','原值误差','修订误差','判断']} rows={targets.map(t=>{const d=statistics(t.data);return {key:t.key,cells:[<>{t.name}<small>{t.unit}</small></>,d.count,measure(d.before),t.revision?measure(d.after):'—',t.revision&&d.count?<>{differenceName(d.after!-d.before!)}<small>改善{d.improved} / 退化{d.degraded}</small></>:d.count?'预测误差':'未配对']};})}/><ReportHeatmap key={p.id} targets={targets}/></>;
 }
 function ManualResults({report:p}:{report:Report}){
  if(p.evidence?.status!=='verified')return <EvidenceUnavailable report={p}/>;

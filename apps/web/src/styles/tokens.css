@@ -30,6 +30,15 @@
   --ce-color-chart-price: #b87532;
   --ce-color-chart-update: #1b8b80;
   --ce-color-chart-spread: #a85662;
+  --ce-color-chart-step: #515fc6;
+  --ce-color-chart-step-point: #aa5529;
+  --ce-color-chart-night: #102634;
+  --ce-color-chart-night-text: #d2e0eb;
+  --ce-color-chart-night-grid: #324b5d;
+  --ce-color-chart-rise: #46d9ae;
+  --ce-color-chart-fall: #ffa663;
+  --ce-color-chart-observed: #9cbcff;
+  --ce-color-chart-heat: #08685d;
 }
 [data-theme="high-contrast-light"] {
   --ce-color-background: #e9eeea;
@@ -62,6 +71,15 @@
   --ce-color-chart-price: #8f4e16;
   --ce-color-chart-update: #0b6c68;
   --ce-color-chart-spread: #8f3340;
+  --ce-color-chart-step: #515fc6;
+  --ce-color-chart-step-point: #aa5529;
+  --ce-color-chart-night: #102634;
+  --ce-color-chart-night-text: #d2e0eb;
+  --ce-color-chart-night-grid: #324b5d;
+  --ce-color-chart-rise: #46d9ae;
+  --ce-color-chart-fall: #ffa663;
+  --ce-color-chart-observed: #9cbcff;
+  --ce-color-chart-heat: #08685d;
 }
 [data-theme="situational-light"] {
   --ce-color-background: #edf5f2;
@@ -94,4 +112,13 @@
   --ce-color-chart-price: #a76319;
   --ce-color-chart-update: #13734b;
   --ce-color-chart-spread: #974434;
+  --ce-color-chart-step: #515fc6;
+  --ce-color-chart-step-point: #aa5529;
+  --ce-color-chart-night: #102634;
+  --ce-color-chart-night-text: #d2e0eb;
+  --ce-color-chart-night-grid: #324b5d;
+  --ce-color-chart-rise: #46d9ae;
+  --ce-color-chart-fall: #ffa663;
+  --ce-color-chart-observed: #9cbcff;
+  --ce-color-chart-heat: #08685d;
 }
