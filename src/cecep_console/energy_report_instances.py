@@ -48,13 +48,14 @@ def candidates(body):
             result[-1]['facts']+=[{'label':'销项状态','text':'已复核销项' if review.get('status')=='closed' else '尚未完成复核销项'},
                                   {'label':'补正追踪','text':str(len(review.get('resolved_history',[])))+' 项原差异已由新原件或重算消除'}]
         for calculation in item.get('calculations',[])[:3]:
+            currency_name='人民币' if calculation.get('currency')=='CNY' else '美元'
             totals=calculation['totals'];phase={'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]
             add('calculation-'+calculation['id'],'settlement',phase,[
                 {'label':'固定版本','text':'量价第'+str(item['plan_version'])+'版 / 业务第'+str(draft['revision'])+'版'},
                 {'label':'完整区间','text':str(totals['covered'])+' / '+str(totals['expected'])},
-                {'label':'研究毛额','text':number(totals['gross'])+' 美元'},
-                {'label':'明确费用','text':number(totals['cost'])+' 美元'},
-                {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' 美元'},
+                {'label':'研究毛额','text':number(totals['gross'])+' '+currency_name},
+                {'label':'明确费用','text':number(totals['cost'])+' '+currency_name},
+                {'label':'扣除已填费用后参考','text':number(totals['net_reference'])+' '+currency_name},
                 {'label':'口径','text':'研究程序分列日前、实时偏差与合同差额；正式规则及原件核验仍待齐备'}],
                 ['report-business-'+str(i)] if i<6 else ['report-scope'])
         comparisons=item.get('comparisons',[])

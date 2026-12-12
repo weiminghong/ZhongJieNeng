@@ -27,7 +27,7 @@ def compare(left,right):
         rows.append({'start':start,'end':x['end'],'before':x['outputs']['net_reference'],'after':y['outputs']['net_reference'],'difference':delta,'parts':parts,'rounding_residual':residual})
     if not rows:raise ValueError('没有同实绩同价格且费用完整的共同样本')
     before=math.fsum(r['before'] for r in rows);after=math.fsum(r['after'] for r in rows)
-    return {'rows':rows,'excluded':excluded,'count':len(rows),'before':before,'after':after,'difference':after-before,
+    return {'currency':left['currency'],'rows':rows,'excluded':excluded,'count':len(rows),'before':before,'after':after,'difference':after-before,
         'relative_to_absolute_baseline':None if before==0 else (after-before)/abs(before),'ratio_basis':'差额除以基准绝对金额；基准为零时不计算比率',
         'attribution':{k:math.fsum(r['parts'][k] for r in rows) for k in ('day_ahead','real_time_difference','contract_difference','green_attribute','fees')},
         'research_only':True,'causal_claim':False,'formal_net':None,'qualification':'同实绩账本分项差额，不将预测误差变化直接换算收益'}

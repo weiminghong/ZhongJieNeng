@@ -344,8 +344,9 @@ class Tools:
             facts={
                 'program':calculation['program'],'phase':calculation['phase'],'totals':calculation['totals'],
                 'parameters':calculation['parameters'],'qualification':calculation['qualification'],'formal_net':None}
+            currency_name='人民币' if calculation.get('currency')=='CNY' else '美元'
             totals=calculation['totals'];number=lambda v:'缺项' if v is None else format(v,'.5g')
-            text='核算环节：'+{'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]+'；完整区间 '+str(totals['covered'])+' / '+str(totals['expected'])+'；研究毛额 '+number(totals['gross'])+' 美元；明确费用 '+number(totals['cost'])+' 美元；扣除已填费用后的参考 '+number(totals['net_reference'])+' 美元。'+calculation['qualification']
+            text='核算环节：'+{'expected':'方案预估','observed':'已揭示研究核对','execution':'执行原件核对'}[calculation['phase']]+'；完整区间 '+str(totals['covered'])+' / '+str(totals['expected'])+'；研究毛额 '+number(totals['gross'])+' '+currency_name+'；明确费用 '+number(totals['cost'])+' '+currency_name+'；扣除已填费用后的参考 '+number(totals['net_reference'])+' '+currency_name+'。'+calculation['qualification']
             result.append(self.fact('business-calculation:'+calculation['id'],'所选业务核算回执',text=text,
                 calculation=facts,kind='research_calculation',calculation_id=calculation['id'],business_hash=calculation['business_hash']))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])

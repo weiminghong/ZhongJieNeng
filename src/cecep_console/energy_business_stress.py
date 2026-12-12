@@ -35,7 +35,7 @@ def save(path,pid,body,actor,key):
         for r,cost,original in zip(rows,costs,base['rows']):r.update(cost=cost,net_reference=r['gross']-cost if r['gross'] is not None and cost is not None else None,baseline_net=original['outputs']['net_reference'])
         matched=[r for r in rows if r['gross'] is not None and r['baseline_gross'] is not None]
         net=[r for r in matched if r['net_reference'] is not None and r['baseline_net'] is not None]
-        result={'id':ident('stress_scenario'),'created_at':now(),'name':body['name'].strip(),'reason':body['reason'].strip(),'calculation_id':base['id'],'calculation_hash':base['content_hash'],
+        result={'id':ident('stress_scenario'),'created_at':now(),'currency':base['currency'],'name':body['name'].strip(),'reason':body['reason'].strip(),'calculation_id':base['id'],'calculation_hash':base['content_hash'],
                 'parameters':{'energy_delta':body['energy_delta'],'price_delta':body['price_delta']},'rows':rows,'matched':len(matched),'expected':len(rows),
                 'gross_difference':sum(r['gross']-r['baseline_gross'] for r in matched) if matched else None,
                 'net_difference':sum(r['net_reference']-r['baseline_net'] for r in net) if net and len(net)==len(rows) else None,

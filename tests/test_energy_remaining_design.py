@@ -12,6 +12,18 @@ class RemainingDesignTests(unittest.TestCase):
     post=auth.ReviewWorkbenchTests.post
     seed=base.PlanBusinessTests.seed
 
+    def test_execution_uses_declared_currency_without_relabeling_public_predictions(self):
+        from cecep_console.energy_business_calculation import PROGRAM
+        pid=self.f.plan();p=self.get('/api/v1/energy/plans/'+pid);route='/api/v1/energy/plans/'+pid+'/business';point=p['points'][12]
+        self.post(route,{'expected_revision':0,'object_name':'隔离人民币执行对象','quote_currency':'CNY','average_power_assumption':False,'rows':[{'start':point['start'],'quantity':1,'price':2,'reason':'隔离原件数值声明'}],'reason':'按人民币原件核对执行，公开美元预测不混入'})
+        d=self.get(route)['draft'];self.post('/api/v1/energy/plans/'+pid+'/archive',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],'mode':p['mode'],'confirmed':True,'reason':'隔离执行版本归档','business_draft_id':d['id'],'business_confirmed':True})
+        for kind,values in [('clearing',{'quantity':1,'price':2,'currency':'CNY','stage':'day_ahead'}),('clearing',{'quantity':0,'price':0,'currency':'CNY','stage':'real_time'}),('metering',{'quantity':0})]:
+            r=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'隔离人民币执行对象','kind':kind,'start':point['start'],'end':point['end'],'origin':'research','basis':'隔离币种检查原件声明','values':values})
+            self.post(route+'/executions',{'record_id':r['id'],'business_draft_id':d['id']})
+        body={'business_draft_id':d['id'],'phase':'execution','observed_until':p['coverage_end'],'program':PROGRAM,'reason':'仅使用人民币执行量价，不自动换汇'}
+        result=self.post(route+'/calculations',body);self.assertEqual(result['currency'],'CNY');self.assertEqual(result['rows'][12]['outputs']['gross'],2)
+        self.post(route+'/calculations',{**body,'phase':'expected'},expected=409)
+
     def test_monitor_latest_interval_dedup_cooldown_and_feedback(self):
         from cecep_console.energy_store import opened
         from cecep_console.energy_monitor_policy import evaluate
