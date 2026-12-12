@@ -12,7 +12,7 @@ import EnergyTaskStatus from './EnergyTaskStatus';
 import EnergyForecastReadings from './EnergyForecastReadings';
 import EnergyErrorAnalysis from './EnergyErrorAnalysis';
 
-type Props = {individual?:boolean; ctx: EContext; module: Module; selected: string; choose: (start: string) => void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
+type Props = {overview?:boolean;individual?:boolean; ctx: EContext; module: Module; selected: string; choose: (start: string) => void; warnings?: AdoptedWarning[]; priceMeasure?:'level'|'spread'; onPriceViewChange?:(view:'level'|'spread')=>void};
 
 export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:LinkedMeasure):Line[]{
  const historical=isHistoricalRecord(ctx),power=quantity==='power',spread=quantity==='spread';
@@ -28,7 +28,7 @@ export function linkedForecastLines(ctx:EContext,intraday:boolean,quantity:Linke
  return lines.filter(line=>line.values.some(v=>typeof v==='number'&&Number.isFinite(v)));
 }
 
-export default function EnergyLinkedForecast({individual=false, ctx, module, selected, choose, warnings:providedWarnings = [], priceMeasure, onPriceViewChange}: Props) {
+export default function EnergyLinkedForecast({overview=false,individual=false, ctx, module, selected, choose, warnings:providedWarnings = [], priceMeasure, onPriceViewChange}: Props) {
   const warnings=currentRecordWarnings(ctx,providedWarnings);
   const intraday = module.endsWith('update');
   const [compare,setCompare]=useState(false);
@@ -49,19 +49,30 @@ export default function EnergyLinkedForecast({individual=false, ctx, module, sel
   const hasValues=(lines:Line[])=>lines.some(line=>line.values.some(value=>value!==null&&value!==undefined&&Number.isFinite(value)));
   const missing=(target:Module)=><div className="energy-linked-missing" role="status"><h3>{target.startsWith('pv')?'出力':'价格'}暂无可绘制结果</h3></div>;
 
+  const visibleLines=overview?[...series('power'),...series(priceView)]:[];
   return <section className="energy-linked-workspace energy-dual-forecast energy-direct-forecast energy-core-forecast" aria-label="量价联动工作区" data-primary={module.startsWith('pv')?'power':'price'}>
     <div className="energy-meeting-forecast">
-    <nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button>{individual&&<EnergyTaskStatus ctx={ctx} module={module}/>}</nav>
+    {overview?<header className="overview-plot-heading">
+      <h2>{errorView?'误差分析':'量价走势'}</h2>
+      {!errorView&&<div className="overview-legend" aria-label="量价图例">
+       {visibleLines.some(l=>l.name==='日前基线')&&<span data-curve="reference">日前基线</span>}
+       {visibleLines.some(l=>l.style==='model')&&<span data-curve="model">{intraday?'日内修订':'日前预测'}</span>}
+       {visibleLines.some(l=>l.style==='actual')&&<span data-curve="actual">已揭示实际</span>}
+       {visibleLines.some(l=>l.name==='日前出清价'&&l.style==='reference')&&<span data-curve="clearing">日前出清价</span>}
+       {visibleLines.some(l=>l.name.includes('上轮'))&&<span data-curve="reference">上轮参考</span>}
+      </div>}
+      <button type="button" className="overview-link" onClick={()=>setErrorView(v=>!v)}>{errorView?'预测曲线':'误差分析'}</button>
+     </header>:<nav className="energy-tabs" aria-label="预测曲线与误差分析"><button aria-current={!errorView&&!compare?'page':undefined} onClick={()=>{setCompare(false);setErrorView(false);}}>预测曲线</button>{individual&&<button aria-current={compare&&!errorView?'page':undefined} onClick={()=>{setCompare(true);setErrorView(false);}}>双图对照</button>}<button aria-current={errorView?'page':undefined} onClick={()=>setErrorView(true)}>误差分析</button>{individual&&<EnergyTaskStatus ctx={ctx} module={module}/>}</nav>}
     {errorView?<><div className="energy-linked-charts">{(['power',priceView] as LinkedMeasure[]).map(quantity=><EnergyErrorAnalysis key={quantity} name={quantity==='power'?'光伏出力':quantity==='spread'?'实时减日前价差':'电价'} unit={quantity==='power'?'MW':'美元/MWh'} baseline={intraday&&quantity!=='spread'} rows={forecastErrorRows(ctx,forecastErrorTarget(module,quantity))} labels={labels} selected={selected.slice(11,16)} choose={index=>ctx.points[index]&&choose(ctx.points[index].start)}/>)}</div></>:<div className="energy-linked-charts" data-single={single}>
       {(!single||module.startsWith('pv'))&&<section className="energy-linked-chart" aria-label="功率联动图">
-        <header><div><h2>{intraday?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>
-        {ctx.simulation&&!hasValues(series('power'))?missing(intraday?'pv_update':'pv_day'):<EnergyLine label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={series('power')}
+        <header><div><h2>{intraday&&!overview?'光伏出力与日内修正':'光伏出力'}</h2></div><span>MW</span></header>
+        {ctx.simulation&&!hasValues(series('power'))?missing(intraday?'pv_update':'pv_day'):<EnergyLine overview={overview?'top':undefined} label="光伏出力预测与已到实际" height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="MW" lines={series('power')}
           onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} warningScope={ctx.context_key}
           warnings={warningMarkers(markers, warnings, 'pv', index => {const row = reading(ctx.points[index], 'power'); return intraday ? row.updated : row.baseline;})}/>}
       </section>}
       {(!single||module.startsWith('price'))&&<section className="energy-linked-chart" aria-label="价格联动图">
         <header><div><h2>{priceView === 'spread' ? '日前—实时价差' : '电价'}</h2></div>{intraday&&<nav className="energy-linked-price-view" aria-label="价格图内容">{(['price','spread'] as const).map(next=><button key={next} aria-pressed={priceView===next} onClick={()=>{setPriceView(next);onPriceViewChange?.(next==='spread'?'spread':'level');}}>{next==='price'?'价格':'价差'}</button>)}</nav>}<span>美元/MWh</span></header>
-        {ctx.simulation&&!hasValues(series(priceView))?missing(intraday?'price_update':'price_day'):<EnergyLine signedBars={single&&priceView==='spread'} label={priceView === 'spread' ? '预测价差与已到实际' : '电价预测与已到实际'} height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="美元/MWh" lines={series(priceView)}
+        {ctx.simulation&&!hasValues(series(priceView))?missing(intraday?'price_update':'price_day'):<EnergyLine overview={overview?'bottom':undefined} signedBars={single&&priceView==='spread'} label={priceView === 'spread' ? '预测价差与已到实际' : '电价预测与已到实际'} height={190} labels={labels} selected={selected.slice(11, 16)} cutoff={cutoff} unit="美元/MWh" lines={series(priceView)}
           onPoint={index => ctx.points[index] && choose(ctx.points[index].start)} warningScope={ctx.context_key}
           warnings={warningMarkers(markers, warnings, 'price', index => {const row = reading(ctx.points[index], priceView); return intraday ? row.updated : row.baseline;})}/>}
       </section>}
