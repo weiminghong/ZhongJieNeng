@@ -53,7 +53,7 @@ def capture(c,scope,asof=None):
 
 
 def save(path,body,actor,key,actor_name):
-    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals','external'}
+    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals','external','market_scope'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务记录包含未登记字段')
     if not isinstance(body.get('source_id'),str) or not body['source_id']:raise ValueError('请选择资料来源')
     if not isinstance(body.get('object_name'),str) or not 2<=len(body['object_name'].strip())<=120:raise ValueError('请填写原件中的业务对象名称')
@@ -131,6 +131,10 @@ def save(path,body,actor,key,actor_name):
             'reason':body.get('reason','').strip(),'operator_name':actor_name,'verification':'unverified','market_submission_performed':False,'settlement_calculated':False}
         if details is not None:record['contract_details']=details
         if external is not None:record['external']=external
+        market_scope=body.get('market_scope')
+        if market_scope is not None:
+            if not isinstance(market_scope,dict) or set(market_scope)!={'market','trading_unit','node','product'} or any(not isinstance(v,str) or not 1<=len(v.strip())<=160 for v in market_scope.values()):raise ValueError('请完整登记原件市场、交易单元、节点和产品')
+            record['market_scope']=market_scope
         if available:record['available_at']=available
         if granular:record['intervals']=granular
         action(c,actor,ACTION,oid,record)

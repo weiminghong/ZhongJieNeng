@@ -138,6 +138,10 @@ class ArchitectureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'价格基准不一致'):require(p,d)
         with patch('cecep_console.energy_business_terms.position',return_value={'day_price':37.05858,'quantity':10,'record_ids':['fixture']}):require(p,d)
         self.assertEqual(p['points'][0]['price_anchor']['value'],37.05858)
+        d['body']['object_mapping']={'values':{'market':'same','trading_unit':'unit','market_node':'one'}}
+        d['body']['commitments']=[{'record':{'id':'fixture','start':p['points'][0]['start'],'end':p['points'][0]['end'],'market_scope':{'market':'same','trading_unit':'unit','node':'different','product':'day_ahead'}}}]
+        with patch('cecep_console.energy_business_terms.position',return_value={'day_price':37.05858,'quantity':10,'record_ids':['fixture']}):
+            with self.assertRaisesRegex(ValueError,'市场或节点'):require(p,d)
 
     def test_negative_execution_statement_does_not_allow_later_affirmative_claim(self):
         from cecep_console.energy_guidance import validate_report
