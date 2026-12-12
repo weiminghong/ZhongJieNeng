@@ -1,5 +1,5 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Sun,LayoutDashboard,Database,ChartNoAxesCombined,Activity,FilePenLine,ClipboardCheck,BookOpen,MapPinned,Menu} from 'lucide-react';
+import {Sun,LayoutDashboard,Database,Tag,SlidersHorizontal,ArrowLeftRight,ClipboardList,BookOpenText,BookOpen,Map as MapIcon,Menu} from 'lucide-react';
 import type {Account} from './AuthGate';
 import {operationKey,request,useResource,fmt} from './api';
 import EnergyBasicData from './EnergyBasicData';
@@ -19,7 +19,6 @@ import EnergySavedPlanState,{defaultSavedPlan} from './EnergySavedPlanState';
 import EnergyReviewWorkbench from './EnergyReviewWorkbench';
 import EnergyLinkedForecast from './EnergyLinkedForecast';
 import EnergyLinkedHome,{overviewPlan} from './EnergyLinkedHome';
-import OverviewIcon from './OverviewIcon';
 import {ArrowUpRight,Clock3} from 'lucide-react';
 import EnergyModelOperations from './EnergyModelOperations';
 import EnergySimulationModels from './EnergySimulationModels';
@@ -41,7 +40,7 @@ import EnergyRail,{ledgerFromURL,useMobileRail,type Ledger} from './EnergyRail';
 import EnergyLedger from './EnergyLedger';
 
 type NavigationItem=[Page,string,typeof Sun,Module?,('level'|'spread')?];
-const navigation:NavigationItem[]=[['home','业务总览',LayoutDashboard],['sites','电厂地图',MapPinned],['data','基础数据',Database],['day','日前出力预测',Sun,'pv_day'],['intraday','日内出力修正',Activity,'pv_update'],['day','日前电价预测',ChartNoAxesCombined,'price_day'],['intraday','日前—实时价差',ChartNoAxesCombined,'price_update','spread'],['plan','量价方案',FilePenLine],['review','复盘与经验',ClipboardCheck],['evidence','对应证据',BookOpen]];
+const navigation:NavigationItem[]=[['home','业务总览',LayoutDashboard],['sites','电厂地图',MapIcon],['data','基础数据',Database],['day','日前出力预测',Sun,'pv_day'],['intraday','日内出力修正',SlidersHorizontal,'pv_update'],['day','日前电价预测',Tag,'price_day'],['intraday','日前—实时价差',ArrowLeftRight,'price_update','spread'],['plan','量价方案',ClipboardList],['review','复盘与经验',BookOpenText],['evidence','对应证据',BookOpen]];
 
 export default function EnergyWorkspace({account,logout}:{account:Account;logout:()=>Promise<void>}){
  useLayoutEffect(()=>{
@@ -118,7 +117,7 @@ export default function EnergyWorkspace({account,logout}:{account:Account;logout
  const selectedPlan=planId||(page==='review'?ctx?.plans.find(x=>x.archived_at)?.id:undefined)||'';
  const reviewClock=ctx?.simulation?.wall_clock;
  const dailyObservedUntil=reviewClock?(reviewClock.is_current_cycle?reviewClock.source_now:cutoffInstant(datasetDayEnd(ctx!.day))):ctx?.simulation?.current_business_time||ctx?.simulation?.business_time||'';
- function navItem([k,name,Icon,target,view]:NavigationItem){return <button key={target||k} aria-label={name} title={name} aria-current={page===k&&!(k==='plan'&&ledger)&&(!target||module===target)?'page':undefined} onClick={()=>{if(target){setBundleId('');setPlanId('');setReviewId('');}navigate(k);if(target)setModule(target);if(view)setMeasure(view);}}>{page==='home'&&(k==='home'||k==='sites'||k==='data'||k==='plan'||k==='review')?<OverviewIcon name={k}/>:<Icon size={20}/>}<span>{name}</span></button>;}
+ function navItem([k,name,Icon,target,view]:NavigationItem){return <button key={target||k} aria-label={name} title={name} aria-current={page===k&&!(k==='plan'&&ledger)&&(!target||module===target)?'page':undefined} onClick={()=>{if(target){setBundleId('');setPlanId('');setReviewId('');}navigate(k);if(target)setModule(target);if(view)setMeasure(view);}}><Icon size={20}/><span>{name}</span></button>;}
  const title=page==='plan'&&ledger?(ledger==='contracts'?'合同管理':'执行对账'):navigation.find(x=>x[0]===page&&(!x[3]||x[3]===module))?.[1]||'业务总览';
  const rail=<EnergyRail account={account} logout={logout} page={page} ledger={page==='plan'?ledger:null}
    collapsed={!small&&navigationCollapsed} toggle={()=>setNavigationCollapsed(v=>!v)}
@@ -130,7 +129,7 @@ export default function EnergyWorkspace({account,logout}:{account:Account;logout
  {small?<dialog ref={menu} className="mq-menu" aria-label="工作台菜单" onClick={e=>{if(e.target===e.currentTarget)menu.current?.close();}}>{rail}</dialog>:rail}
  <div className="energy-main"><div className="mq-page-head"><header className="energy-topbar">
  {small&&<button type="button" aria-label="展开导航" aria-haspopup="dialog" aria-controls="energy-primary-navigation" onClick={()=>menu.current?.showModal()}><Menu size={22}/></button>}
- <div className="energy-page-identity"><h1>{title}</h1></div></header>
+ <div className="energy-page-identity"><h1>{title}</h1>{savedCoreView&&<span className="page-record-mode">历史回看</span>}</div></header>
  {page==='home'&&<Clock3 aria-hidden="true" size={19} className="overview-clock"/>}
  {!standalone&&(page!=='review'||!ctx||!s||restoring||!!scopeProblem)&&<EnergyTimeContext wallClock={ctx?.day_ahead_baseline?.wall_clock||ctx?.simulation?.wall_clock} day={day} minDay={s?.start} maxDay={s?.end} changeDay={changeDate} disabled={!s||restoring} cutoff={ctx?.simulation?(ctx.simulation.current_business_time||ctx.simulation.business_time):(['plan','review','evidence'].includes(page)||day===s?.end&&!ctx)?undefined:ctx?.cutoff||cutoffIso} cutoffName={ctx?.simulation?'模拟时点':mode==='strict'?'信息截止':historicalRecord?'实绩截至':'观察截至'}>{(page==='day'||page==='intraday')&&<div className="energy-analysis-toolbar"><nav className="energy-tabs" aria-label="预测分析内容">{[['curves','量价联动'],['data','关联数据'],['history','历史结果']].map(([key,name])=><button key={key} aria-current={forecastView===key||(key==='curves'&&forecastView==='risk')?'page':undefined} onClick={()=>key==='models'?void showModelExecution():setForecastView(key as ForecastView)}>{name}</button>)}</nav><div className="energy-page-actions">{bundleId?<button onClick={()=>{setBundleId('');setPlanId('');setMessage('已切换当前预测');}}>返回当前预测</button>:null}</div></div>}{s&&day===s.end&&!ledger&&['day','intraday','plan'].includes(page)&&<EnergyAutoPlanToggle key={s.id} sourceId={s.id}/>}</EnergyTimeContext>}
  {page==='home'&&<button type="button" className="primary-button overview-open-plan" disabled={!ctx||restoring||!!scopeProblem} onClick={()=>{

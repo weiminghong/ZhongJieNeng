@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import {Sunrise,Eye,EyeOff} from 'lucide-react';
+import {SolarMark} from './OverviewIcon';
+import {Eye,EyeOff} from 'lucide-react';
 import {request} from './api';
 import './styles/auth.css';
 export type Account={username:string;display_name:string;enterprise_verified:boolean;role_name:string};
@@ -16,11 +17,11 @@ export default function AuthGate({children}:{children:(user:Account,logout:()=>P
  return <main className="cecep-auth-page" data-theme="situational-light">
   <div className="cecep-auth-shell">
    <div className="cecep-auth-brand">
-    <div className="cecep-auth-brand-top"><Sunrise size={34} strokeWidth={1.55}/><strong>中节能</strong><span>光伏交易工作台</span></div>
+    <div className="cecep-auth-brand-top"><SolarMark/><strong>中节能</strong><span>光伏交易工作台</span></div>
    </div>
    <section className="cecep-auth-form-panel" aria-labelledby="cecep-auth-form-title">
     <div className="cecep-auth-form-inner">
-     <Sunrise size={38} strokeWidth={1.6} className="cecep-auth-mark"/>
+     <span className="cecep-auth-mark"><SolarMark/></span>
      <h1 id="cecep-auth-form-title">{checking?'正在确认登录状态':mode==='login'?'登录工作台':'注册账号'}</h1>
      {checking?<p role="status">正在检查会话…</p>:<>
       <form onSubmit={submit} aria-label={mode==='login'?'登录表单':'注册表单'}><label>账号<input ref={accountInput} aria-label="账号" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} title="字母、数字或工作邮箱" required minLength={3} maxLength={64} pattern="[A-Za-z0-9_.@\-]+" disabled={busy}/></label>{mode==='register'&&<label>姓名或工作称呼<input aria-label="姓名或工作称呼" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={80} required disabled={busy}/></label>}<label>密码<span className="cecep-auth-password"><input aria-label="密码" autoComplete={mode==='login'?'current-password':'new-password'} type={visible?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} required minLength={mode==='register'?10:1} maxLength={128} placeholder={mode==='register'?'至少10位，请使用独立密码':''} disabled={busy}/><button type="button" aria-label={visible?'隐藏密码':'显示密码'} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>{mode==='register'&&<label>确认密码<input aria-label="确认密码" autoComplete="new-password" type={visible?'text':'password'} value={confirm} onChange={e=>setConfirm(e.target.value)} required minLength={10} maxLength={128} disabled={busy}/></label>}{error&&<p className="cecep-auth-error" role="alert">{error}</p>}<button className="cecep-auth-submit" type="submit" disabled={busy}>{busy?'正在处理…':mode==='login'?'登录':'提交注册'}</button></form>
