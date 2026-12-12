@@ -134,6 +134,10 @@ def start(path,body,actor,key,access):
         experience_ctx={**env.ctx,'business_profile':{'values':common_values(env.business['body'])} if env.business else {}}
         if len(protocols)==1:experience_ctx['model_protocol']=next(iter(protocols))
         if len(rule_versions)==1:experience_ctx['rule_version']=next(iter(rule_versions))
+        if env.plan:
+            from datetime import datetime as _dt
+            target=next((r for r in env.plan['points'] if r['start']==env.selected),None)
+            if target:experience_ctx['lead_hours']=(_dt.fromisoformat(target['start'])-_dt.fromisoformat(env.plan['cutoff_at'])).total_seconds()/3600
         scope['_report_experience_choices']=capture_report_experiences(c,experience_ctx)
         scope['_experience_choices']=experience_choices(c,env.ctx)
     required_checks=skill.required

@@ -32,7 +32,8 @@ def save(path,pid,body,actor,key):
         if not d or d['id']!=body['business_draft_id'] or not state['editable']:raise ValueError('请选择当前可编辑的业务方案版本')
         if p['purpose']!='day_ahead' or baseline['purpose']!='day_ahead':raise ValueError('成交后持仓固定，策略报量生成仅用于申报前方案')
         if any(p[k]!=baseline[k] for k in ('source_id','day','cutoff_at','mode')):raise ValueError('基准与项目方案须同来源、目标日、信息截止及模式')
-        if p.get('simulation') and p['simulation']['current_business_time']>=p['coverage_start']:raise ValueError('已进入交付日，不能追认申报前策略')
+        late=bool(p.get('simulation') and p['simulation']['current_business_time']>=p['coverage_start'])
+        if late and p['mode']=='strict':raise ValueError('已进入交付日，不能追认申报前策略')
         from .energy_business_costs import fees
         items=fees({'fee_items':body['fee_items']},d['body']['quote_currency'])
         if not items:raise ValueError('比较须明确费用，零费用也须有依据')
@@ -63,6 +64,7 @@ def save(path,pid,body,actor,key):
         result={'id':ident('strategy_set'),'created_at':now(),'plan_id':pid,'baseline_plan_id':baseline['id'],'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'day':p['day'],'cutoff':p['cutoff_at'],
                 'baseline_hash':digest(baseline['points']),'project_hash':digest(p['points']),'business_hash':d['content_hash'],'business_snapshot':d,
                 'parameters':body,'rows':rows,'excluded':excluded,'currency':d['body']['quote_currency'],'scope':'现行、仅更换功率、加入电价策略；固定成交假设','formal_money':False,'training_started':False}
+        result['generation_qualification']='retrospective_frozen_input_replay' if late else 'frozen_predeclaration_inputs'
         result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
 
 def evaluate(path,pid,body,actor,key):
