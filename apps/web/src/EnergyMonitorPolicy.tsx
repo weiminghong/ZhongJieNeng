@@ -61,7 +61,7 @@ function Monitor({sourceId}:{sourceId:string}){
    return <div key={r.target}><dt>{t?.name}</dt><dd>{businessNumber(r.threshold)} {t?.unit} · 冷却 {r.cooldown_seconds} 秒</dd></div>;
   })}</dl>}
   {chosen&&<label>{chosen.name} · {chosen.cutoff.slice(0,16).replace('T',' ')} UTC
-   <select aria-label="监测核对结果" value={result} onChange={e=>{setResult(e.target.value);handle('');}}>
+   <select aria-label="监测核对结果" value={result} onChange={e=>{setResult(e.target.value);handle(chosen.review?.result===e.target.value?chosen.review?.handling?.state||'':'');}}>
     <option value="">请选择</option>{chosen.triggered?<><option value="confirmed">确认需处理</option><option value="false_alarm">业务误报</option></>:<><option value="missed">业务漏报</option><option value="correct_negative">未发生异常，正确未报</option></>}
    </select>
   </label>}
@@ -86,7 +86,7 @@ function Monitor({sourceId}:{sourceId:string}){
     <td data-label="状态">{({triggered:'达到阈值',below_threshold:'未达到阈值',cooldown:'冷却中',missing_pairs:'缺共同样本'} as Record<string,string>)[e.state]}</td>
     <td data-label="反馈">{e.review&&<span>{{confirmed:'确认命中',false_alarm:'误报',missed:'漏报',correct_negative:'正确未报'}[e.review.result]}</span>}
      {e.review?.handling&&<span>　{{pending:'待接单',claimed:'处理中',escalated:'已升级',resolved:'已解除',dismissed:''}[e.review.handling.state]}</span>}
-     {v.can_review&&e.peak&&<button disabled={busy||!!rows.length||!!chosen} type="button" onClick={()=>{setChosen(e);setResult(e.review?.result||'');handle(e.review?.handling?.state||'');setReason('');}}>核对事件</button>}
+     {v.can_review&&e.peak&&<button disabled={busy||!!rows.length||!!chosen} type="button" onClick={()=>{setChosen(e);setResult(e.review?.result||'');handle(e.review?.handling?.state==='pending'?'':e.review?.handling?.state||'');setReason('');}}>核对事件</button>}
     </td></tr>)}
   </tbody></table>
   <Pages page={page} pages={Math.max(1,Math.ceil((v?.events.length||0)/5))} total={v?.events.length||0} set={setPage}/>

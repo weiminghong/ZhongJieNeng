@@ -175,6 +175,9 @@ def disposition(c,event,prior,body,actor):
     positive=body['result'] in ('confirmed','missed')
     old=prior.get('handling') or {}
     state=body.get('handling') or ('pending' if positive else 'dismissed')
+    if not isinstance(state,str):raise ValueError('请选择有效处置进度')
+    if not positive and old.get('state') in ('claimed','escalated') and old.get('owner')!=actor:
+        raise ValueError('事件仍在处置，请先由经办人员核对')
     if not positive and state!='dismissed':raise ValueError('误报或正确未报无需进入处置')
     if positive:
         allowed={'pending':{'pending','claimed','escalated'},'claimed':{'claimed','escalated','resolved'},
@@ -186,7 +189,9 @@ def disposition(c,event,prior,body,actor):
             raise ValueError('其他人员已接单，请先办理升级交接')
     detail={'state':state,'owner':actor if state=='claimed' else old.get('owner'),
             'start':(event.get('peak') or {}).get('start'),'plan_id':old.get('plan_id')}
-    if detail['start'] and event.get('session_id') and not old:
+    if (positive and detail['start'] and event.get('session_id') and not detail['plan_id'] and
+            c.execute("""SELECT 1 FROM energy_action WHERE kind='simulation_adoption_confirmed_v1'
+                AND json_extract(detail,'$.session_id')=? LIMIT 1""",(event['session_id'],)).fetchone()):
         from .energy_simulation_effects import adoption_map
         selected=adoption_map(c,event['session_id']).get(detail['start'])
         if selected:detail['plan_id']=selected['plan_id']
