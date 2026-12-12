@@ -71,7 +71,7 @@ def check(c,p,draft,starts=None):
     existing=occupied(c,p['source_id'],override=(p,draft))
     # A fork of a confirmed plan replaces only its explicitly selected future
     # intervals. The old reservation still counts outside that replacement.
-    fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id=? ORDER BY id DESC LIMIT 1",(p['id'],)).fetchone()
+    fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(p['family_id'],)).fetchone()
     replaced=json.loads(fork['detail'])['archived_plan_id'] if fork else None
     existing=[r for r in existing if r['plan_id']!=p['id'] and not (r['plan_id']==replaced and any(x['root_id']==r['root_id'] and x['start']==r['start'] for x in proposed))]+proposed
     records=_all(c,p['source_id'])

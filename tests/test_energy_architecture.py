@@ -30,6 +30,23 @@ class ArchitectureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'可采用时段或数量已变化'):require(p,d,{'adoption_scope_hash':original['scope_hash']})
         new=preview(p,d);self.assertEqual((new['count'],new['quantity']),(1,1))
 
+    def test_reassessed_fork_keeps_original_adoption_replacement_identity(self):
+        from cecep_console.energy_store import opened,action,ident
+        from cecep_console.energy_plan_business import inherit,_plan,current
+        from cecep_console.energy_contract_ledger import check
+        pid,p,contract,b=self.seed();b['rows'][0]['contract_quantity']=1
+        self.post('/api/v1/energy/plans/'+pid+'/business',{**b,'expected_revision':1})
+        d=self.get('/api/v1/energy/plans/'+pid+'/business')['draft']
+        self.post('/api/v1/energy/plans/'+pid+'/archive',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],'mode':p['mode'],'confirmed':True,'reason':'隔离原采用','business_draft_id':d['id'],'business_confirmed':True})
+        fork=self.f.plan(key='isolated-new-family')
+        with opened(self.f.db,write=True) as conn:action(conn,'test:fixture','simulation_plan_forked_from_archive',fork,{'archived_plan_id':pid,'decision_time':p['points'][0]['start'],'future_starts':[b['rows'][0]['start']]})
+        self.post('/api/v1/energy/plans/'+fork+'/business',b)
+        with opened(self.f.db,write=True) as conn:
+            old=dict(conn.execute('SELECT * FROM energy_plan WHERE id=?',(fork,)).fetchone());new=ident('plan');old.update(id=new,parent_id=fork,version=old['version']+1)
+            conn.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in old)+')',tuple(old.values()))
+            inherit(conn,fork,new,'test:fixture')
+            check(conn,_plan(conn,new),current(conn,new)['draft'])
+
     def test_partial_fills_and_duplicate_external_document(self):
         from cecep_console.energy_execution_lines import aggregate
         records=[{'kind':'clearing','values':{'quantity':5,'price':2,'currency':'USD','stage':'day_ahead'},'external':{'number':'one'}},{'kind':'clearing','values':{'quantity':4,'price':3,'currency':'USD','stage':'day_ahead'},'external':{'number':'two'}}]
@@ -53,7 +70,7 @@ class ArchitectureTests(unittest.TestCase):
             items=capture(conn,{'source_id':self.f.sid,'mode':p['mode'],'period_start':p['day']+'T00:00:00+00:00','period_end':'2025-01-02T00:00:00+00:00','observed_until':p['coverage_end']})
             verify_capture(conn,items)
             selected=next(x for x in items if x['plan_id']==pid)
-            self.assertEqual(selected['comparisons'][12]['original_bill_amount'],40)
+            self.assertEqual(next(r for r in selected['comparisons'] if r['start']==point['start'])['original_bill_amount'],40)
 
     def test_joint_coverage_and_neutral_band_do_not_relabel_marginal_coverage(self):
         from cecep_console.energy_evaluation_policy import score
