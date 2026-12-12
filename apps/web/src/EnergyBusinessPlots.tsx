@@ -1,3 +1,4 @@
+import {PlotCaption} from './ChartZoom';
 import {useState} from 'react';
 import type {EChartsOption} from 'echarts';
 import Chart,{baseOption,color} from './Chart';
@@ -18,7 +19,7 @@ export function QuoteSteps({parts,currency,start,editing,select}:QuoteProps){
    {select&&<button type="button" className="energy-text-button" onClick={select}>查看此时段</button>}
   </div>
   <div className="quote-segments">
-   <Chart theme="standard-light" label="分段报价阶梯图" option={()=>({
+   <Chart theme="standard-light" label="分段报价阶梯图" zoomCaption={<PlotCaption scope={start.slice(0,16).replace('T',' ')+' UTC'} items={[{name:'累计电量',value:preciseValue(curve.total)+' MWh'},{name:editing?'编辑预览':'已保存报价',value:unit}]}/>} option={()=>({
     ...baseOption(),legend:{show:false},grid:{left:56,right:30,top:16,bottom:35},
     tooltip:{...baseOption().tooltip,trigger:'item',formatter:(p:unknown)=>{
      const item=p as {value:[number,number]};

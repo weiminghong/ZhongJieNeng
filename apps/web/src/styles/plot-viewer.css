@@ -93,3 +93,42 @@ html[data-theme="situational-light"] dialog.plot-viewer>.energy-dialog-content {
  .energy-app.mq-app .overview .overview-plot-heading {flex-wrap:wrap}
  .energy-app.mq-app .energy-meeting-forecast>.energy-tabs:has(.chart-zoom-trigger) {gap:6px 12px}
 }
+.plot-inspection:has(>.plot-caption) {display:flex;flex-direction:column;gap:12px}
+.plot-inspection>.plot-caption {display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 26px;flex:none;color:var(--ce-color-on-surface-variant);font-size:15px;line-height:1.6;padding:4px 0 8px}
+.plot-inspection>.plot-caption span {display:inline-flex;gap:7px;align-items:baseline}
+.plot-inspection>.plot-caption span:first-child {margin-right:auto;color:var(--ce-color-on-surface);font-weight:550}
+.plot-caption i {display:inline-block;align-self:center;flex:none;width:18px;height:3px;border-radius:2px}
+.plot-caption b {font-weight:600;font-size:16px;color:var(--ce-color-on-surface)}
+.plot-inspection>.plot-caption+.chart,.plot-inspection>.plot-caption+.plan-change-chart,.plot-inspection>.plot-caption+.energy-line-with-warnings {flex:1 1 0;min-height:230px;height:auto!important}
+.plot-inspection>.plot-caption+.plan-change-chart,.plot-inspection>.plot-caption+.energy-line-with-warnings {display:flex;flex-direction:column}
+.plot-inspection>.plot-caption+.plan-change-chart>.plan-change-canvas,.plot-inspection>.plot-caption+.energy-line-with-warnings>.energy-chart {flex:1;min-height:220px;height:auto!important}
+.balance-caption {display:flex;align-items:center;justify-content:space-between;gap:12px}
+html[data-theme="situational-light"] dialog.energy-dialog.plot-viewer-compact[open] {width:min(980px,95vw);min-width:0;max-width:96vw;height:auto;max-height:94dvh;inset:0;margin:auto;border-radius:12px}
+.plot-viewer-compact .plot-inspection {height:auto;padding:12px 0}
+.plot-viewer-compact .mq-contract-balance {padding:0;border:0;gap:22px}
+.plot-viewer-compact .mq-contract-balance .mq-balance-bar {height:56px}
+.plot-viewer-compact .mq-contract-balance dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:20px 14px}
+.plot-viewer-compact .mq-contract-balance dd {font-size:21px}
+.plot-viewer-compact .report-instance-facts {margin:0;display:grid;gap:18px;padding:0;background:none}
+.plot-viewer-compact .report-instance-facts>div {display:grid;grid-template-columns:minmax(140px,1fr) 3fr;gap:10px;align-items:baseline}
+.plot-viewer-compact .report-instance-facts dt {color:var(--ce-color-on-surface-variant);font-size:15px}
+.plot-viewer-compact .report-instance-facts dd {margin:0;font-size:16px}
+.plot-viewer-compact .report-instance-facts [data-metric=true] dd {font-weight:600;font-size:22px;color:var(--ce-color-brand-deep)}
+.plot-viewer-compact .report-instance-facts .mq-metric-track {grid-column:2;height:16px;border-radius:4px}
+.plot-viewer-compact .mq-plan-range {border:0;background:none;padding:0}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button {height:54px;border:0;padding:0;min-width:0;opacity:1;border-radius:4px;background:var(--ce-color-primary-container)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button:disabled {background:var(--ce-color-outline)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button[data-covered=true] {background:var(--ce-color-primary)}
+.plot-viewer-compact .mq-plan-range .mq-hour-strip button[aria-pressed=true] {outline:2px solid var(--ce-color-brand-deep);outline-offset:1px;box-shadow:inset 0 0 0 2px var(--ce-color-surface)}
+.mq-app .energy-content :is(.report-instance-facts,.mq-plan-range) dt .chart-zoom-trigger {margin-left:9px;vertical-align:middle;min-height:26px;height:26px;width:26px;border-color:transparent}
+.mq-app .energy-content :is(.report-instance-facts,.mq-plan-range) dt .chart-zoom-trigger svg {width:15px;height:15px}
+@media(max-width:760px){
+ .plot-viewer-compact .report-instance-facts>div {grid-template-columns:1fr;gap:4px}
+ .plot-viewer-compact .report-instance-facts .mq-metric-track {grid-column:1}
+ .plot-viewer-compact .mq-contract-balance dl {grid-template-columns:1fr 1fr}
+ .plot-viewer-compact .mq-contract-balance dd {font-size:16px}
+ .plot-inspection>.plot-caption {gap:8px 14px;font-size:13px}
+ .plot-inspection>.plot-caption span:first-child {flex-basis:100%}
+ .plot-inspection>.plot-caption b {font-size:14px}
+ .plot-inspection .energy-view-picker {max-width:130px}
+}

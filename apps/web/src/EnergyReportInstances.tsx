@@ -1,3 +1,4 @@
+import ChartZoom from './ChartZoom';
 import {useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {request,operationKey} from './api';
@@ -80,7 +81,7 @@ function InstanceFacts({facts}:{facts:ReportInstance['facts']}){
   const position=metrics.indexOf(fact);
   const value=pairs[position];
   return <div key={index} data-metric={position>=0}>
-   <dt>{fact.label}</dt><dd>{fact.text}</dd>
+   <dt>{fact.label}{position===1&&maximum>0&&<ChartZoom compact label="误差对比" render={()=><InstanceFacts facts={facts}/>}/>}</dt><dd>{fact.text}</dd>
    {maximum>0&&value&&<div className="mq-metric-track" aria-hidden="true"><span data-series={position} style={{width:(Number(value[1])/maximum*100)+'%'}}/></div>}
   </div>;
  })}</dl>;

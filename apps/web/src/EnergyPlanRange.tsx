@@ -1,3 +1,4 @@
+import ChartZoom from './ChartZoom';
 import type {WorkbenchPlan} from './energyPlanWorkbenchState';
 import {fullTime,slot} from './energyPlanWorkbenchState';
 import {businessNumber,type PlanBusinessState} from './EnergyPlanBusinessFields';
@@ -20,7 +21,7 @@ export default function EnergyPlanRange({plan,business,point,choose}:{plan:Workb
   <dl>
    <div><dt>{label} · UTC</dt><dd>{ready?range||((group?.count??chosen.size)+' 个时段'):business?'范围待核对':'读取中'}</dd></div>
    <div><dt>{label}电量</dt><dd>{!ready?(business?'电量待核对':'读取中'):group?.quantity==null?(group?.missing_quantity_count?'电量未齐':'暂无电量'):<>{formatQuantity(group.quantity)} <small>MWh</small></>}</dd></div>
-   <div><dt>信息截止 · UTC</dt><dd>{fullTime(plan.cutoff_at).replace(/\s*UTC$/,'').slice(0,16)}</dd></div>
+   <div><dt>信息截止 · UTC{ready&&<ChartZoom compact label="方案时段与电量" render={()=><EnergyPlanRange plan={plan} business={business} point={point} choose={choose}/>}/>}</dt><dd>{fullTime(plan.cutoff_at).replace(/\s*UTC$/,'').slice(0,16)}</dd></div>
   </dl>
   <div className="mq-hour-strip" role="group" aria-label={label+'时段，按原始 UTC 小时选择'}>
    {Array.from({length:24},(_,h)=>{

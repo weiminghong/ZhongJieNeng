@@ -1,4 +1,4 @@
-import ChartZoom,{ChartGroup} from './ChartZoom';
+import ChartZoom,{ChartGroup,PlotCaption} from './ChartZoom';
 import {useRef,useState} from 'react';
 import Chart,{baseOption,color,type ChartInstance} from './Chart';
 import type {EChartsOption} from 'echarts';
@@ -48,7 +48,7 @@ export function EnergyLine(props:LineProps){
    </span>)}
    {columns&&lines.some(l=>l.style==='model'||l.style==='residual')&&<span style={{color:'var(--ce-color-'+negative+')'}}><i aria-hidden="true"/>{spread?'预测价差':'误差'}（负）</span>}
    {night&&pair&&<><span className="series-increase">{intraday?'上调':'实绩偏高'}</span><span className="series-decrease">{intraday?'下调':'实绩偏低'}</span></>}
-   <ChartZoom label={label} render={()=><EnergyLine {...props}/>}/>
+   <ChartZoom label={label} render={()=><><PlotCaption scope={unit} items={[]}/><EnergyLine {...props}/></>}/>
   </div>}
   <div ref={host} className="energy-chart" style={{height}}>{overview&&index>=0&&labels.length>1&&<div aria-hidden="true" className="overview-band" data-plot={overview}><i style={{left:(categoryGap?(index+.5)/labels.length:index/(labels.length-1))*100+'%',width:100/(categoryGap?labels.length:labels.length-1)+'%'}}/></div>}<ChartGroup><Chart label={label} theme="standard-light" onPoint={onPoint} onLayout={plotted.length?positionNotices:undefined} option={()=>({
   ...baseOption(),

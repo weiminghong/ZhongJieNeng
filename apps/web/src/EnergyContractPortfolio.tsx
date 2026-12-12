@@ -1,3 +1,4 @@
+import ChartZoom from './ChartZoom';
 import {useEffect,useRef,useState} from 'react';
 import {request,operationKey} from './api';
 import EnergyDialog from './EnergyDialog';
@@ -25,7 +26,9 @@ function ContractBalance({row}:{row:Portfolio['contracts'][number]}){
  const complete=total!==null&&total>0&&values.every(([,n])=>n!==null&&n>=0)
   && Math.abs(values.reduce((sum,[,n])=>sum+(n??0),0)-total)<1e-6;
  return <section className="mq-contract-balance" aria-label="所选合同余额">
-  <h3>{row.name} <small>第{row.version}版</small></h3>
+  <div className="balance-caption"><h3>{row.name} <small>第{row.version}版</small></h3>
+   {complete&&<ChartZoom compact label="合同余额构成" render={()=><ContractBalance row={row}/>}/>}
+  </div>
   {complete&&<div className="mq-balance-bar" aria-hidden="true">{values.map(([name,value])=><span key={name} style={{flexGrow:value!}}/>)}</div>}
   <dl>{values.map(([key,n])=><div key={key}><dt>{key}</dt><dd>{businessNumber(n)}{n!==null?' MWh':''}</dd></div>)}</dl>
  </section>;
