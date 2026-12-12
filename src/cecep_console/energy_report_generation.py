@@ -11,9 +11,17 @@ def analyze(facts,context):
     empty={'mode':'deterministic_tools_only','status':'not_configured','summary':'','recommendations':[],'risks':[],'counterview':[],'instances':items}
     if not settings.ready:return empty
     size=max(1,min(4,(settings.max_output_tokens-160)//650));result=[];summaries=[]
+    from .energy_store import digest
+    checkpoint=context.get('_checkpoint')
     for index in range(0,len(items),size):
         batch=items[index:index+size];refs={ref for item in batch for ref in item['evidence']}
-        generated=_batch([f for f in facts if f['id'] in refs],{**context,'instances':batch},settings)
+        inputs=[f for f in facts if f['id'] in refs]
+        token=digest(['report-fields-v1',settings.model,settings.base_url,settings.max_output_tokens,
+                      context['scope'],batch,inputs])
+        generated=checkpoint(token,None) if checkpoint else None
+        if generated is None:
+            generated=_batch(inputs,{**context,'instances':batch},settings)
+            if checkpoint and generated['status']=='succeeded':checkpoint(token,generated)
         if generated['status']!='succeeded':return {**empty,'mode':'llm_assisted','status':'provider_failed','checks':generated.get('checks',[])}
         result.extend(generated['instances']);summaries.append(generated['summary'])
     return {**empty,'mode':'llm_assisted','status':'succeeded','model':settings.model,'instances':result,'summary':'；'.join(dict.fromkeys(summaries))[:420],'request_batches':(len(items)+size-1)//size,'max_output_tokens':settings.max_output_tokens}

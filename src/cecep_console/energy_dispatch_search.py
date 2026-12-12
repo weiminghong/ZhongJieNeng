@@ -122,7 +122,8 @@ def _cash(d,row,A,D,R,params,fee):
     terms=contract_difference(d,{**row['input'],'delivery_end':row['end']},D,R)
     if terms['amount'] is None:raise ValueError('合同分项缺有效计价口径')
     penalty=deviation_cost(q,max(0.,A-row['physical']),D,R,params.get('deviation_terms'))
-    attribute=min(A,row['green'])*row['attribute_price']
+    from .energy_business_terms import separate_attribute
+    attribute=min(A,row['green'])*row['attribute_price'] if row['green'] and separate_attribute(d) else 0.
     result=ledger(q,A,D,R)
     return {'net':math.fsum([result['gross'],terms['amount'],attribute,-fee,-(penalty or 0.)]),
             'assumed_accepted':q,'fee':fee,'penalty':penalty,'green_value':attribute,
@@ -182,9 +183,20 @@ def _make_rows(slots,params,scale,mode,green):
         direction=1 if s['spread'][1]<0 else -1 if s['spread'][1]>0 else 0
         ratio=min(1.,max(0.,params['base_ratio']+scale*direction*params['adjustment_ratio']))
         q=min(s['cap'],a*ratio)
-        segments=quote(q,s['prices'],mode,s['low'],s['high'])
+        limits=params.get('selection',{})
+        step=limits.get('price_step')
+        prices=s['prices']
+        if step:
+            lower=math.ceil(s['low']/step-EPS);upper=math.floor(s['high']/step+EPS)
+            if lower>upper:raise ValueError(s['start'][11:16]+' 报价区间内没有可用步长')
+            prices=[min(upper,max(lower,round(price/step)))*step for price in prices]
+        if 'max_change' in limits and rows and abs(rows[-1]['quantity']-q)>limits['max_change']+EPS:
+            raise ValueError(s['start'][11:16]+' 与上段报量变化超过限制')
+        segments=quote(q,prices,mode,s['low'],s['high'])
         price=math.fsum(x['price']*x['quantity'] for x in segments)/q if q else segments[0]['price']
         rows.append({**s,'quantity':q,'price':price,'segments':segments})
+    if 'max_total' in params.get('selection',{}) and math.fsum(r['quantity'] for r in rows)>params['selection']['max_total']+EPS:
+        raise ValueError('本次累计报量超过所选时段总量上限')
     allocations=distribute(green,{r['start']:r['quantity'] for r in rows})
     return [{**r,'green':allocations.get(r['start'],0.),'attribute_price':green.get('attribute_price',0.)} for r in rows]
 
@@ -198,6 +210,8 @@ def _candidate(d,slots,params,scale,mode):
         if any(v is None for v in fees):raise ValueError('费用不足以支持全部压力情景')
         points=[_cash(d,r,r['supply'][i],r['prices'][j],r['prices'][j]+r['spread'][k],params,fee) for r,fee in zip(rows,fees)]
         outcomes.append(math.fsum(x['net'] for x in points))
+    if 'min_cash' in params.get('selection',{}) and min(outcomes)<params['selection']['min_cash']-EPS:
+        raise ValueError('最差情景金额低于确认底线')
     names={0:'不调量',.5:'半幅调整',1:'全幅调整'}
     return dict(scale=scale,mode=mode,name=names[scale]+' · '+['低位报价','中位报价','高位报价','三段报价'][mode],
                 rows=rows,center=outcomes[13],worst=min(outcomes),best=max(outcomes),mean=fmean(outcomes),
@@ -222,9 +236,11 @@ def solve(c,p,d,strategy):
             excluded.append(str(err));continue
         entries.append(entry)
     if not entries:raise ValueError(excluded[0] if excluded else '无完整可比策略')
-    entries.sort(key=lambda r:(-r['worst'],-r['mean'],r['scale'],r['mode']))
+    objective=params.get('selection',{}).get('objective','feasible')
+    if objective=='worst_then_mean':entries.sort(key=lambda r:(-r['worst'],-r['mean'],r['scale'],r['mode']))
+    elif objective=='mean_then_worst':entries.sort(key=lambda r:(-r['mean'],-r['worst'],r['scale'],r['mode']))
     trial=None
-    if p.get('simulation'):
+    if p.get('simulation') and objective=='worst_then_mean':
         from .energy_feedback_trial import active,identity,assumptions,safe_strategy
         from .energy_simulation import get_session
         run=active(c,get_session(c,p['simulation']['id']),p['cutoff_at'])
@@ -236,7 +252,7 @@ def solve(c,p,d,strategy):
     result=dict(strategy_trial=trial,candidates=entries,skipped=len(excluded),gaps=sorted(set(excluded)),scenario_count=27,
                 plan_id=p['id'],source_id=p['source_id'],business_hash=d['content_hash'],strategy_id=strategy['id'],
                 strategy_hash=strategy['content_hash'],material=material,parameters=params,
-                forecast_hash=digest(p['points']),cutoff=p['cutoff_at'],criterion='worst_then_mean_v1',pricing_version=2,
+                forecast_hash=digest(p['points']),cutoff=p['cutoff_at'],criterion=objective,pricing_version=2,
                 formal_money=False,market_submission_performed=False)
     result['hash']=digest(result)
     return result
@@ -292,8 +308,9 @@ def contract_changed(c,record,actor,reason):
             latest=refresh(c,p['id'],actor,reason)
             if latest.get('error'):result['problem']=latest['error']
             elif (previous or {}).get('candidates'):
-                a,b=previous['candidates'][0],latest['candidates'][0]
-                if [x['start'] for x in a['rows']]==[x['start'] for x in b['rows']]:
+                a=previous['candidates'][0]
+                b=next((x for x in latest['candidates'] if (a['scale'],a['mode'])==(x['scale'],x['mode'])),None)
+                if b and [x['start'] for x in a['rows']]==[x['start'] for x in b['rows']]:
                     result['quantity_change']=b['total']-a['total']
                     result['center_change']=b['center']-a['center']
         try:
@@ -360,7 +377,7 @@ def _apply(c,p,d,search,index,actor,why):
     if changes(body)==changes(d['body']):raise ValueError('报量、报价、合同和权益均未变化')
     body['optimization']={'search_hash':search['hash'],'index':index,'name':selected['name'],
                           'worst':selected['worst'],'center':selected['center'],'reason':why,
-                          'pricing_version':2,'fill_assumption':search['parameters']['fill_assumption'],
+                          'pricing_version':2,'selection':search['parameters'].get('selection'),'fill_assumption':search['parameters']['fill_assumption'],
                           'deviation_terms':search['parameters'].get('deviation_terms'),
                           'fee_items':search['parameters']['fee_items'],
                           'center_rows':{r['start']:dict(quantity=r['quantity'],segments=r['segments'],
@@ -505,7 +522,8 @@ def view(c,pid):
         except ValueError as exc:
             active=False
             problem=str(exc)
-    return dict(plan_id=pid,impact=latest,trigger=s.get('trigger'),problem=problem,hash=s.get('hash'),
+    return dict(plan_id=pid,impact=latest,criterion=s.get('criterion'),constraints=s.get('parameters',{}).get('selection'),
+                gaps=s.get('gaps',[]),trigger=s.get('trigger'),problem=problem,hash=s.get('hash'),
                 candidates=candidates,applied=_stored(c,owner,APPLIED),draft_id=d and d['id'],current=active,
                 observed_limit=(p.get('simulation') or {}).get('current_business_time',p['coverage_end']),
                 strategy_trial=s.get('strategy_trial'),scenario_count=s.get('scenario_count'),eligible=p['purpose']=='day_ahead' and bool(d),

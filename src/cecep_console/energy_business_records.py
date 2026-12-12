@@ -107,8 +107,9 @@ def save(path,body,actor,key,actor_name):
         clean['currency']=values['currency']
     details=body.get('contract_details')
     if details is not None:
-        if body['kind']!='contract' or not isinstance(details,dict) or set(details)-{'name','number','counterparty','price_mode','price_basis','rights_holder','allocation_basis','quantity_unit','price_unit','contract_type','delivery_point','settlement_cycle','payment_terms','deviation_terms','termination_terms','clause_reference','external_status'}:raise ValueError('合同字段与记录类型不一致')
+        if body['kind']!='contract' or not isinstance(details,dict) or set(details)-{'name','number','counterparty','price_mode','price_basis','rights_holder','allocation_basis','quantity_unit','price_unit','contract_type','delivery_point','settlement_cycle','payment_terms','deviation_terms','termination_terms','clause_reference','external_status','attribute_pricing'}:raise ValueError('合同字段与记录类型不一致')
         if any(not isinstance(v,str) or len(v)>1200 for v in details.values()):raise ValueError('请填写有效合同文字')
+        if details.get('attribute_pricing','') not in ('','included','separate'):raise ValueError('请明确合同价是否已经包含绿电属性')
         if details.get('price_mode','') not in ('','fixed','indexed','undisclosed'):raise ValueError('请选择合同价格方式')
         if details.get('quantity_unit','MWh') not in ('MWh','kWh') or details.get('price_unit','MWh') not in ('MWh','kWh'):raise ValueError('请选择合同原件单位')
         details={k:v.strip() for k,v in details.items() if v.strip()} or None

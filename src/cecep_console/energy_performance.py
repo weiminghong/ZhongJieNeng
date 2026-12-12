@@ -22,7 +22,11 @@ def view(c,p,draft,review):
     green=component(draft['body'],'green').get('values') if draft else None
     ready=bool(draft and review and review['status']=='closed' and not review.get('stale'))
     stale=bool(result and (not ready or result['review_id']!=review['id']))
-    return {'ready':ready,'green':bool(green),'record':result,'stale':stale}
+    status='待登记'
+    if result:
+        status=('待重核' if stale else '已核平' if result['matched'] else '待退补' if result['balance']<0
+                else '已逾期' if result['due_at']<now() else '部分收款' if result['paid'] else '待收款')
+    return {'ready':ready,'green':bool(green),'record':result,'stale':stale,'payment_status':status}
 
 
 def _text(data,key):
@@ -38,6 +42,7 @@ def _money(v):
 
 def save(path,pid,body,actor,key,operator):
     required={'expected_revision','review_id','payment_reference','due_at','paid_at','paid','recovery','penalty','adjustment','currency','basis','reason','confirmed','charges_separate','green'}
+    if isinstance(body,dict) and body.get('reversal'):required.add('reversal')
     if not isinstance(body,dict) or set(body)!=required or body['confirmed'] is not True or body['charges_separate'] is not True:
         raise ValueError('须核对收款依据及费用归属，已计费用不得重复扣除')
     payload={'operation':KIND,'plan_id':pid,'body':body}
@@ -65,10 +70,24 @@ def save(path,pid,body,actor,key,operator):
         penalty=_money(nonnegative(body['penalty']))
         adjustment=_money(body['adjustment'])
         reference=_text(body,'payment_reference')
+        reversal=body.get('reversal')
+        if reversal:
+            if not prior or not isinstance(reversal,dict) or set(reversal)!={'reference','prior_revision','reason'}:
+                raise ValueError('冲正须明确原版次、冲正凭据和依据')
+            if reversal['prior_revision']!=prior['revision'] or reference==prior['payment_reference']:
+                raise ValueError('请从最新收付记录冲正并填写新收付凭据')
+            ref=_text(reversal,'reference')
+            if ref in (reference,prior['payment_reference']):raise ValueError('冲正凭据须独立于收付凭据')
+            reversal=dict(reference=ref,reason=_text(reversal,'reason'),prior_revision=prior['revision'],previous_hash=prior['hash'])
+        if prior and paid<_money(prior['paid']) and not reversal:
+            raise ValueError('累计收付减少，请登记冲正凭据')
         previous={}
         for row in c.execute('SELECT object_id, detail FROM energy_action WHERE kind=? ORDER BY id DESC',(KIND,)):
-            if row['object_id']==pid:continue
             other=json.loads(row['detail'])
+            old_ref=(other.get('reversal') or {}).get('reference')
+            if old_ref==reference or reversal and reversal['reference'] in (old_ref,other['payment_reference']):
+                raise ValueError('冲正凭据已登记，不能重复使用')
+            if row['object_id']==pid:continue
             if other['payment_reference']==reference:raise ValueError('该收付凭据行已用于其他方案')
             previous.setdefault(row['object_id'],other)
         values=component(draft['body'],'green').get('values')
@@ -92,6 +111,9 @@ def save(path,pid,body,actor,key,operator):
             consumed=sum(r['green']['used_mwh'] for r in previous.values() if r.get('green') and
                          (r['green']['batch'],r['green']['owner'])==key_pair)
             if consumed+used>values['entitled_mwh']+1e-8:raise ValueError('绿证累计核销超过原批次权益')
+            from .energy_business_terms import separate_attribute
+            if not separate_attribute(draft) and green['unit_price']!=0:
+                raise ValueError('合同已含环境属性价，核销不得重复收取属性金额')
             attribute=_money(nonnegative(green['unit_price']))*count
             green=dict(green,proof=proof,used_mwh=used,batch=key_pair[0],owner=key_pair[1],amount=float(attribute))
         elif green is not None:raise ValueError('本版未选择绿电权益，不能追加核销量')
@@ -103,7 +125,12 @@ def save(path,pid,body,actor,key,operator):
                     prior_attribute=float(old_attribute),green=green,receivable=float(receivable),balance=float(balance),
                     matched=abs(balance)<Decimal('0.00000001'),basis=_text(body,'basis'),reason=_text(body,'reason'),
                     operator_name=operator,created_at=now(),formal_settlement=False)
-        if prior and prior['green'] and (not green or green['used_mwh']<prior['green']['used_mwh'] or green['proof']!=prior['green']['proof']):
+        if reversal:
+            record['reversal']=reversal
+            if prior.get('green') and green and green['used_mwh']!=prior['green']['used_mwh'] and green['proof']==prior['green']['proof']:
+                raise ValueError('核销量变化须提供新的核销凭据')
+        record['payment_delta']=float(paid-_money(prior['paid'])) if prior else float(paid)
+        if prior and not reversal and prior['green'] and (not green or green['used_mwh']<prior['green']['used_mwh'] or green['proof']!=prior['green']['proof']):
             raise ValueError('已核销权益不可覆盖或再次释放，请先核对原冲正凭据')
         record['hash']=digest(record)
         action(c,actor,KIND,pid,record)

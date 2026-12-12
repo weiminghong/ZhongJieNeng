@@ -113,7 +113,7 @@ def identity(body):
 
 
 def assumptions(params):
-    return digest({k:params.get(k) for k in ('base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','deviation_terms')})
+    return digest({k:params.get(k) for k in ('base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','deviation_terms','selection')})
 
 
 def ranked(replays,minimum):

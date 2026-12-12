@@ -8,7 +8,7 @@ from cecep_console.energy_delivery_contract import validate_offers
 from cecep_console.energy_dispatch_search import filled
 from cecep_console.energy_simulation import prediction_coverage,ORDER
 from cecep_console.energy_contract_ledger import net_replacements
-from cecep_console.energy_business_calculation import calculate
+from cecep_console.energy_business_terms import separate_attribute
 from cecep_console.energy_period_forecasts import period_sessions
 
 
@@ -82,6 +82,34 @@ class RepairedFlow(unittest.TestCase):
             for n,expect in [(3,4),(4,4),(5,5)]:
                 new=dict(original,plan_id='new',family_id='fork',state='reserved',quantity=n)
                 self.assertEqual(sum(x['quantity'] for x in net_replacements(c,[original,new])),expect)
+
+    def test_attribute_price_exclusive(self):
+        def mode(*args):return separate_attribute(dict(body=dict(contracts=[
+            {'record':{'contract_details':dict(attribute_pricing=key)}} for key in args])))
+        self.assertFalse(mode('included'))
+        self.assertTrue(mode('separate'))
+        with self.assertRaises(ValueError):mode('separate','included')
+
+    def test_recover_only_verified_generation_batches(self):
+        from cecep_console import energy_report_generation as gr
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        settings=SimpleNamespace(ready=True,max_output_tokens=810,model='test',base_url='offline')
+        saved={};calls=[]
+        def checkpoint(key,value):
+            if value:saved[key]=value
+            return saved.get(key)
+        def generate(facts,context,settings):
+            calls.append(context['instances'][0]['id'])
+            if len(calls)==2:return {'status':'provider_failed'}
+            return dict(instances=context['instances'],status='succeeded',summary='隔离测试')
+        ctx=dict(scope={'source_id':'synthetic'},instances=[dict(id=k,evidence=[]) for k in ('a','b','c')],_checkpoint=checkpoint)
+        with patch.object(gr,'load_settings',return_value=settings),patch.object(gr,'_batch',side_effect=generate):
+            self.assertEqual(gr.analyze([],ctx)['status'],'provider_failed')
+            self.assertEqual(gr.analyze([],ctx)['status'],'succeeded')
+            self.assertEqual(calls,['a','b','b','c'])
+            self.assertEqual(gr.analyze([],dict(ctx,scope={'source_id':'new'}))['status'],'succeeded')
+            self.assertEqual(calls[-3:],['a','b','c'])
 
     def test_sample_validation(self):
         r=dict(object='隔离场站',field='温度',unit='km',value=4,role='forecast',quality='不合格',

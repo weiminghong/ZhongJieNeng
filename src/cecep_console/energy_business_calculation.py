@@ -192,6 +192,10 @@ def calculate(c,p,state,body):
                 inputs['attribute_shortfall']=inputs['attribute_planned']-quantity
             if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=max(0.,inputs['target_quantity'])+1e-8:output['green_attribute']=quantity*price
             else:output['missing'].append('属性分时量、价格或同点目标电量支持不足')
+            from .energy_business_terms import separate_attribute
+            if not separate_attribute(draft):
+                output['green_applicability']='included_in_contract'
+                output['green_attribute']=0.
             inputs['green_attribute']={'quantity':quantity,'price':price,'batch':green.get('attribute_batch'),'rights_owner':green.get('rights_owner')}
             output['gross']=output['gross']+output['green_attribute'] if output['gross'] is not None and output['green_attribute'] is not None else None
         output['net_reference']=output['gross']-output['cost'] if output['gross'] is not None and output['cost'] is not None else None

@@ -33,7 +33,9 @@ def candidates(body):
         add('feedback-strategy','improvement','报价策略复算',[
             {'label':'共同区间','text':str(strategy['count'])+' 段，固定受理假设'},
             {'label':'回放首位','text':strategy['name']},
-            {'label':'相对原推荐','text':amount(strategy['change'])+' 美元，未发生实际交易'},
+            {'label':'相对已选方案','text':amount(strategy['change'])+' 美元，未发生实际交易'},
+            {'label':'最差单段变化','text':amount(strategy.get('worst_change'))+' 美元'},
+            {'label':'退化时段','text':number(strategy.get('regressed_hours'))},
             {'label':'候选状态','text':'待人工复核' if strategy['eligible'] else '原策略保留'}],['report-scope'])
     seen=set()
     for value in body.get('strategy_evaluations',[]):
@@ -253,6 +255,7 @@ def originals(report):
 
 def workspace(c,report):
     items=originals(report);byid={x['id']:x for x in items}
+    original_fields={x['id']:x['fields'] for x in items}
     for item in items:item.update(revision=0,state='pending',review=None,history=[])
     sequence=0
     for row in c.execute('SELECT * FROM energy_action WHERE object_id=? AND kind IN (?,?) ORDER BY id',(report['id'],*KINDS)):
@@ -265,7 +268,7 @@ def workspace(c,report):
         else:
             item.update(state=d['state'],review={'at':row['at'],'operator_name':d['operator_name'],'reason':d['reason']})
     for item in items:
-        item['original_fields']=next(x['fields'] for x in originals(report) if x['id']==item['id'])
+        item['original_fields']=original_fields[item['id']]
         item['token']=digest({'report':report['content_hash'],'instance':item})
     archive=c.execute("SELECT detail FROM energy_action WHERE kind='period_instance_archive_v1' AND object_id=? ORDER BY id DESC LIMIT 1",(report['id'],)).fetchone()
     if archive:

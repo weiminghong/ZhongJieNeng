@@ -2,7 +2,7 @@ import {useRef,useState} from 'react';
 import {operationKey,request} from './api';
 import type {PlanBusinessState} from './EnergyPlanBusinessFields';
 
-export type Performance={ready:boolean;green:boolean;stale:boolean;record:null|{
+export type Performance={payment_status?:string;ready:boolean;green:boolean;stale:boolean;record:null|{
  revision:number;payment_reference:string;due_at:string;paid_at:string|null;currency:string;
  paid:number;recovery:number;penalty:number;adjustment:number;receivable:number;balance:number;matched:boolean;
  basis:string;reason:string;operator_name:string;green:null|{count:number;unit_price:number;mwh_per_certificate:number;carry_mwh:number;proof:string;amount:number};
@@ -20,7 +20,7 @@ export default function EnergyPerformance({planId,state,changed}:{planId:string;
  const put=(k:string,v:string)=>setForm(x=>({...x,[k]:v}));
  function edit(){
   const entries=Object.entries({...record,...record?.green}).map(([k,v])=>[k,String(v??'')]);
-  setForm({...Object.fromEntries(entries),due_at:record?.due_at.slice(0,19)||'',paid_at:record?.paid_at?.slice(0,19)||'',reason:'',review_id:state.reconciliation?.id||'',version:String(record?.revision||0)});
+  setForm({...Object.fromEntries(entries),due_at:record?.due_at.slice(0,19)||'',paid_at:record?.paid_at?.slice(0,19)||'',reason:'',reversal:'',review_id:state.reconciliation?.id||'',version:String(record?.revision||0)});
   setSeparate(false);setError('');
  }
  async function submit(){
@@ -29,6 +29,7 @@ export default function EnergyPerformance({planId,state,changed}:{planId:string;
   const payload={review_id:form.review_id,expected_revision:Number(form.version),payment_reference:form.payment_reference,
    due_at:form.due_at+'Z',paid_at:form.paid_at?form.paid_at+'Z':null,paid:Number(form.paid),recovery:Number(form.recovery),penalty:Number(form.penalty),
    adjustment:Number(form.adjustment),currency:state.draft?.body.quote_currency,basis:form.basis,reason:form.reason,confirmed:true,charges_separate:separate,
+   ...(record&&form.reversal?.trim()?{reversal:{reference:form.reversal.trim(),prior_revision:record.revision,reason:form.reason}}:{}),
    green:value?.green?{count:Number(form.count),unit_price:Number(form.unit_price),mwh_per_certificate:Number(form.mwh_per_certificate),carry_mwh:Number(form.carry_mwh),proof:form.proof}:null};
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
   setBusy(true);setError('');
@@ -40,11 +41,12 @@ export default function EnergyPerformance({planId,state,changed}:{planId:string;
  {value.stale&&<div role="alert">旧收付依据已变化，请重新核对。</div>}
  {record&&<dl className="plan-business-contract"><div><dt>凭据 · 第{record.revision}版</dt><dd>{record.payment_reference}</dd></div>
  <div><dt>应收 / 实收</dt><dd>{fmt(record.receivable)} / {fmt(record.paid)} {record.currency==='USD'?'美元':'人民币'}</dd></div>
- <div><dt>待结差额</dt><dd>{record.matched?'已核平':fmt(record.balance)}</dd></div>
+ <div><dt>待结差额</dt><dd>{record.matched?'已核平':fmt(record.balance)+' · '+(value.payment_status||'待核')}</dd></div>
  <div><dt>收款到期 · UTC</dt><dd>{record.due_at.slice(0,16).replace('T',' ')}</dd></div>
  {record.green&&<div><dt>绿证核销</dt><dd>{record.green.count} 张 · 结转 {fmt(record.green.carry_mwh)} MWh</dd></div>}</dl>}
  {form&&<><div className="review-business-fields">
  {names.map(([k,n])=><label key={k}>{n}<input value={form[k]||''} maxLength={360} onChange={e=>put(k,e.target.value)}/></label>)}
+ {record&&<label>冲正凭据（冲正时填写）<input value={form.reversal||''} onChange={e=>put('reversal',e.target.value)} /></label>}
  <label>收款到期 · UTC<input type="datetime-local" step="1" value={form.due_at} onChange={e=>put('due_at',e.target.value)}/></label>
  <label>收付时间 · UTC<input type="datetime-local" step="1" value={form.paid_at} onChange={e=>put('paid_at',e.target.value)}/></label>
  {nums.map(([k,n])=><label key={k}>{n}<input type="number" step={k==='count'?1:'any'} value={form[k]??''} onChange={e=>put(k,e.target.value)}/></label>)}</div>

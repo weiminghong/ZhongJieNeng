@@ -67,6 +67,15 @@ def position(draft,point):
             'record_ids':[r['id']],'commitment_state':'declared_frozen','available_at':r.get('available_at')}
 
 
+def separate_attribute(draft):
+    """Old research terms had an explicit standalone attribute price."""
+    modes={x['record'].get('contract_details',{}).get('attribute_pricing')
+           for x in draft['body'].get('contracts',[])}
+    if 'included' in modes and len(modes)>1:
+        raise ValueError('各合同的绿电属性计价口径不同，请先拆分同口径方案')
+    return 'included' not in modes
+
+
 def contract_difference(draft,row,day_price,rt_price=None):
     """Value a financial spread or replace the RT component of physical delivery."""
     contracts={x['record']['id']:x['record'] for x in draft['body'].get('contracts',[])}

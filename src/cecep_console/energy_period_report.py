@@ -276,7 +276,26 @@ def run_one(path,*,job_id=None):
             fid='report-instance-'+str(index)
             facts.append({'id':fid,'kind':'relationship','name':item['title'],'text':encoded(item['facts']),'value':None,'unit':'','start':None})
             item['evidence']=[fid]+[x for x in item['evidence'] if any(f['id']==x for f in facts)]
-        analysis=analyze(facts,{'purpose':'period_review','instances':instance_inputs,'scope':scope})
+        def checkpoint(token,value):
+            # Durable batches are reusable only for this principal and identical frozen evidence.
+            nonlocal lease
+            authorize(task_access(job['actor']),scope['source_id'],True)
+            key=digest([job['actor'],scope['source_id'],token])
+            with opened(path,write=True) as c:
+                next_lease=(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()
+                if not c.execute("""UPDATE energy_period_report_job SET lease_until=?
+                        WHERE id=? AND state='running' AND lease_until=?""",(next_lease,job['id'],lease)).rowcount:
+                    raise ValueError('复盘生成任务已交接')
+                row=c.execute("""SELECT detail FROM energy_action WHERE kind='report_batch_verified_v1'
+                                 AND object_id=? AND actor=? ORDER BY id DESC LIMIT 1""",(key,job['actor'])).fetchone()
+                cached=json.loads(row[0]) if row else None
+                if cached and cached.get('hash')!=digest(cached.get('result')):raise ValueError('复盘批次核验失败')
+                if not cached and value is not None:
+                    action(c,job['actor'],'report_batch_verified_v1',key,
+                           {'result':value,'hash':digest(value),'source_id':scope['source_id'],'job_id':job['id']})
+            lease=next_lease
+            return cached['result'] if cached else None
+        analysis=analyze(facts,{'purpose':'period_review','instances':instance_inputs,'scope':scope,'_checkpoint':checkpoint})
         body['analysis']=analysis;body['facts']=facts
         body['instances']=analysis.pop('instances',instance_inputs)
         body['instance_protocol']='structured_review_v1'

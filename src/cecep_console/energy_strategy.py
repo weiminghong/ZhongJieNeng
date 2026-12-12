@@ -54,6 +54,16 @@ def _validate_terms(terms):
 
 def save(path,pid,body,actor,key):
     required={'baseline_plan_id','business_draft_id','base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','basis'}
+    if 'selection' in body:
+        spec=body['selection']
+        if not isinstance(spec,dict) or set(spec)-{'objective','confirmed','min_cash','max_total','max_change','price_step'}:
+            raise ValueError('请确认本版排序和跨时段约束')
+        if spec.get('objective') not in ('feasible','worst_then_mean','mean_then_worst') or spec.get('confirmed') is not True:
+            raise ValueError('请确认候选评价口径')
+        for k in ('min_cash','max_total','max_change','price_step'):
+            if k in spec and (number(spec[k]) is None or k!='min_cash' and spec[k]<0 or k=='price_step' and spec[k]==0):
+                raise ValueError('电量及变化上限须为非负数，报价步长须为正数')
+        required.add('selection')
     if 'deviation_terms' in body:
         _validate_terms(body['deviation_terms'])
         required.add('deviation_terms')
@@ -164,14 +174,15 @@ def evaluate(path,pid,body,actor,key):
                 v=green['values'];q=next((x['quantity'] for x in v.get('green_rows',[]) if x['start']==r['start']),None)
                 if number(q) is None or number(v.get('attribute_price')) is None or q>actual:
                     excluded.append({'start':r['start'],'reason':'属性分时量或价格缺项，或超过实际电量'});continue
-                attribute=q*v['attribute_price']
+                from .energy_business_terms import separate_attribute
+                attribute=q*v['attribute_price'] if separate_attribute(d) else 0.
             arms={}
             for arm in ('baseline','power_only','coupled'):
                 q=r[arm];ratio=1.
                 if frozen['parameters']['fill_assumption']=='price_taker':
                     curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
                 accepted=q*ratio;result=ledger(accepted,actual,D,R)
-                penalty=deviation_cost(accepted,actual,D,R,terms)
+                penalty=deviation_cost(accepted,max(0.,actual-r.get('physical_delivery',0)),D,R,terms)
                 arms[arm]={'deviation_cost':penalty,'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
             rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})
         if not rows:raise ValueError('尚无同实绩同价格的完整共同样本')
