@@ -29,7 +29,8 @@ class RemainingDesignTests(unittest.TestCase):
         from cecep_console.energy_business_profiles import COMMON
         for price in (0,5):
             pid=self.f.plan(key='green-cash-'+str(price));p=self.get('/api/v1/energy/plans/'+pid);route='/api/v1/energy/plans/'+pid+'/business';point=p['points'][12]
-            self.post(route,{'expected_revision':0,'object_name':'隔离属性核算对象','quote_currency':'USD','average_power_assumption':False,'rows':[{'start':point['start'],'quantity':1,'price':2,'reason':'隔离明确小时量'}],'reason':'隔离属性量价分项验证'})
+            contract=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'隔离属性核算对象','kind':'contract','start':point['start'],'end':point['end'],'origin':'research','basis':'隔离属性合同声明','values':{'quantity':1,'price':0,'currency':'USD'},'contract_details':{'name':'隔离属性合同','counterparty':'隔离主体','price_mode':'fixed','rights_holder':'隔离主体'}})
+            self.post(route,{'expected_revision':0,'object_name':'隔离属性核算对象','contract_id':contract['id'],'quote_currency':'USD','average_power_assumption':False,'rows':[{'start':point['start'],'quantity':1,'price':2,'contract_quantity':0,'reason':'隔离明确小时量'}],'reason':'隔离属性量价分项验证'})
             d=self.get(route)['draft'];values={k:'隔离'+name for k,name,_ in COMMON}
             values.update(attribute_batch='isolated-'+str(price),rights_owner='隔离主体',entitled_mwh=1,allocated_mwh=1,attribute_price=price,ownership_basis='隔离合成权益，非正式属性核销',green_rows=[{'start':point['start'],'quantity':1}])
             self.post(route+'/profile',{'kind':'green','business_draft_id':d['id'],'values':values,'reason':'明确批次和分时属性电量'})
