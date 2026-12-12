@@ -344,7 +344,7 @@ def revise(c, pid, body, actor):
     c.execute("INSERT INTO energy_plan VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (new_id, family, version, now(), actor, p["source_id"], p["bundle_id"], p["day"], p["cutoff_at"], p["mode"], p["purpose"], p["coverage_start"], p["coverage_end"], encoded(p["runs"]), parent, why, encoded(revised_analysis), encoded(p["points"]), encoded(facts), encoded(candidate_summary(p["points"]))))
     from .energy_plan_business import inherit
     inherit(c,pid,new_id,actor)
-    if p['archive']:action(c,actor,'simulation_plan_forked_from_archive',new_id,{'archived_plan_id':pid,'session_id':simulation_scope['id'],'future_starts':[x['start'] for x in changes]})
+    if p['archive']:action(c,actor,'simulation_plan_forked_from_archive',new_id,{'archived_plan_id':pid,'session_id':simulation_scope['id'],'decision_time':simulation_scope['current_business_time'],'future_starts':[x['start'] for x in changes]})
     c.execute("INSERT INTO energy_experience_use SELECT ?,experience_id,decision,reason FROM energy_experience_use WHERE plan_id=?", (new_id, pid))
     action(c, actor, "plan_revised", new_id, {"parent": pid, "reason": why, "changes": changes})
     return {"plan_id": new_id, "message": "人工参考已另存新版本，原模型输出保持可追溯"}

@@ -21,8 +21,12 @@ def allocations(c,p,draft,starts=None,state='reserved'):
     contracts={r['id']:r for r in [x['record'] for x in draft['body'].get('contracts',[])]}
     if not contracts and draft.get('contract'):contracts={draft['contract']['id']:draft['contract']}
     ends={x['start']:x['end'] for x in p['points']};out=[]
+    fork=c.execute("SELECT detail FROM energy_action WHERE kind='simulation_plan_forked_from_archive' AND object_id IN (SELECT id FROM energy_plan WHERE family_id=?) ORDER BY id LIMIT 1",(p['family_id'],)).fetchone() if state=='reserved' else None
+    fork_data=json.loads(fork['detail']) if fork else {}
+    after=fork_data.get('decision_time') or min(fork_data.get('future_starts') or [''])
     for row in draft['body']['rows']:
         if starts is not None and row['start'] not in starts:continue
+        if after and row['start']<after:continue
         split=row.get('contract_allocations')
         if split is None and len(contracts)==1 and row.get('contract_quantity') is not None:split=[{'contract_id':next(iter(contracts)),'quantity':row['contract_quantity']}]
         for a in split or []:
