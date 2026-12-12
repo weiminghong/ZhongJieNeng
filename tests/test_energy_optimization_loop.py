@@ -57,6 +57,27 @@ class OptimizationTests(unittest.TestCase):
         self.assertFalse(trial.model_score(rows,2)['eligible'])
         self.assertIsNone(trial.model_score([],1))
 
+    def test_price_rule_can_only_change_a_tie_on_future_candidates(self):
+        entries=[dict(worst=-3,scale=0,mode=0),dict(worst=-3,scale=.5,mode=1),dict(worst=-4,scale=1,mode=2)]
+        self.assertFalse(offers.promote(entries,{'scale':1,'mode':2}))
+        self.assertFalse(offers.promote(entries,{'scale':1,'mode':0}))
+        self.assertTrue(offers.promote(entries,{'scale':.5,'mode':1}))
+        self.assertEqual(entries[0]['mode'],1)
+
+    def test_fractional_adoption_time_is_not_rounded_back_to_hour(self):
+        from cecep_console.energy_wallclock import clock
+        from cecep_console.energy_simulation_effects import adoption_window
+        when=clock('2025-12-31','2026-12-10T09:00:00.001+08:00')['source_now']
+        starts=['2025-12-31T09:00:00+00:00','2025-12-31T10:00:00+00:00']
+        result=adoption_window([dict(start=t,pv=1) for t in starts],'day_ahead',when)
+        self.assertEqual(result['starts'],starts[1:])
+
+    def test_approved_candidate_comparison_uses_real_chosen_strategy(self):
+        v=dict(hash='isolated',count=4,applied_index=1,values=[dict(index=0,name='甲',net=5,scale=0,mode=0),dict(index=1,name='乙',net=3,scale=1,mode=2)])
+        result=trial.ranked([dict(replay=v,identity='user',params='terms',object_name='scope')],4)
+        self.assertEqual(result['change'],2)
+        self.assertTrue(result['eligible'])
+
     def test_history_cutoff_and_approval_integrity(self):
         session=dict(source_id='s',source_hash='h',model_ids={'pv_day':'a'},joint_protocol=trial.PROTOCOL)
         t=dict(active=True,evidence=dict(source_hash='h',model_ids=session['model_ids'],until='2025-02-01',version=trial.VERSION))

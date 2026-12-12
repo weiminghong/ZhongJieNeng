@@ -134,6 +134,8 @@ def _starts(p,d):
 def _prepare(c,p,d,strategy):
     if p['purpose']!='day_ahead':raise ValueError('日内持仓固定，只能重排未交付权益')
     if not d or not strategy:raise ValueError('请先冻结本版策略的报量比例、费用和受理假设')
+    if (p.get('simulation') and (p['simulation'].get('wall_clock') or {}).get('is_current_cycle') is False):
+        raise ValueError('旧轮次的报价仅供回读')
     if strategy['source_hash']!=source(c,p['source_id'])['content_hash'] or strategy['project_hash']!=digest(p['points']):
         raise ValueError('原策略的资料或预测版本不一致')
     if digest({k:v for k,v in strategy.items() if k!='content_hash'})!=strategy['content_hash']:
@@ -198,6 +200,14 @@ def _candidate(d,slots,params,scale,mode):
                 total=math.fsum(x['quantity'] for x in rows),green=math.fsum(x['green'] for x in rows))
 
 
+def promote(entries,rule):
+    """Only break a tie on the protected downside. Never relax a contract."""
+    index=next((i for i,x in enumerate(entries) if x['mode']==rule['mode'] and x['scale']==rule['scale']),None)
+    if index is None or entries[index]['worst']<entries[0]['worst']-EPS:return False
+    entries.insert(0,entries.pop(index))
+    return True
+
+
 def solve(c,p,d,strategy):
     material,slots,params=_prepare(c,p,d,strategy)
     modes=range(4) if params['fill_assumption']=='price_taker' else [1]
@@ -215,11 +225,10 @@ def solve(c,p,d,strategy):
         from .energy_simulation import get_session
         run=active(c,get_session(c,p['simulation']['id']),p['cutoff_at'])
         rule=run['evidence'].get('strategy') if run and 'strategy' in run['parts'] else None
-        if rule and rule['identity']==identity(material['body']) and rule['params']==assumptions(params):
+        if (rule and p['created_at']>=run['at'] and rule['identity']==identity(material['body'])
+                and rule['params']==assumptions(params)):
             trial={'revision':run['revision'],'report_id':run['report_id'],'name':rule['name'],'applied':False}
-            index=next((i for i,x in enumerate(entries) if x['mode']==rule['mode'] and x['scale']==rule['scale']),None)
-            if index is not None and entries[index]['worst']>=entries[0]['worst']-EPS:
-                entries.insert(0,entries.pop(index));trial['applied']=True
+            trial['applied']=promote(entries,rule)
     result=dict(strategy_trial=trial,candidates=entries,skipped=len(excluded),gaps=sorted(set(excluded)),scenario_count=27,
                 plan_id=p['id'],source_id=p['source_id'],business_hash=d['content_hash'],strategy_id=strategy['id'],
                 strategy_hash=strategy['content_hash'],material=material,parameters=params,
@@ -235,7 +244,7 @@ def _stored(c,pid,kind):
 
 
 def _guard(c,p,d):
-    if not d or p['archive'] or p['versions'][-1]['id']!=p['id']:
+    if not d or p['archive'] or p['versions'][-1]['id']!=p['id'] or p['analysis'].get('material_excluded'):
         raise ValueError('只允许另存当前未归档草案')
     sim=p.get('simulation')
     if sim:
@@ -407,6 +416,16 @@ def _owner(c,p,d):
     return row[0] if row else p['id']
 
 
+def _stored_by_id(c,pid,oid):
+    row=c.execute("SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.id')=?",
+                  (STRATEGY,pid,oid)).fetchone()
+    if not row:raise ValueError('冻结策略已缺失')
+    s=json.loads(row[0])
+    if source(c,s['source_id'])['content_hash']!=s['source_hash'] or digest({k:v for k,v in s.items() if k!='content_hash'})!=s['content_hash']:
+        raise ValueError('原策略或来源已变化，请按原版本回放')
+    return s
+
+
 def _search(c,pid,token):
     for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(SEARCH,pid)):
         x=json.loads(r[0])
@@ -427,7 +446,8 @@ def execute(path,pid,body,actor,key):
         if op=='replay':
             owner=_owner(c,p,d)
             s=_search(c,owner,body.get('hash'))
-            if s['forecast_hash']!=digest(p['points']):raise ValueError('本方案预测原值已改变')
+            if (s['source_id']!=p['source_id'] or s['strategy_hash']!=_stored_by_id(c,owner,s['strategy_id'])['content_hash']
+                    or s['forecast_hash']!=digest(p['points'])):raise ValueError('本方案预测原值已改变')
             v=_replay(c,p,s,body.get('observed_until'))
             chosen=(d or {}).get('body',{}).get('optimization') or {}
             v.update(id=ident('strategy_replay'),reason=why,created_at=now(),search_plan_id=owner,

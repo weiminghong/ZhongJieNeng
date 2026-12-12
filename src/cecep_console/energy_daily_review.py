@@ -172,7 +172,7 @@ def _adoptions(c, session, rows, observed, stamp):
             if wall['cycle_day'] != session['cycle_day'] or actual < instant(session['created_at']):
                 raise ValueError('采用确认不属于所选北京时间轮次')
             # A batch stamped at 09:00 but confirmed at 09:20 cannot adopt 09:00.
-            projected = datetime.fromisoformat(instant(wall['source_now'])).replace(microsecond=datetime.fromisoformat(actual).microsecond).isoformat()
+            projected = instant(wall['source_now'])
             effective = max(simulated, projected)
         if actual > instant(stamp) or effective > observed:
             continue
