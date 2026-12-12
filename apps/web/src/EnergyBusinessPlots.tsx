@@ -69,7 +69,7 @@ export function ReportHeatmap({targets}:{targets:SetData[]}){
     {days.length>1&&<button type="button" disabled={index+1>=days.length} onClick={()=>move(index+1)}>后一日</button>}
    </div></div>
   </div>
-  <EnergyChartProfiles key={target.key+days[index]} view="heat" rows={rows} label="本报告已配对时段热力图" labels={labels} unit={target.unit} selected={selected??hours[0].hour} choose={choose}/>
+  <EnergyChartProfiles key={target.key+days[index]} view="heat" rows={rows} label="本报告已配对时段热力图" labels={labels} unit={target.unit} coverage={labels.map((_,i)=>hours.some(h=>h.hour===i))} absentName="未配对" selected={selected??hours[0].hour} choose={choose}/>
  </div>;
 }
 type ExecutionRow={start:string;planned_quantity:number|null;submitted_quantity:number|null;day_ahead_cleared_quantity:number|null;metered_quantity:number|null};
@@ -84,6 +84,6 @@ export function ExecutionPlot({items}:{items:ExecutionRow[]}){
  ];
  if(!items.length||!axisRange(rows)||new Set(items.map(r=>r.start.slice(0,10))).size!==1||points.filter(Boolean).length!==items.length)return null;
  return <div className="chart-business-preview"><div className="chart-business-head"><h3>分时电量核对</h3><span>{items[0].start.slice(0,10)} UTC</span></div>
-  <EnergyChartProfiles view="heat" label="执行电量热力图" rows={rows} labels={labels} unit="MWh" selected={selected??points.findIndex(Boolean)} choose={choose}/>
+  <EnergyChartProfiles view="heat" label="执行电量热力图" rows={rows} labels={labels} unit="MWh" coverage={points.map(Boolean)} selected={selected??points.findIndex(Boolean)} choose={choose}/>
  </div>;
 }

@@ -79,7 +79,7 @@
 .series-profile>footer button {display:grid;place-items:center;padding:3px;min-height:28px;min-width:30px;color:var(--ce-color-primary)}
 .series-ramp {height:3px;width:62px;background:var(--ce-color-chart-grid)}
 .series-ramp[data-heat=true] {height:8px;border-radius:2px;background:linear-gradient(to right,var(--ce-color-surface-container),var(--ce-color-chart-heat))}
-.series-ramp[data-heat=true][data-mixed=true] {background:linear-gradient(to right,var(--ce-color-chart-price),var(--ce-color-surface-container) var(--mid),var(--ce-color-chart-heat))}
+.series-ramp[data-heat=true][data-mixed=true] {background:linear-gradient(to right,var(--ce-color-chart-price),var(--ce-color-surface-container) 50%,var(--ce-color-chart-heat))}
 .series-profile .distance-layout {--series-title:58px}
 .series-profile .distance-layout .series-hits {flex-direction:column}
 .series-interval {position:relative;display:flex;flex:1;min-height:30px;align-items:center;border-bottom:1px solid var(--ce-color-chart-grid)}
@@ -141,4 +141,20 @@
  .chart-business-preview .chart-business-head h3 {font-size:15px}
  .energy-dialog .chart-business-preview .quote-segments {height:174px}
  .chart-business-preview .series-profile>header {flex-wrap:wrap}
+}
+.series-profile .not-covered {background:var(--ce-color-surface-container);box-shadow:inset 0 0 0 1px var(--ce-color-outline)}
+.energy-dialog .plan-change-detail-reader .plan-change-band {grid-template-columns:repeat(auto-fit,minmax(53px,1fr));gap:5px;padding:8px 0}
+.energy-dialog .plan-change-detail-reader .plan-change-band button {min-width:0;min-height:66px;padding:5px 0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center;gap:2px;font-size:12px;line-height:1.25;white-space:nowrap;border:1px solid var(--ce-color-outline);border-radius:6px;color:var(--ce-color-on-surface-variant);background:var(--ce-color-surface)}
+.energy-dialog .plan-change-detail-reader .plan-change-band button[aria-pressed=true] {background:var(--ce-color-primary-container);border-color:var(--ce-color-primary);box-shadow:inset 0 -2px var(--ce-color-primary)}
+.energy-dialog .plan-change-band-heading,.energy-dialog .plan-change-state-key {padding-inline:0}
+.energy-dialog .plan-change-band-heading>strong {font-size:15px}
+.energy-dialog .plan-change-band-heading button[aria-pressed=true] {color:var(--ce-color-primary);background:var(--ce-color-surface);border-color:var(--ce-color-primary)}
+.energy-dialog .plan-change-state-key {font-size:13px}
+.energy-dialog .plan-change-detail-reader .plan-change-band time {font-size:13px;color:var(--ce-color-on-surface)}
+.energy-dialog .plan-change-detail-reader .plan-change-band button:focus-visible {outline:2px solid var(--ce-color-primary);outline-offset:2px}
+.energy-app .energy-core-forecast .energy-linked-chart .series-profile .series-profile-plot {overflow:visible}
+@media(max-width:650px) {
+ .energy-dialog .plan-change-detail-reader .plan-change-band {grid-template-columns:repeat(auto-fit,minmax(45px,1fr))}
+ .energy-dialog .plan-change-band-heading>div {flex-wrap:wrap}
+ .energy-dialog .plan-change-band-heading button {padding-inline:5px;flex:1;min-width:0}
 }

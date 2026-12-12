@@ -8,6 +8,7 @@ import type {ChartWarning} from './energyWarnings';
 
 type Props={
  view:'heat'|'tracks'|'distance'; rows:SeriesRow[]; labels:string[]; label:string; unit:string;
+ coverage?:boolean[]; absentName?:string;
  selected:number; choose:(at:number)=>void; warnings?:ChartWarning[]; cutoff?:string;
 };
 const tint=(token:string)=>'var(--ce-color-'+token+')';
@@ -26,13 +27,14 @@ function Track({row,range,at}:{row:SeriesRow;range:NonNullable<ReturnType<typeof
     return <g key={run[0]}><path d={d+'V100H'+x(run[0])+'Z'} fill={'url(#'+id+')'}/><path d={d} fill="none" stroke="currentColor" strokeWidth="1.9" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/></g>;
    })}
   </svg>
-  {row.values.map((v,i)=>finite(v)&&(at===i||(!finite(row.values[i-1])&&!finite(row.values[i+1])))?<i key={i} style={{left:x(i)+'%',top:y(i)+'%'}}/>:null)}
+  {row.values.map((v,i)=>finite(v)&&(at===i||(!finite(row.values[i-1])&&!finite(row.values[i+1])))?<i key={i} style={{left:x(i)+'%',top:'calc(5px + (100% - 10px) * '+y(i)/100+')'}}/>:null)}
  </div>;
 }
-function Heat({row,range,at}:{row:SeriesRow;range:NonNullable<ReturnType<typeof axisRange>>;at:number}){
- const signed=range.lo<0&&range.hi>=0;
+function Heat({row,range,at,coverage}:{row:SeriesRow;coverage?:boolean[];range:NonNullable<ReturnType<typeof axisRange>>;at:number}){
+ const signed=range.lo<0;
  const extent=Math.max(Math.abs(range.lo),Math.abs(range.hi))||1;
  return <div className="series-heat" aria-hidden="true">{row.values.map((v,i)=>{
+  if(coverage&&!coverage[i])return <i key={i} className="not-covered"/>;
   if(!finite(v))return <i key={i} className="no-sample"/>;
   const strength=signed?Math.abs(v)/extent:range.lo===range.hi?v===0?0:.55:(v-range.lo)/(range.hi-range.lo);
   const paint=tint(signed&&v<0?'chart-price':'chart-heat');
@@ -40,7 +42,7 @@ function Heat({row,range,at}:{row:SeriesRow;range:NonNullable<ReturnType<typeof 
  })}</div>;
 }
 
-export default function EnergyChartProfiles({view,rows,labels,label,unit,selected,choose,warnings=[],cutoff}:Props){
+export default function EnergyChartProfiles({view,rows,labels,label,unit,selected,choose,warnings=[],cutoff,coverage,absentName='范围外'}:Props){
  const [bounds,setBounds]=useState({width:0,height:0});
  const plot=useRef<HTMLDivElement>(null);
  const [cursor,setCursor]=useState<number|null>(null);
@@ -48,13 +50,14 @@ export default function EnergyChartProfiles({view,rows,labels,label,unit,selecte
  const last=labels.length-1;
  const at=Math.max(0,Math.min(selected,last));
  const distance=view==='distance';
- const visible=distance?Math.min(6,labels.length):labels.length;
- const offset=distance?Math.min(Math.floor(at/6)*6,Math.max(0,labels.length-visible)):0;
+ const offset=distance?Math.floor(at/6)*6:0;
+ const visible=distance?Math.min(6,labels.length-offset):labels.length;
  const current=cursor!==null&&cursor>=offset&&cursor<offset+visible?cursor:at;
  const group=labels.slice(offset,offset+visible);
  const cutoffIndex=cutoff?labels.indexOf(cutoff):-1;
  const pairEnd=rows.findIndex(row=>row.symbol==='dot');
- const pairStart=rows.findIndex(row=>row.symbol==='ring');
+ const reference=rows.findIndex(row=>row.symbol==='ring');
+ const pairStart=reference>=0?reference:rows.findIndex(row=>row.symbol==='diamond');
  const warningRow=rows[pairEnd]||rows[0];
  useLayoutEffect(()=>{
   const node=plot.current;
@@ -70,12 +73,18 @@ export default function EnergyChartProfiles({view,rows,labels,label,unit,selecte
   return [{key:noticeKey(w),x:distance?bounds.width*(finite(mapped)?range.position(mapped):50)/100:bounds.width*indexX(w.index,labels.length)/100,
    y:distance?bounds.height*indexX(w.index-offset,visible)/100:11}];
  });
- const labelsFor=(k:number)=>labels[k]+' UTC　'+rows.map(r=>r.name+' '+precise(r.values[k])).join('　')+' '+unit;
+ const covered=(k:number)=>!coverage||coverage[k];
+ const missing=rows.some(r=>r.values.some((v,i)=>covered(i)&&!finite(v)));
+ const labelsFor=(k:number)=>labels[k]+' UTC　'+(covered(k)?rows.map(r=>r.name+' '+precise(r.values[k])).join('　')+' '+unit:absentName);
+ const extent=Math.max(Math.abs(range.lo),Math.abs(range.hi));
+ const symmetric=view==='heat'&&range.lo<0;
+ const from=symmetric?-extent:range.lo,to=symmetric?extent:range.hi;
  const wide=bounds.width>=490;
  function stepTo(i:number){setCursor(null);choose(i);}
  return <section className="series-profile" data-view={view} aria-label={label} onMouseLeave={()=>setCursor(null)}>
   <header>
    <b>{labels[current]} UTC</b>
+   {!covered(current)&&<span>{absentName}</span>}
    {rows.map(row=><span key={row.name}><i className="series-symbol" data-symbol={row.symbol} style={{color:tint(row.role)}}/>{row.name} <strong>{precise(row.values[current])}</strong></span>)}
    <span>{unit}</span>
   </header>
@@ -90,7 +99,7 @@ export default function EnergyChartProfiles({view,rows,labels,label,unit,selecte
      </div>;
     }):<>
      {warnings.length>0&&<div className="series-risk-space"/>}
-     {rows.map(row=>view==='tracks'?<Track key={row.name} row={row} at={at} range={range}/>:<Heat key={row.name} row={row} range={range} at={at}/>)}
+     {rows.map(row=>view==='tracks'?<Track key={row.name} row={row} at={at} range={range}/>:<Heat key={row.name} coverage={coverage} row={row} range={range} at={at}/>)}
      <div className="series-selection" style={{left:(100*at/visible)+'%',width:(100/visible)+'%'}}/>
      {cutoffIndex>=0&&<div className="series-cutoff" style={{left:indexX(cutoffIndex,visible)+'%'}}/>}
     </>}
@@ -105,7 +114,9 @@ export default function EnergyChartProfiles({view,rows,labels,label,unit,selecte
   <footer>
    {distance?<><button type="button" onClick={()=>stepTo(Math.max(0,offset-6))} disabled={!offset} aria-label="前一组时段"><ChevronLeft size={16}/></button>
    <span>{offset+1}–{offset+visible} / {labels.length}</span><button type="button" disabled={offset+visible===labels.length} onClick={()=>stepTo(offset+visible)} aria-label="后一组时段"><ChevronRight size={16}/></button></>:
-   <><span>{precise(range.lo)}</span><i className="series-ramp" data-heat={view==='heat'} data-mixed={range.lo<0&&range.hi>=0} style={{'--mid':100*Math.max(0,-range.lo)/(range.hi-range.lo||1)+'%'} as React.CSSProperties}/><span>{precise(range.hi)} {unit}</span>{view==='heat'&&<span className="series-missing"><i className="no-sample"/>缺项</span>}</>}
+   <>{from!==to&&<><span>{precise(from)}</span><i className="series-ramp" data-heat={view==='heat'} data-mixed={symmetric}/></>}<span>{precise(to)} {unit}</span>
+   {view==='heat'&&missing&&<span className="series-missing"><i className="no-sample"/>缺项</span>}
+   {coverage?.includes(false)&&<span className="series-missing"><i className="not-covered"/>{absentName}</span>}</>}
    {cutoff&&<span>截至 {cutoff} UTC</span>}
   </footer>
  </section>;
