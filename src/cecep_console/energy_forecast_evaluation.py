@@ -9,6 +9,7 @@ def finite(v):return type(v) in (float,int) and math.isfinite(v)
 
 def evaluate(c,snapshot):
     groups=defaultdict(list);excluded=[]
+    prior_points={p['end']:p for p in snapshot['points']}
     from .energy_joint_views import interval
     for point in snapshot['points']:
         for module,field,actual,name,unit in TARGETS:
@@ -25,7 +26,11 @@ def evaluate(c,snapshot):
                 excluded.append({'start':point['start'],'name':name,'reason':'不能确认此点原始起报时距'});continue
             state='负价时段' if finite(point.get('rt_price_actual')) and point['rt_price_actual']<0 else '零价时段' if point.get('rt_price_actual')==0 else '正价或无价格状态'
             row={'start':point['start'],'prediction':predicted,'actual':observed,'absolute_error':abs(predicted-observed),'lead_hours':lead,'run_id':original['id'],'interval':band}
-            for dimension,label in [('all','全部共同样本'),('lead','提前 '+format(lead,'.4g')+' 小时'),('price',state)]:groups[(module,name,unit,dimension,label)].append(row)
+            cloud=point.get('background_weather',{}).get('cloud_cover')
+            weather='云量背景缺项' if not finite(cloud) else '云量为零' if cloud==0 else '云量满覆盖' if cloud==100 else '部分云量背景'
+            prior=prior_points.get(point['start'],{}).get(actual)
+            ramp='无连续实际' if not finite(prior) else '实际上行' if observed>prior else '实际下行' if observed<prior else '实际持平'
+            for dimension,label in [('all','全部共同样本'),('lead','提前 '+format(lead,'.4g')+' 小时'),('price',state),('weather',weather),('ramp',ramp)]:groups[(module,name,unit,dimension,label)].append(row)
     results=[]
     for (module,name,unit,dimension,label),rows in groups.items():
         intervals=[r for r in rows if r['interval'].get('available')]

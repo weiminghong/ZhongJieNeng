@@ -93,6 +93,8 @@ def capture(c, scope, captured_at=None):
                 'day_price_actual': number(actuals.get('dam_lmp')), 'rt_price_actual': number(actuals.get('rt_lmp')),
                 'spread_actual': number(actuals.get('rt_minus_da_lmp')), 'price_actual': None,
                 'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}
+            point['background_weather']={k:number(values.get(k)) if end<=scope['observed_until'] else None for k in ('cloud_cover','shortwave_radiation','temperature_2m')}
+            point['background_weather_role']='历史背景分组，不作为当时预报或因果证据'
             points.append(point)
     return {'protocol': 'saved_forecast_observation_v1', 'source_id': scope['source_id'], 'captured_at': captured_at,
             'observed_until': scope['observed_until'], 'mode': scope['mode'], 'runs': references, 'points': points}
