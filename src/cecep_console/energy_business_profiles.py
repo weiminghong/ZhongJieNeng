@@ -1,5 +1,6 @@
 """Typed business task cards, fixed inputs and reviewable missing requirements."""
 import json,math
+from datetime import datetime
 from .energy_store import opened,action,command_result,remember,ident,now,digest
 from .energy_contracts import instant
 
@@ -16,6 +17,22 @@ COMMON=[('legal_entity','交易主体','text'),('site','场站','text'),('dispat
 
 
 def schema():return [{'key':k,'name':v[0],'fields':[{'key':key,'name':name,'kind':kind} for key,name,kind in COMMON+v[1]]} for k,v in SCHEMAS.items()]
+
+def derived(p,d,kind,values):
+    rows=[]
+    from .energy_business_terms import position
+    for point in p['points']:
+        hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
+        if kind=='generation':
+            original=point.get('model_pv');limits=[values.get('available_capacity'),values.get('dispatch_limit')]
+            planned=min([original]+limits) if original is not None and all(v is not None for v in limits) else None
+            rows.append({'start':point['start'],'end':point['end'],'physical_reference':original,'planned_power':planned,'reduction':original-planned if planned is not None else None,
+                         'estimated_energy':planned*hours if planned is not None and d['body']['average_power_assumption'] else None})
+        elif kind=='intraday':
+            fixed=position(d,point);forecast=point.get('pv');q=fixed['quantity'];delta=forecast*hours-q if forecast is not None and q is not None and d['body']['average_power_assumption'] else None
+            rows.append({'start':point['start'],'end':point['end'],'committed_quantity':q,'forecast_energy':forecast*hours if forecast is not None and d['body']['average_power_assumption'] else None,'quantity_exposure':delta,
+                         'uncovered_after_declared_limit':max(0,abs(delta)-values['quantity_limit']) if delta is not None and values.get('quantity_limit') is not None else None})
+    return rows
 
 
 def view(c,pid):
@@ -87,7 +104,7 @@ def save(path,pid,body,actor,key):
         values,missing=validate(c,p,d,body['kind'],body.get('values'))
         previous=d['body'].get('profile',{})
         if previous.get('kind')==body['kind'] and previous.get('values')==values:raise ValueError('任务内容未变化')
-        profile={'kind':body['kind'],'name':SCHEMAS[body['kind']][0],'values':values,'missing':missing,'state':'needs_information' if missing else 'ready_for_review','revision':previous.get('revision',0)+1,'reason':body['reason'].strip(),'at':now()}
+        profile={'kind':body['kind'],'name':SCHEMAS[body['kind']][0],'values':values,'derived':derived(p,d,body['kind'],values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review','revision':previous.get('revision',0)+1,'reason':body['reason'].strip(),'at':now()}
         normalized={**d['body'],'profile':profile};copy={k:v for k,v in d.items() if k not in ('event_id','at')}
         copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=profile['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
         from .energy_contract_ledger import check,allocation_state

@@ -172,9 +172,9 @@ def save(path,pid,body,actor,key):
             curves=previous['body']['quote_curves'];normalized['quote_curves']=curves
             normalized['quote_curve_stale']=any(r['start'] not in bystart or bystart[r['start']].get('quantity') is None or abs(sum(x['quantity'] for x in r['segments'])-bystart[r['start']]['quantity'])>1e-8 for r in curves)
         if previous and previous['body'].get('profile'):
-            from .energy_business_profiles import validate
+            from .energy_business_profiles import validate,derived
             profile=previous['body']['profile'];values,missing=validate(c,p,{'body':normalized},profile['kind'],profile['values'])
-            normalized['profile']={**profile,'values':values,'missing':missing,'state':'needs_information' if missing else 'ready_for_review'}
+            normalized['profile']={**profile,'values':values,'derived':derived(p,{'body':normalized},profile['kind'],values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review'}
         for entry in contracts:
             record=entry['record'];limit=record['values'].get('quantity')
             if limit is None:continue
@@ -196,6 +196,10 @@ def require_archive(c,p,body):
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
     if d['body'].get('profile',{}).get('missing'):raise ValueError('所选业务任务仍缺必要条件：'+'、'.join(d['body']['profile']['missing']))
+    if d['body'].get('profile',{}).get('kind')=='generation':
+        from .energy_business_profiles import derived
+        curve=derived(p,d,'generation',d['body']['profile']['values']);points={x['start']:x for x in p['points']}
+        if any(x['planned_power'] is None or points[x['start']].get('pv') is None or abs(points[x['start']]['pv']-x['planned_power'])>1e-8 for x in curve):raise ValueError('采用功率尚未符合本任务登记的容量及调度约束，请另存调整并重新研判')
     values=d['body'].get('profile',{}).get('values',{})
     for field in ('deadline','execution_deadline'):
         if p.get('simulation') and values.get(field) and values[field]<=p['simulation']['current_business_time']:raise ValueError('本业务任务已过执行截止，不能确认采用')
@@ -216,7 +220,10 @@ def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     if expected is not _UNSET and (d or {}).get('content_hash')!=expected:raise ValueError('业务条件在研判期间变化，结果未贴到其他草案')
     if not d:return
     p=_plan(c,new_pid);copy={k:v for k,v in d.items() if k not in ('event_id','at')}
-    copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,d['body'],d['contract'],d.get('site_binding')))
+    if d['body'].get('profile'):
+        from .energy_business_profiles import derived
+        profile=d['body']['profile'];copy['body']={**d['body'],'profile':{**profile,'derived':derived(p,d,profile['kind'],profile['values'])}}
+    copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,copy['body'],d['contract'],d.get('site_binding')))
     action(c,actor,DRAFT,new_pid,copy)
     from .energy_business_calculation import saved as saved_calculations,KIND
     expected=next((x for x in saved_calculations(c,old_pid) if x['phase']=='expected' and x['business_hash']==copy['content_hash']),None)
