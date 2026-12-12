@@ -86,6 +86,10 @@ class RepairedFlow(unittest.TestCase):
     def test_attribute_price_exclusive(self):
         def mode(*args):return separate_attribute(dict(body=dict(contracts=[
             {'record':{'contract_details':dict(attribute_pricing=key)}} for key in args])))
+        from cecep_console.energy_business_terms import attribute_volume
+        def volume(key):return attribute_volume({'body':{'contracts':[{'record':{'contract_details':{'attribute_pricing':key}}}]}},4,6,0)
+        self.assertEqual(volume('bundled'),0)
+        self.assertEqual(volume('separate'),4)
         self.assertFalse(mode('included'))
         self.assertTrue(mode('separate'))
         with self.assertRaises(ValueError):mode('separate','included')

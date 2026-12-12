@@ -2,6 +2,9 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"83449fadfd87f3670726","file":"apps/web/src/EnergyExecutionRecords.tsx","occurrences":1,"category":"state","reviewedPurpose":"负电量登记时提示反向计量凭据字段"},
+    {"key":"dee55fc9bf0c3bdf9c04","file":"apps/web/src/EnergyOfferSearch.tsx","occurrences":1,"category":"value","reviewedPurpose":"所选策略实际冻结的金额底线、总量和步长"},
+    {"key":"504798ff6c8303db43ce","file":"apps/web/src/EnergyOfferSearch.tsx","occurrences":1,"category":"state","reviewedPurpose":"展示约束冲突时段与未入选原因"},
     {"key":"5db0c1ce9e76f5fbdf3c","file":"apps/web/src/EnergyFeedbackTrial.tsx","occurrences":1,"category":"state","reviewedPurpose":"试用资格读取失败"},
     {"key":"16d37df0b557ed0e81c6","file":"apps/web/src/EnergyFeedbackTrial.tsx","occurrences":1,"category":"state","reviewedPurpose":"核对报告时的状态"},
     {"key":"9092ee327e65e87e97c4","file":"apps/web/src/EnergyFeedbackTrial.tsx","occurrences":1,"category":"state","reviewedPurpose":"同轮输入不足"},

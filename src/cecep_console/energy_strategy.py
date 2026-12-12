@@ -174,14 +174,16 @@ def evaluate(path,pid,body,actor,key):
                 v=green['values'];q=next((x['quantity'] for x in v.get('green_rows',[]) if x['start']==r['start']),None)
                 if number(q) is None or number(v.get('attribute_price')) is None or q>actual:
                     excluded.append({'start':r['start'],'reason':'属性分时量或价格缺项，或超过实际电量'});continue
-                from .energy_business_terms import separate_attribute
-                attribute=q*v['attribute_price'] if separate_attribute(d) else 0.
+                from .energy_business_terms import separate_attribute,attribute_volume
+                assigned=q
             arms={}
             for arm in ('baseline','power_only','coupled'):
                 q=r[arm];ratio=1.
                 if frozen['parameters']['fill_assumption']=='price_taker':
                     curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
                 accepted=q*ratio;result=ledger(accepted,actual,D,R)
+                if green:
+                    attribute=attribute_volume(d,assigned,actual,accepted)*v['attribute_price'] if separate_attribute(d) else 0.
                 penalty=deviation_cost(accepted,max(0.,actual-r.get('physical_delivery',0)),D,R,terms)
                 arms[arm]={'deviation_cost':penalty,'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount']+attribute,'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount'],'green_attribute':attribute}
             rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})

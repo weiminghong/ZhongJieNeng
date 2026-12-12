@@ -122,12 +122,13 @@ def _cash(d,row,A,D,R,params,fee):
     terms=contract_difference(d,{**row['input'],'delivery_end':row['end']},D,R)
     if terms['amount'] is None:raise ValueError('合同分项缺有效计价口径')
     penalty=deviation_cost(q,max(0.,A-row['physical']),D,R,params.get('deviation_terms'))
-    from .energy_business_terms import separate_attribute
-    attribute=min(A,row['green'])*row['attribute_price'] if row['green'] and separate_attribute(d) else 0.
+    from .energy_business_terms import separate_attribute,attribute_volume
+    eligible=attribute_volume(d,row['green'],A,q)
+    attribute=eligible*row['attribute_price'] if eligible and separate_attribute(d) else 0.
     result=ledger(q,A,D,R)
     return {'net':math.fsum([result['gross'],terms['amount'],attribute,-fee,-(penalty or 0.)]),
             'assumed_accepted':q,'fee':fee,'penalty':penalty,'green_value':attribute,
-            'contract_value':terms['amount'],'green_gap':max(0.,row['green']-A)}
+            'contract_value':terms['amount'],'green_gap':row['green']-eligible}
 
 
 def _starts(p,d):
@@ -516,7 +517,7 @@ def view(c,pid):
     if active and not p['archive']:
         try:
             _guard(c,p,d)
-            if s.get('pricing_version')!=2:raise ValueError('计价程序已更新，原候选只读，请重新寻优')
+            if s.get('pricing_version')!=2 or s.get('criterion') not in ('feasible','mean_then_worst','worst_then_mean'):raise ValueError('计价程序已更新，原候选只读，请重新寻优')
             if s['hash']!=solve(c,p,d,_stored(c,pid,STRATEGY))['hash']:
                 raise ValueError('时段、合同或策略依据已变化，请重新寻优')
         except ValueError as exc:

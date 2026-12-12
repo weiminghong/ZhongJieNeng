@@ -186,9 +186,10 @@ def calculate(c,p,state,body):
         output['green_applicability']='not_selected' if green is None else 'applies'
         if green is not None:
             quantity=next((r['quantity'] for r in green.get('green_rows',[]) if r['start']==point['start']),None);price=green.get('attribute_price')
-            if (frozen or phase=='execution') and quantity is not None and inputs['target_quantity'] is not None:
+            from .energy_business_terms import attribute_volume
+            if (frozen or phase=='execution') and quantity is not None and inputs['target_quantity'] is not None and inputs['quantity'] is not None:
                 inputs['attribute_planned']=quantity
-                quantity=min(quantity,max(0.,inputs['target_quantity']))
+                quantity=attribute_volume(draft,quantity,inputs['target_quantity'],inputs['quantity'])
                 inputs['attribute_shortfall']=inputs['attribute_planned']-quantity
             if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=max(0.,inputs['target_quantity'])+1e-8:output['green_attribute']=quantity*price
             else:output['missing'].append('属性分时量、价格或同点目标电量支持不足')

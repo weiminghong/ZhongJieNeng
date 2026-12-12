@@ -67,6 +67,18 @@ def position(draft,point):
             'record_ids':[r['id']],'commitment_state':'declared_frozen','available_at':r.get('available_at')}
 
 
+def attribute_volume(draft,assigned,supply,cleared):
+    modes={x['record'].get('contract_details',{}).get('attribute_pricing')
+           for x in draft['body'].get('contracts',[])}
+    if 'bundled' in modes and len(modes)>1:
+        raise ValueError('随电计价与其他属性计价方式须分别核对')
+    eligible=min(assigned,max(0.,supply))
+    if 'bundled' in modes:
+        if cleared is None:raise ValueError('随电属性缺对应受理或出清量')
+        return min(eligible,max(0.,cleared))
+    return eligible
+
+
 def separate_attribute(draft):
     """Old research terms had an explicit standalone attribute price."""
     modes={x['record'].get('contract_details',{}).get('attribute_pricing')
