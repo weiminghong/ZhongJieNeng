@@ -11,7 +11,7 @@ import EnergyPlanFocus from './EnergyPlanFocus';
 import EnergyBusinessCalculation from './EnergyBusinessCalculation';
 import EnergyPlanBusinessFields,{type PlanBusinessState} from './EnergyPlanBusinessFields';
 import './styles/energy-plan-unified.css';
-import {analysisReady,fullTime,planActions,sameScope,slot,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
+import {analysisReady,fullTime,planActions,sameScope,timeBlocked,type WorkbenchPlan,type PlanDetail,type PlanTask,type PlanWorkbenchProps} from './energyPlanWorkbenchState';
 import './styles/energy-plan-workbench.css';
 import './styles/energy-plan-office.css';
 import './styles/energy-plan-clean.css';

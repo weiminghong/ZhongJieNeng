@@ -50,8 +50,9 @@ export default function EnergyRail({account,logout,collapsed,toggle,page,ledger,
 
 export function useMobileRail(){
  const menu=useRef<HTMLDialogElement>(null);
- const [small,setSmall]=useState(()=>matchMedia('(max-width: 760px)').matches);
+ const [small,setSmall]=useState(()=>typeof matchMedia==='function'&&matchMedia('(max-width: 760px)').matches);
  useEffect(()=>{
+  if(typeof matchMedia!=='function')return;
   const media=matchMedia('(max-width: 760px)');
   const resize=()=>{menu.current?.close();setSmall(media.matches);};
   media.addEventListener('change',resize);
