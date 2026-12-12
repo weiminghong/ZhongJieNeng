@@ -37,6 +37,11 @@ export default function EnergyReportInstances({report:p,children,changed,editing
  }
  const readonly=!!p.archive||!p.can_confirm||p.evidence?.status!=='verified';
  return <div className="epr-reader report-instance-reader" data-report-id={p.id}>
+  {!!p.body.instance_protocol&&state&&state.items.length>0&&<header className="mq-report-lead">
+   <div><span>本期复盘</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
+   <h2>{state.items[0].fields.conclusion||state.items[0].title}</h2>
+   <p>{state.items[0].title}{state.items[0].facts[0]?' · '+state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
+  </header>}
   {!p.body.instance_protocol&&p.body.analysis.mode==='llm_assisted'&&p.body.analysis.status==='succeeded'&&p.body.summary&&<p className="report-instance-summary">{p.body.summary}</p>}
   {p.body.analysis.mode==='deterministic_tools_only'&&<p className="report-instance-mode" role="status">专业文字未生成</p>}
   {problem&&<p className="energy-error" role="alert">{problem}</p>}
@@ -49,7 +54,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
      const unchanged=active&&JSON.stringify(active.fields)===JSON.stringify(item.fields);
      return <article className="report-instance" key={item.id} aria-label={item.title} data-instance-id={item.id}>
       <header className="report-instance-heading"><h3>{item.title}</h3><span className="report-instance-state" data-state={active?'editing':item.state}>{stateName}</span>{item.revision>0&&<span className="report-instance-revision">人工修订第{item.revision}版</span>}</header>
-      {!!item.facts.length&&<dl className="report-instance-facts">{item.facts.map((fact,index)=><div key={index}><dt>{fact.label}</dt><dd>{fact.text}</dd></div>)}</dl>}
+      {!!item.facts.length&&<dl className="report-instance-facts">{item.facts.map((fact,index)=><div key={index} data-metric={fact.label.includes('平均绝对误差')}><dt>{fact.label}</dt><dd>{fact.text}</dd></div>)}</dl>}
       <div className="report-instance-analysis">{(Object.keys(fields) as (keyof Fields)[]).filter(key=>key in item.fields).map(key=><div className="report-instance-field" key={key}>{edit?<label>{fields[key]}<textarea aria-label={fields[key]} value={active.fields[key]} maxLength={4000} disabled={busy} rows={3} onChange={e=>setDraft({...active,fields:{...active.fields,[key]:e.target.value}})}/></label>:<><span>{fields[key]}</span><p>{item.fields[key]||'未生成'}</p></>}</div>)}</div>
       <div className="report-instance-evidence"><button type="button" className="energy-text-button" onClick={()=>evidence(item)}>查看关联依据</button>{(item.revision>0||edit)&&<button type="button" className="energy-text-button" onClick={()=>setHistory(item)}>查看生成原稿与修订记录</button>}</div>
       {item.review&&<p className="report-instance-review-record">{item.state==='approved'?'审核':'补充要求'} {item.review.operator_name} · {time(item.review.at)}{item.review.reason&&' · '+item.review.reason}</p>}
