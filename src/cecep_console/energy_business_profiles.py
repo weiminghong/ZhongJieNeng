@@ -64,7 +64,7 @@ def derived(p,d,kind,values):
 def view(c,pid):
     from .energy_plan_business import current,_plan
     p=_plan(c,pid);s=current(c,pid);d=s['draft'];profile=d['body'].get('profile') if d else None
-    return {'business_draft_id':d['id'] if d else None,'schemas':schema(),'profile':profile,'components':list(components(d['body']).values()) if d else [],'common_values':common_values(d['body']) if d else {},'editable':s['editable'],'requires_business_draft':not d,'facts':{
+    return {'business_draft_id':d['id'] if d else None,'business_revision':d['revision'] if d else 0,'schemas':schema(),'profile':profile,'components':list(components(d['body']).values()) if d else [],'common_values':common_values(d['body']) if d else {},'editable':s['editable'],'requires_business_draft':not d,'facts':{
        'day':p['day'],'purpose':p['purpose'],'cutoff':p['cutoff_at'],'scope':s['scope'],'contract_count':len((d or {}).get('body',{}).get('contracts',[])),
        'calculation':s['calculation'],'reconciliation':s['reconciliation']},'history':[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,pid))]}
 
@@ -162,7 +162,7 @@ def save(path,pid,body,actor,key):
             copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=body['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
             from .energy_contract_ledger import check,allocation_state
             check(c,p,copy);action(c,actor,DRAFT,pid,copy);allocation_state(c,p,copy,'reserved',actor,body['reason'])
-            result={'business_draft_id':copy['id'],'retired':body['kind'],'requires_reassessment':True}
+            result={'business_revision':copy['revision'],'business_draft_id':copy['id'],'retired':body['kind'],'requires_reassessment':True}
             action(c,actor,'business_component_retired_v1',pid,{'kind':body['kind'],'draft_id':copy['id'],'reason':body['reason']});remember(c,key,actor,payload,result);return result
         values,missing=validate(c,p,d,body['kind'],body.get('values'))
         previous=component(d['body'],body['kind'])
@@ -174,4 +174,4 @@ def save(path,pid,body,actor,key):
         copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=profile['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
         from .energy_contract_ledger import check,allocation_state
         check(c,p,copy);action(c,actor,DRAFT,pid,copy);allocation_state(c,p,copy,'reserved',actor,profile['reason']);action(c,actor,KIND,pid,profile)
-        result={'profile':profile,'components':list(normalized['components'].values()),'business_draft_id':copy['id'],'requires_reassessment':True};remember(c,key,actor,payload,result);return result
+        result={'profile':profile,'components':list(normalized['components'].values()),'business_revision':copy['revision'],'business_draft_id':copy['id'],'requires_reassessment':True};remember(c,key,actor,payload,result);return result
