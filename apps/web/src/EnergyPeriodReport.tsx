@@ -91,7 +91,7 @@ function SourceEvidence({report:p,focus}:{report:Report;focus:string}){
  }
  if(focus.startsWith('direction-')){
   const day=focus==='direction-0',band=p.body.forecast_diagnostics?.scoring?.policy?.neutral_band;
-  return <EvidenceTable name="逐时价差方向" labels={['时段 · UTC',day?'申报前价差':'日内价差','实际价差','方向核对']} rows={known.map(r=>{
+  return <EvidenceTable name="逐时价差方向" labels={['时段 · UTC',day?'申报前价差 · 美元/MWh':'日内价差 · 美元/MWh','实际价差 · 美元/MWh','方向核对']} rows={known.filter(r=>numeric(day?r.predeclaration_spread:r.spread)&&numeric(r.spread_actual)).map(r=>{
    const q=day?r.predeclaration_spread:r.spread,v=r.spread_actual;
    return {key:r.start,cells:[time(r),signed(q),signed(v),!numeric(q)||!numeric(v)?'缺项':numeric(band)&&Math.abs(v)<band?'中性排除':q*v>0?'命中':'未命中']};
   })}/>;
@@ -101,10 +101,13 @@ function SourceEvidence({report:p,focus}:{report:Report;focus:string}){
  if(focus==='market-weather'){
   const previous=new Map(contexts.map(r=>[r.end,r.market_context!]));
   const error=(a:number|null,b:number|null,c:number|null)=>numeric(a)&&numeric(b)&&numeric(c)?measure(Math.abs(a-c))+' → '+measure(Math.abs(b-c)):'—';
-  return <EvidenceTable name="相邻云量与修正误差" labels={['时段 · UTC','云量变化 · 百分点','总辐射变化 · W/m²','功率绝对误差 · MW','实时价绝对误差 · 美元/MWh']} rows={contexts.flatMap(r=>{
+  return <EvidenceTable name="相邻云量与修正误差" labels={['时段 · UTC','云量变化 · 百分点','总辐射变化 · W/m²','功率误差日前 → 日内 · MW','实时价误差日前 → 日内 · 美元/MWh']} rows={contexts.flatMap(r=>{
    const prev=previous.get(r.start),v=r.market_context!;
    if(!numeric(v.cloud)||!numeric(prev?.cloud)||!prev.radiation_ok||!v.radiation_ok||!numeric(v.total)||!numeric(prev.total))return [];
-   return [{key:r.start,cells:[time(r),signed(v.cloud-prev.cloud),signed(v.total-prev.total),[r.raw_pv_actual,r.baseline_pv,r.updated_pv].every(x=>numeric(x)&&x>=0)?error(r.baseline_pv,r.updated_pv,r.raw_pv_actual):'—',error(r.baseline_price,r.updated_price,r.rt_price_actual)]}];
+   const power=[r.raw_pv_actual,r.baseline_pv,r.updated_pv].every(x=>numeric(x)&&x>=0)?error(r.baseline_pv,r.updated_pv,r.raw_pv_actual):'—';
+   const price=error(r.baseline_price,r.updated_price,r.rt_price_actual);
+   if(power==='—'&&price==='—')return [];
+   return [{key:r.start,cells:[time(r),signed(v.cloud-prev.cloud),signed(v.total-prev.total),power,price]}];
   })}/>;
  }
  return <EvidenceTable name="逐时供需与价差" labels={['时段 · UTC','风光偏差 · MW','净负荷偏差 · MW','能量','阻塞','网损','未分解','价差 · 美元/MWh']} rows={contexts.map(r=>{const v=r.market_context!,x=v.price_parts;return {key:r.start,cells:[time(r),signed(v.renewable_gap),signed(v.net_gap),signed(x?.energy),signed(x?.congestion),signed(x?.loss),signed(x?.unallocated),signed(r.spread_actual)]};})}/>;
