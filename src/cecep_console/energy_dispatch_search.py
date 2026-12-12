@@ -209,7 +209,18 @@ def solve(c,p,d,strategy):
         entries.append(entry)
     if not entries:raise ValueError(excluded[0] if excluded else '无完整可比策略')
     entries.sort(key=lambda r:(-r['worst'],-r['mean'],r['scale'],r['mode']))
-    result=dict(candidates=entries,skipped=len(excluded),gaps=sorted(set(excluded)),scenario_count=27,
+    trial=None
+    if p.get('simulation'):
+        from .energy_feedback_trial import active,identity,assumptions
+        from .energy_simulation import get_session
+        run=active(c,get_session(c,p['simulation']['id']),p['cutoff_at'])
+        rule=run['evidence'].get('strategy') if run and 'strategy' in run['parts'] else None
+        if rule and rule['identity']==identity(material['body']) and rule['params']==assumptions(params):
+            trial={'revision':run['revision'],'report_id':run['report_id'],'name':rule['name'],'applied':False}
+            index=next((i for i,x in enumerate(entries) if x['mode']==rule['mode'] and x['scale']==rule['scale']),None)
+            if index is not None and entries[index]['worst']>=entries[0]['worst']-EPS:
+                entries.insert(0,entries.pop(index));trial['applied']=True
+    result=dict(strategy_trial=trial,candidates=entries,skipped=len(excluded),gaps=sorted(set(excluded)),scenario_count=27,
                 plan_id=p['id'],source_id=p['source_id'],business_hash=d['content_hash'],strategy_id=strategy['id'],
                 strategy_hash=strategy['content_hash'],material=material,parameters=params,
                 forecast_hash=digest(p['points']),cutoff=p['cutoff_at'],criterion='worst_then_mean_v1',
@@ -433,7 +444,7 @@ def view(c,pid):
     return dict(plan_id=pid,impact=latest,trigger=s.get('trigger'),problem=s.get('error'),hash=s.get('hash'),
                 candidates=candidates,applied=_stored(c,pid,APPLIED),draft_id=d and d['id'],current=active,
                 observed_limit=(p.get('simulation') or {}).get('current_business_time',p['coverage_end']),
-                scenario_count=s.get('scenario_count'),eligible=p['purpose']=='day_ahead' and bool(d),
+                strategy_trial=s.get('strategy_trial'),scenario_count=s.get('scenario_count'),eligible=p['purpose']=='day_ahead' and bool(d),
                 editable=bool(not p['archive'] and p['versions'][-1]['id']==pid),
                 replay={**replay,'values':[{k:r[k] for k in ('name','net','index')} for r in replay['values']]}
                        if replay and replay['search_hash']==s.get('hash') else None)

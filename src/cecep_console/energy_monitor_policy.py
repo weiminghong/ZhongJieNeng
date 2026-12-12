@@ -42,9 +42,9 @@ def outcomes(events):
 def capture(c,scope):
     events=events_for(c,scope['source_id'],scope)
     versions={}
-    for e in events:versions.setdefault((e['policy_revision'],e['target']),[]).append(e)
-    return {'events':events,'groups':[dict(revision=k[0],target=k[1],name=v[0]['name'],threshold=v[0]['threshold'],
-            unit=v[0]['unit'],**outcomes(v)) for k,v in versions.items()]}
+    for e in events:versions.setdefault((e['policy_revision'],e['target'],e['threshold']),[]).append(e)
+    return {'events':events,'groups':[dict(revision=k[0],target=k[1],name=v[0]['name'],batch=i,threshold=v[0]['threshold'],
+            unit=v[0]['unit'],**outcomes(v)) for i,(k,v) in enumerate(versions.items())]}
 
 def rules(policy):
     if 'rules' in policy:return policy['rules']
@@ -139,9 +139,13 @@ def _evaluate(c,ctx,actor,policy):
         (EVENT,ctx['source_id'],session_id,policy['revision'],module,ctx['cutoff'])).fetchone()
     previous=json.loads(last['detail']) if last else None
     cooldown=bool(previous and previous['policy_revision']==policy['revision'] and previous.get('session_id')==(ctx.get('simulation') or {}).get('id') and 0<=(datetime.fromisoformat(ctx['cutoff'])-datetime.fromisoformat(previous['cutoff'])).total_seconds()<policy['cooldown_seconds'])
+    from .energy_feedback_trial import adaptive
+    adjustment=adaptive(c,ctx,policy)
+    if adjustment:policy={**policy,'threshold':adjustment['threshold']}
     cooldown=bool(cooldown and peak and peak['error']>=policy['threshold'])
     fired=bool(peak and peak['error']>=policy['threshold'] and not cooldown)
     result={'id':ident('monitor_event'),'dedup_key':key,'policy_revision':policy['revision'],'cutoff':ctx['cutoff'],'session_id':(ctx.get('simulation') or {}).get('id'),'target':module,'name':TARGETS[module][0],'unit':unit,'paired':len(pairs),'peak':peak,'threshold':policy['threshold'],'triggered':fired,'state':'missing_pairs' if not peak else 'cooldown' if cooldown else 'triggered' if fired else 'below_threshold','created_at':now()}
+    if adjustment:result['adaptive']=adjustment
     action(c,actor,EVENT,ctx['source_id'],result);return result
 
 def before_prediction(c,session,state,at):

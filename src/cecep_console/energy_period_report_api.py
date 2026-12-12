@@ -88,6 +88,21 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         from .energy_office import report_file
         with opened(path) as c:return report_file(c,rid,workspace_hash,archived,full)
 
+    @app.get('/api/v1/energy/period-reports/{rid}/trial')
+    def trial_view(rid:str,request:Request):
+        report,a=report_access(request,rid)
+        from .energy_feedback_trial import view
+        with opened(path) as c:return {**view(c,report),'can_decide':all(role in a.roles for role in ('editor','reviewer','publisher'))}
+
+    @app.post('/api/v1/energy/period-reports/{rid}/trial')
+    def trial_change(rid:str,command:Command,request:Request):
+        report,a=report_access(request,rid,True)
+        who=write_actor(request)
+        if who!=a.principal or not all(role in a.roles for role in ('editor','reviewer','publisher')):
+            raise PermissionError('须由有权审核和发布的人员确认试用')
+        from .energy_feedback_trial import decide
+        return decide(path,rid,command.payload,who,command.key)
+
     @app.post('/api/v1/energy/period-reports/{rid}/instances')
     def review_instance(rid:str,command:Command,request:Request):
         d,a=report_access(request,rid,True)

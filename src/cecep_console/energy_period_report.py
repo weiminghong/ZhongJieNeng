@@ -79,6 +79,8 @@ def enqueue(path,body,actor,key,access):
         scope['_business_snapshot']=capture_business(c,scope)
         from .energy_monitor_policy import capture as capture_monitor
         scope['_forecast_snapshot']['monitor']=capture_monitor(c,scope)
+        from .energy_feedback_trial import capture_replays
+        scope['_forecast_snapshot']['offer_replays']=capture_replays(c,scope)
         # Use a single transaction for the chosen adoption, evidence and risk
         # handling. Worker startup time must not change a queued report.
         failures=prepare_snapshots(c,scope,actor)
@@ -234,6 +236,8 @@ def run_one(path,*,job_id=None):
                 from .energy_forecast_evaluation import evaluate
                 body['forecast_diagnostics']=evaluate(c,forecasts)
                 from .energy_market_diagnostics import summarize, evidence_coverage
+                from .energy_feedback_trial import compute
+                body['feedback']=compute(c,scope,forecasts)
                 body['forecast_diagnostics']['market']=summarize(forecasts['points'],scope['observed_until'])
                 body['forecast_diagnostics']['trace']=evidence_coverage(business_plans,scope['observed_until'])
         _stage(path,job,lease,2,'已核对采用版本及风险处理记录')
@@ -334,6 +338,13 @@ def report_evidence(c,report):
         from .energy_strategy import REPLAY
         original=c.execute("SELECT a.detail,p.source_id FROM energy_action a JOIN energy_plan p ON p.id=a.object_id WHERE a.kind=? AND json_extract(a.detail,'$.id')=?",(REPLAY,value['id'])).fetchone()
         if not original or original['source_id']!=report['source_id'] or json.loads(original['detail'])!=value:issues.append({'start':None,'reason':'固定策略回放原回执无法核验'})
+    for item in (forecasts or {}).get('offer_replays',[]):
+        from .energy_dispatch_search import REPLAY as offer_replay
+        replay=item['replay']
+        record=c.execute("SELECT detail FROM energy_action WHERE kind=? AND object_id=? AND json_extract(detail,'$.id')=?",
+                         (offer_replay,replay['plan_id'],replay['id'])).fetchone()
+        if not record or json.loads(record[0])!=replay or replay['source_id']!=report['source_id'] or replay['observed_until']>report['observed_until']:
+            issues.append({'start':None,'reason':'冻结的优化回放与原回执不一致'})
     expected_count=report['body'].get('adoption_hours',report['body']['covered_hours'])
     business=report['body'].get('business_records',[])
     business_plans=report['body'].get('business_plans',[])

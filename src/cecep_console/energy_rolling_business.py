@@ -87,6 +87,26 @@ def _previous(point,purpose):
     return old
 
 
+def material_at(c,p,d,ctx,points):
+    from .energy_dispatch_search import distribute,_terms
+    selected={r['start']:r for r in points}
+    context={**p,'cutoff_at':ctx['cutoff'],'purpose':'intraday'}
+    draft=_terms(c,context,d,selected)
+    original=_narrow(d,set(selected))
+    if draft['body'].get('commitments',[])!=original.get('commitments',[]):
+        raise ValueError('日前持仓依据已变化，请明确重新绑定')
+    green=component(draft['body'],'green').get('values')
+    if green:
+        caps={}
+        for row in draft['body']['rows']:
+            q=_flow(draft,row,selected[row['start']])
+            if q['energy'] is None or row.get('quantity') is None:raise ValueError('绿电重排缺同小时电量')
+            caps[row['start']]=min(q['energy'],row['quantity'])
+        updated=distribute(green,caps)
+        green['green_rows']=[{'start':k,'quantity':v} for k,v in updated.items()]
+    return draft
+
+
 def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
     from .energy_business_terms import selection
     from .energy_business_rules import issues
@@ -96,6 +116,12 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
     blockers=[]
     rows={};before=[];after=[]
     body=d['body']
+    peers=[x for x in fresh if x['start']>ctx['cutoff'] and x['start'] in inputs and x['start'] in eligible
+           and x['start'] in old and x.get('updated_pv') is not None and x.get('updated_price') is not None]
+    if not peers:return None
+    updated=material_at(c,p,d,ctx,peers)
+    next_rows={r['start']:r for r in updated['body']['rows']}
+    contract_changed=updated['body']['contracts']!=_narrow(d,set(next_rows)).get('contracts',[])
     for point in fresh:
         start=point['start']
         if start<=ctx['cutoff'] or start not in eligible or start not in inputs or start not in old:continue
@@ -105,25 +131,20 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
             blockers.append(start[11:16]+' 量价修订未配齐')
             continue
         prev=_previous(old[start],p['purpose'])
-        first=_flow(d,inputs[start],prev);last=_flow(d,inputs[start],point)
+        first=_flow(d,inputs[start],prev);last=_flow(updated,next_rows[start],point)
         if last['green_short']:blockers.append(start[11:16]+' 绿电属性超过可供量，须先核对分解')
         before.append({**prev,'pv':first['power']});after.append({**point,'pv':last['power']})
         rows[start]=dict(start=start,end=point['end'],before=first,after=last,manual=bool(prev.get('manual')))
     if not rows:return None
-    if p.get('archive') and not any(
+    if not contract_changed and p.get('archive') and not any(
             row['before']['power']!=row['after']['power'] or row['before']['price']!=row['after']['price']
-            or row['before']['spread']!=row['after']['spread'] for row in rows.values()):
+            or row['before']['spread']!=row['after']['spread'] or row['before']['green']!=row['after']['green'] for row in rows.values()):
         blockers.append('本轮量价没有有效变化，保留原采用方案')
     projected={**p,'purpose':'intraday','cutoff_at':ctx['cutoff'],'points':after}
     blockers.extend(x['name'] for x in basis_issues(projected,d))
     blockers.extend(issues(c,d))
     if body.get('rule_receipts'):blockers.append('规则回执绑定旧预测，请用新截止重新核验')
     if body.get('quote_curve_stale'):blockers.append('原报价曲线待核对')
-    try:
-        contracts,positions=selection(c,projected,body,body['object_name'])
-        if contracts!=body.get('contracts',[]) or positions!=body.get('commitments',[]):
-            blockers.append('原件或计价版本已变化，请核对后重新绑定')
-    except ValueError as exc:blockers.append(str(exc))
     when=component(body,'intraday').get('values',{}).get('execution_deadline')
     if when and when<=ctx['cutoff']:blockers.append('已过日内处置截止')
     if not body.get('average_power_assumption'):blockers.append('未声明平均功率换算依据')
@@ -135,7 +156,7 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
     if not blockers:
         try:
             _amounts(c,projected,d,before,rows,'before',fees)
-            _amounts(c,projected,d,after,rows,'after',fees)
+            _amounts(c,projected,updated,after,rows,'after',fees)
         except ValueError as exc:blockers.append(str(exc))
     for item in rows.values():
         left,right=item['before'],item['after']
@@ -143,12 +164,14 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
                        ('power','price','energy','gap','gross','net','available','green_short','exposure')}
         item['reasons']=[title for name,title in [('power','出力修订'),('price','价格更新'),('gap','持仓偏差变化'),
                             ('green_short','属性覆盖变化')] if item['delta'][name] not in (None,0)]
+        if contract_changed:item['reasons'].append('合同新版本')
+        if right['green']!=left['green']:item['reasons'].append('绿电重新分配')
         if item['manual']:item['reasons'].append('原人工值待复核')
         if not item['reasons']:item['reasons'].append('新起报核对')
         item['added']=[v for v in right['risks'] if v not in left['risks']]
         item['cleared']=[v for v in left['risks'] if v not in right['risks']]
     matched=[x for x in rows.values() if x['delta']['gross'] is not None]
-    result=dict(plan_id=p['id'],plan_version=p['version'],prior_cutoff=p['cutoff_at'],source_id=p['source_id'],
+    result=dict(repriced=contract_changed,material_hash=digest(updated['body']),plan_id=p['id'],plan_version=p['version'],prior_cutoff=p['cutoff_at'],source_id=p['source_id'],
                 session_id=ctx['simulation']['id'],bundle_id=ctx['bundle_id'],cutoff=ctx['cutoff'],
                 business_hash=d['content_hash'],draft_revision=d['revision'],object_name=body['object_name'],
                 input_hash=digest([p['points'],fresh,sorted(eligible)]),calculation_id=(expected or {}).get('id'),
@@ -189,7 +212,16 @@ def _targets(c,ctx):
             full=saved.get('native_output',{}).get('future_points',[])
             known={full[i]['start'] for i in native.get('indices',[]) if 0<=i<len(full)}
         stamps=known if stamps is None else stamps & known
-    return data,[x for x in data['points'] if x['start'] in stamps]
+    selected=[x for x in data['points'] if x['start'] in stamps]
+    from .energy_feedback_trial import recent,USED
+    trial=recent(c,USED,ctx['bundle_id'])
+    if trial and trial['session_id']==ctx['simulation']['id']:
+        for x in selected:
+            paired=next((r for r in trial['points'] if r['start']==x['start'] and r['original']==x['updated_pv']),None)
+            if paired:
+                x.update(trial_reference={**paired,'trial_hash':trial['trial_hash']},pv=paired['trial'],pv_source='approved_trial')
+                x['business_reference']['pv']=paired['trial']
+    return data,selected
 
 
 def _eligible(p,d,active):
@@ -281,6 +313,13 @@ def description(receipt):
     return '。'.join(parts+receipt['blockers'])
 
 
+def guard_trial(c,sid,points):
+    from .energy_feedback_trial import recent,TRIAL
+    for point in points:
+        if point.get('trial_reference') and point['trial_reference']['trial_hash']!=(recent(c,TRIAL,sid) or {}).get('hash'):
+            raise ValueError('该试用版本已撤回或被替换，请核对最新起报')
+
+
 def require_current(c,p,d):
     from .energy_simulation_effects import adoption_map
     from .energy_simulation import get_state
@@ -292,6 +331,7 @@ def require_current(c,p,d):
     for point in p['points']:
         if (mapping.get(point['start']) or {}).get('plan_id')!=original['plan_id']:
             raise ValueError('原采用范围已被其他版本替换，请核对最新记录')
+    guard_trial(c,p['source_id'],p['points'])
     selected=_narrow(d,{r['start'] for r in p['points']})
     current=selection(c,p,selected,selected['object_name'])
     if current!=(selected.get('contracts',[]),selected.get('commitments',[])):
@@ -356,6 +396,7 @@ def prepare(path,pid,body,actor,key):
         if not frozen or frozen['hash']!=item['hash'] or frozen['blockers']:
             raise ValueError('生效方案、合同或持仓依据已变化，请核对原版本')
         points=[x for x in fresh if x['start'] in starts]
+        guard_trial(c,p['source_id'],points)
         why=body['reason'].strip()
         oid,family=ident('plan'),ident('family')
         analysis={'intent':'retrospective','mode':'deterministic_tools_only','status':'pending','manual_revision':True,
@@ -371,7 +412,7 @@ def prepare(path,pid,body,actor,key):
              points[-1]['end'],encoded(runs),None,why,encoded(analysis),encoded(points),encoded(facts),encoded(candidate_summary(points))))
         action(c,actor,'simulation_plan_forked_from_archive',oid,{'archived_plan_id':p['id'],'session_id':decision['id'],
                'decision_time':decision['current_business_time'],'future_starts':sorted(starts)})
-        new=_plan(c,oid);material=_narrow(d,starts)
+        new=_plan(c,oid);material=material_at(c,p,d,ctx,points)['body']
         contracts=material.get('contracts',[])
         contract=contracts[0]['record'] if contracts else None
         quotation=component(material,'quotation').get('values',{})

@@ -175,6 +175,10 @@ def finish_event(path, session, expected_revision):
         report=assess(ctx,purpose,json.loads(previous['detail'])['report'] if previous else None)
         from .energy_monitor_policy import evaluate as monitor_deviation
         monitor_event=monitor_deviation(c,ctx,session['actor'])
+        from .energy_feedback_trial import use,track
+        track(c,ctx,session,session['actor'])
+        if purpose=='intraday' and state['state']=='ready' and any(p['start']>at for p in ctx['points']) and counts.get('pv_update') and ctx.get('execution_contract',{}).get('qualified') is not False:
+            use(c,ctx,session,session['actor'])
         rolling=None
         if purpose=='intraday' and state['state']=='ready' and at<session['policy']['end'] and counts.get('pv_update') and counts.get('price_update'):
             from .energy_rolling_business import freeze,CHANGE

@@ -22,6 +22,19 @@ def candidates(body):
     labels.update(power_adoption='功率采用值与模型对照',price_adoption='价格采用值与模型对照',
                   power_manual='功率人工修改效果',price_manual='价格人工修改效果',price_anchor='出清价自动换锚效果')
     diagnostics=body.get('forecast_diagnostics') or {}
+    feedback=body.get('feedback') or {}
+    model=feedback.get('model');strategy=feedback.get('strategy')
+    if model:
+        add('feedback-power','improvement','日内功率组合候选',[
+            {'label':'同点复算','text':str(model['count'])+' 段，原模型与日前源预报等权组合'},
+            {'label':'原模型 / 候选误差','text':number(model['before'])+' / '+number(model['after'])+' MW'},
+            {'label':'候选状态','text':'可申请后续试用' if model['eligible'] else '仅观察，未满足样本或退化保护'}],['report-scope'])
+    if strategy:
+        add('feedback-strategy','improvement','报价策略复算',[
+            {'label':'共同区间','text':str(strategy['count'])+' 段，固定受理假设'},
+            {'label':'回放首位','text':strategy['name']},
+            {'label':'相对原推荐','text':amount(strategy['change'])+' 美元，未发生实际交易'},
+            {'label':'候选状态','text':'待人工复核' if strategy['eligible'] else '原策略保留'}],['report-scope'])
     seen=set()
     for value in body.get('strategy_evaluations',[]):
         if value['id'] in seen:continue
@@ -116,7 +129,7 @@ def candidates(body):
             else:facts.append({'label':'高价、低价、相邻时段变幅','text':' / '.join(number(r['threshold']) for r in events[key])+' 美元/MWh'})
             add('event-'+key,section,title,facts,['report-scope'])
     for r in (diagnostics.get('monitor') or {}).get('groups',[]):
-        add('monitor-'+str(r['revision'])+'-'+r.get('target','legacy'),'risk',r['name']+'监测反馈',[
+        add('monitor-'+str(r['revision'])+'-'+r.get('target','legacy')+'-'+str(r.get('batch',0)),'risk',r['name']+'监测反馈',[
             {'label':'条件版本','text':f"第{r['revision']}版，阈值 {number(r['threshold'])} {r['unit']}"},
             {'label':'机会','text':f"已核 {r['reviewed']}，待核 {r['unreviewed']}，缺共同样本 {r['unavailable']}，其中冷却抑制 {r['cooldown']}"},
             {'label':'人工判断','text':'、'.join(name+' '+str(r['feedback_counts'][k]) for k,name in [('confirmed','命中'),('false_alarm','误报'),('missed','漏报'),('correct_negative','正确未报')])}],['report-scope'])
