@@ -1,5 +1,11 @@
 # 中节能光伏数据研究工作台设计系统
 
+## 全站浅色界面与图表放大（2026-12-12）
+
+使用白色工作区、浅灰导航和低饱和度的细分隔线。墨青色标识当前入口、业务主动作和选定读数。表格、输入框、详情和弹窗使用统一间距、对齐与焦点样式。小屏保留导航抽屉和逐项阅读。
+
+图表放大沿用原对象、时段、单位、图例和真实数据。点击图表仍只选择同点，关闭返回原入口。双图共用时段，单图及报告中的图形可单独放大。全站色彩仍由本文件提供。
+
 ## 量价图表统一样式（2026-12-12）
 
 量价总览和四个预测模块共用图形选择。默认保留日前、日内、已揭示实际与出清的原始身份及单位。带状区域只连接同一时段成对的数值，单点与缺项保持可辨。分时报价按各段电量累计到横轴，计划或参考曲线不代替报价。复盘热力矩阵只读取报告已核实的固定样本，逐时哑铃图在调整详情复用原有比较对象。图表样式只影响呈现，不改变资料、截止、筛选、审核和归档。
@@ -189,17 +195,17 @@
     "chart-heat": "#08685d"
   },
   "situational-light": {
-    "background": "#edf5f2",
+    "background": "#ffffff",
     "surface": "#ffffff",
-    "surface-container": "#f4f8f6",
-    "on-surface": "#12251f",
-    "on-surface-variant": "#52665f",
-    "outline": "#d4e1db",
-    "primary": "#00553d",
-    "primary-container": "#e1f1e9",
+    "surface-container": "#f5f7f7",
+    "on-surface": "#19242a",
+    "on-surface-variant": "#56656d",
+    "outline": "#dce4e3",
+    "primary": "#00644e",
+    "primary-container": "#e3f2ec",
     "on-primary": "#ffffff",
-    "brand-deep": "#00352c",
-    "brand-accent": "#1d684e",
+    "brand-deep": "#113d34",
+    "brand-accent": "#168061",
     "on-brand-accent": "#ffffff",
     "success": "#147542",
     "success-container": "#e1f4e5",
@@ -207,17 +213,17 @@
     "warning-container": "#fff2d9",
     "error": "#b42318",
     "error-container": "#fee4e2",
-    "data": "#5d736a",
+    "data": "#61727b",
     "scrim": "#091d2591",
-    "chart-model": "#00654a",
-    "chart-actual": "#2066bb",
-    "chart-baseline": "#697b81",
+    "chart-model": "#037e63",
+    "chart-actual": "#3974cc",
+    "chart-baseline": "#8393a3",
     "chart-human": "#7a4a92",
     "chart-residual": "#9c4852",
-    "chart-grid": "#dfe8e4",
+    "chart-grid": "#e4ebed",
     "chart-power": "#00654a",
-    "chart-price": "#a76319",
-    "chart-update": "#13734b",
+    "chart-price": "#a25a1f",
+    "chart-update": "#087b61",
     "chart-spread": "#974434",
     "chart-step": "#515fc6",
     "chart-step-point": "#aa5529",

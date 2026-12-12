@@ -1,3 +1,4 @@
+import ChartZoom from './ChartZoom';
 import {useId,useLayoutEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {fmt} from './api';
@@ -42,7 +43,8 @@ function Heat({row,range,at,coverage}:{row:SeriesRow;coverage?:boolean[];range:N
  })}</div>;
 }
 
-export default function EnergyChartProfiles({view,rows,labels,label,unit,selected,choose,warnings=[],cutoff,coverage,absentName='范围外'}:Props){
+export default function EnergyChartProfiles(props:Props){
+ const {view,rows,labels,label,unit,selected,choose,warnings=[],cutoff,coverage,absentName='范围外'}=props;
  const [bounds,setBounds]=useState({width:0,height:0});
  const plot=useRef<HTMLDivElement>(null);
  const [cursor,setCursor]=useState<number|null>(null);
@@ -86,7 +88,7 @@ export default function EnergyChartProfiles({view,rows,labels,label,unit,selecte
    <b>{labels[current]} UTC</b>
    {!covered(current)&&<span>{absentName}</span>}
    {rows.map(row=><span key={row.name}><i className="series-symbol" data-symbol={row.symbol} style={{color:tint(row.role)}}/>{row.name} <strong>{precise(row.values[current])}</strong></span>)}
-   <span>{unit}</span>
+   <span>{unit}</span><ChartZoom label={label} render={()=><EnergyChartProfiles {...props}/>}/>
   </header>
   <div className={'series-profile-layout'+(distance?' distance-layout':'')}>
    <div className="series-names">{distance?group.map((s,i)=><span key={s} data-active={at===i+offset}>{s}</span>):rows.map(r=><span key={r.name}>{r.name}</span>)}</div>

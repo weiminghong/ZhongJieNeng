@@ -1,19 +1,10 @@
 /* Only the overview uses the continuous metric strip and shared plot legend. */
 .mq-app[data-page="home"] {
- --overview-pad:clamp(18px,1.55vw,30px);
+ --overview-pad:var(--mq-pad);
  --overview-gap:clamp(12px,1.9vh,22px);
  --overview-line:1px solid color-mix(in srgb,var(--ce-color-outline) 82%,var(--ce-color-chart-grid));
  --overview-accent:var(--ce-color-chart-update);
- --overview-mint:color-mix(in srgb,var(--ce-color-primary-container) 62%,var(--ce-color-chart-update));
- --energy-nav:clamp(198px,15.5vw,264px);
- background:color-mix(in srgb,var(--ce-color-surface) 59%,var(--ce-color-chart-grid));
 }
-.energy-app.mq-app[data-page="home"] .energy-navigation {background:color-mix(in srgb,var(--ce-color-brand-deep) 85%,var(--ce-color-on-surface))}
-.energy-app.mq-app[data-page="home"] .energy-brand>svg {width:44px;height:44px;color:var(--overview-mint)}
-.energy-app.mq-app[data-page="home"] .energy-brand strong {font-weight:650;letter-spacing:.05em;font-size:clamp(22px,1.68vw,29px)}
-.energy-app.mq-app[data-page="home"] .energy-navigation nav button {font-size:clamp(15px,1.08vw,18px);gap:16px;min-height:clamp(44px,5.35vh,57px)}
-.energy-app.mq-app[data-page="home"] .energy-navigation nav button[aria-current="page"] {box-shadow:inset 4px 0 var(--overview-mint);background:color-mix(in srgb,var(--ce-color-brand-accent) 80%,var(--ce-color-brand-deep))}
-.energy-app.mq-app[data-page="home"] .energy-navigation-foot .mq-user {background:var(--overview-mint)}
 .energy-app.mq-app[data-page="home"] .energy-content {padding-inline:var(--overview-pad)}
 .energy-app.mq-app[data-page="home"] .mq-page-head {gap:16px;min-height:clamp(76px,9.3vh,100px);padding:15px var(--overview-pad)}
 .energy-app.mq-app[data-page="home"] .mq-page-head h1 {font-size:clamp(26px,2.05vw,36px)}
@@ -172,7 +163,7 @@
 @media (max-width:760px) {
  .energy-app.mq-app[data-page=home] .mq-page-head {display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 0 2px}
  .energy-app.mq-app[data-page=home] .mq-page-head .energy-topbar {grid-row:1;grid-column:1/-1;padding-right:146px}
- .energy-app.mq-app[data-page=home] .overview-open-plan {grid-row:1;grid-column:2;align-self:center;margin-right:12px;min-height:34px;font-size:14px;padding-inline:10px;color:var(--ce-color-brand-deep);background:var(--ce-color-surface);z-index:1}
+ .energy-app.mq-app[data-page=home] .overview-open-plan {grid-row:1;grid-column:2;align-self:center;margin-right:12px;min-height:34px;font-size:14px;padding-inline:10px;color:var(--ce-color-on-primary);background:var(--ce-color-primary);z-index:1}
  .energy-app.mq-app[data-page=home] .mq-page-head>.energy-time-context {grid-column:1/-1;margin:0;padding:0 var(--overview-pad);gap:6px}
  .mq-app[data-page=home] .mq-page-head .energy-time-day {font-size:13px}
  .mq-app .overview .overview-metric-title {font-size:14px;gap:5px}

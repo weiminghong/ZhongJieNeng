@@ -2,6 +2,7 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"775cc83241182aa22625","file":"apps/web/src/EnergyLinkedHome.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"历史回看误差仅对应已配对的时段"},
     {"key":"d96e440b14ef527f9cb8","file":"apps/web/src/EnergyContractAnnex.tsx","kind":"visible_sentence","occurrences":1,"category":"content","reviewedPurpose":"曲线导入时间与计量单位"},
     {"key":"df96d954ffd1ae4c0a0c","file":"apps/web/src/EnergyDocumentDownload.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"业务版或审核记录冲突提示"},
     {"key":"c3b83eb5c69e61c7daf7","file":"apps/web/src/EnergyDocumentDownload.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"导出权限提示"},
