@@ -24,6 +24,24 @@ class RemainingDesignTests(unittest.TestCase):
         result=self.post(route+'/calculations',body);self.assertEqual(result['currency'],'CNY');self.assertEqual(result['rows'][12]['outputs']['gross'],2)
         self.post(route+'/calculations',{**body,'phase':'expected'},expected=409)
 
+    def test_green_amount_uses_explicit_hourly_rights_and_real_zero_price(self):
+        from cecep_console.energy_business_calculation import PROGRAM
+        from cecep_console.energy_business_profiles import COMMON
+        for price in (0,5):
+            pid=self.f.plan(key='green-cash-'+str(price));p=self.get('/api/v1/energy/plans/'+pid);route='/api/v1/energy/plans/'+pid+'/business';point=p['points'][12]
+            self.post(route,{'expected_revision':0,'object_name':'隔离属性核算对象','quote_currency':'USD','average_power_assumption':False,'rows':[{'start':point['start'],'quantity':1,'price':2,'reason':'隔离明确小时量'}],'reason':'隔离属性量价分项验证'})
+            d=self.get(route)['draft'];values={k:'隔离'+name for k,name,_ in COMMON}
+            values.update(attribute_batch='isolated-'+str(price),rights_owner='隔离主体',entitled_mwh=1,allocated_mwh=1,attribute_price=price,ownership_basis='隔离合成权益，非正式属性核销',green_rows=[{'start':point['start'],'quantity':1}])
+            self.post(route+'/profile',{'kind':'green','business_draft_id':d['id'],'values':values,'reason':'明确批次和分时属性电量'})
+            d=self.get(route)['draft'];self.post('/api/v1/energy/plans/'+pid+'/archive',{'source_id':p['source_id'],'day':p['day'],'cutoff':p['cutoff_at'],'mode':p['mode'],'confirmed':True,'reason':'隔离属性版本采用','business_draft_id':d['id'],'business_confirmed':True})
+            for kind,values in [('clearing',{'quantity':1,'price':2,'currency':'USD','stage':'day_ahead'}),('clearing',{'quantity':1,'price':0,'currency':'USD','stage':'real_time'}),('metering',{'quantity':1})]:
+                r=self.post('/api/v1/energy/business-records',{'source_id':self.f.sid,'object_name':'隔离属性核算对象','kind':kind,'start':point['start'],'end':point['end'],'origin':'research','basis':'明确隔离属性核算原件','values':values})
+                self.post(route+'/executions',{'record_id':r['id'],'business_draft_id':d['id']})
+            result=self.post(route+'/calculations',{'business_draft_id':d['id'],'phase':'execution','observed_until':p['coverage_end'],'program':PROGRAM,'reason':'分别核对真实零属性价格和明确非零属性价格'})
+            row=next(x for x in result['rows'] if x['start']==point['start'])
+            self.assertEqual(row['outputs']['green_attribute'],price);self.assertEqual(row['outputs']['gross'],2+price)
+            self.assertIsNone(row['outputs']['net_reference'])
+
     def test_monitor_latest_interval_dedup_cooldown_and_feedback(self):
         from cecep_console.energy_store import opened
         from cecep_console.energy_monitor_policy import evaluate
