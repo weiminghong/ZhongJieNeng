@@ -32,4 +32,13 @@
   --color-chart-price: var(--ce-color-chart-price);
   --color-chart-update: var(--ce-color-chart-update);
   --color-chart-spread: var(--ce-color-chart-spread);
+  --color-chart-step: var(--ce-color-chart-step);
+  --color-chart-step-point: var(--ce-color-chart-step-point);
+  --color-chart-night: var(--ce-color-chart-night);
+  --color-chart-night-text: var(--ce-color-chart-night-text);
+  --color-chart-night-grid: var(--ce-color-chart-night-grid);
+  --color-chart-rise: var(--ce-color-chart-rise);
+  --color-chart-fall: var(--ce-color-chart-fall);
+  --color-chart-observed: var(--ce-color-chart-observed);
+  --color-chart-heat: var(--ce-color-chart-heat);
 }

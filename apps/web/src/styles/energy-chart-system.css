@@ -1,0 +1,111 @@
+/* All projections share native time labels, semantic colors and a single selected data point. */
+.energy-app .energy-core-forecast .energy-view-picker {min-width:0;width:auto;max-width:142px;flex:0 1 auto;margin:0;border:1px solid var(--ce-color-outline);border-radius:7px;min-height:34px;padding:5px 9px;line-height:1.4;background:var(--ce-color-surface);color:var(--ce-color-on-surface);font-size:14px}
+.energy-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs {flex-wrap:wrap;row-gap:6px}
+.energy-app .energy-meeting-forecast>.energy-tabs .energy-view-picker {margin-left:auto}
+.energy-app .energy-meeting-forecast>.energy-tabs .energy-view-picker+.mq-model-trigger {margin-left:0}
+.energy-app .overview-plot-heading>h2:first-child {margin-right:auto}
+.energy-app .overview .overview-plot-heading .overview-legend {margin-left:0;gap:8px 16px}
+.energy-app .overview .overview-legend span {font-size:13px}
+.energy-app .energy-core-forecast[data-graph-view=step] .overview-legend [data-curve=model]::before {border-color:var(--ce-color-chart-step)}
+.energy-app .energy-core-forecast[data-graph-view=step] .overview-legend [data-curve=actual]::before {width:8px;height:8px;display:inline-block;border:none;border-radius:50%;background:var(--ce-color-chart-step-point)}
+.energy-app .energy-core-forecast[data-graph-view=step] .energy-line-legend span[data-style=actual] i {border:none;height:8px;width:8px;background:currentColor;border-radius:50%}
+.energy-app .energy-core-forecast .energy-line-legend span[data-style=actual]:not([hidden]) i {border-top-style:solid}
+.energy-app .energy-core-forecast .energy-line-legend span[data-style=reference] i {border-top-style:dashed}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-meeting-forecast {background:var(--ce-color-chart-night);color:var(--ce-color-chart-night-text);border-radius:10px;overflow:visible}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-linked-chart,
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-linked-chart[aria-label]>header,
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-linked-charts,
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-line-with-warnings,
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-line-legend,
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-chart {background:var(--ce-color-chart-night);border-color:var(--ce-color-chart-night-grid)}
+.energy-app .energy-content [data-graph-view=night] .energy-linked-chart>header :is(h2,span),
+.energy-app .energy-content [data-graph-view=night] .overview-plot-heading :is(h2,span),
+.energy-app .energy-content [data-graph-view=night] .energy-line-legend span,
+.energy-app .energy-content [data-graph-view=night] .energy-linked-missing h3 {color:var(--ce-color-chart-night-text);background:transparent}
+.energy-app .energy-content [data-graph-view=night] .energy-line-legend span {background:none;border:none}
+.energy-app .energy-content [data-graph-view=night] .overview-plot-heading .overview-link {color:var(--ce-color-chart-rise)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend [data-curve=model]::before {border-color:var(--ce-color-chart-rise)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend [data-curve=actual]::before {border-color:var(--ce-color-chart-observed)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend [data-curve=reference]::before {border-color:var(--ce-color-chart-night-text)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend [data-curve=clearing]::before {border-color:var(--ce-color-chart-fall)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend :is([data-curve=rise],[data-curve=fall])::before,
+.series-increase::before,.series-decrease::before {content:"";display:inline-block;width:8px;height:11px;border:0;border-radius:2px;background:var(--ce-color-chart-rise)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-legend [data-curve=fall]::before,.series-decrease::before {background:var(--ce-color-chart-fall)}
+.energy-app .energy-core-forecast[data-graph-view=night] .overview-band {opacity:.09}
+.energy-app .energy-core-forecast[data-graph-view=night] .mq-readings {background:var(--ce-color-surface);color:var(--ce-color-on-surface)}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-meeting-forecast>.energy-tabs {background:var(--ce-color-surface);color:var(--ce-color-on-surface);padding-bottom:5px}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-linked-price-view {color:var(--ce-color-on-surface)}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-chart-condition-icon {border:1px solid var(--ce-color-chart-fall);background:var(--ce-color-chart-night);color:var(--ce-color-chart-fall)}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-chart-condition-card {color:var(--ce-color-on-surface)}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-line-legend .series-decrease {color:var(--ce-color-chart-fall)}
+.energy-app .energy-core-forecast[data-graph-view=night] .energy-line-legend .series-increase {color:var(--ce-color-chart-rise)}
+.energy-app .energy-content .energy-linked-charts:has(.series-profile) {grid-template-rows:auto;align-items:start}
+.energy-app .energy-content .energy-linked-chart:has(.series-profile) {min-height:0;height:auto;display:block}
+.series-profile {--series-title:110px;--series-cell:42px;min-width:0;color:var(--ce-color-on-surface);font-size:13px;font-variant-numeric:tabular-nums;padding:8px 6px;container-type:inline-size}
+.series-profile>header,.series-profile>footer {display:flex;align-items:center;gap:7px 15px;flex-wrap:wrap;font-size:13px;padding:4px 0 8px}
+.series-profile>header span,.series-profile>footer span {display:inline-flex;align-items:center;gap:6px;color:var(--ce-color-on-surface-variant)}
+.series-profile>header strong {font-weight:600;color:var(--ce-color-on-surface);font-size:14px}
+.series-profile>header b {font-weight:600;color:var(--ce-color-primary)}
+.series-profile>header span:last-child {margin-left:auto}
+.series-profile .series-profile-layout {display:grid;grid-template-columns:var(--series-title) minmax(0,1fr);gap:0 10px;padding-right:14px}
+.series-profile .series-names {display:flex;flex-direction:column;justify-content:stretch}
+.series-profile .series-profile-layout:has(.series-risk-space) .series-names {padding-top:25px}
+.series-profile .series-names span {display:flex;flex:1;align-items:center;overflow-wrap:anywhere;color:var(--ce-color-on-surface-variant);font-size:13px;line-height:1.25}
+.series-profile .series-names span[data-active=true] {color:var(--ce-color-primary);font-weight:600}
+.series-profile .series-profile-plot {display:flex;flex-direction:column;position:relative;min-width:0;isolation:isolate}
+.series-risk-space {flex:none;height:25px}
+.series-track,.series-heat {flex:1;min-width:0;min-height:var(--series-cell);position:relative}
+.series-track+.series-track {border-top:1px solid var(--ce-color-chart-grid)}
+.series-track svg {position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);overflow:visible}
+.series-track>i {position:absolute;border:2px solid currentColor;border-radius:50%;width:8px;height:8px;background:var(--ce-color-surface);transform:translate(-50%,-50%)}
+.series-profile .series-heat {display:flex;gap:2px;padding:2px 0}
+.series-profile .series-heat i {flex:1;min-width:0;border-radius:3px}
+.series-profile .no-sample {background:repeating-linear-gradient(135deg,var(--ce-color-surface-container) 0 4px,var(--ce-color-outline) 4px 5px)}
+.series-profile .series-missing i {display:inline-block;width:14px;height:14px;border:1px solid var(--ce-color-outline);border-radius:2px}
+.series-profile .series-selection {position:absolute;top:0;bottom:0;pointer-events:none;border:1.5px solid var(--ce-color-primary);border-radius:4px;box-shadow:0 0 0 1px var(--ce-color-surface)}
+.series-profile[data-view=tracks] .series-selection {border:0;z-index:-1;background:var(--ce-color-primary-container);box-shadow:none}
+.series-selection::after,.series-profile .series-cutoff {position:absolute;inset:0 auto 0 50%;border-left:1px dashed var(--ce-color-primary)}
+.series-profile[data-view=tracks] .series-selection::after {content:""}
+.series-profile .series-cutoff {border-left-color:var(--ce-color-data);pointer-events:none}
+.series-profile .series-hits {position:absolute;inset:0;display:flex;align-items:stretch;z-index:1}
+.series-profile .energy-chart-notices {z-index:2}
+.series-profile .series-hits button {flex:1;min-width:0;min-height:0;width:auto;height:auto;padding:0;margin:0;background:none;box-shadow:none;border-radius:3px;border:0}
+.series-profile .series-hits button:is(:hover,:focus-visible) {outline:1.5px solid var(--ce-color-primary);outline-offset:0;background:color-mix(in srgb,var(--ce-color-chart-update) 6%,transparent)}
+.series-axis {position:relative;grid-column:2;height:26px;color:var(--ce-color-on-surface-variant);font-size:12px}
+.series-axis:not(.numeric) span {position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}
+.series-axis span[data-active=true] {padding:0 4px;border-radius:4px;color:var(--ce-color-primary);background:var(--ce-color-primary-container);font-weight:600}
+.series-profile>footer {justify-content:flex-end;gap:8px;font-size:12px;padding:3px 0}
+.series-profile>footer span:last-child:not(:only-child) {margin-left:6px}
+.series-profile>footer button {display:grid;place-items:center;padding:3px;min-height:28px;min-width:30px;color:var(--ce-color-primary)}
+.series-ramp {height:3px;width:62px;background:var(--ce-color-chart-grid)}
+.series-ramp[data-heat=true] {height:8px;border-radius:2px;background:linear-gradient(to right,var(--ce-color-surface-container),var(--ce-color-chart-heat))}
+.series-ramp[data-heat=true][data-mixed=true] {background:linear-gradient(to right,var(--ce-color-chart-price),var(--ce-color-surface-container) var(--mid),var(--ce-color-chart-heat))}
+.series-profile .distance-layout {--series-title:58px}
+.series-profile .distance-layout .series-hits {flex-direction:column}
+.series-interval {position:relative;display:flex;flex:1;min-height:30px;align-items:center;border-bottom:1px solid var(--ce-color-chart-grid)}
+.series-interval[data-active=true] {background:var(--ce-color-primary-container);border-radius:4px}
+.series-interval i,.series-connector {position:absolute}
+.series-connector {height:3px;background:color-mix(in srgb,var(--ce-color-chart-update) 55%,var(--ce-color-surface))}
+.series-symbol {width:10px;height:10px;border:1px solid var(--ce-color-surface);background:currentColor;border-radius:50%;display:inline-block;flex:none}
+.series-symbol[data-symbol=ring] {background:var(--ce-color-surface);border:2px solid currentColor;width:13px;height:13px}
+.series-symbol[data-symbol=square] {border-radius:2px}
+.series-symbol[data-symbol=diamond] {border-radius:0;transform:rotate(45deg);width:8px;height:8px}
+.series-interval .series-symbol {transform:translateX(-50%)}
+.series-interval .series-symbol[data-symbol=diamond] {transform:translateX(-50%) rotate(45deg)}
+.series-axis.numeric {display:flex;justify-content:space-between;align-items:center}
+@container (max-width:510px){
+ .series-profile .series-profile-layout {--series-title:77px;gap:5px;padding-right:8px}
+ .series-profile .distance-layout {--series-title:42px}
+ .series-profile .series-names span {font-size:12px}
+ .series-profile .series-heat {gap:1px}
+ .series-profile .series-heat i {border-radius:1px}
+ .series-profile>header {gap:6px 10px;font-size:12px}
+ .series-profile>header strong {font-size:13px}
+}
+@media(max-width:760px) {
+ .energy-app .energy-core-forecast .energy-view-picker {font-size:13px;min-height:36px;min-width:0;max-width:124px}
+ .energy-app .overview .overview-plot-heading .overview-legend {order:4}
+ .energy-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs {row-gap:5px;justify-content:flex-start}
+ .energy-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs .energy-view-picker {margin-left:0}
+ .mq-app .energy-core-forecast .energy-meeting-forecast>.energy-tabs .mq-model-trigger {margin-left:auto}
+}
