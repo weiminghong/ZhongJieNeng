@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react';
+import EnergyOfferSearch from './EnergyOfferSearch';
 import {request,useResource,operationKey} from './api';
 import BusinessSelect from './BusinessSelect';
 import type {PlanBusinessState} from './EnergyPlanBusinessFields';
@@ -8,7 +9,7 @@ const order=['baseline','power_only','coupled'];
 type Terms={tolerance:number;multiplier:number;fees_exclude_penalty:boolean};
 type Strategy={same_round?:boolean;parameters:{deviation_terms?:Terms};id:string;created_at:string;scope:string;rows:{start:string;end:string;baseline:number;power_only:number;coupled:number}[]};
 type Evaluation={replay_protocol?:string;observed_until:string;created_at:string;excluded:{reason:string;raw_power?:number}[];deviation_terms?:Terms;breakdown?:Record<string,{gross:number;cost:number;deviation_cost:number|null}>;actual_quantity:number;per_mwh:Record<string,number|null>;per_mwh_change?:{difference:number|null;relative_signed:number|null;relative_absolute:number|null};strategy_id:string;id:string;count:number;currency:string;totals:Record<string,number>;differences:Record<string,number>;qualification:string;reason:string};
-export default function EnergyStrategyComparison({planId,state}:{planId:string;state:PlanBusinessState|null}){
+export default function EnergyStrategyComparison({planId,state,changed}:{planId:string;state:PlanBusinessState|null;changed:()=>void}){
  const [revision,setRevision]=useState(0),[baseline,setBaseline]=useState(''),[ratio,setRatio]=useState(''),[adjust,setAdjust]=useState(''),[cap,setCap]=useState(''),[fee,setFee]=useState(''),[fill,setFill]=useState(''),[reason,setReason]=useState(''),[observed,setObserved]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[chosen,setChosen]=useState(''),[page,setPage]=useState(0);
  const [tolerance,setTolerance]=useState(''),[multiplier,setMultiplier]=useState(''),[separate,setSeparate]=useState(false),[chosenReplay,setChosenReplay]=useState('');
  const wantsTerms=!!(tolerance||multiplier||separate),incomplete=wantsTerms&&(!tolerance||!multiplier||!separate);
@@ -19,6 +20,7 @@ export default function EnergyStrategyComparison({planId,state}:{planId:string;s
  const signature=JSON.stringify([path,payload]);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};setBusy(true);setError('');
  try{const result=await request<{id:string}>(path,{key:attempt.current.key,payload});if(!evaluate){setChosen(result.id);setChosenReplay('');setPage(0);}else setChosenReplay(result.id);setRevision(v=>v+1);attempt.current=null;}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <section className="plan-business-editor" aria-label="申报前策略比较">
+ <EnergyOfferSearch pid={planId} revision={[revision,state?.draft?.id].join(':')} changed={changed}/>
  {data.data?.eligible&&data.data.can_write&&(state?.editable||strategy&&!strategy.parameters.deviation_terms)&&<div className="plan-business-grid">
  <label>偏差容忍比例<input type="number" step="any" min="0" max="1" value={tolerance} onChange={e=>setTolerance(e.target.value)}/></label>
  <label>偏差扣款乘数<input type="number" step="any" min="0" value={multiplier} onChange={e=>setMultiplier(e.target.value)}/></label>

@@ -6,7 +6,7 @@ import './styles/energy-rolling.css';
 
 type Rule={target:string;enabled:boolean;threshold:number;cooldown_seconds:number;revision:number};
 type Edit={key:string;name:string;unit:string;enabled:boolean;threshold:string;cooldown:string;known:boolean};
-type Event={policy_revision:number;id:string;name:string;cutoff:string;triggered:boolean;state:string;peak:{error:number;start:string}|null;unit:string;review:{revision:number;result:string;reason:string}|null};
+type Event={adaptive?:{count:number;threshold:number};policy_revision:number;id:string;name:string;cutoff:string;triggered:boolean;state:string;peak:{error:number;start:string}|null;unit:string;review:{revision:number;result:string;reason:string}|null};
 type Data={policy:{revision:number;rules:Rule[]};targets:{key:string;name:string;unit:string}[];events:Event[];can_write:boolean;can_review:boolean;reviewed:number;accuracy:number|null;feedback_counts:Record<string,number>;unreviewed:number};
 
 export default function EnergyMonitorPolicy({sourceId}:{sourceId:string}){
@@ -75,7 +75,7 @@ function Monitor({sourceId}:{sourceId:string}){
    {v?.events.slice(page*5,page*5+5).map(e=><tr key={e.id}>
     <th>{e.cutoff.slice(0,16).replace('T',' ')} UTC</th>
     <td data-label="目标">{e.name}<small>第{e.policy_revision}版</small></td>
-    <td data-label="误差">{businessNumber(e.peak?.error)} {e.unit}{e.peak&&<small>{e.peak.start.slice(11,16)} UTC</small>}</td>
+    <td data-label="误差">{businessNumber(e.peak?.error)} {e.unit}{e.peak&&<small>{e.peak.start.slice(11,16)} UTC</small>}{e.adaptive&&<small>自适应阈值 {businessNumber(e.adaptive.threshold)} · {e.adaptive.count} 段</small>}</td>
     <td data-label="状态">{({triggered:'达到阈值',below_threshold:'未达到阈值',cooldown:'冷却中',missing_pairs:'缺共同样本'} as Record<string,string>)[e.state]}</td>
     <td data-label="反馈">{e.review&&<span>{{confirmed:'确认命中',false_alarm:'误报',missed:'漏报',correct_negative:'正确未报'}[e.review.result]}</span>}
      {v.can_review&&e.peak&&<button disabled={busy||!!rows.length||!!chosen} type="button" onClick={()=>{setChosen(e);setResult('');setReason('');}}>核对事件</button>}
