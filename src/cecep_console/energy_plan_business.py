@@ -76,7 +76,7 @@ def current(c,pid,draft_id=None):
     execution=_execution_scope(c,p)
     from .energy_business_calculation import saved as saved_calculations
     calculations=saved_calculations(c,pid)
-    compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash']]
+    compatible=[x for x in calculations if draft and x['business_hash']==draft['content_hash'] and x.get('intent','current')=='current']
     expected=next((x for x in compatible if x['phase']=='expected'),None)
     from .energy_execution_reconciliation import latest as latest_reconciliation
     from .energy_business_scope import scope

@@ -163,6 +163,8 @@ class BusinessClosureTests(unittest.TestCase):
         self.assertEqual(closed['status'],'closed')
         portfolio=self.get(route)['contract_portfolio']['contracts'][0]
         self.assertEqual((portfolio['fulfilled'],portfolio['remaining']),(24,76))
+        self.post(route+'/calculations',{**calc,'intent':'candidate','reason':'独立比较候选不得替换已核对业务回执'})
+        candidate_state=self.get(route);self.assertFalse(candidate_state['reconciliation']['stale']);self.assertEqual(candidate_state['contract_portfolio']['contracts'][0]['fulfilled'],24)
         self.post(route+'/calculations',{**calc,'reason':'重新选择费用回执后必须重新复核'})
         revised_state=self.get(route);self.assertTrue(revised_state['reconciliation']['stale'])
         self.assertEqual(revised_state['contract_portfolio']['contracts'][0]['fulfilled'],0)

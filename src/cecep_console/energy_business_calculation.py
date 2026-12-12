@@ -70,6 +70,8 @@ def calculate(c,p,state,body):
     if body.get('phase')!='execution' and draft['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率假设；不把功率直接当电量')
     if draft['body']['quote_currency']!='USD':raise ValueError('当前原型的量价输入为美元口径，不能与其他币种混算')
     phase=body.get('phase')
+    intent=body.get('intent','current')
+    if intent not in ('current','candidate'):raise ValueError('请选择本版核算或独立比较候选')
     if phase not in ('expected','observed','execution'):raise ValueError('请选择方案预估、已揭示研究核对或执行原件核对')
     observed=instant(body['observed_until']) if phase!='expected' and body.get('observed_until') else None
     if phase!='expected' and not observed:raise ValueError('请固定本次观察截止')
@@ -167,7 +169,7 @@ def calculate(c,p,state,body):
             'covered':len(valid),'expected':len(rows),'complete':complete,
             'comparison_count':len(matched),'comparisons':[{'name':label,'gross':sum(r['comparisons'][i]['gross'] for r in matched) if matched else None}
                   for i,label in enumerate(('日前出力参考','本版采用参考'))]}
-    return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'observed_until':observed,'rows':rows,'totals':totals,
+    return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'intent':intent,'observed_until':observed,'rows':rows,'totals':totals,
             'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
             'parameters':{'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',
@@ -180,7 +182,7 @@ def calculate(c,p,state,body):
 
 
 def execute(path,pid,body,actor,key):
-    allowed={'business_draft_id','phase','observed_until','fee_per_mwh','fixed_fee','fixed_fee_allocation','fee_items','reason','program'}
+    allowed={'business_draft_id','phase','intent','observed_until','fee_per_mwh','fixed_fee','fixed_fee_allocation','fee_items','reason','program'}
     if not isinstance(body,dict) or set(body)-allowed or body.get('program')!=PROGRAM:raise ValueError('请明确选用已登记的研究核算程序')
     why=body.get('reason')
     if not isinstance(why,str) or not 3<=len(why.strip())<=1200:raise ValueError('请说明本次计算假设和用途')

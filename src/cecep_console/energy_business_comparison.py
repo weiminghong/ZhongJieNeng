@@ -49,7 +49,7 @@ def directory(c,p):
 def view(c,pid):
     from .energy_plan_business import _plan
     p=_plan(c,pid);runs=directory(c,p)
-    return {'calculations':[{'id':r['id'],'name':p['day']+' · 方案第'+str(r['plan_version'])+'版 · '+{'expected':'预估','observed':'研究回看','execution':'原件核对'}[r['phase']]+' · '+r['created_at'][:16].replace('T',' '),'phase':r['phase']} for r in runs],
+    return {'calculations':[{'id':r['id'],'name':p['day']+' · 方案第'+str(r['plan_version'])+'版 · '+{'expected':'预估','observed':'研究回看','execution':'原件核对'}[r['phase']]+' · '+r['created_at'][:19].replace('T',' ')+' · 保存序号'+str(len(runs)-i),'phase':r['phase']} for i,r in enumerate(runs)],
         'saved':[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,pid))]}
 
 

@@ -15,7 +15,7 @@ const value=(v:number|null|undefined)=>v==null?'缺项':v.toLocaleString('zh-CN'
 const phases:Record<string,string>={expected:'方案预估',observed:'已揭示研究核对',execution:'执行原件核对'};
 export default function EnergyBusinessCalculation({plan,business,changed}:{plan:EPlan;business:PlanBusinessState|null;changed:()=>void}){
  const [open,setOpen]=useState(false),[phase,setPhase]=useState('expected'),[program,setProgram]=useState(''),[fee,setFee]=useState(''),[fixed,setFixed]=useState(''),[reason,setReason]=useState(''),[receipt,setReceipt]=useState<BusinessCalculation|null>(business?.calculation||null),[page,setPage]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState(false),[intent,setIntent]=useState('current');
  const [feeItems,setFeeItems]=useState<FeeItem[]>([]),[allocation,setAllocation]=useState('');
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -23,7 +23,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
  const draft=business?.draft,current=receipt&&draft&&!!receipt.scope&&receipt.business_draft_id===draft.id;
  async function run(){
   if(working.current||!draft)return;
-  const payload={business_draft_id:draft.id,program,phase,...(phase==='expected'?{}:{observed_until:plan.simulation?.current_business_time||plan.coverage_end}),
+  const payload={business_draft_id:draft.id,program,phase,intent,...(phase==='expected'?{}:{observed_until:plan.simulation?.current_business_time||plan.coverage_end}),
    fee_per_mwh:feeItems.length||fee.trim()===''?null:Number(fee),fixed_fee:feeItems.length||fixed.trim()===''?null:Number(fixed),fixed_fee_allocation:allocation,...(feeItems.length?{fee_items:feeItems.map(r=>({...r,rate:r.rate.trim()?Number(r.rate):null}))}:{}),reason};
   if([payload.fee_per_mwh,payload.fixed_fee].some(v=>v!==null&&(!Number.isFinite(v)||v<0))){setError('费用请留空或填明确非负数值。');return;}
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
@@ -38,7 +38,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
    <p>{draft.body.object_name} · 业务第{draft.revision}版 · 数值直接读取本版，不重复填写模型结果。</p>
    {business?.can_write&&receipt&&<button type="button" onClick={()=>setEditing(v=>!v)}>{editing?"返回保存回执":"设置新的核算参数"}</button>}
    {business?.can_write&&(editing||!receipt)&&<form onSubmit={e=>{e.preventDefault();void run();}} className="business-calculation-form">
-    <label>核算环节<BusinessSelect aria-label="经营核算环节" value={phase} disabled={busy} onChange={e=>setPhase(e.target.value)}>{Object.entries(phases).map(([k,v])=><option value={k} key={k}>{v}</option>)}</BusinessSelect></label>
+    <label>核算用途<select aria-label="核算保存用途" value={intent} disabled={busy} onChange={e=>setIntent(e.target.value)}><option value="current">本版业务核算</option><option value="candidate">独立比较候选</option></select></label><label>核算环节<BusinessSelect aria-label="经营核算环节" value={phase} disabled={busy} onChange={e=>setPhase(e.target.value)}>{Object.entries(phases).map(([k,v])=><option value={k} key={k}>{v}</option>)}</BusinessSelect></label>
     <label>计算依据<select aria-label="研究核算程序" value={program} disabled={busy} onChange={e=>setProgram(e.target.value)}><option value="">请选择计算依据</option><option value="two_settlement_scoped_terms_v4">按采用范围＋固定持仓＋合同及属性条款＋费用分项（研究第4版）</option></select></label>
     <label>单位费用 · 美元/MWh<input type="number" step="any" min="0" aria-label="研究单位费用" value={fee} disabled={busy} onChange={e=>setFee(e.target.value)} placeholder="留空不计算净额"/></label>
     <label>固定费分配<select aria-label="固定费用分配方式" value={allocation} disabled={busy||!!feeItems.length} onChange={e=>setAllocation(e.target.value)}><option value="">请选择</option><option value="by_energy">按本次目标电量</option><option value="equal_intervals">按本次所选区间等额</option></select></label><label>本次固定费用 · 美元<input type="number" step="any" min="0" aria-label="研究固定费用" value={fixed} disabled={busy} onChange={e=>setFixed(e.target.value)} placeholder="无费用时须明确填0"/></label>

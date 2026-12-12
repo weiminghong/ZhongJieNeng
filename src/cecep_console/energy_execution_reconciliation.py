@@ -18,7 +18,7 @@ def evaluate(c,p,state,observed):
     starts=_adopted_starts(c,p,boundary)
     rows=reconcile(p,state['draft'],state['executions'],observed,starts);issues=[]
     from .energy_business_calculation import saved,PROGRAM
-    calculation=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r['program']==PROGRAM
+    calculation=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r['program']==PROGRAM and r.get('intent','current')=='current'
                       and r['observed_until']==observed and r.get('business_hash')==(state['draft'] or {}).get('content_hash')
                       and r.get('execution_record_hash')==digest(state['executions'])),None)
     calculated={r['start']:r for r in calculation['rows']} if calculation else {}
