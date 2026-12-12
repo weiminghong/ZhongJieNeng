@@ -63,7 +63,7 @@ def capture(c,scope,asof=None):
 
 
 def save(path,body,actor,key,actor_name):
-    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals','external','market_scope'}
+    allowed={'source_id','object_name','kind','start','end','origin','basis','values','related_id','replaces','reason','contract_details','available_at','intervals','external','market_scope','annex'}
     if not isinstance(body,dict) or set(body)-allowed:raise ValueError('业务记录包含未登记字段')
     if not isinstance(body.get('source_id'),str) or not body['source_id']:raise ValueError('请选择资料来源')
     if not isinstance(body.get('object_name'),str) or not 2<=len(body['object_name'].strip())<=120:raise ValueError('请填写原件中的业务对象名称')
@@ -106,6 +106,11 @@ def save(path,body,actor,key,actor_name):
         if details.get('quantity_unit','MWh') not in ('MWh','kWh') or details.get('price_unit','MWh') not in ('MWh','kWh'):raise ValueError('请选择合同原件单位')
         details={k:v.strip() for k,v in details.items() if v.strip()} or None
     from .energy_business_evidence import intervals
+    if body.get('annex') is not None:
+        from .energy_delivery_contract import validate
+        if 'currency' in values:clean['currency']=values['currency']
+        annex=validate(body,start,end,clean,details)
+    else:annex=None
     granular=intervals(body,clean,start,end)
     payload={'operation':ACTION,'body':body}
     with opened(path,write=True) as c:
@@ -124,7 +129,7 @@ def save(path,body,actor,key,actor_name):
                 if limit is not None:limit/=1000 if (details or {}).get('quantity_unit')=='kWh' else 1
                 if limit is not None and limit<used-1e-8:raise ValueError('修订合同总量低于跨方案占用与履约量，请先处理占用影响')
             if not isinstance(body.get('reason'),str) or not 3<=len(body['reason'].strip())<=1200:raise ValueError('补充记录请说明修改理由，至少三个字')
-            if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular:raise ValueError('记录内容未变化，无需新增版本')
+            if all(previous[k]==v for k,v in {'start':start,'end':end,'origin':body['origin'],'basis':basis.strip(),'values':clean}.items()) and previous.get('contract_details')==details and previous.get('available_at')==available and previous.get('intervals',[])==granular and previous.get('annex')==annex and previous.get('external')==body.get('external') and previous.get('market_scope')==body.get('market_scope'):raise ValueError('记录内容未变化，无需新增版本')
         external=body.get('external')
         if external is not None:
             if not isinstance(external,dict) or set(external)!={'institution','document_number','line_number','revision'} or any(not isinstance(v,str) or not 1<=len(v.strip())<=160 for v in external.values()):raise ValueError('外部凭据须明确机构、单号、行号和原件版次')
@@ -139,6 +144,12 @@ def save(path,body,actor,key,actor_name):
             'related_id':previous.get('related_id') if previous else related['id'] if related else None,
             'replaces':previous['id'] if previous else None,'version':previous['version']+1 if previous else 1,
             'reason':body.get('reason','').strip(),'operator_name':actor_name,'verification':'unverified','market_submission_performed':False,'settlement_calculated':False}
+        if annex:
+            for item in rows:
+                if (item.get('annex',{}).get('confirmation')==annex['confirmation']
+                        and (not previous or item['group_id']!=previous['group_id'])):
+                    raise ValueError('成交确认单已登记，请在原合同上补正')
+            record['annex']=annex
         if details is not None:record['contract_details']=details
         if external is not None:record['external']=external
         market_scope=body.get('market_scope')

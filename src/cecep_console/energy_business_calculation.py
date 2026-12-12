@@ -135,8 +135,11 @@ def calculate(c,p,state,body):
             inputs.update(quantity=data.get('day_ahead_cleared_quantity'),target_quantity=data.get('metered_quantity'),
                           day_price=data.get('day_ahead_cleared_price') if currency_ok else None,
                           rt_price=data.get('real_time_cleared_price') if currency_ok else None,origin='linked_execution_declarations',record_ids=data.get('record_ids',[]))
-        terms=contract_difference(draft,plan,inputs['day_price'],inputs['rt_price'])
+        terms=contract_difference(draft,{**plan,'delivery_end':point['end']},inputs['day_price'],inputs['rt_price'])
         inputs['contract_parts']=terms['parts']
+        if any(x['record'].get('annex') for x in draft['body'].get('contracts',[])):
+            from .energy_delivery_contract import boundary
+            inputs['physical_delivery']=boundary(draft['body'],plan,point)['reserved']
         inputs['record_ids']=sorted(set(inputs['record_ids']+[x['record_id'] for x in terms['parts']]))
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
         output['contract_difference']=terms['amount'];output['missing']+=terms['missing']
@@ -144,7 +147,7 @@ def calculate(c,p,state,body):
             output['missing'].append('原始功率为负，不能当作零上网电量')
         exposure=None
         if all(number(inputs[k]) is not None for k in ('target_quantity','quantity','day_price','rt_price')):
-            delta=Decimal(str(inputs['target_quantity']))-Decimal(str(inputs['quantity']))
+            delta=Decimal(str(inputs['target_quantity']))-Decimal(str(inputs['quantity']))-Decimal(str(inputs.get('physical_delivery',0)))
             spread=Decimal(str(inputs['rt_price']))-Decimal(str(inputs['day_price']))
             exposure={'quantity':float(delta),'spread':float(spread),'amount':float(delta*spread)}
         output['deviation_exposure']=exposure
@@ -190,7 +193,10 @@ def calculate(c,p,state,body):
             'covered':len(valid),'expected':len(rows),'complete':complete,
             'comparison_count':len(matched),'comparisons':[{'name':label,'gross':sum(r['comparisons'][i]['gross'] for r in matched) if matched else None}
                   for i,label in enumerate(('日前出力参考','本版采用参考'))]}
-    return {'program':PROGRAM,'formula':FORMULA,'phase':phase,'intent':intent,'observed_until':observed,'rows':rows,'totals':totals,
+    formula=FORMULA
+    if any(x['record'].get('annex',{}).get('mode')=='physical' for x in draft['body'].get('contracts',[])):
+        formula='日前收入 + 实时差量 + 差价合同量×(合同价−日前价) + 另计实物量×(合同价−实时价) + 环境属性 − 明确费用'
+    return {'program':PROGRAM,'formula':formula,'phase':phase,'intent':intent,'observed_until':observed,'rows':rows,'totals':totals,
             'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
             'parameters':{'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',

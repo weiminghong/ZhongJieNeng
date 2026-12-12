@@ -96,6 +96,19 @@ def candidates(body):
             # A replacement keeps the previous receipt in evidence, not in current totals.
             continue
         draft=item['archive'].get('draft')
+        from .energy_performance import contributions
+        for j,term in enumerate(contributions(item)):
+            add(f'contract-result-{i}-{j}','settlement',term['name']+'履约与差额',[
+                {'label':'本次分解','text':number(term['quantity'])+' MWh'},
+                {'label':'合同差额','text':number(term['difference'])+' '+term['currency']},
+                {'label':'对账状态','text':'已复核销项' if term['closed'] else '核对中'}],['report-scope'])
+        paid=item.get('performance')
+        if paid:
+            facts=[{'label':k,'text':number(paid[key])+' '+paid['currency']} for key,k in
+                   [('recovery','回收'),('penalty','考核'),('adjustment','补退'),('receivable','本版应收'),('paid','累计实收'),('balance','未结差额')]]
+            if paid['green']:
+                facts.append({'label':'绿证核销','text':str(paid['green']['count'])+' 张，结转 '+number(paid['green']['carry_mwh'])+' MWh'})
+            add(f'payment-{i}','settlement','收付与权益核销',facts,['report-scope'])
         review=item.get('reconciliation')
         if review:
             add('reconciliation-'+review['id'],'settlement','执行对账与差异处理',[

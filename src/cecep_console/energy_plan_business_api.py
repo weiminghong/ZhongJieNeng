@@ -4,6 +4,20 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.post('/api/v1/energy/plans/{pid}/business/performance')
+    def settle(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if who!=access.principal or 'reviewer' not in access.roles:raise PermissionError('请由有权复核本方案的人员登记')
+        from .energy_performance import save
+        user=getattr(request.state,'local_user',None) or {}
+        return save(path,pid,b.payload,who,b.key,user.get('display_name') or '复核人员')
+
+    @app.get('/api/v1/energy/plans/{pid}/document')
+    def export_plan(pid:str,request:Request,revision:int,checks:int,archived:bool):
+        plan_access(request,pid)
+        from .energy_office import plan_file
+        with opened(path) as c:return plan_file(c,pid,revision,checks,archived)
+
     @app.post('/api/v1/energy/plans/{pid}/business/execution-lines')
     def execution_lines(pid:str,b:Command,request:Request):
         access=plan_access(request,pid);who=actor(request)

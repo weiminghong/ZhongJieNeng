@@ -35,6 +35,9 @@ def _site_binding(c,p):
     return {'site_id':row['site_id'],'archive_version':row['archive_version'],'source_binding_id':row['id'],'source_id':row['source_id'],'session_id':sid,'site_name':site['name'],'purpose':row['purpose']}
 
 def _content(p,body,contract,binding=None):
+    if any(x['record'].get('annex') for x in body.get('contracts',[])):
+        from .energy_delivery_contract import limits
+        body['trade_limits']=limits(p,{'body':body})
     return digest({'source_id':p['source_id'],'bundle_id':p['bundle_id'],'points':p['points'],'body':body,'contract':contract,'site_binding':binding})
 
 def _links(c,pid,boundary=None):
@@ -93,6 +96,8 @@ def current(c,pid,draft_id=None):
     review=latest_reconciliation(c,pid)
     if review:
         review={**review,'stale':_review_stale(c,p,draft,review)}
+    from .energy_delivery_contract import limits
+    from .energy_performance import view as performance
     from .energy_business_basis import issues as basis_issues
     from .energy_adoption_scope import preview
     live=True
@@ -100,7 +105,8 @@ def current(c,pid,draft_id=None):
         from .energy_simulation import latest_session
         selected=latest_session(c,p['source_id'])
         live=bool(selected and selected['id']==p['simulation']['id'] and (p['simulation'].get('wall_clock') or {}).get('is_current_cycle') is not False and p['simulation']['current_business_time']<p['coverage_end'])
-    return {'adoption_previews':{s:preview(p,draft,s) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
+    return {'trade_limits':limits(p,draft),'performance':performance(c,p,draft,review),
+        'adoption_previews':{s:preview(p,draft,s) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':live and not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
@@ -163,6 +169,8 @@ def save(path,pid,body,actor,key):
             seen.add(start);item={'start':start,'reason':row.get('reason','').strip()}
             for field in ('quantity','price','contract_quantity','entitled_quantity'):
                 if row.get(field) is not None:item[field]=_number(row[field],field!='price')
+            from .energy_delivery_contract import bind
+            row=bind(p,contracts,row,start,points[start]['end'],body.get('quote_currency'))
             split=allocations(row,contracts,start,points[start]['end'])
             if split is not None:
                 item['contract_allocations']=split
@@ -212,6 +220,14 @@ def require_archive(c,p,body):
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
     from .energy_business_basis import require
     require(p,d)
+    from .energy_delivery_contract import validate_offers
+    validate_offers(p,d,adopting=True)
+    if any(x['record'].get('annex') for x in d['body'].get('contracts',[])):
+        from .energy_business_terms import selection
+        from .energy_contract_ledger import check
+        current_terms,_=selection(c,p,{'contract_ids':d['body']['contract_ids']},d['body']['object_name'])
+        if current_terms!=d['body']['contracts']:raise ValueError('合同或计价核验已有更新，请重新绑定后研判')
+        check(c,p,d)
     from .energy_business_profiles import components,component
     for item in components(d['body']).values():
         if item.get('missing'):raise ValueError(item['name']+'仍缺必要条件：'+'、'.join(item['missing']))
@@ -315,6 +331,11 @@ def capture(c,scope):
         compatible=[x for x in saved_calculations(c,item['plan_id'],event_max)
                               if draft and x['business_hash']==draft['content_hash']
                               and (not x.get('observed_until') or x['observed_until']<=scope['observed_until'])]
+        from .energy_performance import latest as performance
+        receipt=performance(c,p['id'],event_max)
+        item['performance']=receipt if (receipt and item['reconciliation'] and not item['reconciliation_stale']
+            and receipt['review_id']==review['id'] and (not receipt['paid_at'] or receipt['paid_at']<=scope['observed_until'])
+            and (scope['mode']!='strict' or receipt['created_at']<=scope['observed_until'])) else None
         item['calculations']=[];seen=set()
         for calculation in compatible:
             if calculation.get('intent','current')!='current' or calculation['phase'] in seen:continue
@@ -331,6 +352,10 @@ def capture(c,scope):
 
 def verify_capture(c,items):
     for item in items:
+        if item.get('performance'):
+            from .energy_performance import latest as performance
+            if performance(c,item['plan_id'],item['captured_event_id'])!=item['performance']:
+                raise ValueError('付款与核销原始回执不匹配')
         if 'strategy_evaluations' in item:
             from .energy_strategy import history as strategy_history,REPLAY
             original=strategy_history(c,item['plan_id'],REPLAY)
@@ -438,10 +463,17 @@ def grounding(d):
         modes={'fixed':'固定价','indexed':'基准浮动','undisclosed':'原件待补'}
         parts.append('合同原件声明：'+contract['basis']+'；'+'；'.join(names[k]+'：'+modes.get(v,v) for k,v in contract.get('contract_details',{}).items() if k in names))
         parts.append('合同电量：'+str(contract['values'].get('quantity','未填'))+'；合同价格：'+str(contract['values'].get('price','未填'))+' '+contract['values'].get('currency','币种未填'))
+    if body.get('trade_limits'):
+        for lim in body['trade_limits']:
+            parts.append(lim['start'][11:16]+' 交付另计 '+str(lim['reserved'])+' MWh，可报上限 '+str(lim['cap'])+' MWh')
     for row in body['rows']:parts.append(row['start'][11:16]+' UTC；计划电量 '+str(row.get('quantity','未填'))+' MWh；计划报价 '+str(row.get('price','未填'))+' '+body['quote_currency']+'/MWh；合同分解 '+str(row.get('contract_quantity','未填'))+' MWh；依据 '+row['reason'])
     for entry in body.get('contracts',[]):
         r=entry['record'];labels={'name':'名称','number':'编号','counterparty':'对手方','contract_type':'合同品种','delivery_point':'结算点','settlement_cycle':'结算周期','payment_terms':'付款约定','deviation_terms':'偏差责任','termination_terms':'变更终止条件','clause_reference':'条款位置','external_status':'原件状态','rights_holder':'权益归属','allocation_basis':'分配依据','price_basis':'计价基准'}
         parts.append('固定合同：'+'；'.join(labels[k]+'：'+v for k,v in r.get('contract_details',{}).items() if k in labels)+'；人工核对：'+entry['check']['name'])
+        if r.get('annex'):
+            from .energy_delivery_contract import MODES
+            term=r['annex']
+            parts.append('交付口径 '+MODES[term['mode']]+'，确认依据 '+term['confirmation']+'，条款 '+term['clause'])
     parts.append('固定日前出清持仓：'+str(len(body.get('commitments',[])))+'份；未绑定时日内收益缺日前成交电量，不以预测代替')
     from .energy_business_profiles import SCHEMAS,COMMON,components
     for profile in components(body).values():

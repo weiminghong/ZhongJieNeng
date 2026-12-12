@@ -66,6 +66,8 @@ def occupied(c,sid,override=None,boundary=None):
 
 
 def check(c,p,draft,starts=None):
+    from .energy_delivery_contract import validate_offers
+    validate_offers(p,draft)
     proposed=allocations(c,p,draft,starts)
     if not proposed:return
     existing=occupied(c,p['source_id'],override=(p,draft))

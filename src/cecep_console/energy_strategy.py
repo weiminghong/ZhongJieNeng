@@ -70,6 +70,8 @@ def save(path,pid,body,actor,key):
         if d['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率的电量换算假设')
         if d['body']['quote_currency']!='USD':raise ValueError('公开源价格使用美元，策略回放不得跨币种混算')
         oldpoints={r['start']:r for r in baseline['points']};planned={r['start']:r for r in d['body']['rows']};rows=[];excluded=[]
+        from .energy_delivery_contract import boundary, validate_offers
+        validate_offers(p,d,adopting=True)
         limit_values=component(d['body'],'generation').get('values',{})
         for point in p['points']:
             if point['start']<p['cutoff_at']:
@@ -82,7 +84,11 @@ def save(path,pid,body,actor,key):
             caps=[limit_values.get(k) for k in ('available_capacity','dispatch_limit')]
             for limit in caps:
                 if number(limit) is not None:cap=min(cap,limit*hours)
-            original=max(0,oldpoint['model_pv'])*hours;project=max(0,point['model_pv'])*hours
+            bound=boundary(d['body'],planrow,point)
+            reserve=bound['reserved']
+            if bound['cap'] is not None:cap=min(cap,bound['cap'])
+            original=max(0,oldpoint['model_pv']*hours-reserve)
+            project=max(0,point['model_pv']*hours-reserve)
             base_q=min(cap,original*body['base_ratio']);model_q=min(cap,project*body['base_ratio'])
             direction=1 if point['baseline_price']>spread else -1 if point['baseline_price']<spread else 0
             coupled=min(cap,max(0,model_q+direction*project*body['adjustment_ratio']))
@@ -90,12 +96,12 @@ def save(path,pid,body,actor,key):
             if body['fill_assumption']=='price_taker' and not curve:
                 excluded.append({'start':point['start'],'reason':'按价格受理假设须有本时段分段报价'});continue
             rows.append({'start':point['start'],'end':point['end'],'hours':hours,'baseline':base_q,'power_only':model_q,'coupled':coupled,
-                         'forecast_day_price':point['baseline_price'],'forecast_rt_price':spread,'cap':cap,'quote_segments':curve})
+                         'forecast_day_price':point['baseline_price'],'forecast_rt_price':spread,'cap':cap,'physical_delivery':reserve,'contract_limits':bound['items'],'quote_segments':curve})
         if not rows:raise ValueError('没有完整且可核验的申报前策略区间')
         result={'id':ident('strategy_set'),'created_at':now(),'plan_id':pid,'baseline_plan_id':baseline['id'],'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'day':p['day'],'cutoff':p['cutoff_at'],
                 'baseline_hash':digest(baseline['points']),'project_hash':digest(p['points']),'business_hash':d['content_hash'],'business_snapshot':d,
                 'parameters':body,'rows':rows,'excluded':excluded,'currency':d['body']['quote_currency'],'scope':'现行、仅更换功率、加入电价策略；固定成交假设','formal_money':False,'training_started':False}
-        result['decision_protocol']='frozen_offer_v2'
+        result['decision_protocol']='frozen_offer_v3'
         result['generation_qualification']='retrospective_frozen_input_replay' if late else 'frozen_predeclaration_inputs'
         result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
 
@@ -129,7 +135,7 @@ def evaluate(path,pid,body,actor,key):
             if values['power']<0:
                 excluded.append({'start':r['start'],'reason':'原始功率为负，不能视为零上网电量','raw_power':values['power']});continue
             actual=values['power']*r['hours'];D,R=values['day_price'],values['rt_price']
-            contract=contract_difference(d,planned.get(r['start'],{}),D,R)
+            contract=contract_difference(d,{**planned.get(r['start'],{}),'delivery_end':r['end']},D,R)
             if contract['amount'] is None:
                 excluded.append({'start':r['start'],'reason':'合同价格或分时量缺项'});continue
             from .energy_business_profiles import component

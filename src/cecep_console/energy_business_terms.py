@@ -47,7 +47,7 @@ def allocations(row,contracts,start,end):
         if not isinstance(r,dict) or set(r)!={'contract_id','quantity'}:raise ValueError('每项合同分解须明确合同与分时电量')
         cid=r['contract_id'];q=finite(r['quantity'])
         if not isinstance(cid,str) or cid not in selected or cid in seen or isinstance(r['quantity'],bool) or q is None or q<0:raise ValueError('合同分解应为不重复合同与非负电量')
-        if not selected[cid]['start']<=start<end<=selected[cid]['end']:raise ValueError('合同分解超出所选合同有效期')
+        if q>0 and not selected[cid]['start']<=start<end<=selected[cid]['end']:raise ValueError('合同分解超出所选合同有效期')
         seen.add(cid);result.append({'contract_id':cid,'quantity':q})
     return sorted(result,key=lambda r:r['contract_id'])
 
@@ -68,7 +68,7 @@ def position(draft,point):
 
 
 def contract_difference(draft,row,day_price,rt_price=None):
-    """Fixed-price CfD research only. Other contract formulas stay unimplemented."""
+    """Value a financial spread or replace the RT component of physical delivery."""
     contracts={x['record']['id']:x['record'] for x in draft['body'].get('contracts',[])}
     if not contracts and draft.get('contract'):contracts={draft['contract']['id']:draft['contract']}
     if not contracts:return {'amount':0.,'parts':[],'missing':[]}
@@ -81,9 +81,21 @@ def contract_difference(draft,row,day_price,rt_price=None):
         from .energy_contract_pricing import resolve
         clause=next((x.get('pricing') for x in draft['body'].get('contracts',[]) if x['record']['id']==r['id']),None)
         price,issue=resolve(r,clause,day_price,rt_price,draft['body']['quote_currency'])
-        if issue or q is None or price is None or day_price is None:
+        basis=day_price
+        if r.get('annex'):
+            item=r['annex']
+            from .energy_delivery_contract import for_period
+            point=next(z for z in item['curve'] if z['start']==row['start']) if q else None
+            if point and 'price' in point:
+                end=row.get('delivery_end')
+                if not end:raise ValueError('合同核算缺时段结束时间')
+                price=for_period(r,row['start'],end)['price']
+                issue=None
+            if item['mode']=='physical':basis=rt_price
+        if q==0 and r.get('annex'):amount=0.
+        elif issue or q is None or price is None or basis is None:
             missing.append((details.get('name') or r['object_name'])+'：'+(issue or '缺分时电量或日前价格依据'))
             amount=None
-        else:amount=float(Decimal(str(q))*(Decimal(str(price))-Decimal(str(day_price))))
-        parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount,'pricing_version':clause['revision'] if clause else None,'pricing_hash':clause['content_hash'] if clause else None})
+        else:amount=float(Decimal(str(q))*(Decimal(str(price))-Decimal(str(basis))))
+        parts.append({'record_id':r['id'],'quantity':q,'price':price,'difference':amount,'reference_price':basis,'pricing_version':clause['revision'] if clause else None,'pricing_hash':clause['content_hash'] if clause else None})
     return {'amount':sum(x['difference'] for x in parts) if not missing else None,'parts':parts,'missing':missing}
