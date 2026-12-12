@@ -49,6 +49,7 @@ def save(path,pid,body,actor,key):
                 value=item[k]
                 if k in r['values']:
                     if type(value) not in (int,float) or not math.isfinite(value) or k=='quantity' and value<0:raise ValueError('分配数值须明确且电量非负')
+                    if k=='amount' and r['values'][k]>=0 and value<0 or k=='amount' and r['values'][k]<0 and value>0:raise ValueError('分配金额方向须与原件一致')
                     v[k]=value
                 elif value is not None:raise ValueError('原件没有该分项，不能自行填入')
             clean.append({'start':a,'end':b,'values':v})

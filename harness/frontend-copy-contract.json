@@ -2,6 +2,8 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"735a37957f6fc5430aa7","file":"apps/web/src/EnergyCandidateRelease.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"发布岗实际处理状态及依据"},
+    {"key":"4f7d52921b291dec60c4","file":"apps/web/src/EnergyCandidateRelease.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"试运行批准失败反馈"},
     {"key":"bfbcaf11e0e2882618ca","file":"apps/web/src/EnergyBusinessDesign.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"账本比较保存或读取失败"},
     {"key":"5e7bb7226f88b867e560","file":"apps/web/src/EnergyBusinessTasks.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"分项缺当前草案的前置条件"},
     {"key":"f842fbb4cb29d9c8ffe9","file":"apps/web/src/EnergyBusinessTasks.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"业务分项保存或读取失败"},
@@ -27,7 +29,7 @@
     {"key":"41f184f14bba137938f1","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"visible_sentence","occurrences":1,"category":"value","reviewedPurpose":"监测事件使用的最新结束时段误差"},
     {"key":"b23f959160436bef29ff","file":"apps/web/src/EnergyMonitorPolicy.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"策略或反馈保存失败"},
     {
-      "key": "7b2f58c27685e20e1140",
+      "key": "315ea3e10439f2004399",
       "file": "apps/web/src/EnergyBusinessCalculation.tsx",
       "kind": "visible_sentence",
       "occurrences": 1,

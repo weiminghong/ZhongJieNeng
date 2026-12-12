@@ -116,6 +116,9 @@ def validate(c,p,d,kind,values):
                     used+=v.get('allocated_mwh',0)
             if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
     missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
+    if kind=='green' and 'green_rows' in clean:
+        specified={r['start'] for r in clean['green_rows']}
+        if any(r['start'] not in specified for r in d['body']['rows']):missing.append('各交付时段属性量，未分配也须明确零值')
     if kind in ('contract','green') and not d['body'].get('contracts'):missing.append('已绑定合同原件版本')
     if kind=='intraday' and not d['body'].get('commitments'):missing.append('固定日前成交持仓')
     return clean,missing
