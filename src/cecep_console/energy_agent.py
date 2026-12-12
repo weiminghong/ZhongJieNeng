@@ -19,11 +19,15 @@ PROTOCOL='business_tool_agent_v9'
 
 
 def validate_action_claims(text,facts):
+    if any(f.get('kind')=='experience' and f.get('report_experience_id') and f.get('experience_decision')=='eligible' for f in facts):
+        text=re.sub(r'(^|[。；，、\s])(?:原|所选|此前)?已确认经验(?=提示|显示|指出|记录了|仅供|仅作)',r'\1原经验',text)
     if any(f.get('kind')=='plan' and f.get('archived') is True for f in facts):
         # A selected immutable archive is a read fact, not an action performed
         # by this agent. Only these explicit historical noun phrases qualify.
         text=re.sub(r'已归档(?:的)?(?:版本|方案)|(?:所选|原|当前)(?:版本|方案)已归档','原保存方案',text)
-    if re.search(r'已(?:重新)?(?:运行|调用).{0,5}(?:小模型|预测模型)|已(?:修改|归档|确认经验)',text):
+    if '已确认经验' in text:
+        raise ValueError('不能声称完成经验确认。历史参考写“原复盘经验”，同时引用本条可用的经验依据')
+    if re.search(r'已(?:重新)?(?:运行|调用).{0,5}(?:小模型|预测模型)|已(?:修改|归档)',text):
         raise ValueError('研判不能声称自己执行修改、归档或模型运行；已保存历史状态须明确写所选原版本')
 
 
@@ -260,6 +264,8 @@ def execute(path,rid,access):
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
             system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'
             required='、'.join(CATALOG[k][0] for k in required_checks)
+            if 'read_experiences' in required_checks:
+                system+='\n复盘记录称“原复盘经验”。仅在条目中引用明确可用的经验，并附该条实际返回的经验依据。不要写“已确认经验”。被排除的记录不能为本次动作提供依据。'
             if forecast_modules:
                 system+='\n不要写“导致”或“造成”，包括“避免……导致……”这类提醒。直接写需核对的风险和条件，例“分开核对两个价格口径，避免误判”。日内建议只针对尚未执行的范围，不能改报已出清持仓。'
                 required+='。必须分别调用 read_forecasts，module 依次为 '+ '、'.join(forecast_modules)+'。先完成以上每项核查再补查可选工具。'
@@ -307,7 +313,11 @@ def execute(path,rid,access):
                     answer=validate_answer(references.restore(parsed),list(tools.facts.values()),scope)
                     text=answer['summary']+' '.join(x['title']+' '+x['text']+' '+'；'.join(x.get('details',{}).values()) for key in ('recommendations','risks','counterview') for x in answer[key])
                     if re.search(r'[A-Za-z]+_[A-Za-z_]+|```',text):raise ValueError('正文必须使用业务名称，不展示工具名或字段代码')
-                    validate_action_claims(text,list(tools.facts.values()))
+                    validate_action_claims(answer['summary'],[f for f in tools.facts.values() if f.get('kind')!='experience'])
+                    for section in ('recommendations','risks','counterview'):
+                        for entry in answer[section]:
+                            cited=[f for f in tools.facts.values() if f['id'] in entry['evidence']]
+                            validate_action_claims(' '.join([entry['title'],entry['text'],*entry.get('details',{}).values()]),cited)
                     result={'status':'succeeded','analysis':{**answer,'mode':'llm_assisted','status':'succeeded','model':settings.model},'evidence':list(tools.facts.values())};break
                 except (ValueError,TypeError,KeyError) as exc:
                     checks.append(str(exc)[:180]);messages.append({'role':'assistant','content':content[:6000]});messages.append({'role':'user','content':'结论未通过校验：'+str(exc)[:180]+'。只修改文字或引用，不编造事实，必要时补查工具。evidence仅可逐字复制下列已执行事实id：'+encoded([{'id':references.label(f['id']),'name':f['name']} for f in tools.facts.values()])})

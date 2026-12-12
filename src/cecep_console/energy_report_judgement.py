@@ -19,6 +19,11 @@ def assess(metric):
 
 
 def validate(item,fields):
+    conclusion=fields.get('conclusion','')
+    if item.get('id','').startswith('direction-') and re.search(r'达标|达成目标|达到目标|未达(?:到)?(?:预期|目标|要求)|(?:通过|达到)验收',conclusion):
+        raise ValueError('方向命中没有绑定验收阈值及企业对照，只描述本次预测与实际的同向或反向情况')
+    if item.get('id')=='joint-coverage' and re.search(r'已达标|样本达标|通过验收|达到验收|完成联合校准',conclusion):
+        raise ValueError('只能描述当前样本的经验覆盖与研究目标，不判定达标或校准')
     j=item.get('judgement')
     if not j:return
     text='；'.join(fields.values());kind=j['kind'];conclusion=fields.get('conclusion','')

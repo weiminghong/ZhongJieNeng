@@ -7,7 +7,23 @@ TARGETS={'baseline_pv':('pv_actual','pv_day','日前出力'),
          'updated_pv':('pv_actual','pv_update','日内出力'),
          'baseline_price':('day_price_actual','price_day','日前电价'),
          'updated_price':('rt_price_actual','price_update','实时价格'),
-         'spread':('spread_actual','price_update','价差')}
+         'spread':('spread_actual','price_update','日内价差'),
+         'predeclaration_spread':('spread_actual','price_predeclaration','申报前价差')}
+
+
+def _point_run(c,ref,start):
+    """Resolve the run that actually predicted a retained rolling point."""
+    if not ref or ref.get('origin')!='inference':return ref
+    row=c.execute('SELECT * FROM energy_run WHERE id=?',(ref['id'],)).fetchone()
+    if not row:return None
+    data=json.loads(row['input_json'])
+    if not data.get('joint_protocol'):return ref
+    from .energy_joint_views import interval
+    band=interval(c,row,start)
+    rid=band.get('source_run_id')
+    if not rid:return None
+    result=c.execute('SELECT id,model_id,module,cutoff_at FROM energy_run WHERE id=?',(rid,)).fetchone()
+    return dict(result) if result else None
 
 
 def evaluate(c,original,candidate,target):
@@ -31,23 +47,29 @@ def evaluate(c,original,candidate,target):
             reason='缺同目标完整预测或实际'
         elif left['end']!=right['end'] or left[actual]!=right[actual]:reason='原生区间或实际版本不同'
         else:
-            runs=[refs[i].get(row.get('prediction_refs',{}).get(module)) for i,row in enumerate((left,right))]
+            runs=[_point_run(c,refs[i].get(row.get('prediction_refs',{}).get(module)),start) for i,row in enumerate((left,right))]
             if any(r is None for r in runs) or runs[0]['cutoff_at']!=runs[1]['cutoff_at']:reason='模型输入信息截止不同或缺运行依据'
+            elif runs[0]['cutoff_at']>start:reason='原起报晚于目标开始'
+            elif target in ('baseline_pv','updated_pv') and any(r.get('raw_pv_actual') is not None and r['raw_pv_actual']<0 for r in (left,right)):
+                reason='原始功率为负，不用截零值核准候选'
         if reason:
             excluded.append({'start':start,'reason':reason});continue
         matched.append({'start':start,'end':left['end'],'actual':left[actual],'before':left[target],'after':right[target],
-                        'before_run_id':runs[0]['id'],'after_run_id':runs[1]['id']})
+                        'before_run_id':runs[0]['id'],'after_run_id':runs[1]['id'],'cutoff_at':runs[0]['cutoff_at'],
+                        'before_model':runs[0]['model_id'],'after_model':runs[1]['model_id']})
     if not matched:raise ValueError('没有同区间、同实际及同信息截止的共同样本')
     before=sum(abs(r['before']-r['actual']) for r in matched)/len(matched)
     after=sum(abs(r['after']-r['actual']) for r in matched)/len(matched)
     versions=[]
-    for mid in sorted({refs[i][row[key]]['model_id'] for row in matched for i,key in enumerate(('before_run_id','after_run_id'))}):
+    for mid in sorted({row['after_model'] for row in matched}):
         row=c.execute('SELECT id,name,status,manifest FROM energy_model WHERE id=?',(mid,)).fetchone()
         if row:versions.append({'id':mid,'name':row['name'],'status':row['status'],'manifest_hash':digest(json.loads(row['manifest']))})
     return {'target':target,'target_name':name,'count':len(matched),'before_mae':before,'after_mae':after,'change':after-before,
             'before_max_error':max(abs(r['before']-r['actual']) for r in matched),'after_max_error':max(abs(r['after']-r['actual']) for r in matched),
             'result':'improved' if after<before-1e-9 else 'degraded' if after>before+1e-9 else 'unchanged',
-            'matched':matched,'excluded':excluded,'candidate_versions':versions,'scope_hash':digest([(r['start'],r['end'],r['actual']) for r in matched]),
+            'max_point_increase':max(abs(r['after']-r['actual'])-abs(r['before']-r['actual']) for r in matched),
+            'matched':matched,'excluded':excluded,'candidate_versions':versions,'validation_protocol':'same_target_point_v2',
+            'scope_hash':digest([original['source_id'],target,original['mode'],[(r['start'],r['end'],r['actual'],r['cutoff_at']) for r in matched]]),
             'original_report_id':original['id'],'candidate_report_id':candidate['id'],
             'original_report_hash':original['content_hash'],'candidate_report_hash':candidate['content_hash'],
             'training_started':False,'automatic_activation':False,'generalization_claimed':False}
@@ -73,7 +95,8 @@ def save(path,oid,body,actor,key):
             minimum=body.get('minimum_samples');limit=number(body.get('max_error_increase'))
             if type(minimum) is not int or minimum<1 or limit is None or limit<0:raise ValueError('接受前须明确最少共同样本和最大单点误差可增加量；不能使用默认阈值')
             if result['count']<minimum:raise ValueError('共同样本未达到本次明确的最低要求，请继续观察')
-            if result['after_max_error']-result['before_max_error']>limit:raise ValueError('最大单点误差超过允许退化范围，请退回或继续观察')
+            if result['max_point_increase']>limit:raise ValueError('存在单个时段误差增量超过允许退化范围，请退回或继续观察')
+            if len(result['candidate_versions'])!=len({r['after_model'] for r in result['matched']}):raise ValueError('候选模型版本缺登记，不能接收')
         result['acceptance_policy']={'minimum_samples':body.get('minimum_samples'),'max_error_increase':body.get('max_error_increase'),'scope':'仅当前共同样本，不自动发布模型或规则'}
         receipt={'id':ident('improvement_validation'),'created_at':now(),'reason':body['reason'].strip(),'decision':body['decision'],**result}
         action(c,actor,'improvement_matched_validation_v1',oid,receipt)

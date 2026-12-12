@@ -237,6 +237,8 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             fields=payload.get('fields')
             if not isinstance(fields,dict) or set(fields)!=set(item['fields']) or any(not isinstance(v,str) or len(v)>4000 for v in fields.values()):raise ValueError('只能修订本条已生成的分析字段；固定事实保持只读')
             fields={k:v.strip() for k,v in fields.items()}
+            if any(item['fields'].get(k,'').strip() and not value for k,value in fields.items()):
+                raise ValueError('已生成的分析字段不能清空，请说明缺项或保留原文')
             from .energy_report_judgement import validate
             validate(item,fields)
             if fields=={k:v.strip() for k,v in item['fields'].items()}:raise ValueError('没有修改内容，不另存版本')

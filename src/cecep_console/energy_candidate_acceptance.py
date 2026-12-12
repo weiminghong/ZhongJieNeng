@@ -21,7 +21,15 @@ def save(path,oid,body,actor,key):
         if not r:raise ValueError('请选择本改进事项的实际同样本验证回执')
         validation=json.loads(r['detail'])
         if body['decision']=='accept' and validation['decision']!='accept_for_scope':raise ValueError('验证尚未达到明确接收条件，不能接收候选')
+        if body['decision']=='accept' and (not validation.get('candidate_versions') or validation.get('validation_protocol')!='same_target_point_v2'):
+            raise ValueError('候选缺少逐时退化校验或模型版本，请按相同起报重新验证')
         if body['decision']=='withdraw' and (not prior or prior['decision']!='accept'):raise ValueError('只有已接收候选可撤回')
+        if body['decision']=='withdraw' and (prior['validation_id']!=body['validation_id'] or prior['target_version']!=body['target_version'].strip()):
+            raise ValueError('撤回必须对应当前接收的原验证和目标版本')
+        from .energy_change_release import current as current_release
+        release=current_release(c,oid)
+        if release and release['state']=='trial_approved':
+            raise ValueError('请先由发布岗撤回当前试运行批准，再变更候选接收记录')
         record={'revision':(prior['revision'] if prior else 0)+1,'decision':body['decision'],'validation_id':validation['id'],'validation_hash':digest(validation),
                 'target_version':body['target_version'].strip(),'candidate_report_id':validation['candidate_report_id'],'candidate_versions':validation['candidate_versions'],
                 'scope_hash':validation['scope_hash'],'reason':body['reason'].strip(),'actor':actor,'at':now(),'activation_state':'not_activated','training_started':False,

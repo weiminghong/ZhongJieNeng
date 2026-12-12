@@ -55,6 +55,37 @@ class BookFlow(unittest.TestCase):
 
 
 class BookMeasures(unittest.TestCase):
+    def test_previous_lesson_is_not_a_new_confirmation(self):
+        from cecep_console.energy_agent import validate_action_claims
+        fact=dict(kind='experience',experience_decision='eligible',report_experience_id='fixture')
+        validate_action_claims('已确认经验提示价差方向仍需核对',[fact])
+        for text,facts in [('已确认经验提示价差方向仍需核对',[]),
+                           ('已确认经验提示价差方向仍需核对',[dict(fact,experience_decision='excluded')]),
+                           ('我已确认经验提示中的建议',[fact]),('已确认经验提示谨慎核对，我已确认经验',[fact])]:
+            with self.assertRaises(ValueError):validate_action_claims(text,facts)
+
+    def test_direction_is_not_an_acceptance_claim(self):
+        from cecep_console.energy_report_judgement import validate
+        for item,text in [('direction-0','方向准确率达标'),('direction-1','方向命中未达预期'),('joint-coverage','日内样本达标')]:
+            with self.assertRaises(ValueError):validate({'id':item},{'conclusion':text})
+        validate({'id':'direction-0'},{'conclusion':'预测集中在负向，多数时段实际为正向'})
+
+    def test_largest_error_can_fall_even_when_one_hour_degrades(self):
+        from cecep_console.energy_improvement_validation import evaluate
+        from unittest.mock import patch,Mock
+        def report(key,values):
+            points=[{'start':str(i+1),'end':str(i+2),'day_price_actual':0,'baseline_price':v,
+                     'prediction_refs':{'price_day':key}} for i,v in enumerate(values)]
+            run={'id':key,'model_id':key+'-model','module':'price_day','cutoff_at':'0'}
+            return {'id':key,'source_id':'fixture','period_start':'1','period_end':'3','observed_until':'3',
+                    'mode':'reconstruction','content_hash':key,'body':{'forecast_snapshot':{'runs':[run],'points':points}}}
+        conn=Mock();conn.execute.return_value.fetchone.return_value={'id':'new-model','name':'候选','manifest':'{}','status':'test'}
+        with patch('cecep_console.energy_period_report.report_evidence',return_value={'status':'verified'}):
+            result=evaluate(conn,report('old',[10,0]),report('new',[0,4]),'baseline_price')
+        self.assertEqual(result['result'],'improved')
+        self.assertEqual(result['max_point_increase'],4)
+        self.assertEqual([r['id'] for r in result['candidate_versions']],['new-model'])
+
     def test_automatic_price_change_is_not_a_manual_decision(self):
         from cecep_console.energy_adoption_effects import comparisons,price_parts
         p=dict(baseline_price=30,spread=2,model_price=32,price=39,rt_price_actual=40,price_actual=40,
