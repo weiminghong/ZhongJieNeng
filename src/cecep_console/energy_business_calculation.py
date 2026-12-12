@@ -12,7 +12,7 @@ from .energy_contracts import instant
 
 KIND = 'business_calculation_v1'
 PROGRAM = 'two_settlement_scoped_terms_v4'
-FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) − A×f − F'
+FORMULA = 'Q×D + (A−Q)×R + Σ Cᵢ×(Kᵢ−D) + G×P_G − 明确费用分项'
 
 
 def number(value):
@@ -134,6 +134,7 @@ def calculate(c,p,state,body):
         if output['gross'] is not None:output['gross']=output['gross']+terms['amount'] if terms['amount'] is not None else None
         profile=draft['body'].get('profile',{});green=profile.get('values',{}) if profile.get('kind')=='green' else None
         output['green_attribute']=0. if green is None else None
+        output['green_applicability']='not_selected' if green is None else 'applies'
         if green is not None:
             quantity=next((r['quantity'] for r in green.get('green_rows',[]) if r['start']==point['start']),None);price=green.get('attribute_price')
             if number(quantity) is not None and number(price) is not None and inputs['target_quantity'] is not None and quantity<=inputs['target_quantity']+1e-8:output['green_attribute']=quantity*price
