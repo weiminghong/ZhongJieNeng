@@ -1,0 +1,32 @@
+import {useRef,useState} from 'react';
+import {request,useResource,operationKey} from './api';
+import BusinessSelect from './BusinessSelect';
+import {businessNumber,type PlanBusinessState} from './EnergyPlanBusinessFields';
+import {Pages} from './EnergyDetail';
+type Strategy={id:string;created_at:string;scope:string;rows:{start:string;end:string;baseline:number;power_only:number;coupled:number}[]};
+type Evaluation={id:string;count:number;currency:string;totals:Record<string,number>;differences:Record<string,number>;qualification:string;reason:string};
+export default function EnergyStrategyComparison({planId,state}:{planId:string;state:PlanBusinessState|null}){
+ const [revision,setRevision]=useState(0),[baseline,setBaseline]=useState(''),[ratio,setRatio]=useState(''),[adjust,setAdjust]=useState(''),[cap,setCap]=useState(''),[fee,setFee]=useState(''),[fill,setFill]=useState(''),[reason,setReason]=useState(''),[observed,setObserved]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[chosen,setChosen]=useState(''),[page,setPage]=useState(0);
+ const root='/api/v1/energy/plans/'+planId+'/business/strategies',data=useResource<{plans:{id:string;name:string}[];sets:Strategy[];evaluations:Evaluation[];eligible:boolean;can_write:boolean}>(root,revision),strategy=data.data?.sets.find(r=>r.id===chosen)||data.data?.sets[0],evaluation=data.data?.evaluations[0],attempt=useRef<{signature:string;key:string}|null>(null);
+ async function send(evaluate=false){if(busy)return;const currency=state?.draft?.body.quote_currency||'';const path=evaluate?root+'/evaluate':root;
+ const payload=evaluate?{strategy_id:strategy?.id,observed_until:observed+'Z',reason}:{baseline_plan_id:baseline,business_draft_id:state?.draft?.id,base_ratio:Number(ratio),adjustment_ratio:Number(adjust),quantity_cap:Number(cap),fee_items:[{name:'明确单位费用',basis:'per_mwh',rate:Number(fee),allocation:'by_energy',currency,evidence:reason}],fill_assumption:fill,basis:reason};
+ const signature=JSON.stringify([path,payload]);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};setBusy(true);setError('');
+ try{const result=await request<{id:string}>(path,{key:attempt.current.key,payload});if(!evaluate)setChosen(result.id);setRevision(v=>v+1);attempt.current=null;}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ return <section className="plan-business-editor" aria-label="申报前策略比较">
+ {data.data?.eligible&&data.data.can_write&&state?.editable&&<><div className="plan-business-grid">
+ <label>现行基准方案<BusinessSelect aria-label="策略基准方案" value={baseline} onChange={e=>setBaseline(e.target.value)}><option value="">请选择同截止日前方案</option>{data.data.plans.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</BusinessSelect></label>
+ <label>基准报量比例<input type="number" min="0" max="1" step="any" aria-label="基准报量比例" value={ratio} onChange={e=>setRatio(e.target.value)}/></label>
+ <label>价差调整比例<input type="number" min="0" max="1" step="any" aria-label="价差调整比例" value={adjust} onChange={e=>setAdjust(e.target.value)}/></label>
+ <label>每段电量上限 · MWh<input type="number" min="0" step="any" aria-label="策略电量上限" value={cap} onChange={e=>setCap(e.target.value)}/></label>
+ <label>单位费用 · 本币种/MWh<input type="number" min="0" step="any" aria-label="策略明确费用" value={fee} onChange={e=>setFee(e.target.value)}/></label>
+ <label>成交假设<select aria-label="策略成交假设" value={fill} onChange={e=>setFill(e.target.value)}><option value="">请选择</option><option value="all_accepted">固定报量全部接受</option><option value="price_taker">按已保存分段报价与实际日前价匹配</option></select></label></div>
+ <button type="button" disabled={busy||!baseline||!ratio.trim()||!adjust.trim()||!cap.trim()||!fee.trim()||!fill||reason.trim().length<3} onClick={()=>void send()}>冻结三组策略</button></>}
+ {data.data&&!data.data.eligible&&<p>已成交持仓保持固定，申报前报量策略在日前方案中生成。</p>}
+ {strategy&&<><label>冻结策略<BusinessSelect aria-label="冻结策略版本" value={strategy.id} onChange={e=>{setChosen(e.target.value);setPage(0);}}>{data.data?.sets.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,19).replace('T',' ')} UTC</option>)}</BusinessSelect></label><table className="plan-business-table"><thead><tr><th>时段 · UTC</th><th>现行报量</th><th>更换功率后</th><th>电价协同后</th></tr></thead><tbody>{strategy.rows.slice(page*5,page*5+5).map(r=><tr key={r.start}><th>{r.start.slice(11,16)}</th>{['baseline','power_only','coupled'].map(k=><td key={k}>{businessNumber(r[k as 'baseline'])} MWh</td>)}</tr>)}</tbody></table><Pages page={page} pages={Math.max(1,Math.ceil(strategy.rows.length/5))} total={strategy.rows.length} set={setPage}/>
+ {data.data?.can_write&&<><label>回放观察截止 · UTC<input type="datetime-local" step="1" aria-label="策略回放观察截止" value={observed} onChange={e=>setObserved(e.target.value)}/></label><button type="button" disabled={busy||!observed||reason.trim().length<3} onClick={()=>void send(true)}>按已结束共同样本回放</button></>}</>}
+ <label>策略或评价依据<input aria-label="策略比较依据" maxLength={1200} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+ {evaluation&&<><h3>共同样本 {evaluation.count} 个区间</h3><dl className="plan-business-contract">{Object.entries(evaluation.totals).map(([k,v])=><div key={k}><dt>{{baseline:'现行基准',power_only:'仅更换功率',coupled:'电价与策略协同'}[k]}</dt><dd>{businessNumber(v)} {evaluation.currency==='CNY'?'人民币':'美元'}</dd></div>)}{Object.entries(evaluation.differences).map(([k,v])=><div key={k}><dt>{{power:'功率分步增量',price_strategy:'电价策略增量',total:'总差额'}[k]}</dt><dd>{businessNumber(v)}</dd></div>)}</dl><p>{evaluation.qualification}</p></>}
+ {(error||data.error)&&<p role="alert" className="energy-error">{error||data.error}</p>}
+ </section>;
+}
+

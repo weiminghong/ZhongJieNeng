@@ -26,7 +26,8 @@ def save(path,pid,body,actor,key):
                 parts.append({'quantity':q,'price':price})
             if any(b['price']<a['price'] for a,b in zip(parts,parts[1:])):raise ValueError('卖出研究报价各段价格须不下降')
             if rows[start].get('quantity') is None or abs(sum(r['quantity'] for r in parts)-rows[start]['quantity'])>1e-8:raise ValueError('分段电量合计必须等于本小时草案报量')
-            profile=d['body'].get('profile',{}).get('values',{})
+            from .energy_business_profiles import component
+            profile=component(d['body'],'quotation').get('values',{})
             if any(profile.get('quote_floor',r['price'])>r['price'] or profile.get('quote_cap',r['price'])<r['price'] for r in parts):raise ValueError('分段报价超出当前任务明确的上下限')
             value={'start':start,'segments':parts}
             if p.get('simulation') and start<p['simulation']['current_business_time'] and value!=old.get(start):raise ValueError('已开始时段的报价曲线不能修改')

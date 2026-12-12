@@ -4,6 +4,23 @@ from fastapi import Request
 def attach(app,path,plan_access,actor,Command):
     from . import energy_plan_business as business
     from .energy_store import opened
+    @app.get('/api/v1/energy/plans/{pid}/business/strategies')
+    def strategies(pid:str,request:Request):
+        access=plan_access(request,pid)
+        from .energy_strategy import catalog
+        with opened(path) as c:return {**catalog(c,pid),'can_write':'editor' in access.roles}
+    @app.post('/api/v1/energy/plans/{pid}/business/strategies')
+    def strategy(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('策略身份与授权不一致')
+        from .energy_strategy import save
+        return save(path,pid,b.payload,who,b.key)
+    @app.post('/api/v1/energy/plans/{pid}/business/strategies/evaluate')
+    def evaluate_strategy(pid:str,b:Command,request:Request):
+        access=plan_access(request,pid);who=actor(request)
+        if access.principal!=who:raise PermissionError('策略评价身份与授权不一致')
+        from .energy_strategy import evaluate
+        return evaluate(path,pid,b.payload,who,b.key)
     @app.get('/api/v1/energy/plans/{pid}/business/stress')
     def stress_history(pid:str,request:Request):
         access=plan_access(request,pid)

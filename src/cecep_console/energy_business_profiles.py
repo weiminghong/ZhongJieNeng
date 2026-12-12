@@ -18,6 +18,32 @@ COMMON=[('legal_entity','交易主体','text'),('site','场站','text'),('dispat
 
 def schema():return [{'key':k,'name':v[0],'fields':[{'key':key,'name':name,'kind':kind} for key,name,kind in COMMON+v[1]]} for k,v in SCHEMAS.items()]
 
+def components(body):
+    if 'components' in body:return dict(body['components'])
+    legacy=body.get('profile')
+    return {legacy['kind']:legacy} if legacy else {}
+
+def component(body,kind):
+    return components(body).get(kind,{})
+
+def common_values(body):
+    values={}
+    for item in components(body).values():
+        for key,_,_ in COMMON:
+            value=item['values'].get(key)
+            if value is not None:
+                if key in values and values[key]!=value:raise ValueError('同版业务分项的对象映射不一致')
+                values[key]=value
+    return values
+
+def rebuild(c,p,d,previous):
+    result={}
+    for kind,item in components(previous).items():
+        context={'body':{**d['body'],'components':components(previous)}}
+        values,missing=validate(c,p,context,kind,item['values'])
+        result[kind]={**item,'values':values,'derived':derived(p,d,kind,values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review'}
+    return result
+
 def derived(p,d,kind,values):
     rows=[]
     from .energy_business_terms import position
@@ -38,7 +64,7 @@ def derived(p,d,kind,values):
 def view(c,pid):
     from .energy_plan_business import current,_plan
     p=_plan(c,pid);s=current(c,pid);d=s['draft'];profile=d['body'].get('profile') if d else None
-    return {'schemas':schema(),'profile':profile,'editable':s['editable'],'requires_business_draft':not d,'facts':{
+    return {'schemas':schema(),'profile':profile,'components':list(components(d['body']).values()) if d else [],'common_values':common_values(d['body']) if d else {},'editable':s['editable'],'requires_business_draft':not d,'facts':{
        'day':p['day'],'purpose':p['purpose'],'cutoff':p['cutoff_at'],'scope':s['scope'],'contract_count':len((d or {}).get('body',{}).get('contracts',[])),
        'calculation':s['calculation'],'reconciliation':s['reconciliation']},'history':[json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(KIND,pid))]}
 
@@ -57,7 +83,7 @@ def validate(c,p,d,kind,values):
                 start=instant(row['start']);q=row['quantity']
                 if start not in starts or start in seen or type(q) not in (float,int) or not math.isfinite(q) or q<0:raise ValueError('属性时段或电量无效')
                 if starts[start].get('quantity') is None or q>starts[start]['quantity']+1e-8:raise ValueError('属性分时电量不得超过同小时草案电量')
-                previous=d['body'].get('profile',{}).get('values',{}).get('green_rows',[])
+                previous=component(d['body'],'green').get('values',{}).get('green_rows',[])
                 if p.get('simulation') and start<p['simulation']['current_business_time'] and not any(x['start']==start and x['quantity']==q for x in previous):raise ValueError('已经开始的属性交割时段不能修改')
                 seen.add(start);curve.append({'start':start,'quantity':q})
             clean[k]=sorted(curve,key=lambda x:x['start'])
@@ -82,7 +108,7 @@ def validate(c,p,d,kind,values):
             used=0
             for family,other in latest.items():
                 if family==p['family_id']:continue
-                entry=other['body'].get('profile',{});v=entry.get('values',{})
+                entry=component(other['body'],'green');v=entry.get('values',{})
                 if entry.get('kind')=='green' and v.get('attribute_batch')==clean['attribute_batch'] and v.get('rights_owner')==clean['rights_owner']:used+=v.get('allocated_mwh',0)
             if used+clean['allocated_mwh']>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
     missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
@@ -102,11 +128,13 @@ def save(path,pid,body,actor,key):
         p=_plan(c,pid);s=current(c,pid);d=s['draft']
         if not s['editable'] or not d or d['id']!=body.get('business_draft_id'):raise ValueError('请保存当前未归档的业务草案并核对版本')
         values,missing=validate(c,p,d,body['kind'],body.get('values'))
-        previous=d['body'].get('profile',{})
+        previous=component(d['body'],body['kind'])
         if previous.get('kind')==body['kind'] and previous.get('values')==values:raise ValueError('任务内容未变化')
         profile={'kind':body['kind'],'name':SCHEMAS[body['kind']][0],'values':values,'derived':derived(p,d,body['kind'],values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review','revision':previous.get('revision',0)+1,'reason':body['reason'].strip(),'at':now()}
-        normalized={**d['body'],'profile':profile};copy={k:v for k,v in d.items() if k not in ('event_id','at')}
+        normalized={**d['body'],'profile':profile,'components':{**components(d['body']),body['kind']:profile}}
+        common_values(normalized)
+        copy={k:v for k,v in d.items() if k not in ('event_id','at')}
         copy.update(id=ident('business_draft'),revision=d['revision']+1,body=normalized,created_at=now(),reason=profile['reason'],content_hash=_content(p,normalized,d['contract'],d.get('site_binding')))
         from .energy_contract_ledger import check,allocation_state
         check(c,p,copy);action(c,actor,DRAFT,pid,copy);allocation_state(c,p,copy,'reserved',actor,profile['reason']);action(c,actor,KIND,pid,profile)
-        result={'profile':profile,'business_draft_id':copy['id'],'requires_reassessment':True};remember(c,key,actor,payload,result);return result
+        result={'profile':profile,'components':list(normalized['components'].values()),'business_draft_id':copy['id'],'requires_reassessment':True};remember(c,key,actor,payload,result);return result

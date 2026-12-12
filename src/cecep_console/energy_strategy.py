@@ -1,0 +1,110 @@
+"""Frozen pre-declaration strategies and matched, conditional market replay."""
+import json,math
+from datetime import datetime
+from .energy_store import opened,action,command_result,remember,ident,now,digest,source
+from .energy_business_calculation import number
+KIND='business_strategy_set_v1'
+REPLAY='business_strategy_evaluation_v1'
+
+def history(c,pid,kind=KIND):
+    return [json.loads(r['detail']) for r in c.execute('SELECT detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC',(kind,pid))]
+
+def catalog(c,pid):
+    from .energy_plan_business import _plan
+    p=_plan(c,pid);rows=c.execute('SELECT id,version,created_at FROM energy_plan WHERE source_id=? AND day=? AND cutoff_at=? AND purpose=? AND mode=? ORDER BY rowid DESC',(p['source_id'],p['day'],p['cutoff_at'],'day_ahead',p['mode']))
+    return {'plans':[{'id':r['id'],'name':'日前第'+str(r['version'])+'版 · '+r['created_at'][:19].replace('T',' ')} for r in rows],
+            'sets':history(c,pid),'evaluations':history(c,pid,REPLAY),'eligible':p['purpose']=='day_ahead'}
+
+def save(path,pid,body,actor,key):
+    required={'baseline_plan_id','business_draft_id','base_ratio','adjustment_ratio','quantity_cap','fee_items','fill_assumption','basis'}
+    if set(body)!=required or body.get('fill_assumption') not in ('all_accepted','price_taker'):raise ValueError('请明确基准方案、报量策略、费用和成交假设')
+    if not isinstance(body.get('basis'),str) or not 3<=len(body['basis'].strip())<=1200:raise ValueError('请说明策略来源和成交假设依据')
+    for field in ('base_ratio','adjustment_ratio','quantity_cap'):
+        if number(body.get(field)) is None or body[field]<0:raise ValueError('报量比例、调整幅度和每段上限须明确非负数值')
+    if body['base_ratio']>1 or body['adjustment_ratio']>1:raise ValueError('研究报量及调整比例须在零至一之间')
+    payload={'operation':KIND,'plan_id':pid,'body':body}
+    with opened(path,write=True) as c:
+        old=command_result(c,key,actor,payload)
+        if old:return old
+        from .energy_plan_business import _plan,current
+        from .energy_business_profiles import components,component
+        p=_plan(c,pid);baseline=_plan(c,body['baseline_plan_id']);state=current(c,pid);d=state['draft']
+        if not d or d['id']!=body['business_draft_id'] or not state['editable']:raise ValueError('请选择当前可编辑的业务方案版本')
+        if p['purpose']!='day_ahead' or baseline['purpose']!='day_ahead':raise ValueError('成交后持仓固定，策略报量生成仅用于申报前方案')
+        if any(p[k]!=baseline[k] for k in ('source_id','day','cutoff_at','mode')):raise ValueError('基准与项目方案须同来源、目标日、信息截止及模式')
+        if p.get('simulation') and p['simulation']['current_business_time']>=p['coverage_start']:raise ValueError('已进入交付日，不能追认申报前策略')
+        from .energy_business_costs import fees
+        items=fees({'fee_items':body['fee_items']},d['body']['quote_currency'])
+        if not items:raise ValueError('比较须明确费用，零费用也须有依据')
+        if d['body']['average_power_assumption'] is not True:raise ValueError('请明确区间平均功率的电量换算假设')
+        oldpoints={r['start']:r for r in baseline['points']};planned={r['start']:r for r in d['body']['rows']};rows=[];excluded=[]
+        limit_values=component(d['body'],'generation').get('values',{})
+        for point in p['points']:
+            oldpoint=oldpoints.get(point['start']);planrow=planned.get(point['start'],{});spread=point.get('pre_declaration_price_reference')
+            if not oldpoint or any(number(v) is None for v in (oldpoint.get('model_pv'),point.get('model_pv'),point.get('baseline_price'),spread,planrow.get('entitled_quantity'))):
+                excluded.append({'start':point['start'],'reason':'缺原预测、项目预测、申报前价格或明确可交易权益'});continue
+            hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
+            cap=min(body['quantity_cap'],planrow['entitled_quantity'])
+            caps=[limit_values.get(k) for k in ('available_capacity','dispatch_limit')]
+            if all(number(x) is not None for x in caps):cap=min(cap,min(caps)*hours)
+            original=max(0,oldpoint['model_pv'])*hours;project=max(0,point['model_pv'])*hours
+            base_q=min(cap,original*body['base_ratio']);model_q=min(cap,project*body['base_ratio'])
+            direction=1 if point['baseline_price']>spread else -1 if point['baseline_price']<spread else 0
+            coupled=min(cap,max(0,model_q+direction*project*body['adjustment_ratio']))
+            curve=next((r['segments'] for r in d['body'].get('quote_curves',[]) if r['start']==point['start']),[])
+            if body['fill_assumption']=='price_taker' and not curve:
+                excluded.append({'start':point['start'],'reason':'按价格受理假设须有本时段分段报价'});continue
+            rows.append({'start':point['start'],'end':point['end'],'hours':hours,'baseline':base_q,'power_only':model_q,'coupled':coupled,
+                         'forecast_day_price':point['baseline_price'],'forecast_rt_price':spread,'cap':cap,'quote_segments':curve})
+        if not rows:raise ValueError('没有完整且可核验的申报前策略区间')
+        result={'id':ident('strategy_set'),'created_at':now(),'plan_id':pid,'baseline_plan_id':baseline['id'],'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'day':p['day'],'cutoff':p['cutoff_at'],
+                'baseline_hash':digest(baseline['points']),'project_hash':digest(p['points']),'business_hash':d['content_hash'],'business_snapshot':d,
+                'parameters':body,'rows':rows,'excluded':excluded,'currency':d['body']['quote_currency'],'scope':'现行、仅更换功率、加入电价策略；固定成交假设','formal_money':False,'training_started':False}
+        result['content_hash']=digest(result);action(c,actor,KIND,pid,result);remember(c,key,actor,payload,result);return result
+
+def evaluate(path,pid,body,actor,key):
+    if set(body)!={'strategy_id','observed_until','reason'} or not isinstance(body.get('reason'),str) or len(body['reason'].strip())<3:raise ValueError('请固定策略、观察截止与评价依据')
+    from .energy_contracts import instant
+    observed=instant(body['observed_until']);payload={'operation':REPLAY,'plan_id':pid,'body':body}
+    with opened(path,write=True) as c:
+        old=command_result(c,key,actor,payload)
+        if old:return old
+        from .energy_plan_business import _plan
+        from .energy_business_calculation import _observations,ledger
+        from .energy_business_terms import contract_difference
+        from .energy_business_costs import allocate
+        p=_plan(c,pid);frozen=next((s for s in history(c,pid) if s['id']==body['strategy_id']),None)
+        if not frozen:raise ValueError('策略不属于当前方案')
+        if frozen['source_hash']!=source(c,p['source_id'])['content_hash']:raise ValueError('来源版本改变，不能复用旧策略作为同样本结果')
+        if p.get('simulation') and observed>p['simulation']['current_business_time']:raise ValueError('评价观察截止超过本轮已揭示时刻')
+        points={r['start']:r for r in p['points']};d=frozen['business_snapshot'];planned={r['start']:r for r in d['body']['rows']};rows=[];excluded=[]
+        for r in frozen['rows']:
+            values=_observations(c,p,observed,points[r['start']])
+            if not values or any(number(values[k]) is None for k in ('power','day_price','rt_price')):
+                excluded.append({'start':r['start'],'reason':'缺已结束同目标实绩或价格'});continue
+            actual=max(0,values['power'])*r['hours'];D,R=values['day_price'],values['rt_price']
+            contract=contract_difference(d,planned.get(r['start'],{}),D,R)
+            if contract['amount'] is None:
+                excluded.append({'start':r['start'],'reason':'合同价格或分时量缺项'});continue
+            arms={}
+            for arm in ('baseline','power_only','coupled'):
+                q=r[arm];ratio=1.
+                if frozen['parameters']['fill_assumption']=='price_taker':
+                    curve=r['quote_segments'];total=sum(x['quantity'] for x in curve);ratio=sum(x['quantity'] for x in curve if x['price']<=D)/total if total else 0.
+                accepted=q*ratio;result=ledger(accepted,actual,D,R)
+                arms[arm]={'offered':q,'assumed_cleared':accepted,'gross':result['gross']+contract['amount'],'day_ahead':result['day_ahead'],'real_time_difference':result['real_time_difference'],'contract_difference':contract['amount']}
+            rows.append({'start':r['start'],'end':r['end'],'actual_quantity':actual,'day_price':D,'rt_price':R,'arms':arms})
+        if not rows:raise ValueError('尚无同实绩同价格的完整共同样本')
+        costs=allocate(frozen['parameters']['fee_items'],[r['actual_quantity'] for r in rows])
+        if any(x is None for x in costs):raise ValueError('共同样本缺完整费用或费用分配依据')
+        for row,cost in zip(rows,costs):
+            for arm in row['arms'].values():arm.update(cost=cost,net=arm['gross']-cost)
+        totals={arm:math.fsum(r['arms'][arm]['net'] for r in rows) for arm in ('baseline','power_only','coupled')}
+        actual=math.fsum(r['actual_quantity'] for r in rows)
+        diff={'power':totals['power_only']-totals['baseline'],'price_strategy':totals['coupled']-totals['power_only'],'total':totals['coupled']-totals['baseline']}
+        assert math.isclose(diff['power']+diff['price_strategy'],diff['total'],abs_tol=1e-8)
+        result={'id':ident('strategy_evaluation'),'strategy_id':frozen['id'],'strategy_hash':frozen['content_hash'],'created_at':now(),'observed_until':observed,'currency':frozen['currency'],'count':len(rows),'rows':rows,'excluded':excluded,'totals':totals,'differences':diff,
+                'actual_quantity':actual,'per_mwh':{k:v/actual if actual else None for k,v in totals.items()},'formal_money':False,'causal_claim':False,
+                'qualification':'按冻结报量和明确成交假设回放，未模拟市场反馈，未形成实际成交或正式净收益','reason':body['reason'].strip()}
+        result['content_hash']=digest(result);action(c,actor,REPLAY,pid,result);remember(c,key,actor,payload,result);return result
+

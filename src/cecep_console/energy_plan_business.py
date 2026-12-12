@@ -93,7 +93,8 @@ def current(c,pid,draft_id=None):
     review=latest_reconciliation(c,pid)
     if review:
         review={**review,'stale':_review_stale(c,p,draft,review)}
-    return {'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
+    from .energy_business_basis import issues as basis_issues
+    return {'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),
@@ -177,10 +178,11 @@ def save(path,pid,body,actor,key):
             bystart={r['start']:r for r in clean}
             curves=previous['body']['quote_curves'];normalized['quote_curves']=curves
             normalized['quote_curve_stale']=any(r['start'] not in bystart or bystart[r['start']].get('quantity') is None or abs(sum(x['quantity'] for x in r['segments'])-bystart[r['start']]['quantity'])>1e-8 for r in curves)
-        if previous and previous['body'].get('profile'):
-            from .energy_business_profiles import validate,derived
-            profile=previous['body']['profile'];values,missing=validate(c,p,{'body':normalized},profile['kind'],profile['values'])
-            normalized['profile']={**profile,'values':values,'derived':derived(p,{'body':normalized},profile['kind'],values),'missing':missing,'state':'needs_information' if missing else 'ready_for_review'}
+        if previous and (previous['body'].get('profile') or previous['body'].get('components')):
+            from .energy_business_profiles import rebuild
+            normalized['components']=rebuild(c,p,{'body':normalized},previous['body'])
+            old=previous['body'].get('profile')
+            if old:normalized['profile']=normalized['components'][old['kind']]
         for entry in contracts:
             record=entry['record'];limit=record['values'].get('quantity')
             if limit is None:continue
@@ -201,13 +203,18 @@ def require_archive(c,p,body):
     if not d:return None
     if body.get('business_draft_id')!=d['id'] or body.get('business_confirmed') is not True:raise ValueError('请核对并确认当前业务草案版本')
     if p['analysis'].get('mode')=='llm_assisted' and not state['analysis_current']:raise ValueError('合同或申报草案已改变，请重新研判后审核')
-    if d['body'].get('profile',{}).get('missing'):raise ValueError('所选业务任务仍缺必要条件：'+'、'.join(d['body']['profile']['missing']))
-    if d['body'].get('profile',{}).get('kind')=='generation':
-        limits=d['body']['profile']['values'];upper=min(limits['available_capacity'],limits['dispatch_limit'])
+    from .energy_business_basis import require
+    require(p,d)
+    from .energy_business_profiles import components,component
+    for item in components(d['body']).values():
+        if item.get('missing'):raise ValueError(item['name']+'仍缺必要条件：'+'、'.join(item['missing']))
+    if component(d['body'],'generation'):
+        limits=component(d['body'],'generation')['values'];upper=min(limits['available_capacity'],limits['dispatch_limit'])
         if any(x.get('pv') is None or x['pv']>upper+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>=p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
-    values=d['body'].get('profile',{}).get('values',{})
-    for field in ('deadline','execution_deadline'):
-        if p.get('simulation') and values.get(field) and values[field]<=p['simulation']['current_business_time']:raise ValueError('本业务任务已过执行截止，不能确认采用')
+    for item in components(d['body']).values():
+        values=item['values']
+        for field in ('deadline','execution_deadline'):
+            if p.get('simulation') and values.get(field) and values[field]<=p['simulation']['current_business_time']:raise ValueError('本业务任务已过执行截止，不能确认采用')
     if d['body'].get('quote_curve_stale'):raise ValueError('报量已变化，请核对并另存匹配的新分段报价后重新研判')
     from .energy_business_rules import issues
     rule_issues=issues(c,d)
@@ -225,9 +232,11 @@ def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     if expected is not _UNSET and (d or {}).get('content_hash')!=expected:raise ValueError('业务条件在研判期间变化，结果未贴到其他草案')
     if not d:return
     p=_plan(c,new_pid);copy={k:v for k,v in d.items() if k not in ('event_id','at')}
-    if d['body'].get('profile'):
-        from .energy_business_profiles import derived
-        profile=d['body']['profile'];copy['body']={**d['body'],'profile':{**profile,'derived':derived(p,d,profile['kind'],profile['values'])}}
+    if d['body'].get('profile') or d['body'].get('components'):
+        from .energy_business_profiles import rebuild
+        all_items=rebuild(c,p,d,d['body'])
+        copy['body']={**d['body'],'components':all_items}
+        if d['body'].get('profile'):copy['body']['profile']=all_items[d['body']['profile']['kind']]
     copy.update(id=ident('business_draft'),revision=1,created_at=now(),inherited_from=d['id'],content_hash=_content(p,copy['body'],d['contract'],d.get('site_binding')))
     action(c,actor,DRAFT,new_pid,copy)
     from .energy_business_calculation import saved as saved_calculations,KIND
@@ -411,9 +420,9 @@ def grounding(d):
         r=entry['record'];labels={'name':'名称','number':'编号','counterparty':'对手方','contract_type':'合同品种','delivery_point':'结算点','settlement_cycle':'结算周期','payment_terms':'付款约定','deviation_terms':'偏差责任','termination_terms':'变更终止条件','clause_reference':'条款位置','external_status':'原件状态','rights_holder':'权益归属','allocation_basis':'分配依据','price_basis':'计价基准'}
         parts.append('固定合同：'+'；'.join(labels[k]+'：'+v for k,v in r.get('contract_details',{}).items() if k in labels)+'；人工核对：'+entry['check']['name'])
     parts.append('固定日前出清持仓：'+str(len(body.get('commitments',[])))+'份；未绑定时日内收益缺日前成交电量，不以预测代替')
-    if body.get('profile'):
-        from .energy_business_profiles import SCHEMAS,COMMON
-        profile=body['profile'];labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
+    from .energy_business_profiles import SCHEMAS,COMMON,components
+    for profile in components(body).values():
+        labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
         def displayed(value):
             if isinstance(value,list):return '；'.join(x['start'][11:16]+' UTC '+format(x['quantity'],'.5g')+' MWh' for x in value)
             return format(value,'.5g') if type(value) in (int,float) else str(value)

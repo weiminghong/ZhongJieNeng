@@ -102,6 +102,9 @@ def calculate(c,p,state,body):
         starts=_adopted_starts(c,p,maximum)
         executions={r['start']:r for r in reconcile(p,draft,state['executions'],observed,starts)} if phase=='execution' else {}
     else:executions={}
+    if phase=='expected':
+        from .energy_business_basis import require
+        require(p,draft,starts)
     rows=[]
     for point in p['points']:
         if point['start'] not in starts or phase!='expected' and point['end']>observed:continue
@@ -132,7 +135,8 @@ def calculate(c,p,state,body):
         output=ledger(inputs['quantity'],inputs['target_quantity'],inputs['day_price'],inputs['rt_price'],fee_per_mwh=fee,fixed_fee=None if fixed is None else 0.)
         output['contract_difference']=terms['amount'];output['missing']+=terms['missing']
         if output['gross'] is not None:output['gross']=output['gross']+terms['amount'] if terms['amount'] is not None else None
-        profile=draft['body'].get('profile',{});green=profile.get('values',{}) if profile.get('kind')=='green' else None
+        from .energy_business_profiles import component
+        profile=component(draft['body'],'green');green=profile.get('values',{}) if profile else None
         output['green_attribute']=0. if green is None else None
         output['green_applicability']='not_selected' if green is None else 'applies'
         if green is not None:
@@ -159,6 +163,7 @@ def calculate(c,p,state,body):
     for row,cost in zip(rows,costs):
         row['outputs']['cost']=cost;row['outputs']['net_reference']=row['outputs']['gross']-cost if row['outputs']['gross'] is not None and cost is not None else None
         row['outputs']['missing']=[x for x in row['outputs']['missing'] if x!='完整费用假设']+(['完整费用假设或固定费分配依据'] if cost is None else [])
+        row['outputs']['state']='missing' if row['outputs']['gross'] is None else 'partial' if row['outputs']['missing'] else 'calculated'
         bill=row['bill_comparison'];data=executions.get(row['start'],{})
         target=row['outputs']['gross'] if bill['basis']=='gross' else row['outputs']['net_reference'] if bill['basis']=='net' else None
         qualified=data.get('bill_currency')==currency and target is not None and bill['amount'] is not None
