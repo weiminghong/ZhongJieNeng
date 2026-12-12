@@ -47,10 +47,10 @@ def _links(c,pid,boundary=None):
 
 
 def _review_stale(c,p,draft,review,boundary=None):
-    from .energy_business_calculation import saved,PROGRAM
+    from .energy_business_calculation import saved
     boundary=boundary if boundary is not None else 2**63-1
     linked_hash=digest(_links(c,p['id'],boundary))
-    matching=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r['program']==PROGRAM and r.get('intent','current')=='current'
+    matching=next((r for r in saved(c,p['id'],boundary) if r['phase']=='execution' and r.get('intent','current')=='current'
                    and r.get('business_hash')==(draft or {}).get('content_hash') and r['observed_until']==review['observed_until'] and r.get('execution_record_hash')==linked_hash),None)
     return review['record_hash']!=linked_hash or review.get('adopted_starts')!=_adopted_starts(c,p,boundary) or review.get('calculation_id')!=(matching['id'] if matching else None)
 
