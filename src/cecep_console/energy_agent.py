@@ -261,6 +261,7 @@ def execute(path,rid,access):
             system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'
             required='、'.join(CATALOG[k][0] for k in required_checks)
             if forecast_modules:
+                system+='\n不要写“导致”或“造成”，包括“避免……导致……”这类提醒。直接写需核对的风险和条件，例“分开核对两个价格口径，避免误判”。日内建议只针对尚未执行的范围，不能改报已出清持仓。'
                 required+='。必须分别调用 read_forecasts，module 依次为 '+ '、'.join(forecast_modules)+'。先完成以上每项核查再补查可选工具。'
                 if scope['purpose']=='day_ahead' and 'price_update' in forecast_modules:
                     required+='这里的 price_update 是本次申报前独立预测，不能混作日内新信息。'
@@ -270,9 +271,10 @@ def execute(path,rid,access):
                 check_live()
                 if time.monotonic()-started>skill.max_seconds:raise ValueError('本次研判已达到时间上限，保留已执行核查')
                 body={'model':settings.model,'messages':messages,'tools':definitions(skill),'tool_choice':'auto','temperature':0.1,'max_tokens':settings.max_output_tokens}
-                if len(calls)>=skill.max_calls or turn==skill.max_turns-1:
+                if len(calls)>=skill.max_calls or turn==skill.max_turns-1 or (forecast_modules and checks):
                     body.pop('tools');body.pop('tool_choice');body['response_format']={'type':'json_object'}
-                    messages.append({'role':'user','content':'本轮工具核查已结束，只基于已经返回的事实输出规定JSON。未执行的进一步核查列为下一步，不能声称已做。'})
+                    reminder='上次校验问题：'+'。'.join(dict.fromkeys(checks[-3:]))+'。同时检查所有字段，不得用其他因果词替换原断言。' if checks else ''
+                    messages.append({'role':'user','content':reminder+'本轮工具核查已结束，只基于已经返回的事实输出规定JSON。未执行的进一步核查列为下一步，不能声称已做。'})
                 if settings.model.lower().startswith('qwen'):body['enable_thinking']=False
                 req=Request(validate_endpoint(settings.base_url)+'/chat/completions',data=encoded(body).encode(),headers={'Authorization':'Bearer '+settings.api_key,'Content-Type':'application/json'})
                 with provider_open(req,timeout=settings.timeout_seconds) as response:data=json.loads(response.read(1024*1024))
