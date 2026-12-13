@@ -16,20 +16,23 @@ def attach(app,path,read_access,write_actor):
     def improvement_access(request,source_id):
         access=read_access(request)
         if not isinstance(source_id,str) or not source_id:raise ValueError("请选择明确的改进意见来源")
-        if not ({"*","energy_project",source_id}&set(access.scopes)):raise PermissionError("当前身份无权访问此来源的改进意见")
+        if "internal" not in access.visibilities or not ({"*","energy_project",source_id}&set(access.scopes)):raise PermissionError("当前身份无权访问此来源的改进意见")
 
     @app.get("/api/v1/energy/experiences")
     def experiences(request:Request,source_id:str,page:int=0):
-        read_access(request)
+        improvement_access(request,source_id)
         with opened(path) as c:return lifecycle.list_cases(c,source_id,page)
 
     @app.get("/api/v1/energy/experiences/{oid}")
     def experience(oid:str,request:Request):
-        read_access(request)
-        with opened(path) as c:return lifecycle.case_detail(c,oid)
+        with opened(path) as c:item=lifecycle.case_detail(c,oid)
+        improvement_access(request,item["source_id"])
+        return item
 
     @app.post("/api/v1/energy/experiences/{oid}/events")
     def experience_event(oid:str,b:Command,request:Request):
+        with opened(path) as c:item=lifecycle.case_detail(c,oid)
+        improvement_access(request,item["source_id"])
         return lifecycle.case_event(path,oid,b.payload,write_actor(request),b.key)
 
     @app.get("/api/v1/energy/improvements")

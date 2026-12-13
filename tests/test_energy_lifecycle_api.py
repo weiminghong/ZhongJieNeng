@@ -35,6 +35,16 @@ class LifecycleAPITests(unittest.TestCase):
         read=self.client.get('/api/v1/energy/experiences',params={'source_id':self.f.sid})
         self.assertEqual(read.status_code,200);self.assertEqual(read.json()['items'][0]['lifecycle']['name'],'已撤回')
 
+    def test_case_list_detail_and_withdraw_require_the_actual_source_scope(self):
+        self.login();path='/api/v1/energy/experiences';oid=self.fixture.case_id
+        policy={'isolated-case-token':dict(principal='restricted-case',roles=['reader','editor'],scopes=['another-source'],visibilities=['public','internal'])}
+        with patch.dict(os.environ,{'CECEP_KNOWLEDGE_ACCESS_JSON':json.dumps(policy)}):
+            headers={'x-knowledge-token':'isolated-case-token'}
+            self.assertEqual(self.client.get(path,params={'source_id':self.f.sid},headers=headers).status_code,403)
+            self.assertEqual(self.client.get(path+'/'+oid,headers=headers).status_code,403)
+            self.assertEqual(self.client.post(path+'/'+oid+'/events',headers=headers,json=dict(key='cross-source-case-withdraw',payload=dict(source_id=self.f.sid,action='withdraw',confirmed=True,reason='不得跨来源撤回'))).status_code,403)
+        self.assertEqual(self.client.get(path+'/'+oid).json()['lifecycle']['state'],'active')
+
     def test_rejected_payload_does_not_partially_write(self):
         self.login();path='/api/v1/energy/improvements'
         body={'source_id':self.f.sid,'category':{},'title':'类型不合法的输入','description':'不能写入一半的记录'}
