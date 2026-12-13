@@ -110,6 +110,14 @@ class CompletionControls(unittest.TestCase):
         validate_report(report('后续动作不能视为已申报或已成交。'),{'scope'},[fact])
         with self.assertRaises(ValueError):validate_report(report('研究参考不代表已成交；当前方案已成交。'),{'scope'},[fact])
 
+    def test_native_document_allocations_cannot_borrow_another_hours_balance(self):
+        from cecep_console.energy_execution_lines import check_native_balances
+        native={'a':dict(values=dict(quantity=1,amount=-10)),'b':dict(values=dict(quantity=10,amount=100))}
+        good=[dict(start='a',values=dict(quantity=.4,amount=-4)),dict(start='a',values=dict(quantity=.6,amount=-6))]
+        check_native_balances(native,good)
+        with self.assertRaises(ValueError):check_native_balances(native,good+[dict(start='a',values=dict(quantity=.1,amount=0))])
+        with self.assertRaises(ValueError):check_native_balances(native,[dict(start='a',values=dict(quantity=0,amount=1))])
+
     def test_selection_has_no_implicit_first_group(self):
         from cecep_console.energy_feedback_trial import ranked,enabled_parts
         def group(identity):

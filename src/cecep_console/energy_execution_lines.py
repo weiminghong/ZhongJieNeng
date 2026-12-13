@@ -70,6 +70,17 @@ def aggregate(records,kind,key,stage=None,*,legacy=False):
     unique={r['values'].get(key) for r in chosen}
     return next(iter(unique)) if len(unique)==1 else None
 
+def check_native_balances(native,allocations):
+    for start,original in native.items():
+        selected=[x for x in allocations if x['start']==start]
+        for field in ('quantity','amount'):
+            if field not in original['values']:continue
+            cap=original['values'][field];values=[x['values'][field] for x in selected]
+            total=math.fsum(values)
+            if any(x*cap<0 or cap==0 and x!=0 for x in values) or (total>cap+1e-8 if cap>=0 else total<cap-1e-8):
+                raise ValueError('该原件同一时段的跨方案分配已超过原始余额')
+
+
 def save(path,pid,body,actor,key):
     if set(body)!={'record_id','rows','reason'} or not isinstance(body.get('reason'),str) or len(body['reason'].strip())<3:raise ValueError('请明确单据、分配明细及依据')
     payload={'operation':KIND,'plan_id':pid,'body':body}
@@ -85,11 +96,16 @@ def save(path,pid,body,actor,key):
         if state(c,r['id'])['state'] in ('void','needs_correction'):raise ValueError('所选原件已作废或待补正')
         if not isinstance(rows,list) or not 1<=len(rows)<=3000:raise ValueError('请给出明确的有限分时分配，不自动均摊')
         allowed={p['start']:p for p in p['points']};clean=[];seen=set()
+        native={x['start']:x for x in r.get('intervals',[])}
         for item in rows:
             if not isinstance(item,dict) or set(item)!={'start','end','quantity','amount'}:raise ValueError('分配行须明确起止、电量和金额，未涉及项填空')
             a,b=instant(item['start']),instant(item['end'])
             if a not in allowed or allowed[a]['end']!=b or not r['start']<=a<b<=r['end'] or a in seen:raise ValueError('分配行必须属于采用方案及原件范围，不得重复')
-            seen.add(a);v={k:val for k,val in r['values'].items() if k not in ('quantity','amount')}
+            seen.add(a)
+            original=native.get(a)
+            if native and (not original or original['end']!=b):raise ValueError('分配须对应原件已登记的原生明细，不拆造价格')
+            original_values=original['values'] if original else r['values']
+            v={k:val for k,val in original_values.items() if k not in ('quantity','amount')}
             for k in ('quantity','amount'):
                 value=item[k]
                 if k in r['values']:
@@ -99,7 +115,9 @@ def save(path,pid,body,actor,key):
             clean.append({'start':a,'end':b,'values':v})
         # A replacement within this plan supersedes its prior allocation only.
         existing=guard_link(c,p,bs['draft'],r,clean)
-        for k in ('quantity','amount'):
+        if native:
+            check_native_balances(native,existing+clean)
+        for k in (() if native else ('quantity','amount')):
             if k not in r['values']:continue
             total=math.fsum(x['values'][k] for x in existing+clean)
             original=r['values'][k]
