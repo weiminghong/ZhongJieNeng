@@ -22,8 +22,13 @@ def save(path,oid,body,actor,key):
         if not withdrawing and prior and prior['state']=='trial_approved':raise ValueError('已有试运行批准，请先撤回再变更')
         if not withdrawing and (not accepted or accepted['decision']!='accept' or not accepted.get('candidate_versions')):raise ValueError('须先按实际验证范围接收候选，观察中的候选不能批准试运行')
         for model in [] if withdrawing else accepted['candidate_versions']:
-            r=c.execute('SELECT manifest FROM energy_model WHERE id=?',(model['id'],)).fetchone()
-            if not r or digest(json.loads(r['manifest']))!=model['manifest_hash']:raise ValueError('候选模型构件与验证时版本不同')
+            if model.get('artifact_kind')=='period_report':
+                from .energy_period_report import detail,report_evidence
+                r=detail(c,model['id'])
+                if r['content_hash']!=model['manifest_hash'] or report_evidence(c,r)['status']!='verified':raise ValueError('候选业务依据与验证时版本不同')
+            else:
+                r=c.execute('SELECT manifest FROM energy_model WHERE id=?',(model['id'],)).fetchone()
+                if not r or digest(json.loads(r['manifest']))!=model['manifest_hash']:raise ValueError('候选模型构件与验证时版本不同')
         result={'revision':(prior or {}).get('revision',0)+1,'state':{'approve_trial':'trial_approved','observe':'observing','withdraw':'withdrawn'}[body['action']],
                 'acceptance_hash':prior['acceptance_hash'] if withdrawing else digest(accepted),
                 'artifacts':prior['artifacts'] if withdrawing else accepted['candidate_versions'],

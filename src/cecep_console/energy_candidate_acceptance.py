@@ -21,8 +21,8 @@ def save(path,oid,body,actor,key):
         if not r:raise ValueError('请选择本改进事项的实际同样本验证回执')
         validation=json.loads(r['detail'])
         if body['decision']=='accept' and validation['decision']!='accept_for_scope':raise ValueError('验证尚未达到明确接收条件，不能接收候选')
-        if body['decision']=='accept' and (not validation.get('candidate_versions') or validation.get('validation_protocol')!='same_target_point_v2'):
-            raise ValueError('候选缺少逐时退化校验或模型版本，请按相同起报重新验证')
+        if body['decision']=='accept' and (not validation.get('candidate_versions') or validation.get('validation_protocol') not in ('same_target_point_v2','same_business_point_v1')):
+            raise ValueError('候选缺少逐时退化校验或固定版本，请按相同起报重新验证')
         if body['decision']=='accept' and validation.get('target') in ('spread','predeclaration_spread'):
             from .energy_improvement_validation import check_direction
             check_direction(validation,validation.get('acceptance_policy',{}).get('minimum_samples') or 1)

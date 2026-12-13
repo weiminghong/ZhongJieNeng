@@ -80,6 +80,23 @@ class CompletionControls(unittest.TestCase):
         documents[rows[1]['start']]['bill_currency']='CNY'
         self.assertIsNone(bill_groups(rows,amounts(rows,spec),documents,'USD')[0]['difference'])
 
+    def test_process_validation_requires_same_business_plan_and_reduces_open_work(self):
+        from cecep_console.energy_business_validation import evaluate
+        start='2025-12-30T00:00:00+00:00';end='2025-12-30T01:00:00+00:00'
+        def report(complete):
+            point=dict(start=start,end=end,model_pv=10,model_price=30)
+            row=dict(start=start,planned_quantity=10,planned_quote=30)
+            if complete:row.update(submitted_quantity=10,day_ahead_cleared_quantity=10,metered_quantity=10,original_bill_amount=300)
+            item=dict(plan_id='fixed-plan',archive=dict(draft=dict(content_hash='fixed-draft',body=dict(object_name='隔离对象'))),
+                      comparisons=[row],points=[point],adopted_starts=[start],reconciliation=dict(issues=[]) if complete else None)
+            return dict(id='after' if complete else 'before',content_hash=str(complete),observed_until=end,body=dict(business_plans=[item]))
+        original,candidate=report(False),report(True)
+        result=evaluate(original,candidate,'execution_integrity')
+        self.assertEqual((result['before_mae'],result['after_mae']),(5,0))
+        self.assertEqual(result['validation_protocol'],'same_business_point_v1')
+        candidate['body']['business_plans'][0]['comparisons'][0]['planned_quantity']=11
+        with self.assertRaises(ValueError):evaluate(original,candidate,'execution_integrity')
+
     def test_selection_has_no_implicit_first_group(self):
         from cecep_console.energy_feedback_trial import ranked,enabled_parts
         def group(identity):

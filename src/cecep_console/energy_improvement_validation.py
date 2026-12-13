@@ -50,12 +50,14 @@ def check_direction(result,minimum,*,direction_required=False):
 
 def evaluate(c,original,candidate,target):
     from .energy_period_report import report_evidence
-    if target not in TARGETS:raise ValueError('请选择同一预测目标')
+    from .energy_business_validation import NAMES,evaluate as business_evaluate
+    if target not in TARGETS and target not in NAMES:raise ValueError('请选择预测目标或业务过程目标')
     if original['id']==candidate['id']:raise ValueError('请选另一份实际保存的复盘报告')
     if any(original[k]!=candidate[k] for k in ('source_id','period_start','period_end','mode','observed_until')):
         raise ValueError('对照报告须同来源、同期间、同观察截止和同研究模式')
     if any(report_evidence(c,r)['status']!='verified' for r in (original,candidate)):
         raise ValueError('两版报告均须保留可核验的固定输入')
+    if target in NAMES:return business_evaluate(original,candidate,target)
     actual,module,name=TARGETS[target]
     snapshots=[r['body'].get('forecast_snapshot',{}) for r in (original,candidate)]
     if not all(snapshots):raise ValueError('原报告缺逐时预测快照，不能只用汇总指标宣称改进')
@@ -123,7 +125,7 @@ def save(path,oid,body,actor,key):
             check_direction(result,minimum,direction_required=bool(required))
             if result['count']<minimum:raise ValueError('共同样本未达到本次明确的最低要求，请继续观察')
             if result['max_point_increase']>limit:raise ValueError('存在单个时段误差增量超过允许退化范围，请退回或继续观察')
-            if len(result['candidate_versions'])!=len({r['after_model'] for r in result['matched']}):raise ValueError('候选模型版本缺登记，不能接收')
+            if result['validation_protocol']=='same_target_point_v2' and len(result['candidate_versions'])!=len({r['after_model'] for r in result['matched']}):raise ValueError('候选模型版本缺登记，不能接收')
         result['acceptance_policy']={'minimum_samples':body.get('minimum_samples'),'max_error_increase':body.get('max_error_increase'),'scope':'仅当前共同样本，不自动发布模型或规则'}
         receipt={'id':ident('improvement_validation'),'created_at':now(),'reason':body['reason'].strip(),'decision':body['decision'],**result}
         action(c,actor,'improvement_matched_validation_v1',oid,receipt)
