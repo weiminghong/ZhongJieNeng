@@ -23,6 +23,15 @@ class CompletionControls(unittest.TestCase):
         vals['capacity_periods'].append(row)
         with self.assertRaises(ValueError):validate(vals,self.p,self.d)
 
+    def test_capacity_grounding_reaches_agent_as_power_constraints(self):
+        from cecep_console.energy_plan_business import grounding
+        self.d['body'].update(object_name='隔离对象',contract_id=None,quote_currency='USD',average_power_assumption=True,contracts=[],commitments=[])
+        self.d['body']['components']['generation']=dict(kind='generation',name='发电参考计划',missing=[],values=dict(
+            capacity_periods=[dict(start=self.p['points'][0]['start'],available_capacity=20,dispatch_limit=15,basis='隔离时段指令')]))
+        text=grounding(self.d)
+        self.assertIn('调度上限 15 MW',text)
+        self.assertIn('隔离时段指令',text)
+
     def test_zero_limit_and_ended_period_are_protected(self):
         row=dict(start=self.p['points'][0]['start'],available_capacity=0,dispatch_limit=0,basis='停机原件待提供')
         values=dict(capacity_periods=[row])

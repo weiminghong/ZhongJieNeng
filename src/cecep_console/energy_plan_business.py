@@ -517,7 +517,8 @@ def grounding(d):
     for profile in components(body).values():
         labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
         def displayed(value):
-            if isinstance(value,list):return '；'.join(x['start'][11:16]+' UTC '+format(x['quantity'],'.5g')+' MWh' for x in value)
+            if isinstance(value,list):
+                return '；'.join(x['start'][11:16]+' UTC '+(format(x['quantity'],'.5g')+' MWh' if 'quantity' in x else '可用容量 '+format(x['available_capacity'],'.5g')+' MW，调度上限 '+format(x['dispatch_limit'],'.5g')+' MW；依据 '+x['basis']) for x in value)
             return format(value,'.5g') if type(value) in (int,float) else str(value)
         parts.append('本次业务任务：'+profile['name']+'；'+'；'.join(labels[k]+'：'+displayed(v) for k,v in profile['values'].items())+'；待补条件：'+('、'.join(profile['missing']) or '已登记，待人工及真实性核对'))
     if body.get('optimization'):
