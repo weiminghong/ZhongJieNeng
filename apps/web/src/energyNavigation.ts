@@ -48,7 +48,7 @@ export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff
  if(value.selected)q.set('hour',value.selected.slice(11,13));
  if(value.plan)q.set('plan',value.plan);
  if(value.bundle)q.set('bundle',value.bundle);
- if(value.review&&value.page==='review')q.set('review',value.review);
+ if(value.review&&value.plan&&value.page==='review')q.set('review',value.review);
  if(value.page==='review'&&value.reviewSection&&value.reviewSection!=='report')q.set('review_section',value.reviewSection);
  if((value.page==='day'||value.page==='intraday')&&value.analysis!=='curves'&&value.analysis!=='models')q.set('analysis',value.analysis);
  return '/?'+q.toString();
