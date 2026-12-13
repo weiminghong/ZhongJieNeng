@@ -25,6 +25,7 @@ class CompletionControls(unittest.TestCase):
 
     def test_capacity_grounding_reaches_agent_as_power_constraints(self):
         from cecep_console.energy_plan_business import grounding
+        self.d.update(contract=None,revision=1)
         self.d['body'].update(object_name='隔离对象',contract_id=None,quote_currency='USD',average_power_assumption=True,contracts=[],commitments=[])
         self.d['body']['components']['generation']=dict(kind='generation',name='发电参考计划',missing=[],values=dict(
             capacity_periods=[dict(start=self.p['points'][0]['start'],available_capacity=20,dispatch_limit=15,basis='隔离时段指令')]))
@@ -96,6 +97,15 @@ class CompletionControls(unittest.TestCase):
         self.assertEqual(result['validation_protocol'],'same_business_point_v1')
         candidate['body']['business_plans'][0]['comparisons'][0]['planned_quantity']=11
         with self.assertRaises(ValueError):evaluate(original,candidate,'execution_integrity')
+
+    def test_execution_negation_is_allowed_but_later_affirmation_still_rejected(self):
+        from cecep_console.energy_guidance import validate_report
+        fact=dict(id='scope',kind='scope',name='隔离范围')
+        def report(text):
+            item=dict(title='核对执行依据',text=text,evidence=['scope'])
+            return dict(summary='执行状态尚未确认',recommendations=[item],risks=[item],counterview=[item])
+        validate_report(report('研究参考不代表已成交或已结算。'),{'scope'},[fact])
+        with self.assertRaises(ValueError):validate_report(report('研究参考不代表已成交；当前方案已成交。'),{'scope'},[fact])
 
     def test_selection_has_no_implicit_first_group(self):
         from cecep_console.energy_feedback_trial import ranked,enabled_parts
