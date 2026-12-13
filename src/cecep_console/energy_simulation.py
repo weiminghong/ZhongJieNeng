@@ -172,7 +172,6 @@ def start(path, body, actor, key, *, model_ids=None):
             except (TypeError,ValueError):valid_day=False
             if not valid_day or requested>day or not c.execute('SELECT 1 FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=?',(src['id'],requested)).fetchone():
                 raise ValueError('请选择该来源已有原生资料的日期')
-            if not accelerated:raise ValueError('历史业务日须明确选择研究回放间隔')
             day=requested
         cycle=wall_clock(day,stamp)['cycle_day']
         reusable=prior and prior['day']==day and ((accelerated and prior.get('clock_policy')=='accelerated_replay_v1') or (not accelerated and prior.get('clock_policy')==WALL_POLICY and prior.get('cycle_day')==cycle))

@@ -274,7 +274,7 @@ def require_archive(c,p,body):
 def archived(c,pid,draft,actor,reason):
     if draft:
         from .energy_trading_qualification import view as declaration
-        action(c,actor,ARCHIVE,pid,{'draft':draft,'confirmed_at':now(),'reason':reason,'declaration':declaration(p,draft)})
+        action(c,actor,ARCHIVE,pid,{'draft':draft,'confirmed_at':now(),'reason':reason,'declaration':declaration(_plan(c,pid),draft)})
 
 def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     d=_last(c,DRAFT,old_pid)
