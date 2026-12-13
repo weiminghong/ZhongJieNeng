@@ -159,6 +159,7 @@ def plan_file(c,pid,revision,checks,archived):
         r=x['record'];detail=r.get('contract_details',{});terms=r.get('annex',{})
         doc.body(text(detail.get('name'))+'　'+text(detail.get('number'))+f"　原件第 {r['version']} 版　"+x['check']['name'])
         doc.note('交付　'+MODES.get(terms.get('mode'),'交付方式待核')+'　'+stamp(r['start'])+' 至 '+stamp(r['end'])+'　原件依据　'+text(r['basis']))
+        doc.note('登记合同总量 '+text(r['values'].get('quantity'))+' '+detail.get('quantity_unit','MWh')+'　合同价 '+text(r['values'].get('price'))+' '+money(r['values'].get('currency'))+'/'+detail.get('price_unit','MWh'))
         if terms:
             doc.note('购售双方　'+terms['buyer']+' / '+terms['seller']+'　交割点　'+terms['node']+'　条款　'+terms['clause'])
             doc.note('输配电方　'+terms['grid']+'　交易单元　'+terms['trading_unit']+'　计量点　'+terms['meter']+'　确认单　'+terms['confirmation'])
@@ -176,6 +177,26 @@ def plan_file(c,pid,revision,checks,archived):
               [[r['start'][11:16],r.get('contract_quantity'),limits[r['start']]['reserved'] if limits[r['start']]['items'] else None,limits[r['start']]['cap'],r.get('quantity'),r.get('price'),'是' if r['start'] in scope['confirmed']['starts'] else '—'] for r in data.get('rows',[])],[17,24,31,29,27,28,18])
     for curve in data.get('quote_curves',[]):
         doc.note(curve['start'][11:16]+'　'+('旧曲线待重核　' if data.get('quote_curve_stale') else '')+'　'.join(text(t['quantity'])+' MWh × '+text(t['price']) for t in curve['segments']))
+    from .energy_business_profiles import components,SCHEMAS,COMMON
+    for profile in components(data).values():
+        doc.heading(profile['name'])
+        labels={k:n for k,n,_ in COMMON+SCHEMAS[profile['kind']][1]}
+        doc.table(['字段','保存内容'],[[labels[k],v] for k,v in profile['values'].items() if not isinstance(v,list)],[49,125])
+        periods=profile['values'].get('capacity_periods',[])
+        doc.table(['UTC小时','可用容量（MW）','调度上限（MW）','依据'],[[x['start'][11:16],x['available_capacity'],x['dispatch_limit'],x['basis']] for x in periods],[24,37,37,76])
+        green=profile['values'].get('green_rows',[])
+        doc.table(['UTC小时','属性量（MWh）'],[[x['start'][11:16],x['quantity']] for x in green],[54,120])
+    calc=state.get('expected_calculation')
+    if calc:
+        doc.heading('经营核算假设与金额')
+        doc.note(calc['formula'])
+        doc.table(['费用项目','费率或金额','归属','税额'],[[x['name'],text(x['rate'])+' '+money(x['currency']),{'deduct':'另扣','included':'已含','information':'只列示'}.get(x.get('inclusion','deduct'),'待核'),{'tax_included':'已含税','tax_excluded':'未税另计','no_tax':'不涉及'}.get(x.get('tax_mode'),'未登记')] for x in calc['parameters'].get('fee_items') or []],[50,45,31,48])
+        rounded=calc.get('rounded_amounts')
+        totals=rounded['totals'] if rounded else calc['totals']
+        doc.table(['研究毛额','明确费用','扣费参考'],[[totals['gross'],totals['cost'],totals['net_reference']]],[58,58,58])
+        if rounded:
+            spec=rounded['policy']
+            doc.note('舍入 '+{'row':'逐时','day':'UTC日','period':'整期'}[spec['scope']]+'；'+str(spec['decimals'])+'位小数；'+('四舍五入' if spec['mode']=='half_up' else '五成双')+'；'+spec['basis'])
     doc.heading('附件　分时预测与申报依据',len(p['points'])>10)
     doc.note('功率用 MW，电量用 MWh。模型价为美元/MWh，价差按实时减日前保存。计划报价币种为'+money(data.get('quote_currency'))+'。')
     points=p['points']

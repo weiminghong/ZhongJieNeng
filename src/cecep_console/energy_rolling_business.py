@@ -151,7 +151,7 @@ def compare(c,p,d,ctx,fresh,eligible,events,expected=None):
     if not body.get('average_power_assumption'):blockers.append('未声明平均功率换算依据')
     if body.get('quote_currency')!='USD':blockers.append('缺同币种量价依据')
     fees=(expected or {}).get('parameters',{}).get('fee_items')
-    reduced=bool(fees and any(x['basis']=='fixed' and x['rate'] for x in fees)
+    reduced=bool(fees and any(x['basis']=='fixed' and x['rate'] and x.get('inclusion','deduct')=='deduct' for x in fees)
                  and set(rows)!={x['start'] for x in expected['rows']})
     if reduced:fees=None
     if not blockers:

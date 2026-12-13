@@ -117,10 +117,12 @@ def save(path,pid,body,actor,key,operator):
             attribute=_money(nonnegative(green['unit_price']))*count
             green=dict(green,proof=proof,used_mwh=used,batch=key_pair[0],owner=key_pair[1],amount=float(attribute))
         elif green is not None:raise ValueError('本版未选择绿电权益，不能追加核销量')
-        receivable=_money(calc['totals']['net_reference'])-old_attribute+attribute-recovery-penalty+adjustment
+        rounded=calc.get('rounded_amounts')
+        base_amount=Decimal(rounded['totals']['net_reference']) if rounded else _money(calc['totals']['net_reference'])
+        receivable=base_amount-old_attribute+attribute-recovery-penalty+adjustment
         balance=receivable-paid
         record=dict(revision=body['expected_revision']+1,review_id=review['id'],calculation_id=calc['id'],
-                    business_hash=draft['content_hash'],payment_reference=reference,paid=float(paid),paid_at=paid_at,due_at=due,
+                    business_hash=draft['content_hash'],ledger_amount=str(base_amount),rounding=rounded['policy'] if rounded else None,payment_reference=reference,paid=float(paid),paid_at=paid_at,due_at=due,
                     recovery=float(recovery),penalty=float(penalty),adjustment=float(adjustment),currency=calc['currency'],
                     prior_attribute=float(old_attribute),green=green,receivable=float(receivable),balance=float(balance),
                     matched=abs(balance)<Decimal('0.00000001'),basis=_text(body,'basis'),reason=_text(body,'reason'),

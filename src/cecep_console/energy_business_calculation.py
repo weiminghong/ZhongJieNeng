@@ -123,7 +123,7 @@ def calculate(c,p,state,body):
         scope_kind='optimized_'+scope_kind
         if fee_items is None:
             fee_items=option['fee_items']
-        if any(x['basis']=='fixed' and x['rate'] for x in fee_items) and (set(starts)!=set(frozen)
+        if any(x['basis']=='fixed' and x['rate'] and x.get('inclusion','deduct')=='deduct' for x in fee_items) and (set(starts)!=set(frozen)
                 or observed and any(x['end']>observed for x in p['points'] if x['start'] in starts)):
             raise ValueError('观察范围已变化，不能重复分摊候选整期固定费用')
     rows=[]
