@@ -88,6 +88,7 @@ def current(c,pid,draft_id=None):
         draft=next((d for d in versions if d['id']==draft_id),None)
         if not draft:raise ValueError('此业务版本不属于所选方案')
     latest=c.execute('SELECT max(version) FROM energy_plan WHERE family_id=?',(p['family_id'],)).fetchone()[0]
+    from .energy_trading_qualification import view as declaration
     execution=_execution_scope(c,p)
     from .energy_business_calculation import saved as saved_calculations
     calculations=saved_calculations(c,pid)
@@ -108,7 +109,7 @@ def current(c,pid,draft_id=None):
         from .energy_simulation import latest_session
         selected=latest_session(c,p['source_id'])
         live=bool(selected and selected['id']==p['simulation']['id'] and (p['simulation'].get('wall_clock') or {}).get('is_current_cycle') is not False and p['simulation']['current_business_time']<p['coverage_end'])
-    return {'trade_limits':limits(p,draft),'performance':performance(c,p,draft,review),
+    return {'declaration':declaration(p,draft),'trade_limits':limits(p,draft),'performance':performance(c,p,draft,review),
         'adoption_previews':{s:preview(p,draft,s) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
@@ -233,6 +234,8 @@ def save(path,pid,body,actor,key):
 
 def require_archive(c,p,body):
     state=current(c,p['id']);d=state['draft']
+    from .energy_trading_qualification import require as require_declaration
+    require_declaration(p,d)
     if not d:return None
     if p['analysis'].get('rolling_reference'):
         from .energy_rolling_business import require_current
@@ -253,8 +256,8 @@ def require_archive(c,p,body):
     for item in components(d['body']).values():
         if item.get('missing'):raise ValueError(item['name']+'仍缺必要条件：'+'、'.join(item['missing']))
     if component(d['body'],'generation'):
-        limits=component(d['body'],'generation')['values'];upper=min(limits['available_capacity'],limits['dispatch_limit'])
-        if any(x.get('pv') is None or x['pv']>upper+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>=p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
+        from .energy_capacity import upper
+        if any(x.get('pv') is None or upper(d['body'],x['start']) is not None and x['pv']>upper(d['body'],x['start'])+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>=p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
     for item in components(d['body']).values():
         values=item['values']
         for field in ('deadline','execution_deadline'):
@@ -269,7 +272,9 @@ def require_archive(c,p,body):
     return d
 
 def archived(c,pid,draft,actor,reason):
-    if draft:action(c,actor,ARCHIVE,pid,{'draft':draft,'confirmed_at':now(),'reason':reason})
+    if draft:
+        from .energy_trading_qualification import view as declaration
+        action(c,actor,ARCHIVE,pid,{'draft':draft,'confirmed_at':now(),'reason':reason,'declaration':declaration(p,draft)})
 
 def inherit(c,old_pid,new_pid,actor,expected=_UNSET):
     d=_last(c,DRAFT,old_pid)

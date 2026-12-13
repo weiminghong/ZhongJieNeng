@@ -181,14 +181,15 @@ def safe_strategy(item):
 def enabled_parts(f):
     if not f:return []
     parts=['model'] if (f.get('model') or {}).get('eligible') else []
-    if safe_strategy(f.get('strategy')):parts.append('strategy')
+    strategy=f.get('strategy') or {}
+    if safe_strategy(strategy) or any(safe_strategy(x) for x in strategy.get('groups',[])):parts.append('strategy')
     if any(x['eligible'] for x in f.get('thresholds',{}).values()):parts.append('thresholds')
     return parts
 
 
 def decide(path,rid,body,actor,key):
     from .energy_period_report import detail
-    if set(body)!={'operation','expected_revision','hash','parts','confirmed','reason'} or body['confirmed'] is not True:
+    if set(body)-{'strategy_source'}!={'operation','expected_revision','hash','parts','confirmed','reason'} or body['confirmed'] is not True:
         raise ValueError('请明确确认试用或撤回')
     if not isinstance(body['reason'],str) or not 3<=len(body['reason'].strip())<=1200:
         raise ValueError('请填写处理依据')
@@ -205,6 +206,14 @@ def decide(path,rid,body,actor,key):
         parts=body['parts']
         if not isinstance(parts,list) or not all(isinstance(x,str) for x in parts) or len(parts)!=len(set(parts)):raise ValueError('请选择不重复的试用范围')
         if body['operation']=='approve':
+            if 'strategy' in parts:
+                groups=(f.get('strategy') or {}).get('groups')
+                if groups:
+                    chosen=next((x for x in groups if x['source_hash']==body.get('strategy_source')),None)
+                    if not safe_strategy(chosen):raise ValueError('请选择同一对象、同一策略的有效回放组')
+                    f={**f,'strategy':chosen}
+                elif body.get('strategy_source') and body['strategy_source']!=(f.get('strategy') or {}).get('source_hash'):
+                    raise ValueError('所选回放组与本报告不同')
             if not parts or set(parts)-set(enabled_parts(f)):raise ValueError('样本不足或改进证据不足，不能启用')
             if prior.get('active'):raise ValueError('请先撤回本来源正在试用的版本')
         elif body['operation']=='withdraw':
@@ -307,6 +316,7 @@ def view(c,r):
     read=lambda kind:[json.loads(x[0]) for x in c.execute("SELECT detail FROM energy_action WHERE kind=? AND json_extract(detail,'$.report_id')=? ORDER BY id",(kind,r['id']))]
     runs=read(USED);results=read(SCORED)
     return dict(report_id=r['id'],parts=enabled_parts(f),available=bool(f),minimum=f and f['minimum'],
+                strategy_groups=((f or {}).get('strategy') or {}).get('groups',[]),
                 model=f and f['model'],strategy=f and f['strategy'],thresholds=f and f['thresholds'],
                 active=bool(t.get('active') and same),selected=t.get('parts',[]) if same else [],
                 revision=t.get('revision',0),other=bool(t.get('active') and not same),

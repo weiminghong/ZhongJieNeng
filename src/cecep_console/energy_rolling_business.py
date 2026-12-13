@@ -22,7 +22,8 @@ def _flow(draft,row,point):
     body=draft['body']
     green=component(body,'green').get('values',{})
     limit=component(body,'intraday').get('values',{}).get('quantity_limit')
-    gen=component(body,'generation').get('values',{})
+    from .energy_capacity import values_at
+    gen=values_at(component(body,'generation').get('values',{}),point['start'])
     bound=boundary(body,row,point)
     h=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
     pv=point.get('pv')
@@ -406,6 +407,9 @@ def _narrow(d,starts):
     body.pop('trade_limits',None)
     body.pop('optimization',None)
     body['components']=components(body)
+    generation=component(body,'generation').get('values')
+    if generation and 'capacity_periods' in generation:
+        generation['capacity_periods']=[r for r in generation['capacity_periods'] if r['start'] in starts]
     green=component(body,'green').get('values')
     if green and 'green_rows' in green:
         green['green_rows']=[r for r in green['green_rows'] if r['start'] in starts]

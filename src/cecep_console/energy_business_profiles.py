@@ -6,7 +6,7 @@ from .energy_contracts import instant
 
 KIND='business_task_profile_v1'
 SCHEMAS={
- 'generation':('发电参考计划',[('available_capacity','可用容量 · MW','number'),('dispatch_limit','调度上限 · MW','number'),('constraint_basis','设备及调度依据','text')]),
+ 'generation':('发电参考计划',[('available_capacity','可用容量 · MW','number'),('dispatch_limit','调度上限 · MW','number'),('constraint_basis','设备及调度依据','text'),('capacity_periods','分时容量与调度限制','capacity')]),
  'quotation':('报量报价计划',[('quantity_basis','报量来源与约束','text'),('quote_floor','报价下限 / MWh','number'),('quote_cap','报价上限 / MWh','number'),('deadline','申报截止 · UTC','time'),('alternative','未受理时的备选','text')]),
  'contract':('中长期合同分解',[('delivery_basis','交割曲线依据','text'),('rights_basis','电量权益依据','text')]),
  'green':('绿电与环境属性',[('attribute_batch','环境属性批次','text'),('rights_owner','属性权益主体','text'),('entitled_mwh','批次可售属性电量 · MWh','number'),('allocated_mwh','本方案属性电量 · MWh','number'),('attribute_price','属性单价 / MWh','number'),('ownership_basis','属性归属与核验依据','text'),('green_rows','分时属性电量','curve')]),
@@ -50,7 +50,9 @@ def derived(p,d,kind,values):
     for point in p['points']:
         hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
         if kind=='generation':
-            original=point.get('model_pv');limits=[values.get('available_capacity'),values.get('dispatch_limit')]
+            from .energy_capacity import values_at
+            original=point.get('model_pv');specific=values_at(values,point['start'])
+            limits=[specific.get('available_capacity'),specific.get('dispatch_limit')]
             planned=min([original]+limits) if original is not None and all(v is not None for v in limits) else None
             rows.append({'start':point['start'],'end':point['end'],'physical_reference':original,'planned_power':planned,'reduction':original-planned if planned is not None else None,
                          'estimated_energy':planned*hours if planned is not None and d['body']['average_power_assumption'] else None})
@@ -75,7 +77,10 @@ def validate(c,p,d,kind,values):
     clean={}
     for k,v in values.items():
         if v is None or v=='':continue
-        if allowed[k]=='curve':
+        if allowed[k]=='capacity':
+            from .energy_capacity import validate as validate_capacity
+            clean[k]=validate_capacity(values,p,d)
+        elif allowed[k]=='curve':
             if not isinstance(v,list) or len(v)>len(d['body']['rows']):raise ValueError('属性分时曲线超出草案范围')
             starts={r['start']:r for r in d['body']['rows']};seen=set();curve=[]
             for row in v:
@@ -138,7 +143,7 @@ def validate(c,p,d,kind,values):
                     used+=max(0,amount)
             proposed=sum(r['quantity'] for r in clean.get('green_rows',[]) if r['start']>=fork_data['decision_time']) if fork_data else clean['allocated_mwh']
             if used+proposed>clean['entitled_mwh']:raise ValueError('同一环境属性批次在其他方案已分配，不能重复出售')
-    missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean]
+    missing=[name for key,name,_ in COMMON+SCHEMAS[kind][1] if key not in clean and key!='capacity_periods']
     if kind=='green' and 'green_rows' in clean:
         specified={r['start'] for r in clean['green_rows']}
         if any(r['start'] not in specified for r in d['body']['rows']):missing.append('各交付时段属性量，未分配也须明确零值')

@@ -1,0 +1,71 @@
+"""Business rules over existing intervals and explicitly selected assumptions."""
+import unittest
+from copy import deepcopy
+from cecep_console.energy_capacity import validate,upper
+from cecep_console.energy_amount_policy import policy,amounts
+from cecep_console.energy_business_costs import fees,allocate
+from cecep_console.energy_trading_qualification import view,require
+
+
+class CompletionControls(unittest.TestCase):
+    def setUp(self):
+        self.p=dict(mode='reconstruction',purpose='day_ahead',cutoff_at='2025-12-30T12:00:00+00:00',
+                    coverage_start='2025-12-31T00:00:00+00:00',points=[
+            dict(start=f'2025-12-31T{h:02d}:00:00+00:00',end=f'2025-12-31T{h+1:02d}:00:00+00:00') for h in (11,12,13)])
+        self.d=dict(body=dict(components={},rows=[dict(start=x['start']) for x in self.p['points']]))
+
+    def test_one_hour_capacity_does_not_limit_other_hours(self):
+        row=dict(start=self.p['points'][1]['start'],available_capacity=20,dispatch_limit=15,basis='隔离设备一小时降额')
+        vals=dict(available_capacity=50,dispatch_limit=60,capacity_periods=[row])
+        result=validate(vals,self.p,self.d)
+        b=dict(components={'generation':{'values':{**vals,'capacity_periods':result}}})
+        self.assertEqual([upper(b,x['start']) for x in self.p['points']],[50,15,50])
+        vals['capacity_periods'].append(row)
+        with self.assertRaises(ValueError):validate(vals,self.p,self.d)
+
+    def test_zero_limit_and_ended_period_are_protected(self):
+        row=dict(start=self.p['points'][0]['start'],available_capacity=0,dispatch_limit=0,basis='停机原件待提供')
+        values=dict(capacity_periods=[row])
+        self.d['body']['components']['generation']={'values':values}
+        self.p['simulation']={'current_business_time':self.p['points'][1]['start']}
+        self.assertEqual(validate(values,self.p,self.d),[row])
+        with self.assertRaises(ValueError):validate(dict(capacity_periods=[]),self.p,self.d)
+        with self.assertRaises(ValueError):validate(dict(capacity_periods=[dict(row,dispatch_limit=3)]),self.p,self.d)
+
+    def test_late_research_not_declaration_qualified(self):
+        self.p['simulation']={'current_business_time':self.p['points'][0]['start']}
+        self.assertEqual(view(self.p,self.d)['state'],'research_only')
+        require(self.p,self.d)
+        self.p['mode']='strict'
+        with self.assertRaises(ValueError):require(self.p,self.d)
+        self.d['body']['components']['quotation']={'values':{'deadline':'2025-12-31T12:00:00+00:00'}}
+        self.assertEqual(require(self.p,self.d)['state'],'before_declared_deadline')
+
+    def test_rounding_level_and_negative_half_cases(self):
+        rows=[dict(start=x,outputs=dict(gross=.005,cost=0,net_reference=.005)) for x in ('2025-12-30T00:00','2025-12-30T01:00','2025-12-31T00:00')]
+        spec=dict(decimals=2,mode='half_up',scope='row',basis='明确本次测试舍入')
+        self.assertEqual(amounts(rows,policy(spec))['totals']['net_reference'],'0.03')
+        self.assertEqual(amounts(rows,policy(dict(spec,scope='period')))['totals']['net_reference'],'0.02')
+        self.assertEqual(amounts(rows,policy(dict(spec,scope='day')))['totals']['net_reference'],'0.02')
+        rows[0]['outputs']['net_reference']=-.005
+        self.assertEqual(amounts(rows[:1],policy(spec))['totals']['net_reference'],'-0.01')
+        self.assertEqual(amounts(rows[:1],policy(dict(spec,mode='half_even')))['totals']['net_reference'],'0.00')
+        self.assertIsNone(amounts(rows,None))
+
+    def test_explicit_tax_and_included_fees_do_not_double_count(self):
+        row=dict(name='输配费用',basis='per_mwh',rate=10,allocation='by_energy',currency='USD',evidence='隔离明确收费依据')
+        selected=fees(dict(fee_items=[dict(row,inclusion='included'),dict(row,tax_mode='tax_excluded',tax_rate=.06)]),'USD')
+        self.assertEqual(allocate(selected,[1,2]),[10.6,21.2])
+        with self.assertRaises(ValueError):fees(dict(fee_items=[dict(row,tax_mode='tax_excluded')]),'USD')
+        with self.assertRaises(ValueError):policy(dict(decimals=2,mode='half_up',scope='row',basis=''))
+
+    def test_selection_has_no_implicit_first_group(self):
+        from cecep_console.energy_feedback_trial import ranked,enabled_parts
+        def group(identity):
+            return dict(identity=identity,params='same',object_name='隔离单元',
+                        replay=dict(hash=identity,count=2,applied_index=0,values=[
+                            dict(index=i,mode=i,scale=1,name=str(i),net=2*i,rows=[dict(start=str(j),net=i) for j in range(2)]) for i in range(2)]))
+        result=ranked([group('a'),group('b')],2)
+        self.assertFalse(result['eligible'])
+        self.assertEqual(len(result['groups']),2)
+        self.assertIn('strategy',enabled_parts(dict(strategy=result,thresholds={},model=None)))

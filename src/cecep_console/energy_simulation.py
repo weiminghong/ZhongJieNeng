@@ -147,7 +147,7 @@ def _enqueue(c, session, state, at, phase):
 
 def start(path, body, actor, key, *, model_ids=None):
     actor = require_actor(actor)
-    if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds','rolling_window_hours'} or not isinstance(body.get('source_id'), str):
+    if not isinstance(body, dict) or set(body)-{'source_id', 'restart', 'step_seconds','rolling_window_hours','day'} or not isinstance(body.get('source_id'), str):
         raise ValueError('仿真只接受既有来源和明确的新轮次操作，不接受模型输出或任意截止')
     if 'restart' in body and type(body['restart']) is not bool: raise ValueError('新轮次选项格式不正确')
     seconds = body.get('step_seconds', 3600)
@@ -165,8 +165,17 @@ def start(path, body, actor, key, *, model_ids=None):
         accelerated='step_seconds' in body
         day=c.execute('SELECT max(substr(start_at,1,10)) FROM energy_interval WHERE source_id=?',(src['id'],)).fetchone()[0]
         if not day:raise ValueError('来源没有可用的原生区间')
+        if 'day' in body:
+            requested=body['day']
+            from datetime import date
+            try:valid_day=date.fromisoformat(requested).isoformat()==requested
+            except (TypeError,ValueError):valid_day=False
+            if not valid_day or requested>day or not c.execute('SELECT 1 FROM energy_interval WHERE source_id=? AND substr(start_at,1,10)=?',(src['id'],requested)).fetchone():
+                raise ValueError('请选择该来源已有原生资料的日期')
+            if not accelerated:raise ValueError('历史业务日须明确选择研究回放间隔')
+            day=requested
         cycle=wall_clock(day,stamp)['cycle_day']
-        reusable=prior and ((accelerated and prior.get('clock_policy')=='accelerated_replay_v1') or (not accelerated and prior.get('clock_policy')==WALL_POLICY and prior.get('cycle_day')==cycle))
+        reusable=prior and prior['day']==day and ((accelerated and prior.get('clock_policy')=='accelerated_replay_v1') or (not accelerated and prior.get('clock_policy')==WALL_POLICY and prior.get('cycle_day')==cycle))
         if reusable and not body.get('restart'):
             if 'rolling_window_hours' in body and prior.get('rolling_window_hours',4)!=window:raise ValueError('改变预测窗口须明确创建新轮次，旧轮次及结果保留')
             result = {'session_id': prior['id'], 'reused': True}

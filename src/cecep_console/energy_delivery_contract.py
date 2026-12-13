@@ -105,7 +105,8 @@ def bind(p,contracts,row,start,end,currency):
 
 def boundary(body,row,point):
     from .energy_business_profiles import component,common_values
-    gen=component(body,'generation').get('values',{})
+    from .energy_capacity import values_at
+    gen=values_at(component(body,'generation').get('values',{}),point['start'])
     quote=component(body,'quotation').get('values',{})
     mapping={**body.get('object_mapping',{}).get('values',{}),**common_values(body)}
     limits=[row.get('entitled_quantity')]

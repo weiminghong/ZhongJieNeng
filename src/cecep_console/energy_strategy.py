@@ -104,6 +104,8 @@ def save(path,pid,body,actor,key):
                 excluded.append({'start':point['start'],'reason':'缺原预测、项目预测、申报前价格或明确可交易权益'});continue
             hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
             cap=min(body['quantity_cap'],planrow['entitled_quantity'])
+            from .energy_capacity import values_at
+            limit_values=values_at(component(d['body'],'generation').get('values',{}),point['start'])
             caps=[limit_values.get(k) for k in ('available_capacity','dispatch_limit')]
             for limit in caps:
                 if number(limit) is not None:cap=min(cap,limit*hours)

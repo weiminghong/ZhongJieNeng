@@ -65,6 +65,8 @@ def _observations(c,p,observed,point):
 
 
 def calculate(c,p,state,body):
+    from .energy_amount_policy import policy as amount_policy,amounts
+    rounding=amount_policy(body.get('rounding'))
     draft=state['draft']
     if not draft or draft['id']!=body.get('business_draft_id'):raise ValueError('请先保存并固定本版合同与申报草案')
     if c is not None:
@@ -242,18 +244,18 @@ def calculate(c,p,state,body):
     if frozen:formula+='。按冻结的分段报价与受理假设计量，偏差费用按原条款另扣'
     return {'program':PROGRAM,'formula':formula,'phase':phase,'intent':intent,'observed_until':observed,'rows':rows,'totals':totals,
             'scope':{'kind':scope_kind,'hash':scope_hash,'starts':[r['start'] for r in rows]},
-            'parameters':{'pricing':{k:option[k] for k in ('pricing_version','fill_assumption','deviation_terms','search_hash')} if frozen else None,'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
+            'parameters':{'rounding':rounding,'pricing':{k:option[k] for k in ('pricing_version','fill_assumption','deviation_terms','search_hash')} if frozen else None,'rule_receipts':[{'receipt_id':r['receipt_id'],'hash':r['hash']} for r in draft['body'].get('rule_receipts',[])],'average_power_assumption':draft['body']['average_power_assumption'],'fee_per_mwh':fee,'fixed_fee':fixed,'fee_items':fee_items,'contract_applies':applies,
                           'position_basis':'frozen_clearing' if p['purpose']=='intraday' else 'proposed_quantity',
                           'comparison_basis':'日内固定日前持仓，不以改变预测功率虚构交易收益差异' if p['purpose']=='intraday' else '同目标实际或预测量下的不同申报量研究假设'},
             'plan_id':p['id'],'plan_version':p['version'],'business_draft_id':draft['id'],'business_hash':draft['content_hash'],
             'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'currency':currency,
             'execution_record_hash':digest(state['executions']) if phase=='execution' else None,
             'research_only':True,'formal_net':None,'qualification':'当前原型研究公式；权益、适用市场规则和原件核验未齐，不是正式净收益',
-            'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
+            'rounded_amounts':amounts(rows,rounding),'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
 
 
 def execute(path,pid,body,actor,key):
-    allowed={'business_draft_id','phase','intent','observed_until','fee_per_mwh','fixed_fee','fixed_fee_allocation','fee_items','reason','program'}
+    allowed={'business_draft_id','phase','intent','observed_until','fee_per_mwh','fixed_fee','fixed_fee_allocation','fee_items','reason','program','rounding'}
     if not isinstance(body,dict) or set(body)-allowed or body.get('program')!=PROGRAM:raise ValueError('请明确选用已登记的研究核算程序')
     why=body.get('reason')
     if not isinstance(why,str) or not 3<=len(why.strip())<=1200:raise ValueError('请说明本次计算假设和用途')
