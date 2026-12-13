@@ -156,7 +156,8 @@ def capture(c, scope, captured_at=None):
                 'model_pv': value('pv_update') if value('pv_update') is not None else value('pv_day'),
                 'model_price': value('price_update') if value('price_update') is not None else value('price_day'),
                 'pv': None, 'price': None, 'manual': {}, 'plan_version': None,
-                'pv_actual': max(0, power) if power is not None else None, 'raw_pv_actual': power,
+                'pv_actual': power if power is not None and power>=0 else None, 'raw_pv_actual': power,
+                'power_quality':'negative_excluded' if power is not None and power<0 else 'valid' if power is not None else 'missing',
                 'day_price_actual': number(actuals.get('dam_lmp')), 'rt_price_actual': number(actuals.get('rt_lmp')),
                 'spread_actual': number(actuals.get('rt_minus_da_lmp')), 'price_actual': None,
                 'price_error_parts': None, 'prediction_refs': {m: r['id'] for m, r in runs.items() if start in predicted[m]}}

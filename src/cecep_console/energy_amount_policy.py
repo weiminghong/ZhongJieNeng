@@ -12,6 +12,29 @@ def policy(data):
     return {**data,'basis':data['basis'].strip()}
 
 
+def bill_groups(rows,summary,executions,currency):
+    """Compare bill and calculated money at the explicitly chosen grouping."""
+    if summary is None:return []
+    out=[]
+    for group in summary['groups']:
+        members=[r for r in rows if (r['start'] if summary['policy']['scope']=='row' else r['start'][:10] if summary['policy']['scope']=='day' else 'period')==group['group']]
+        documents=[executions.get(r['start'],{}) for r in members]
+        bases={d.get('bill_basis') for d in documents}
+        basis=next(iter(bases)) if len(bases)==1 else None
+        field='gross' if basis=='gross' else 'net_reference' if basis=='net' else None
+        values=[d.get('original_bill_amount') for d in documents]
+        qualified=bool(field and group[field] is not None and all(v is not None for v in values) and all(d.get('bill_currency')==currency for d in documents))
+        bill=sum((Decimal(str(v)) for v in values),Decimal(0)) if qualified else None
+        target=Decimal(group[field]) if qualified else None
+        result=dict(group=group['group'],start=members[0]['start'],starts=[r['start'] for r in members],basis=basis,
+                    amount=str(bill) if qualified else None,reference=str(target) if qualified else None,
+                    difference=float(bill-target) if qualified else None,currency=currency)
+        if summary['policy']['scope']=='row':
+            members[0]['bill_comparison'].update(difference=result['difference'],qualification='按明确分时舍入口径核对' if qualified else '舍入后仍缺同币种同口径账单')
+        out.append(result)
+    return out
+
+
 def amounts(rows,spec):
     if spec is None:return None
     quantum=Decimal(1).scaleb(-spec['decimals'])

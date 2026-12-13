@@ -7,8 +7,9 @@ import type {EPlan} from './energyTypes';
 import type {PlanBusinessState} from './EnergyPlanBusinessFields';
 import './styles/energy-business-calculation.css';
 import EnergyFeeItems,{type FeeItem} from './EnergyFeeItems';
+import EnergyAmountPolicy,{type AmountPolicy} from './EnergyAmountPolicy';
 
-export type BusinessCalculation={currency?:string;scope?:{kind:string;starts:string[]};id:string;created_at:string;business_draft_id:string;phase:string;observed_until:string|null;reason:string;
+export type BusinessCalculation={rounded_amounts?:{policy:{decimals:number;mode:string;scope:string;basis:string};totals:{gross:string|null;cost:string|null;net_reference:string|null};residual:string|null};currency?:string;scope?:{kind:string;starts:string[]};id:string;created_at:string;business_draft_id:string;phase:string;observed_until:string|null;reason:string;
  totals:{gross:number|null;cost:number|null;net_reference:number|null;covered:number;expected:number;comparison_count:number;complete:boolean;comparisons:{name:string;gross:number|null}[]};
  rows:{start:string;end:string;inputs:{quantity:number|null;target_quantity:number|null};outputs:{deviation_exposure?:{amount:number;quantity:number;spread:number}|null;day_ahead:number|null;real_time_difference:number|null;contract_difference:number|null;green_attribute?:number|null;green_applicability?:string;gross:number|null;missing:string[]}}[]};
 const value=(v:number|null|undefined)=>v==null?'缺项':v.toLocaleString('zh-CN',{maximumFractionDigits:2,maximumSignificantDigits:6});
@@ -16,7 +17,7 @@ const phases:Record<string,string>={expected:'方案预估',observed:'已揭示�
 export default function EnergyBusinessCalculation({plan,business,changed}:{plan:EPlan;business:PlanBusinessState|null;changed:()=>void}){
  const [open,setOpen]=useState(false),[phase,setPhase]=useState('expected'),[program,setProgram]=useState(''),[fee,setFee]=useState(''),[fixed,setFixed]=useState(''),[reason,setReason]=useState(''),[receipt,setReceipt]=useState<BusinessCalculation|null>(business?.calculation||null),[page,setPage]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [editing,setEditing]=useState(false),[intent,setIntent]=useState('current');
- const [feeItems,setFeeItems]=useState<FeeItem[]>([]),[allocation,setAllocation]=useState('');
+ const [feeItems,setFeeItems]=useState<FeeItem[]>([]),[allocation,setAllocation]=useState(''),[rounding,setRounding]=useState<AmountPolicy|null>(null);
  const live=useRef(true),working=useRef(false),attempt=useRef<{signature:string;key:string}|null>(null);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  useEffect(()=>{if(!receipt&&business?.calculation)setReceipt(business.calculation);},[business?.calculation?.id]);
@@ -26,7 +27,7 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
  async function run(){
   if(working.current||!draft)return;
   const payload={business_draft_id:draft.id,program,phase,intent,...(phase==='expected'?{}:{observed_until:plan.simulation?.current_business_time||plan.coverage_end}),
-   fee_per_mwh:feeItems.length||fee.trim()===''?null:Number(fee),fixed_fee:feeItems.length||fixed.trim()===''?null:Number(fixed),fixed_fee_allocation:allocation,...(feeItems.length?{fee_items:feeItems.map(r=>({...r,rate:r.rate.trim()?Number(r.rate):null}))}:{}),reason};
+   fee_per_mwh:feeItems.length||fee.trim()===''?null:Number(fee),fixed_fee:feeItems.length||fixed.trim()===''?null:Number(fixed),fixed_fee_allocation:allocation,...(feeItems.length?{fee_items:feeItems.map(({inclusion,tax_mode,tax_rate,...r})=>({...r,rate:r.rate.trim()?Number(r.rate):null,...(inclusion?{inclusion}:{}),...(tax_mode?{tax_mode}:{}),...(['tax_included','tax_excluded'].includes(tax_mode||'')?{tax_rate:tax_rate?.trim()?Number(tax_rate):null}:{})}))}:{}),...(rounding?{rounding:{...rounding,decimals:rounding.decimals.trim()?Number(rounding.decimals):null}}:{}),reason};
   if([payload.fee_per_mwh,payload.fixed_fee].some(v=>v!==null&&(!Number.isFinite(v)||v<0))){setError('费用请留空或填明确非负数值。');return;}
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,key:operationKey()};
   working.current=true;setBusy(true);setError('');
@@ -48,9 +49,11 @@ export default function EnergyBusinessCalculation({plan,business,changed}:{plan:
     <button className="primary-button" type="submit" disabled={busy||!program||reason.trim().length<3}>{busy?'正在核算…':'按固定版本计算并保存'}</button>
    </form>}
    {business?.can_write&&(editing||!receipt)&&<EnergyFeeItems items={feeItems} set={items=>{setFeeItems(items);if(items.length){setFee("");setFixed("");}}} busy={busy}/>}
+   {business?.can_write&&(editing||!receipt)&&<EnergyAmountPolicy value={rounding} set={setRounding} busy={busy}/>}
    {error&&<p role="alert" className="energy-error">{error}</p>}
    {receipt&&<section aria-label="保存的经营核算回执"><header><h3>{phases[receipt.phase]}</h3><span>保存 {receipt.created_at.slice(0,16).replace('T',' ')} UTC{!current?' · 历史业务版本':''}</span></header>
     <p>核算范围：{receipt.scope?({draft:"草案所选区间",effective:"本版当前实际生效区间"}[receipt.scope.kind]||"保存区间"):"历史核算口径"} · {receipt.rows.length} 个时段</p><dl className="business-calculation-totals">{[['研究毛额',receipt.totals.gross],['明确费用',receipt.totals.cost],['扣除已填费用后参考',receipt.totals.net_reference]].map(([name,n])=><div key={String(name)}><dt>{name}</dt><dd>{value(n as number|null)}<small>{currencyName}</small></dd></div>)}</dl>
+    {receipt.rounded_amounts&&<div className="business-calculation-comparison"><p>金额按{({row:'每个时段',day:'UTC日',period:'本次整期'} as Record<string,string>)[receipt.rounded_amounts.policy.scope]}、{receipt.rounded_amounts.policy.decimals}位小数{receipt.rounded_amounts.policy.mode==='half_up'?'四舍五入':'五成双'}核对。</p><p>舍入毛额 {receipt.rounded_amounts.totals.gross??'缺项'} · 费用 {receipt.rounded_amounts.totals.cost??'缺项'} · 扣费参考 {receipt.rounded_amounts.totals.net_reference??'缺项'} {currencyName}</p><p>{receipt.rounded_amounts.policy.basis}</p></div>}
     <p>完整区间 {receipt.totals.covered}/{receipt.totals.expected}{!receipt.totals.complete?'，部分合计不能当作全范围金额。':'。'} 费用缺项时只显示毛额，正式净收益尚未核定。</p>
     <table><thead><tr><th>UTC区间</th><th>日前收入</th><th>实时偏差</th><th>合同差额</th><th>环境属性</th><th>研究毛额</th></tr></thead><tbody>{receipt.rows.slice(page*5,page*5+5).map(r=><tr key={r.start}><th>{r.start.slice(11,16)}—{r.end.slice(11,16)}</th><td>{value(r.outputs.day_ahead)}</td><td>{value(r.outputs.real_time_difference)}{r.outputs.deviation_exposure&&<small>偏差 {value(r.outputs.deviation_exposure.quantity)} MWh × 价差 {value(r.outputs.deviation_exposure.spread)}<br/>相对日前价影响 {value(r.outputs.deviation_exposure.amount)}</small>}</td><td>{value(r.outputs.contract_difference)}</td><td>{r.outputs.green_applicability==="not_selected"?"不适用":value(r.outputs.green_attribute)}</td><td>{value(r.outputs.gross)}{r.outputs.missing.length>0&&<small>{r.outputs.missing.join('、')}</small>}</td></tr>)}</tbody></table>
     <Pages page={page} pages={Math.max(1,Math.ceil(receipt.rows.length/5))} total={receipt.rows.length} set={setPage}/>

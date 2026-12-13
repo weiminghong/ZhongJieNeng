@@ -24,6 +24,7 @@ def evaluate(c,p,state,observed):
                       and r['observed_until']==observed and r.get('business_hash')==(state['draft'] or {}).get('content_hash')
                       and r.get('execution_record_hash')==digest(state['executions'])),None)
     calculated={r['start']:r for r in calculation['rows']} if calculation else {}
+    group_rounding=bool(calculation and (calculation.get('rounded_amounts') or {}).get('policy',{}).get('scope') in ('day','period'))
     for row in rows:
         if set(row.get('submission_quantities',{})) & {'rejected','cancelled'}:
             issues.append({'start':row['start'],'field':'submission_status','kind':'process','name':'申报原件为拒绝或撤销状态，须核对后续执行关联'})
@@ -37,16 +38,22 @@ def evaluate(c,p,state,observed):
         short=calculated.get(row['start'],{}).get('inputs',{}).get('attribute_shortfall')
         if short and short>1e-8:
             issues.append(dict(start=row['start'],field='attribute_shortfall',kind='difference',name='绿电分配超过同点上网量，超出部分不能核销',difference=short,unit='MWh'))
-        if row['original_bill_amount'] is not None:
+        if row['original_bill_amount'] is not None and not group_rounding:
             if row['bill_difference'] is None:issues.append({'start':row['start'],'field':'bill_difference','kind':'missing','name':'缺同版本同截止、同币种同口径的账单核对计算'})
             elif abs(row['bill_difference'])>1e-8:issues.append({'start':row['start'],'field':'bill_difference','kind':'difference','name':'账单声明金额与研究核算存在差异','difference':row['bill_difference'],'unit':row['bill_currency']})
+    if group_rounding:
+        for group in calculation.get('rounded_bill_comparisons',[]):
+            if group['difference'] is None:
+                issues.append(dict(start=group['start'],starts=group['starts'],field='bill_difference',kind='missing',name='汇总舍入组缺同币种同口径的完整账单'))
+            elif abs(group['difference'])>1e-8:
+                issues.append(dict(start=group['start'],starts=group['starts'],field='bill_difference',kind='difference',name='账单与已声明汇总舍入口径存在差异',difference=group['difference'],unit=group['currency']))
     ended=[x for x in p['points'] if x['start'] in starts and x['end']<=observed]
     if len(ended)!=len(rows):issues.append({'start':None,'field':'coverage','kind':'missing','name':'已结束采用时段缺完整计划或执行关联'})
     if not rows:issues.append({'start':None,'field':'coverage','kind':'missing','name':'尚无已结束的采用时段与执行原件'})
     for issue in issues:issue.update(id=digest(issue),state='open')
     return {'rows':rows,'issues':issues,'observed_until':observed,'captured_event_id':boundary,
             'business_hash':(state['draft'] or {}).get('content_hash'),'record_ids':sorted({rid for r in rows for rid in r['record_ids']}),
-            'record_hash':digest(state['executions']),'calculation_id':calculation['id'] if calculation else None,'archive_hash':p['archive']['snapshot_hash'],
+            'record_hash':digest(state['executions']),'calculation_id':calculation['id'] if calculation else None,'rounded_bill_comparisons':calculation.get('rounded_bill_comparisons',[]) if calculation else [],'archive_hash':p['archive']['snapshot_hash'],
             'adopted_starts':starts,'all_adopted_ended':bool(starts) and all(x['end']<=observed for x in p['points'] if x['start'] in starts)}
 
 

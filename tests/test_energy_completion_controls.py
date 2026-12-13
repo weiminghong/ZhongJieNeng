@@ -2,7 +2,7 @@
 import unittest
 from copy import deepcopy
 from cecep_console.energy_capacity import validate,upper
-from cecep_console.energy_amount_policy import policy,amounts
+from cecep_console.energy_amount_policy import policy,amounts,bill_groups
 from cecep_console.energy_business_costs import fees,allocate
 from cecep_console.energy_trading_qualification import view,require
 
@@ -58,6 +58,18 @@ class CompletionControls(unittest.TestCase):
         self.assertEqual(allocate(selected,[1,2]),[10.6,21.2])
         with self.assertRaises(ValueError):fees(dict(fee_items=[dict(row,tax_mode='tax_excluded')]),'USD')
         with self.assertRaises(ValueError):policy(dict(decimals=2,mode='half_up',scope='row',basis=''))
+
+    def test_bill_comparison_uses_declared_group_rounding_and_currency(self):
+        rows=[dict(start='2025-12-30T'+h,outputs=dict(gross=.005,cost=0,net_reference=.005),bill_comparison={}) for h in ('00:00','01:00')]
+        documents={r['start']:dict(original_bill_amount=.005,bill_basis='gross',bill_currency='USD') for r in rows}
+        spec=dict(decimals=2,mode='half_up',scope='day',basis='隔离每日汇总后舍入')
+        result=bill_groups(rows,amounts(rows,spec),documents,'USD')
+        self.assertEqual(result[0]['reference'],'0.01')
+        self.assertEqual(result[0]['difference'],0)
+        result=bill_groups(rows,amounts(rows,dict(spec,scope='row')),documents,'USD')
+        self.assertEqual([r['difference'] for r in result],[-.005,-.005])
+        documents[rows[1]['start']]['bill_currency']='CNY'
+        self.assertIsNone(bill_groups(rows,amounts(rows,spec),documents,'USD')[0]['difference'])
 
     def test_selection_has_no_implicit_first_group(self):
         from cecep_console.energy_feedback_trial import ranked,enabled_parts

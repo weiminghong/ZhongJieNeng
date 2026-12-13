@@ -453,17 +453,18 @@ def review(c, pid, body, actor):
             values=observation_values(metadata,raw_values)['values']
             available=row['end_at']<=observed
         actual = values.get("solar_actual_mw") if available else None
+        valid_power=actual is not None and actual>=0
         residual_row=c.execute("SELECT q.correction FROM energy_prediction q JOIN energy_run r ON r.id=q.run_id WHERE q.run_id=? AND q.start_at=? AND r.source_id=? AND r.module='pv_update'",(p["runs"].get("pv_update"),point["start"],p["source_id"])).fetchone()
-        samples.append({**point, "pv_actual": max(0, actual) if actual is not None else None, "raw_pv_actual": actual,
+        samples.append({**point, "pv_actual": actual if valid_power else None, "raw_pv_actual": actual,"power_quality": "negative_excluded" if actual is not None and actual<0 else "valid" if valid_power else "missing",
                         "price_actual": values.get(price_key) if available else None,
                         "day_price_actual":values.get("dam_lmp") if available else None,
                         "rt_price_actual":values.get("rt_lmp") if available else None,
                         "power_residual_prediction":residual_row["correction"] if residual_row else None,
-                        "power_residual_actual":max(0,actual)-point["baseline_pv"] if actual is not None and point["baseline_pv"] is not None else None,
+                        "power_residual_actual":actual-point["baseline_pv"] if valid_power and point["baseline_pv"] is not None else None,
                         "spread_actual": values.get("rt_minus_da_lmp") if available else None,
-                        "baseline_pv_error": point["baseline_pv"]-max(0, actual) if actual is not None and point["baseline_pv"] is not None else None,
-                        "updated_pv_error": point["updated_pv"]-max(0, actual) if actual is not None and point["updated_pv"] is not None else None,
-                        "reference_pv_error": point["pv"]-max(0, actual) if actual is not None and point["pv"] is not None else None,
+                        "baseline_pv_error": point["baseline_pv"]-actual if valid_power and point["baseline_pv"] is not None else None,
+                        "updated_pv_error": point["updated_pv"]-actual if valid_power and point["updated_pv"] is not None else None,
+                        "reference_pv_error": point["pv"]-actual if valid_power and point["pv"] is not None else None,
                         "price_error_parts": price_parts(point,values) if p["purpose"]=="intraday" and available else None})
     summary = {"pv": metrics(samples, "pv"), "price": metrics(samples, "price")}
     if not any(x["count"] for x in summary.values()):

@@ -65,7 +65,7 @@ def _observations(c,p,observed,point):
 
 
 def calculate(c,p,state,body):
-    from .energy_amount_policy import policy as amount_policy,amounts
+    from .energy_amount_policy import policy as amount_policy,amounts,bill_groups
     rounding=amount_policy(body.get('rounding'))
     draft=state['draft']
     if not draft or draft['id']!=body.get('business_draft_id'):raise ValueError('请先保存并固定本版合同与申报草案')
@@ -230,7 +230,9 @@ def calculate(c,p,state,body):
         target=row['outputs']['gross'] if bill['basis']=='gross' else row['outputs']['net_reference'] if bill['basis']=='net' else None
         qualified=data.get('bill_currency')==currency and target is not None and bill['amount'] is not None
         bill.update(difference=bill['amount']-target if qualified else None,qualification='同币种同口径研究核对' if qualified else '缺同币种同口径原件或完整费用依据，未比较')
-    gross=sum(r['outputs']['gross'] for r in valid) if valid else None
+    rounded=amounts(rows,rounding)
+    rounded_bills=bill_groups(rows,rounded,executions,currency) if phase=='execution' else []
+    gross=float(sum((Decimal(str(r['outputs']['gross'])) for r in valid),Decimal(0))) if valid else None
     complete=bool(rows) and len(valid)==len(rows)
     cost=math.fsum(r['outputs']['cost'] for r in rows) if rows and all(v is not None for v in costs) else None
     matched=[r for r in valid if len(r['comparisons'])==2 and all(x['gross'] is not None for x in r['comparisons'])]
@@ -251,7 +253,7 @@ def calculate(c,p,state,body):
             'source_id':p['source_id'],'source_hash':source(c,p['source_id'])['content_hash'],'currency':currency,
             'execution_record_hash':digest(state['executions']) if phase=='execution' else None,
             'research_only':True,'formal_net':None,'qualification':'当前原型研究公式；权益、适用市场规则和原件核验未齐，不是正式净收益',
-            'rounded_amounts':amounts(rows,rounding),'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
+            'rounded_amounts':rounded,'rounded_bill_comparisons':rounded_bills,'input_record_ids':sorted({rid for r in rows for rid in r['inputs']['record_ids']})}
 
 
 def execute(path,pid,body,actor,key):

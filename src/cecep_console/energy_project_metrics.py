@@ -75,9 +75,8 @@ def matched_comparison(rows):
 def review_metrics(samples, direction_policy=None):
     """Evaluate fixed review points; an hour is derived from each actual interval.
 
-    The existing model comparison deliberately clips PV actuals. Publish that
-    comparison separately and exclude raw negative observations from application
-    electricity metrics instead of silently converting them to measured energy.
+    Keep original negative observations for diagnosis and exclude them from
+    power accuracy. Existing saved reports remain immutable.
     """
     from .energy_contracts import instant
     from datetime import datetime
