@@ -106,6 +106,7 @@ class CompletionControls(unittest.TestCase):
             item=dict(title='核对执行依据',text=text,evidence=['scope'])
             return dict(summary='执行状态尚未确认',recommendations=[item],risks=[item],counterview=[item])
         validate_report(report('研究参考不代表已成交或已结算。'),{'scope'},[fact])
+        validate_report(report('不能把草案动作视为已适用、已成交或已结算。'),{'scope'},[fact])
         with self.assertRaises(ValueError):validate_report(report('研究参考不代表已成交；当前方案已成交。'),{'scope'},[fact])
 
     def test_selection_has_no_implicit_first_group(self):
