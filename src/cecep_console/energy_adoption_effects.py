@@ -4,6 +4,8 @@ from .energy_project_metrics import _finite
 
 def reference(point, field):
     model = point.get("model_" + field)
+    if field == "pv" and point.get("constraint_reference"):
+        return point["constraint_reference"]["adopted"]
     if field == "price":
         anchor = point.get("price_anchor") or {}
         if anchor.get("kind") == "cleared_day_ahead":

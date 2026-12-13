@@ -367,6 +367,9 @@ class Tools:
             result.append(self.fact('business-calculation:'+calculation['id'],'所选业务核算回执',text=text,
                 calculation=facts,kind='research_calculation',calculation_id=calculation['id'],business_hash=calculation['business_hash']))
         point=next((x for x in p['points'] if x['start']==self.selected),p['points'][0])
+        if point.get('constraint_reference'):
+            v=point['constraint_reference']
+            result.append(self.fact('capacity-reference:'+point['start'],'登记容量与调度限制后的功率参考',v['adopted'],'MW',start=point['start'],kind='relationship',text='按本版登记约束确定；物理模型原值保留为 '+format(point['model_pv'],'.5g')+' MW，尚待人工审核。'))
         for key,unit in (('pv','MW'),('price','美元/MWh')):
             result.append(self.fact('plan-value:'+key,point['start'][11:16]+' UTC · 当前'+('功率' if key=='pv' else '价格')+'参考',point[key],unit,text='模型原值与人工参考分开；读取不代表重新批准。',start=point['start'],kind='plan'))
         for changed in p['points']:

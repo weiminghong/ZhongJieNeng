@@ -417,6 +417,19 @@ def _narrow(d,starts):
     return body
 
 
+def constrained_points(points,receipt):
+    rows={r['start']:r for r in receipt['rows']}
+    result=deepcopy(points)
+    for point in result:
+        value=rows[point['start']]['after']['power']
+        if value is not None and point['pv']!=value:
+            point['constraint_reference']=dict(unconstrained=point['pv'],adopted=value,business_hash=receipt['business_hash'],kind='saved_generation_constraints')
+            point['pv_source']='capacity_constraint'
+            point['pv']=value
+            point.setdefault('business_reference',{})['pv']=value
+    return result
+
+
 def prepare(path,pid,body,actor,key):
     from .energy_context import bundle_context
     from .energy_simulation_effects import guard_plan,adoption_map
@@ -449,7 +462,7 @@ def prepare(path,pid,body,actor,key):
         frozen=compare(c,p,d,ctx,fresh,_eligible(p,d,active),events,calc)
         if not frozen or frozen['hash']!=item['hash'] or frozen['blockers']:
             raise ValueError('生效方案、合同或持仓依据已变化，请核对原版本')
-        points=[x for x in fresh if x['start'] in starts]
+        points=constrained_points([x for x in fresh if x['start'] in starts],frozen)
         guard_trial(c,p['source_id'],points)
         why=body['reason'].strip()
         oid,family=ident('plan'),ident('family')

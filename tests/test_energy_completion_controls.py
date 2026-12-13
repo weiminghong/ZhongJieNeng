@@ -118,6 +118,18 @@ class CompletionControls(unittest.TestCase):
         with self.assertRaises(ValueError):check_native_balances(native,good+[dict(start='a',values=dict(quantity=.1,amount=0))])
         with self.assertRaises(ValueError):check_native_balances(native,[dict(start='a',values=dict(quantity=0,amount=1))])
 
+    def test_saved_rolling_power_equals_preview_constraint_without_replacing_model(self):
+        from cecep_console.energy_rolling_business import constrained_points
+        from cecep_console.energy_adoption_effects import reference,changed
+        point=dict(start='a',pv=120,model_pv=120,manual={})
+        receipt=dict(business_hash='fixed',rows=[dict(start='a',after=dict(power=70))])
+        result=constrained_points([point],receipt)[0]
+        self.assertEqual((result['pv'],result['model_pv'],point['pv']),(70,120,120))
+        self.assertEqual(reference(result,'pv'),70)
+        self.assertFalse(changed(result,'pv'))
+        result['pv']=65;result['manual']['pv']=dict(value=65)
+        self.assertTrue(changed(result,'pv'))
+
     def test_selection_has_no_implicit_first_group(self):
         from cecep_console.energy_feedback_trial import ranked,enabled_parts
         def group(identity):
