@@ -70,7 +70,7 @@ class AutoPlanTests(unittest.TestCase):
             state.update(runs=runs, output_counts={'pv_day': 24, 'price_day': 24}, state='completed', processed_at=now(), prediction_complete=True)
             action(c, self.f.actor, simulation.STATE, session['id'], state)
         def context(c, bid):
-            return dict(source_id=self.f.sid, day=session['day'], cutoff=state['business_time'], mode='reconstruction', context_key='software-control-context', bundle_id=bid, execution_contract={'qualified': True})
+            return dict(source_id=self.f.sid, day=session['day'], cutoff=state['business_time'], mode='reconstruction', context_key='software-control-context', bundle_id=bid, points=[{'start':session['policy']['start']}], execution_contract={'qualified': True})
         with patch('cecep_console.energy_context.bundle_context', side_effect=context), patch('cecep_console.energy_simulation_risk.report', return_value={'warnings': [], 'purpose': 'day_ahead'}):
             first = finish_event(self.f.db, session, state['revision'])
             with opened(self.f.db) as c:

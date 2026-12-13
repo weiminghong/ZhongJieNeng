@@ -45,7 +45,8 @@ class DataManagementTests(TestCase):
         self.assertFalse(report['model']['ready'])
         self.assertNotIn('SECRET-ONLY-IN-TEST',json.dumps(report))
         self.assertNotIn('private.invalid',json.dumps(report))
-        self.assertEqual([r['model_input'] for r in report['streams']],[False,True])
+        self.assertEqual({r['name']:r['model_input'] for r in report['streams']},{'场站运行与调度':True,'天空视频与图像':False,'日照与辐照预测产品':True,'正式规则与经营原件':False})
+        self.assertTrue(all(r['missing'] for r in report['streams']))
 
     def test_inventory_api_requires_login_and_source_scope(self):
         from fastapi.testclient import TestClient
