@@ -26,6 +26,7 @@ class CompletionControls(unittest.TestCase):
     def test_capacity_grounding_reaches_agent_as_power_constraints(self):
         from cecep_console.energy_plan_business import grounding
         self.d.update(contract=None,revision=1)
+        for row in self.d['body']['rows']:row['reason']='隔离时段依据'
         self.d['body'].update(object_name='隔离对象',contract_id=None,quote_currency='USD',average_power_assumption=True,contracts=[],commitments=[])
         self.d['body']['components']['generation']=dict(kind='generation',name='发电参考计划',missing=[],values=dict(
             capacity_periods=[dict(start=self.p['points'][0]['start'],available_capacity=20,dispatch_limit=15,basis='隔离时段指令')]))
