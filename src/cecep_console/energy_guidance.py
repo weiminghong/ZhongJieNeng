@@ -36,7 +36,6 @@ def validate_report(value, evidence, facts=None):
             if not isinstance(item["evidence"], list) or not item["evidence"] or any(x not in evidence for x in item["evidence"]):
                 raise ValueError("建议引用了当前方案以外的依据")
     texts = value["summary"] + " " + " ".join(i["title"]+i["text"]+'；'.join(i.get('details',{}).values()) for s in ("recommendations", "risks", "counterview") for i in value[s])
-    texts = re.sub(r"(?:不得|不能|不可|尚未)(?:宣称|声称|认为)?已(?:申报|成交|提交交易|取得收益)", "未执行声明", texts)
     if any(("-" in oid and oid in texts) for oid in evidence):
         raise ValueError("正文不能展示内部证据标记，请只放在引用数组")
     def chinese_hour(word):
@@ -60,10 +59,14 @@ def validate_report(value, evidence, facts=None):
         raise ValueError("自由数量未验证："+'、'.join(dict.fromkeys(unverified))[:80]+"。请将这些数量改成定性描述，具体数值由依据标签显示")
     # An explicit prohibition is not a claim of execution. Mask only this
     # adjacent phrase; a later affirmative clause must still fail validation.
-    claims=re.sub(r"(?:不能|不可|不得|不应)(?:据此|直接)?(?:视为|当作|认定为|认定|声称|推定|推断|证明)(?:已经|已)(?:申报|成交|提交交易|取得收益)",
-                  "尚无对应执行确认",texts.replace("NP15","NP市场"))
-    claims=re.sub(r"不(?:代表|表明|意味着)(?:已经|已)(?:申报|成交|提交交易|取得收益|结算)(?:(?:或|和|及|、)(?:已经|已)?(?:申报|成交|提交交易|取得收益|结算)){0,3}","尚无对应执行确认",claims)
-    claims=re.sub(r"(?:不能|不可|不得|不应)(?:将|把)[^，。；！？]{1,60}(?:视为|当作|等同于|认定为)(?:已经|已)(?:适用|申报|成交|提交交易|取得收益|结算)(?:(?:或|和|及|、)(?:已经|已)?(?:适用|申报|成交|提交交易|取得收益|结算)){0,4}","尚无对应执行确认",claims)
+    terms=r"(?:已经|已)(?:适用|申报|成交|提交交易|取得收益|结算)(?:(?:或|和|及|、)(?:已经|已)?(?:适用|申报|成交|提交交易|取得收益|结算)){0,4}"
+    claims=texts.replace("NP15","NP市场")
+    for prefix in (
+        r"(?:不能|不可|不得|不应|尚未)(?:宣称|声称|认为)?",
+        r"(?:不能|不可|不得|不应)(?:据此|直接)?(?:视为|当作|认定为|认定|声称|推定|推断|证明)",
+        r"(?:不能|不可|不得|不应)(?:将|把)[^，。；！？]{1,60}(?:视为|当作|等同于|认定为)",
+        r"不(?:代表|表明|意味着)"):
+        claims=re.sub(prefix+terms,"尚无对应执行确认",claims)
     invalid=re.search(r"\d|[%％]|[零〇一二三四五六七八九十百千万两]+(?:成|元|兆瓦|美元|百分之)|已(?:经)?(?:申报|成交|提交交易|取得收益)|保证(?:盈利|收益)|必然(?:上涨|下跌)|造成|导致", claims)
     if invalid:
         raise ValueError("分析含未验证数字、因果或执行承诺："+invalid.group()+"。执行缺项请表述为状态尚未确认")
