@@ -133,6 +133,20 @@ class BusinessClosureTests(unittest.TestCase):
                 self.post('/api/v1/energy/business-records/'+c+'/pricing?source_id='+self.f.sid,{'kind':'fixed_difference','confirmed':True},expected=403)
                 self.post('/api/v1/energy/business-records/'+c+'/lifecycle?source_id='+self.f.sid,{'state':'terminated','confirmed':True},expected=403)
 
+    def test_native_document_allocation_preserves_each_hours_original_price(self):
+        pid,p,c,b=self.seed();self.archive(pid,p)
+        points=p['points'][12:14]
+        lines=[dict(start=x['start'],end=x['end'],values=dict(quantity=1,price=price,currency='USD',stage='day_ahead')) for x,price in zip(points,[-3,7])]
+        record=self.post('/api/v1/energy/business-records',dict(source_id=self.f.sid,object_name=b['object_name'],kind='clearing',
+            start=points[0]['start'],end=points[-1]['end'],origin='research',basis='隔离两时段不同原价',
+            values=dict(quantity=2,price=2,currency='USD',stage='day_ahead'),intervals=lines))['id']
+        route='/api/v1/energy/plans/'+pid+'/business'
+        self.post(route+'/execution-lines',dict(record_id=record,rows=[dict(start=x['start'],end=x['end'],quantity=1,amount=None) for x in points],reason='按原始时段分配'))
+        execution=self.get(route)['executions'][0]['record']['intervals']
+        self.assertEqual([x['values']['price'] for x in execution],[-3,7])
+        bad=[dict(start=points[0]['start'],end=points[0]['end'],quantity=1.5,amount=None)]
+        self.post(route+'/execution-lines',dict(record_id=record,rows=bad,reason='不能挪用另一时段余额'),expected=409)
+
     def test_correction_recalculation_review_closes_and_marks_contract_fulfilled(self):
         pid,p,c,b=self.seed();route='/api/v1/energy/plans/'+pid+'/business'
         rows=[{'start':x['start'],'quantity':0,'price':0,'contract_quantity':1,'reason':'隔离全天合同分解量'} for x in p['points']]
