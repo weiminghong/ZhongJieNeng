@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {operationKey,request,useResource} from './api';
-import {businessText} from './presentation';
+
 import BusinessSelect from './BusinessSelect';
 import EnergyPlanDetails from './EnergyPlanDetails';
 import EnergyPlanRange from './EnergyPlanRange';
@@ -85,7 +85,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   }catch(e){if(alive.current)setError((e as Error).message);}finally{working.current=false;if(alive.current)setBusy('');}
  }
  function showOverlay(kind:'opinions'|'adjustments'|'references'|'detail',view:NonNullable<PlanDetail>='support'){setOpinionsOpen(false);setAdjustmentsOpen(false);setReferences(false);setDetail(null);if(kind==='opinions')setOpinionsOpen(true);else if(kind==='adjustments')setAdjustmentsOpen(true);else if(kind==='references')setReferences(true);else setDetail(view);}
- const primary=ready&&(!business.data?.draft||business.data.analysis_current)?plan.analysis.recommendations?.[0]:undefined;
+
  const choices=ctx.plans.some(p=>p.id===plan.id)?ctx.plans:[plan,...ctx.plans];
  return <section className="plan-workbench plan-office plan-office-clean" aria-label="量价方案工作区">
   <header className="plan-office-heading"><div><h2>{plan.purpose==='day_ahead'?'日前量价方案':'日内调整方案'}</h2><span>第{plan.version}版</span><span className="mq-plan-state">{status}</span></div><div className="plan-office-tools">
@@ -100,7 +100,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
   {(activeTask||busy==='reassess')&&<div className="plan-office-progress" role="status" aria-busy="true"><strong>{task.data?.state==='running'?'正在核对依据并生成建议':'等待研判执行'}</strong><span>{task.data?.message||'正在提交当前固定版本。'}</span></div>}
   {plan.simulation&&<EnergyRollingBusiness key={'rolling:'+plan.id} planId={plan.id} revision={[revision,localRevision,plan.simulation.current_revision].join(':')} locked={locked} pick={id=>{setPlanId(id);changed();}}/>}
   <EnergyPlanRange plan={plan} business={business.data} point={point.start} choose={choose}/>
-  {primary&&<p className="plan-clean-primary"><strong>主建议</strong>{businessText(primary.title)}</p>}
+
   <section className="mq-plan-audit" aria-label="本版方案审核">
    <EnergyPlanChecks page={reviewPage} onPageChange={setReviewPage} key={plan.id} plan={plan} data={report} error={checks.error} disabled={!editable||!ready||locked} scope={scope} actorName={account.data?.user?.display_name||'姓名未提供'} onBusy={setChecking} saved={refresh} historyPage={historyPage} setHistoryPage={setHistoryPage}/>
    <div className="mq-plan-conditions"><section className="plan-business-review" aria-label="本次采用范围"><h3>本次采用范围</h3><p>修订 {plan.simulation?.adoption_window?.revised_starts.length||0} 个时段；其他时段保持原有采用记录。</p>{plan.purpose==='intraday'&&!!plan.simulation?.adoption_window?.retained_starts?.length&&<label><input type="checkbox" aria-label="同时确认沿用日前参考" checked={includeRetained} disabled={locked||!!plan.archive} onChange={e=>setIncludeRetained(e.target.checked)}/>另确认沿用日前参考 {plan.simulation.adoption_window.retained_starts.length} 个时段（不计为本次修订）</label>}</section>{business.data?.draft&&<section className="plan-business-review" aria-label="业务方案人工核对"><h3>合同与申报草案 · 第{business.data.draft.revision}版</h3><label><input type="checkbox" aria-label="已核对合同申报草案" checked={businessConfirmed} disabled={locked||!!plan.archive||!business.data.analysis_current} onChange={e=>setBusinessConfirmed(e.target.checked)}/>已核对本版合同、申报草案及业务风险</label></section>}</div>

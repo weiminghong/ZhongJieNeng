@@ -1,0 +1,40 @@
+.plan-range-meta {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 24px;color:var(--ce-color-on-surface-variant);font-size:14px;margin-bottom:12px}
+.plan-range-meta strong {color:var(--ce-color-on-surface);font-size:16px}
+.plan-range-meta span:last-child {margin-inline-start:auto}
+.mq-app .plan-range-brief .plan-quote-line {grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:12px;margin:10px 0 0}
+.mq-app .plan-range-brief .plan-quote-line>div {padding:0 8px;display:block;grid-column:auto;min-width:0}
+.mq-app .plan-range-brief .plan-quote-line>div:first-child {padding-left:0}
+.mq-app .plan-range-brief .plan-quote-line>div dd {font-size:22px;font-weight:600;margin:4px 0 0;font-variant-numeric:tabular-nums}
+
+.mq-app .mq-check-list>li {padding:14px 0;gap:10px 24px}
+.mq-app .mq-check-list .plan-reading {display:block;color:var(--ce-color-brand-deep);font-size:15px;font-weight:600;line-height:1.55;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.mq-app .mq-check-list>li p {margin:0;line-height:1.6;font-size:14px}
+dialog.energy-dialog.plan-check-dialog[open] {width:min(860px,calc(100vw - 24px))}
+dialog.plan-check-dialog .energy-dialog-content {background:var(--ce-color-surface)}
+.plan-check-body {display:grid;gap:18px;line-height:1.6;font-size:15px;overflow-wrap:anywhere}
+.plan-check-body :is(dl,dd) {margin:0}
+.plan-check-body dl>div {display:grid;gap:12px;align-items:baseline}
+.plan-fact-lines {background:var(--ce-color-surface-container);padding:4px 16px;border-radius:6px}
+.plan-fact-lines>div {padding:10px 0;grid-template-columns:minmax(160px,1fr) auto}
+.plan-fact-lines>div+div {border-top:1px solid var(--ce-color-outline)}
+.plan-fact-lines time {display:inline-block;margin-right:16px;color:var(--ce-color-on-surface-variant);font-size:13px;font-variant-numeric:tabular-nums}
+.plan-fact-lines dd {color:var(--ce-color-brand-deep);font-weight:600;font-variant-numeric:tabular-nums}
+.plan-fact-lines dd.plan-fact-text {font-weight:400;color:var(--ce-color-on-surface)}
+.plan-fact-lines>div:has(dd.plan-fact-text) {grid-template-columns:1fr}
+.plan-decision-lines>div {grid-template-columns:76px minmax(0,1fr);padding:4px 0}
+.plan-decision-lines dt {color:var(--ce-color-on-surface-variant)}
+.plan-check-body .plan-office-review-fields {border-top:1px solid var(--ce-color-outline);padding-top:14px}
+.plan-check-body .plan-office-review-fields :is(legend,label,input) {font-size:14px}
+.plan-check-body .plan-office-review-fields fieldset {min-width:0;gap:6px}
+.plan-check-body .plan-office-review-fields fieldset label {padding:4px 8px}
+@media(max-width:760px){
+ .plan-range-meta span:last-child {margin-left:0}
+ .mq-app .plan-range-brief .plan-quote-line {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 4px}
+ .mq-app .plan-range-brief .plan-quote-line>div {border:0;padding:0}
+ .mq-app .plan-range-brief .plan-quote-line>div dd {font-size:18px}
+ .plan-check-body {gap:12px;font-size:14px}
+ .plan-check-body .plan-office-review-fields {grid-template-columns:1fr;gap:12px}
+ .plan-check-body .plan-fact-lines>div {grid-template-columns:1fr;gap:3px}
+ .plan-fact-lines time {display:block}
+ .plan-check-body .plan-decision-lines>div {grid-template-columns:60px 1fr;gap:6px}
+}
