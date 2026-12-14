@@ -2,6 +2,11 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"71c7d2199b62465c953f","file":"apps/web/src/energyPlanReadings.ts","kind":"sentence","occurrences":1,"category":"value","reviewedPurpose":"功率修正与实测方向不同时需补查的凭据"},
+    {"key":"f08825b013dff7918c5b","file":"apps/web/src/energyPlanReadings.ts","kind":"sentence","occurrences":1,"category":"value","reviewedPurpose":"存在出清价与模型价差异时核对实时参考依据"},
+    {"key":"13e6f5516911ff53a0a2","file":"apps/web/src/energyPlanReadings.ts","kind":"sentence","occurrences":1,"category":"value","reviewedPurpose":"负价差的原生价格单位"},
+    {"key":"b0560ab30f821c58a806","file":"apps/web/src/energyPlanReadings.ts","kind":"sentence","occurrences":1,"category":"value","reviewedPurpose":"正功率负价差下判断已成交持仓偏差所需的两个数值"},
+    {"key":"d1abae13ea9dd11c0e2b","file":"apps/web/src/energyPlanReadings.ts","kind":"sentence","occurrences":1,"category":"value","reviewedPurpose":"本条金额依据明确缺失时指出待补业务字段"},
     {"key":"314154aa20b40076a70d","file":"apps/web/src/EnergyWorkspace.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"打开已停用的普通书签时短暂提示当前工作台已接替旧入口，避免误认旧资料已恢复"},
     {"key":"fb0e9eb23ba308a8a89f","file":"apps/web/src/EnergyAmountPolicy.tsx","occurrences":1,"category":"accessibility","reviewedPurpose":"定位金额舍入设置区"},
     {"key":"d2207fe9d60761d885a2","file":"apps/web/src/EnergyAmountPolicy.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"用户决定是否采用明确舍入依据核对"},
@@ -3150,12 +3155,12 @@
       "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
-      "key": "ea251a8e628bab31bccc",
+      "key": "03522a2f109440548d33",
       "file": "apps/web/src/EnergyPlanChecks.tsx",
       "kind": "p",
       "occurrences": 1,
       "category": "content",
-      "reviewedPurpose": "业务证据、结果判断或人工理由"
+      "reviewedPurpose": "显示引用事实对应的核验问题或本条原始研判结论"
     },
     {
       "key": "7bee82b87485879d29f3",
