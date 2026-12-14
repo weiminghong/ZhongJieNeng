@@ -1,5 +1,6 @@
 """Human checks of saved advice, bound to immutable plan content and evidence."""
 import json
+from datetime import datetime
 
 from .energy_store import action, command_result, digest, opened, remember
 
@@ -16,16 +17,22 @@ def snapshot(c, pid):
     stamp = digest({k: raw[k] for k in ('id', 'version', 'source_id', 'bundle_id',
         'day', 'cutoff_at', 'mode', 'points_json', 'runs_json', 'analysis_json', 'evidence_json')})
     facts = {f['id']: f for f in p['evidence']}
+    starts = {datetime.fromisoformat(x['start']) for x in p['points']}
     items = []
     for group, label in GROUPS.items():
         for index, item in enumerate(p['analysis'].get(group, [])):
             refs = item.get('evidence', [])
+            outside = [key for key in refs if key in facts and facts[key].get('kind') == 'adopted_risk'
+                       and facts[key].get('start') and (datetime.fromisoformat(facts[key]['start']) not in starts
+                       or facts[key].get('condition_current') is False)]
             items.append({'key': group + ':' + str(index), 'group': label,
                 'title': item['title'], 'text': item['text'],
                 'details':item.get('details'),
-                'evidence': [facts[x] for x in refs if x in facts],
-                'evidence_complete': bool(refs) and all(x in facts for x in refs), 'review': None})
+                'evidence': [{**facts[x], 'background_only': x in outside} for x in refs if x in facts],
+                'outside_scope': bool(outside), 'review_revision': 0,
+                'evidence_complete': bool(refs) and not outside and all(x in facts for x in refs), 'review': None})
     records = []
+    latest = {}
     for row in c.execute('SELECT id,at,detail FROM energy_action WHERE kind=? AND object_id=? ORDER BY id DESC', (ACTION, pid)):
         detail = json.loads(row['detail'])
         if detail.get('digest') != stamp:
@@ -33,11 +40,14 @@ def snapshot(c, pid):
         record = {k: detail[k] for k in ('item_key', 'title', 'state', 'reason', 'actor_name')}
         record.update(at=row['at'], state_name=STATES[detail['state']])
         records.append(record)
+        latest.setdefault(record['item_key'], row['id'])
     for item in items:
+        item['review_revision'] = latest.get(item['key'], 0)
         item['review'] = next((r for r in records if r['item_key'] == item['key']), None)
     ready = not p['analysis'].get('manual_revision') and not p['analysis'].get('material_excluded') and p['analysis'].get('mode') == 'llm_assisted' and p['analysis'].get('status') == 'succeeded'
-    passed = sum(bool(x['review'] and x['review']['state'] == 'verified') for x in items)
+    passed = sum(bool(x['evidence_complete'] and x['review'] and x['review']['state'] == 'verified') for x in items)
     return p, {'plan_id': pid, 'version': p['version'], 'digest': stamp, 'items': items,
+        'review_token': digest([stamp, latest]),
         'ready': ready, 'passed': passed, 'total': len(items),
         'all_passed': ready and bool(items) and passed == len(items)}, records
 
@@ -54,7 +64,7 @@ def listing(path, pid, page=0):
 def save(path, pid, body, actor, key, actor_name):
     from .energy_workflow import require_plan_context
     allowed = {'source_id', 'day', 'cutoff', 'mode', 'digest', 'item_key', 'state',
-        'reason', 'confirmed', 'expected_simulation_revision'}
+        'reason', 'confirmed', 'expected_simulation_revision', 'review_revision'}
     if not isinstance(body, dict) or set(body) - allowed:
         raise ValueError('校验内容包含未登记字段')
     if body.get('confirmed') is not True or body.get('state') not in STATES:
@@ -83,8 +93,13 @@ def save(path, pid, body, actor, key, actor_name):
         item = next((x for x in report['items'] if x['key'] == body.get('item_key')), None)
         if not item:
             raise ValueError('此条目不属于当前方案')
+        revision = body.get('review_revision', 0)
+        if type(revision) is not int or revision != item['review_revision']:
+            raise ValueError('本条已有新的审核意见，请核对最新结论后重新校验')
         if not report['ready']:
             raise ValueError('本版研判尚未完成，不能校验为完整方案')
+        if body['state'] == 'verified' and item['outside_scope']:
+            raise ValueError('引用含本版范围外或已失效的风险，请重新研判')
         if body['state'] == 'verified' and not item['evidence_complete']:
             raise ValueError('本条引用依据不完整，不能确认通过')
         action(c, actor, ACTION, pid, {'digest': report['digest'], 'item_key': item['key'],
@@ -95,7 +110,7 @@ def save(path, pid, body, actor, key, actor_name):
         return result
 
 
-def require_adoption_checks(c, pid):
+def require_adoption_checks(c, pid, body):
     """Completed professional advice requires checks through every archive entry."""
     p, report, _ = snapshot(c, pid)
     if p['analysis'].get('mode')=='llm_assisted' and p['analysis'].get('status')!='succeeded':
@@ -103,3 +118,5 @@ def require_adoption_checks(c, pid):
     # Older tools-only research archives remain research records, not advice approval.
     if p['analysis'].get('mode') == 'llm_assisted' and p['analysis'].get('status') == 'succeeded' and not report['all_passed']:
         raise ValueError('本版方案尚有未通过的条目，请完成逐条人工校验后再采用归档')
+    if p['analysis'].get('mode') == 'llm_assisted' and body.get('review_token') != report['review_token']:
+        raise ValueError('逐条审核记录已变化，请核对最新审核结论后再确认归档')

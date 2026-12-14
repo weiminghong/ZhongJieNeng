@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import {operationKey,request,useResource} from './api';
+import {Pages} from './EnergyDetail';
+import {fmt,operationKey,request,useResource} from './api';
 
 import BusinessSelect from './BusinessSelect';
 import EnergyPlanDetails from './EnergyPlanDetails';
@@ -28,7 +29,7 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
  const resource=useResource<WorkbenchPlan>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId):null,revision+':'+localRevision,ctx.simulation?2000:0);
  const checks=useResource<PlanChecks>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId)+'/checks?page='+historyPage:null,revision+':'+localRevision,ctx.simulation?2000:0);
  const business=useResource<PlanBusinessState>(planId?'/api/v1/energy/plans/'+encodeURIComponent(planId)+'/business':null,revision+':'+localRevision,ctx.simulation?2000:0);
- const [businessConfirmed,setBusinessConfirmed]=useState(false),[includeRetained,setIncludeRetained]=useState(false);
+ const [confirmedDraft,setConfirmedDraft]=useState(''),[replacement,setReplacement]=useState(''),[approval,setApproval]=useState(''),[includeRetained,setIncludeRetained]=useState(false);
  const account=useResource<{user:{display_name:string}|null}>('/api/v1/auth/session');
  const [note,setNote]=useState(''),[checking,setChecking]=useState(false);
  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[detail,setDetail]=useState<PlanDetail>(null),[references,setReferences]=useState(false);
@@ -60,19 +61,29 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
  const editable=!position.readOnlyReason&&!resource.error;
  const scope={source_id:plan.source_id,day:plan.day,cutoff:plan.cutoff_at,mode:plan.mode,...(plan.simulation?{expected_simulation_revision:plan.simulation.current_revision}:{})};
  const report=checks.data?.plan_id===plan.id?checks.data:null;
+ const selection=plan.purpose==='intraday'?(includeRetained?'with_retained':'revised_only'):'day_ahead';
+ const preview=business.data?.adoption_previews?.[selection];
+ const binding=preview&&report?.review_token?preview.scope_hash+report.review_token:'';
+ const businessConfirmed=!!business.data?.draft&&confirmedDraft===business.data.draft.id;
+ const replaced=!!preview?.replacements.length;
+ const approvedReplacement=replaced&&!!binding&&replacement===binding;
  const failed=plan.analysis.status==='provider_failed'||plan.analysis.status==='failed';
  const generationReason=position.readOnlyReason|| (resource.error?'方案读取失败，请稍后核对。':locked?activeTask?'本版研判正在执行。':'本版操作正在保存。':'');
  const approvalReason=(report?.can_review===false?'当前身份没有业务审核权限。':'')||position.readOnlyReason|| (resource.error?'方案读取失败，暂不能审核。':locked?activeTask?'本版研判正在执行，完成后审核输出。':'正在保存本版操作。':!ready?failed?'本版研判失败，尚无完整输出可审核。':'本版尚未生成完整输出，请先生成方案。':checks.error?'审核状态读取失败，请稍后核对。':!report?'正在读取本版审核状态。':!report.total?'本版没有可审核的完整输出，请重新生成方案。':!report.all_passed?`还有${report.total-report.passed}条输出未通过审核。`:!plan.points.some(p=>!timeBlocked(plan,p))?'当前没有可采用的未来时段。':note.trim().length<3?'请填写至少三个字的整版审核意见。':'');
  const businessReason=business.data?.basis_issues?.length?business.data.basis_issues[0].name:business.error?'业务资料读取失败，暂不能归档。':business.data?.draft&&!business.data.analysis_current?'合同或申报草案已更新，请重新研判。':business.data?.draft&&!businessConfirmed?'请核对本版合同、申报草案与业务风险。':'';
  const windowReason=plan.simulation?.adoption_window?.allowed===false?plan.simulation.adoption_window.reason:'';
- const finalApprovalReason=windowReason||businessReason||approvalReason;
+ const changedAfterReview=!!approval&&approval!==binding;
+ const finalApprovalReason=windowReason||businessReason||approvalReason||(!binding?'正在核对采用范围。':
+  replaced&&!approvedReplacement?'请核对生效值与本版差异，确认是否替换。':
+  changedAfterReview?'审核记录或时段已更新，请重新核对整版意见。':'');
  const canArchive=!finalApprovalReason;
  const status=plan.archive?'已确认归档':!position.latest?`旧版本 · ${failed?'研判失败':ready?'已保存输出':'研判未完成'}`:position.readOnlyReason?'历史记录':failed?'研判失败':!ready?'研判未完成':report?.all_passed?'逐条审核已通过':'待逐条审核';
  const refresh=()=>{setLocalRevision(n=>n+1);changed();};
  async function command(kind:'archive'|'reassess'){
   if(working.current||!plan||!point)return;
   if(kind==='archive'&&!canArchive||kind==='reassess'&&(!editable||locked))return;
-  const payload={...scope,...(kind==='archive'?{reason:note.trim(),confirmed:true,adoption_scope:plan.purpose==='intraday'?(includeRetained?'with_retained':'revised_only'):'day_ahead',retained_confirmed:includeRetained,adoption_scope_hash:business.data?.adoption_previews?.[plan.purpose==='intraday'?(includeRetained?'with_retained':'revised_only'):'day_ahead']?.scope_hash,...(business.data?.draft?{business_draft_id:business.data.draft.id,business_confirmed:businessConfirmed}:{})}:{selected_start:point.start,reason:'按本版固定采用值核对量价关系、风险、反例与引用依据。'})};
+  const payload={...scope,...(kind==='archive'?{reason:note.trim(),confirmed:true,adoption_scope:selection,retained_confirmed:includeRetained,adoption_scope_hash:preview?.scope_hash,
+    review_token:report?.review_token,replacement_confirmed:approvedReplacement,...(business.data?.draft?{business_draft_id:business.data.draft.id,business_confirmed:businessConfirmed}:{})}:{selected_start:point.start,reason:'按本版固定采用值核对量价关系、风险、反例与引用依据。'})};
   const signature=JSON.stringify([kind,plan.id,payload]);if(attempt.current?.body!==signature)attempt.current={body:signature,key:operationKey()};
   working.current=true;setBusy(kind);setError('');setMessage('');
   try{
@@ -103,15 +114,39 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
 
   <section className="mq-plan-audit" aria-label="本版方案审核">
    <EnergyPlanChecks page={reviewPage} onPageChange={setReviewPage} key={plan.id} plan={plan} data={report} error={checks.error} disabled={!editable||!ready||locked} scope={scope} actorName={account.data?.user?.display_name||'姓名未提供'} onBusy={setChecking} saved={refresh} historyPage={historyPage} setHistoryPage={setHistoryPage}/>
-   <div className="mq-plan-conditions"><section className="plan-business-review" aria-label="本次采用范围"><h3>本次采用范围</h3><p>修订 {plan.simulation?.adoption_window?.revised_starts.length||0} 个时段；其他时段保持原有采用记录。</p>{plan.purpose==='intraday'&&!!plan.simulation?.adoption_window?.retained_starts?.length&&<label><input type="checkbox" aria-label="同时确认沿用日前参考" checked={includeRetained} disabled={locked||!!plan.archive} onChange={e=>setIncludeRetained(e.target.checked)}/>另确认沿用日前参考 {plan.simulation.adoption_window.retained_starts.length} 个时段（不计为本次修订）</label>}</section>{business.data?.draft&&<section className="plan-business-review" aria-label="业务方案人工核对"><h3>合同与申报草案 · 第{business.data.draft.revision}版</h3><label><input type="checkbox" aria-label="已核对合同申报草案" checked={businessConfirmed} disabled={locked||!!plan.archive||!business.data.analysis_current} onChange={e=>setBusinessConfirmed(e.target.checked)}/>已核对本版合同、申报草案及业务风险</label></section>}</div>
-   <section className="plan-office-adoption business-plan-final-review" aria-label="整版人工审核"><div><strong>{plan.archive?'本版已确认采用并归档':!editable?'本版只读':!ready?'本版暂无完整审核输出':report?.all_passed?'全部条目已通过，待整版审核':`逐条审核 ${report?.passed||0}/${report?.total||0} 项通过`}</strong><small id="plan-approval-reason">{plan.archive?fullTime(plan.archive.created_at):finalApprovalReason}</small>{!plan.archive&&!!plan.simulation?.adoption_window?.starts.length&&<span>本次生效从 {plan.simulation.adoption_window.starts[0].slice(11,16)} UTC 起，含 {plan.simulation.adoption_window.revised_starts.length} 个日内修正时段</span>}</div>{!plan.archive&&<>{editable&&ready&&<label><input aria-label="整版审核意见" value={note} maxLength={1200} disabled={locked} placeholder="整版审核意见" onChange={e=>setNote(e.target.value)}/></label>}<button type="button" className="primary-button" disabled={!canArchive} aria-describedby="plan-approval-reason" onClick={()=>void command('archive')}>{busy==='archive'?'正在归档…':'确认采用并归档'}</button></>}</section>
+   <div className="mq-plan-conditions"><section className="plan-business-review" aria-label="本次采用范围"><h3>本次采用范围</h3><p>{plan.archive?'本版确认 '+(business.data?.scope?.confirmed.count??'—')+' 个时段，当前生效 '+(business.data?.scope?.effective.count??'—')+' 个时段':'拟采用 '+(preview?.count??'—')+' 个时段'}</p>{editable&&plan.purpose==='intraday'&&!!plan.simulation?.adoption_window?.retained_starts?.length&&<label><input type="checkbox" aria-label="同时确认沿用日前参考" checked={includeRetained} disabled={locked||!!plan.archive} onChange={e=>{setIncludeRetained(e.target.checked);setReplacement('');}}/>另确认沿用日前参考 {plan.simulation.adoption_window.retained_starts.length} 个时段（不计为本次修订）</label>}</section>{business.data?.draft&&<section className="plan-business-review" aria-label="业务方案人工核对"><h3>合同与申报草案 · 第{business.data.draft.revision}版</h3><label><input type="checkbox" aria-label="已核对合同申报草案" checked={businessConfirmed} disabled={locked||!!plan.archive||!business.data.analysis_current} onChange={e=>setConfirmedDraft(e.target.checked?business.data?.draft?.id||'':'')}/>已核对本版合同、申报草案及业务风险</label></section>}</div>
+   {editable&&replaced&&preview&&<ReplacementReview key={preview.scope_hash} rows={preview.replacements} plan={plan} confirmed={approvedReplacement} disabled={locked||!binding||!report?.can_review} confirm={v=>setReplacement(v?binding:'')}/>}
+   <section className="plan-office-adoption business-plan-final-review" aria-label="整版人工审核"><div><strong>{plan.archive?'本版已确认采用并归档':!editable?'本版只读':!ready?'本版暂无完整审核输出':report?.all_passed?'全部条目已通过，待整版审核':`逐条审核 ${report?.passed||0}/${report?.total||0} 项通过`}</strong><small id="plan-approval-reason">{plan.archive?fullTime(plan.archive.created_at):finalApprovalReason}</small>{!plan.archive&&!!preview?.starts.length&&<span>本次生效从 {preview.starts[0].slice(11,16)} UTC 起</span>}</div>{!plan.archive&&<>{editable&&ready&&<label><input aria-label="整版审核意见" value={note} maxLength={1200} disabled={locked} placeholder="整版审核意见" onChange={e=>{setNote(e.target.value);setApproval(e.target.value&&report?.all_passed?binding:'');}}/></label>}<button type="button" className="primary-button" disabled={!canArchive} aria-describedby="plan-approval-reason" onClick={()=>void command('archive')}>{busy==='archive'?'正在归档…':'确认采用并归档'}</button></>}</section>
   </section>
-  <EnergyPlanBusinessFields key={"business:"+plan.id} plan={plan} ctx={ctx} data={business.data} error={business.error} editable={editable&&!locked} changed={()=>{setBusinessConfirmed(false);refresh();}}/>
+  <EnergyPlanBusinessFields key={"business:"+plan.id} plan={plan} ctx={ctx} data={business.data} error={business.error} editable={editable&&!locked} changed={()=>{setConfirmedDraft('');refresh();}}/>
   <EnergyBusinessCalculation key={'calculation:'+plan.id} plan={plan} business={business.data} changed={refresh}/>
   <EnergyPlanFocus plan={plan} point={point} choose={choose} detailsOpen={adjustmentsOpen} closeDetails={()=>setAdjustmentsOpen(false)} openEvidence={()=>showOverlay('detail','evidence')} openChanges={()=>showOverlay('detail','changes')} openReferences={()=>showOverlay('references')} openSupport={()=>showOverlay('detail','support')}/>
   <div className="plan-clean-detail-entry"><button type="button" onClick={()=>showOverlay('adjustments')}>调整详情</button></div>
   <EnergyPlanImprovements key={'improvements:'+plan.id} plan={plan} selectedStart={point.start} choose={choose} open={opinionsOpen} close={()=>setOpinionsOpen(false)} openEvidence={()=>showOverlay('detail','evidence')}/>
   {references&&<EnergyPlanReferences plan={plan} point={point} choose={choose} close={()=>setReferences(false)}/>}
   {detail&&<EnergyPlanDetails key={plan.id+detail} plan={plan} view={detail} point={point} choose={choose} close={()=>setDetail(null)} pickVersion={setPlanId} openPrediction={openPrediction} openReferences={()=>showOverlay('references')}/>}
+ </section>;
+}
+
+type ReplacementRows=NonNullable<PlanBusinessState['adoption_previews']>[string]['replacements'];
+function ReplacementReview({rows,plan,confirmed,disabled,confirm}:{rows:ReplacementRows;plan:WorkbenchPlan;confirmed:boolean;disabled:boolean;confirm:(value:boolean)=>void}){
+ const [page,setPage]=useState(0);
+ const change=(a:number|null,b:number|null|undefined)=>{
+  const delta=a!=null&&b!=null?b-a:null;
+  return fmt(a)+' → '+fmt(b)+(delta===null?'':' （'+(delta>0?'+':'')+fmt(delta)+'）');
+ };
+ return <section className="plan-replace" aria-label="替换生效方案">
+  <h3>将替换 {rows.length} 个时段的生效方案</h3>
+  {rows.slice(page*5,page*5+5).map(old=>{
+   const point=plan.points.find(x=>x.start===old.start);
+   return <div key={old.start}>
+    <strong>{old.start.slice(11,16)} UTC</strong>
+    <span>原方案截止 {fullTime(old.cutoff).slice(0,16)} UTC · 第{old.version}版</span>
+    <span>功率 {change(old.pv,point?.pv)} MW</span>
+    <span>参考价 {change(old.price,point?.price)} 美元/MWh</span>
+   </div>;
+  })}
+  {rows.length>5&&<Pages page={page} set={setPage} pages={Math.ceil(rows.length/5)} total={rows.length}/>}
+  <label><input type="checkbox" disabled={disabled} checked={confirmed} onChange={e=>confirm(e.target.checked)}/>确认用本版替换上述 {rows.length} 个时段</label>
  </section>;
 }

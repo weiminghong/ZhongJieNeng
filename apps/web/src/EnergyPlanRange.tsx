@@ -18,6 +18,9 @@ export default function EnergyPlanRange({plan,business,point,choose}:{plan:Workb
  const range=covered.length&&covered.length===chosen.size&&covered.every((p,i)=>!i||Date.parse(p.start)===Date.parse(covered[i-1].end))
   ?slot({start:covered[0].start,end:covered[covered.length-1].end}):null;
  const selected:WorkbenchPoint=plan.points.find(p=>p.start===point)??plan.points[0];
+ const confirmed=chosen.has(Date.parse(selected.start));
+ const effective=scope?.effective.starts.some(start=>Date.parse(start)===Date.parse(selected.start));
+ const powerLabel=!plan.archive?'方案功率':!ready?'原方案功率':!confirmed?'未采用 · 原方案功率':effective?'生效功率':'已替换 · 原采用功率';
  const delta=isNumber(selected.pv)&&isNumber(selected.baseline_pv)?selected.pv-selected.baseline_pv:null;
  const intraday=plan.purpose==='intraday';
  const signed=(n:number)=>n>0?'+'+fmt(n):fmt(n);
@@ -41,7 +44,7 @@ export default function EnergyPlanRange({plan,business,point,choose}:{plan:Workb
   </>}
   <dl className="plan-quote-line">
    {plan.points.length>1&&<div><dt>所选时段 · UTC</dt><dd>{slot(selected)}</dd></div>}
-   <div><dt>{plan.archive?'采用功率':'方案功率'} · MW</dt><dd>{fmt(selected.pv)}</dd></div>
+   <div><dt>{powerLabel} · MW</dt><dd>{fmt(selected.pv)}</dd></div>
    {intraday&&<div><dt>较日前功率 · MW</dt><dd>{delta===null?'—':signed(delta)}</dd></div>}
    <div><dt>{intraday?'实时参考价':'日前参考价'} · 美元/MWh</dt><dd>{fmt(selected.price)}</dd></div>
    {intraday&&<div><dt>预测价差 · 美元/MWh</dt><dd>{isNumber(selected.spread)?signed(selected.spread):'—'}</dd></div>}

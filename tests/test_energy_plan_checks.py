@@ -33,6 +33,7 @@ class PlanItemChecksTests(unittest.TestCase):
     def check(self, root, scope, item, *, state='verified', note='', key=None, expected=200):
         report = self.get(root + '/checks')
         return self.post(root + '/checks', {**scope, 'digest': report['digest'],
+            'review_revision': next(i['review_revision'] for i in report['items'] if i['key']==item),
             'item_key': item, 'state': state, 'reason': note, 'confirmed': True}, key=key, expected=expected)
 
     def test_every_item_gates_archive_and_archive_is_readonly(self):
@@ -45,7 +46,10 @@ class PlanItemChecksTests(unittest.TestCase):
         for item in before['items']:
             self.check(root, scope, item['key'])
         self.assertTrue(self.get(root + '/checks')['all_passed'])
-        self.post(root + '/archive', archive)
+        token = self.get(root + '/checks')['review_token']
+        self.check(root, scope, before['items'][0]['key'], note='重新核对过的意见')
+        self.post(root + '/archive', {**archive, 'review_token':token}, expected=409)
+        self.post(root + '/archive', {**archive, 'review_token':self.get(root + '/checks')['review_token']})
         self.check(root, scope, before['items'][0]['key'], expected=409)
         self.assertEqual(self.get(root)['points'], p['points'])
 
@@ -57,6 +61,34 @@ class PlanItemChecksTests(unittest.TestCase):
         self.assertFalse(self.get(root+'/checks')['ready'])
         response=self.post(root+'/archive',{**scope,'confirmed':True,'reason':'不能将失败输出当作已完成方案'},expected=409)
         self.assertIn('研判尚未完成',response['error']);self.assertIsNone(self.get(root)['archive'])
+
+    def test_pending_check_cannot_overwrite_another_decision(self):
+        _, root, scope = self.selected()
+        report = self.get(root + '/checks')
+        first, second = report['items'][:2]
+        body = {**scope, 'digest':report['digest'], 'item_key':first['key'], 'review_revision':0,
+                'confirmed':True, 'state':'verified'}
+        self.check(root,scope,first['key'],state='rejected',note='核实偏差')
+        self.post(root + '/checks',body,expected=409)
+        self.post(root + '/checks',{**body,'item_key':second['key']})
+        self.assertEqual(self.get(root+'/checks')['items'][0]['review']['state'],'rejected')
+
+    def test_past_risk_may_be_read_but_never_approved(self):
+        p, root, scope = self.selected()
+        with opened(self.f.db,write=True) as c:
+            row=dict(c.execute('SELECT * FROM energy_plan WHERE id=?',(p['id'],)).fetchone())
+            facts=json.loads(row['evidence_json'])
+            facts.append(dict(id='outside',kind='adopted_risk',name='前日风险',start='2000-01-01T00:00:00+00:00'))
+            analysis=json.loads(row['analysis_json'])
+            analysis['recommendations'][0]['evidence'].append('outside')
+            row.update(id=p['id']+'-test',version=p['version']+1,analysis_json=json.dumps(analysis),evidence_json=json.dumps(facts))
+            c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in row)+')',tuple(row.values()))
+        root+='-test'
+        item=self.get(root+'/checks')['items'][0]
+        self.assertTrue(item['outside_scope'])
+        self.assertTrue(item['evidence'][-1]['background_only'])
+        self.check(root,scope,item['key'],expected=409)
+        self.check(root,scope,item['key'],state='needs_review',note='按本版重算')
 
     def test_server_identity_retry_and_no_client_actor(self):
         _, root, scope = self.selected(); report = self.get(root + '/checks')

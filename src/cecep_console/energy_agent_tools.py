@@ -152,8 +152,18 @@ class Tools:
     def assess_risk(self):
         if self.ctx.get('simulation'):
             from .energy_simulation_risk import report,facts
-            risk=self.plan['analysis'].get('adopted_risk') if self.plan else report(self.ctx,self.ctx['purpose'])
-            return self.original_facts(facts(risk)) if risk else [self.fact('sim-risk-missing','本版风险快照缺项',text='未用其他版本替换原风险快照。',kind='gap')]
+            if self.plan:
+                points=self.plan['points']
+                risk=self.plan['analysis'].get('adopted_risk')
+            else:
+                points=[x for x in self.ctx['points'] if x['start']>self.ctx['cutoff'] or
+                        (self.ctx['purpose']=='day_ahead' and x['start']==self.ctx['cutoff'])]
+                risk=report(self.ctx,self.ctx['purpose'])
+            starts={x['start'] for x in points}
+            if risk:
+                return self.original_facts([f for f in facts(risk) if f.get('condition_current') is not False
+                                            and (not f.get('start') or f['start'] in starts)])
+            return [self.fact('sim-risk-missing','本版风险快照缺项',text='未用其他版本替换原风险快照。',kind='gap')]
         from .energy_risk import context_report,evidence_facts
         adopted=[]
         if self.plan:

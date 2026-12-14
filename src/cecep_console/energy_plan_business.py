@@ -103,14 +103,15 @@ def current(c,pid,draft_id=None):
     from .energy_delivery_contract import limits
     from .energy_performance import view as performance
     from .energy_business_basis import issues as basis_issues
-    from .energy_adoption_scope import preview
+    from .energy_adoption_scope import preview,incumbents
+    existing=incumbents(c,p)
     live=True
     if p.get('simulation'):
         from .energy_simulation import latest_session
         selected=latest_session(c,p['source_id'])
         live=bool(selected and selected['id']==p['simulation']['id'] and (p['simulation'].get('wall_clock') or {}).get('is_current_cycle') is not False and p['simulation']['current_business_time']<p['coverage_end'])
     return {'declaration':declaration(p,draft),'trade_limits':limits(p,draft),'performance':performance(c,p,draft,review),
-        'adoption_previews':{s:preview(p,draft,s) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
+        'adoption_previews':{s:preview(p,draft,s,existing) for s in ('revised_only','with_retained','day_ahead')},'basis_issues':basis_issues(p,draft),'plan_id':pid,'plan_version':p['version'],'draft':draft,'archive':archived,'executions':_links(c,pid),'adopted':bool(p['archive']),'execution_object_name':draft['body']['object_name'] if draft else execution['object_name'],
         'scope':scope(c,p,draft),'contract_portfolio':portfolio(c,p,draft),'calculation':compatible[0] if compatible else None,'expected_calculation':expected,'reconciliation':review,'calculation_versions':[{k:x[k] for k in ('id','created_at','phase','business_draft_id')} for x in calculations],
         'site_binding':draft.get('site_binding') if draft else _site_binding(c,p),
         'editable':live and not p['archive'] and latest==p['version'] and not p['analysis'].get('material_excluded') and (not draft_id or draft['id']==latest_draft['id']),

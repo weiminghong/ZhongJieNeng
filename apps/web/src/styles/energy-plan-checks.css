@@ -38,3 +38,6 @@ dialog.plan-check-dialog .energy-dialog-content {background:var(--ce-color-surfa
  .plan-fact-lines time {display:block}
  .plan-check-body .plan-decision-lines>div {grid-template-columns:60px 1fr;gap:6px}
 }
+.plan-replace {padding:16px 0;border-block:1px solid var(--ce-color-outline);font-variant-numeric:tabular-nums}
+.plan-replace>div:has(>strong) {display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;padding:10px 0}
+.plan-replace>label {display:flex;gap:8px;align-items:center;padding-top:8px;font-weight:600}

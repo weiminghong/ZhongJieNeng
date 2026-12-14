@@ -262,7 +262,7 @@ def execute(path,rid,access):
 完成必要核查后仅输出JSON：summary简短一句，recommendations为二至四项数组。read_plan有明确业务任务时，围绕该任务的具体决策、约束和后续核对组织条目；分段报价与预测价格分别解释，绿电属性与物理电量分别解释。没有指定任务时讨论出力量价安排、报量报价口径、合同权益覆盖、执行对账。缺资料时说明所缺具体业务字段及其影响，不编造合同、交易或规则。risks与counterview各一项数组。每项只有title、text、evidence、details。text不超过七十汉字；details包含action（具体动作）、condition（适用前提或待核条件）、alternative（条件不满足时的备选），每项不超过四十汉字。这三个字段也是本次生成内容，不套用固定模板。evidence为实际事实id数组，必须逐字复制工具返回id，不自行拼造。反方应针对当前建议，而非声称另一个智能体已批准。不能宣称已提交、成交、修改、归档或新推理。'''
             if row['skill'] in ('plan_research','plan_reassessment'):
                 system+='''\n面向值班人员写本版决策。按影响排序，优先给两条不同的量、价判断；有具体合同或报量任务时优先处理该任务。每条标题用动词和业务对象说明拟采取的动作。正文写方向、比较对象及对本次计划的影响。引用同一时段的成对原值和修订值，页面会并列给出数值。具体动作写明拟调整或保留什么，条件写明检查哪项凭据，备选写明条件不成立时保留什么。若建议暂缓，说明什么变化后再处理。
-不要把数据如何保存、系统展示方式、术语区别或“核对差异”当作建议。风险说明可能偏离的具体对象，反例给出能推翻主建议的情形。不要复述本指令。已有出清参考不等于持仓，预测功率不等于申报电量。没有合同或交易事实时不假定有持仓、绿电权益或考核条款，缺资料只在影响决策处说明一次。'''
+每项只使用本版时段内的直接依据。量价变化须给出调整或保留的方向、影响和触发复核的条件。无持仓或绿电证据时不提出具体交易或权益分配建议。不要把数据如何保存、系统展示方式、术语区别或“核对差异”当作建议。风险说明可能偏离的具体对象，反例给出能推翻主建议的情形。不要复述本指令。已有出清参考不等于持仓，预测功率不等于申报电量。没有合同或交易事实时不假定有持仓、绿电权益或考核条款，缺资料只在影响决策处说明一次。'''
             if row['skill']=='prediction_execution':
                 system+='\n本轮用户已明确委托当前固定模型计算。按顺序核验执行条件、准备固定输入、提交专业模型工具并读取回执。只能处理所选模块与原窗口。任务提交或输入就绪均不等于新预测已产生；未通过资格则列具体缺项，仍保留真实回执。不得自行选择其他模型、未来数据、训练或交易动作。'
             system+='\n执行缺项统一写“执行状态尚未确认”。不要在否定句中复述“已申报”“已成交”等词，以免混成执行结果。功率采用值为零不等于原始残差为零，不使用“零修订”“没有修正”等概括。引用只复制工具返回的短编号，不能重新拼接或扩写。'
@@ -325,6 +325,12 @@ def execute(path,rid,access):
                     for section in ('recommendations','risks','counterview'):
                         for entry in answer[section]:
                             cited=[f for f in tools.facts.values() if f['id'] in entry['evidence']]
+                            if row['skill'] in ('plan_research','plan_reassessment') and section=='recommendations':
+                                if any(f.get('kind')=='adopted_risk' and f.get('start') and scope['purpose']=='intraday'
+                                       and instant(f['start'])<=scope['cutoff'] for f in cited) and tools.ctx.get('simulation'):
+                                    raise ValueError('日内建议须引用截止之后本版覆盖时段的风险')
+                                if re.search(r'如何保存|分开记录|分别保存|术语区别',entry.get('details',{}).get('action','')):
+                                    raise ValueError('请写量价决策的具体动作，不能以保存方式代替')
                             validate_action_claims(' '.join([entry['title'],entry['text'],*entry.get('details',{}).values()]),cited)
                     result={'status':'succeeded','analysis':{**answer,'mode':'llm_assisted','status':'succeeded','model':settings.model},'evidence':list(tools.facts.values())};break
                 except (ValueError,TypeError,KeyError) as exc:

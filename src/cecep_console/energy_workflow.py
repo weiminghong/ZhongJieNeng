@@ -376,11 +376,11 @@ def archive(c, pid, body, actor):
     if latest != p["version"]:
         raise ValueError("此方案已有更新版本，请核对后再归档")
     from .energy_plan_checks import require_adoption_checks
-    require_adoption_checks(c, pid)
+    require_adoption_checks(c, pid, body)
     from .energy_plan_business import require_archive,archived
     business_draft=require_archive(c,p,body)
     from .energy_adoption_scope import require as require_scope
-    require_scope(p,business_draft,body)
+    checked_scope=require_scope(p,business_draft,body,connection=c)
     future=None
     if simulation_scope:
         from .energy_simulation_effects import adoption_window
@@ -403,6 +403,7 @@ def archive(c, pid, body, actor):
     action(c, actor, "plan_archived", pid, {"reason": why})
     if simulation_scope:
         action(c,actor,'simulation_adoption_confirmed_v1',pid,{'session_id':simulation_scope['id'],'plan_id':pid,'starts':future,
+            'replaced':checked_scope['replacements'],'review_token':body.get('review_token'),
             'scope_protocol':'explicit_revision_and_retention_v1','adoption_scope':selection,
             'revised_starts':[s for s in window['revised_starts'] if s in future],
             'retained_starts':[s for s in window['retained_starts'] if s in future] if p['purpose']=='intraday' else [],
