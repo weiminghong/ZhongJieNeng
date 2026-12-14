@@ -73,6 +73,31 @@ class PlanItemChecksTests(unittest.TestCase):
         self.post(root + '/checks',{**body,'item_key':second['key']})
         self.assertEqual(self.get(root+'/checks')['items'][0]['review']['state'],'rejected')
 
+    def test_overlapping_adoption_needs_matching_confirmation(self):
+        from cecep_console.energy_adoption_scope import incumbents, preview, require
+        from cecep_console.energy_store import action
+        p,_,_=self.selected()
+        p['simulation']={'id':'isolated','current_business_time':p['points'][0]['start']}
+        p['purpose']='day_ahead'
+        old=preview(p,None,'day_ahead')
+        start=old['starts'][0]
+        with opened(self.f.db,write=True) as c:
+            def confirm():
+                action(c,self.f.actor,'simulation_adoption_confirmed_v1',p['id'],
+                       {'session_id':'isolated','plan_id':p['id'],'starts':[start]})
+            confirm()
+            existing=incumbents(c,p)
+            current=preview(p,None,'day_ahead',existing)
+            self.assertEqual([x['start'] for x in current['replacements']],[start])
+            body={'adoption_scope_hash':current['scope_hash']}
+            with self.assertRaisesRegex(ValueError,'确认替换'):
+                require(p,None,body,connection=c)
+            body['replacement_confirmed']=True
+            require(p,None,body,connection=c)
+            confirm()
+            with self.assertRaisesRegex(ValueError,'确认替换'):
+                require(p,None,body,connection=c)
+
     def test_past_risk_may_be_read_but_never_approved(self):
         p, root, scope = self.selected()
         with opened(self.f.db,write=True) as c:
@@ -81,7 +106,7 @@ class PlanItemChecksTests(unittest.TestCase):
             facts.append(dict(id='outside',kind='adopted_risk',name='前日风险',start='2000-01-01T00:00:00+00:00'))
             analysis=json.loads(row['analysis_json'])
             analysis['recommendations'][0]['evidence'].append('outside')
-            row.update(id=p['id']+'-test',version=p['version']+1,analysis_json=json.dumps(analysis),evidence_json=json.dumps(facts))
+            row.update(id=p['id']+'-test',parent_id=p['id'],version=p['version']+1,analysis_json=json.dumps(analysis),evidence_json=json.dumps(facts))
             c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in row)+')',tuple(row.values()))
         root+='-test'
         item=self.get(root+'/checks')['items'][0]

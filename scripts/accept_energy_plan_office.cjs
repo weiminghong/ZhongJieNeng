@@ -26,7 +26,7 @@ async function checkRow(index,state='通过',note=''){
  await checkRow(0,'待补充','隔离用例：请补充本条依据');await page.reload();await openAudit();await page.getByText('待补充',{exact:true}).waitFor();assert.equal((await get(api+'/checks')).passed,0);await page.locator('.mq-check-list>li').nth(1).getByRole('button',{name:/校验条目/}).click();await page.waitForFunction(()=>{const h=document.querySelector('dialog.plan-check-dialog h2');if(!h)return false;const b=h.getBoundingClientRect();return b.top>=0&&b.bottom<innerHeight;});await shot('办公方案-逐条校验');await page.locator('dialog.plan-check-dialog').getByRole('button',{name:'取消',exact:true}).click();
  for(let i=0;i<4;i++)await checkRow(i);
  await page.getByLabel('整版审核意见',{exact:true}).fill('隔离软件用例逐条通过');await page.waitForFunction(()=>!document.querySelector('.plan-office-adoption button').disabled);assert.equal((await get(api+'/checks')).passed,4);report.checks.push('真实校验写入后重读保留姓名/时间；逐项通过才可整版采用，意见修正保留历史');
- await page.locator('.plan-workbench-curve canvas').first().waitFor();
+ await page.locator('.plan-change-chart').first().scrollIntoViewIfNeeded();await page.locator('.plan-change-chart canvas').first().waitFor();assert.equal(await page.locator('.plan-change-chart').count(),2);
  await page.getByRole('button',{name:'调整详情',exact:true}).click();
  await page.getByRole('dialog',{name:'调整详情',exact:true}).waitFor();await shot('办公方案-量价依据');
  await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});
