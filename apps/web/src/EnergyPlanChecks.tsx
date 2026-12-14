@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import './styles/energy-plan-checks.css';
 import EnergyDialog from './EnergyDialog';
-import {factName,factValue,reading} from './energyPlanReadings';
+import {checkFocus,factName,factValue,reading} from './energyPlanReadings';
 import {operationKey,request} from './api';
 import {Pages} from './EnergyDetail';
 import {businessText} from './presentation';
@@ -43,7 +43,7 @@ export default function EnergyPlanChecks({plan,data,error,disabled:blocked,scope
  const panel=item&&<EnergyDialog className="plan-check-dialog" title={businessText(item.title)} description={plan.day+' · 第'+plan.version+'版 · '+item.group+(sameTime?' · '+fullTime(sameTime).slice(11,16)+' UTC':'')} close={close}
   footer={!disabled&&<><button type="button" disabled={saving} onClick={close}>取消</button><button type="button" className="primary-button" disabled={!canSave} onClick={()=>void save()}>{saving?'正在保存…':'确认本条校验'}</button></>}>
   <section className="plan-check-body" aria-label="本条校验">
-   <div className="plan-original">{businessText(item.text)}</div>
+   <div className="plan-original"><strong>研判原文　</strong>{businessText(item.text)}</div>
    <dl className="plan-fact-lines">{item.evidence.slice(evidencePage*5,evidencePage*5+5).map(f=><div key={f.id}><dt>{!sameTime&&f.start&&<time>{fullTime(f.start).slice(0,16)} UTC</time>}{factName(f)}</dt><dd className={f.value==null?'plan-fact-text':undefined}>{factValue(f)}</dd></div>)}</dl>
    {item.evidence.length>5&&<Pages page={evidencePage} pages={Math.ceil(item.evidence.length/5)} total={item.evidence.length} set={setEvidencePage}/>}
    {!item.evidence_complete&&<div className="energy-error">引用依据不完整，暂不能通过</div>}
@@ -59,10 +59,11 @@ export default function EnergyPlanChecks({plan,data,error,disabled:blocked,scope
   {!items.length?<p className="plan-office-empty">{data?'暂无完整建议':'正在读取校验状态…'}</p>:<><ol className="mq-check-list" aria-label="本版方案输出审核" start={current*5+1}>
    {items.slice(current*5,current*5+5).map(row=>{
     const facts=reading(plan,row.evidence);
+    const focus=row.key.startsWith('recommendations:')?checkFocus(plan,row.evidence):'';
     return <li key={row.key} data-selected={selected===row.key}>
     <div className="mq-check-name">
      <div><small>{row.group}</small><strong>{businessText(row.title)}</strong></div></div>
-    <div>{facts&&<strong className="plan-reading">{facts}</strong>}<p>{businessText(row.text)}</p>
+    <div>{facts&&<strong className="plan-reading">{facts}</strong>}<p>{focus||businessText(row.text)}</p>
      {(!row.evidence_complete||row.review)&&<small>{!row.evidence_complete?'依据待补齐 ':''}{row.review?row.review.actor_name+' · '+checkedAt(row.review.at):''}</small>}</div>
     <div className="mq-check-action"><span className="plan-office-conclusion" data-state={row.review?.state||'pending'}>{row.review?.state_name||'未校验'}</span>
      <button type="button" disabled={saving} aria-label={(disabled?'查看条目：':'校验条目：')+businessText(row.title)} onClick={()=>open(row)}>{disabled?'查看依据':'校验本条'}</button></div>

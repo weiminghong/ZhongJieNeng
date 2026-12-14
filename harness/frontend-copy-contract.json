@@ -102,10 +102,8 @@
     {"key":"32423502b0d1768a348a","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"来源或版本不符时提示重新选择"},
     {"key":"4b8d7fdb5d82f418cf32","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"缺少草案时保留原件查看入口"},
     {"key":"f025fd3974ab619b0572","file":"apps/web/src/EnergyLedger.tsx","kind":"p","occurrences":1,"category":"state","reviewedPurpose":"提示执行核对需要已采用的方案"},
-    {"key":"243ba3c0ee53da7c7015","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"annotation","occurrences":1,"category":"value","reviewedPurpose":"逐条校验时查看引用的依据与原值"},
-    {"key":"fcaf15ddca408910376b","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"显示引用数量、缺项与审核人和时间"},
-    {"key":"aa61653757ae4ce7d243","file":"apps/web/src/EnergyPlanRange.tsx","kind":"small","occurrences":1,"category":"value","reviewedPurpose":"方案电量使用兆瓦时"},
-    {"key":"7fe4683206786e861f96","file":"apps/web/src/EnergyPlanRange.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"区分方案覆盖范围和保存记录类型"},
+    {"key":"cfa7ec35d17432118ab5","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"独立校验窗标明当前版本、日期与共同引用时点"},
+    {"key":"ff727c2d4b645ae5b991","file":"apps/web/src/EnergyPlanChecks.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"区分缺失依据和已审核人员与时间"},
     {"key":"73153d30eb531c2279a9","file":"apps/web/src/EnergyReportInstances.tsx","kind":"small","occurrences":1,"category":"state","reviewedPurpose":"当前复盘的逐条通过进度或归档状态"},
     {"key":"dd88436a168f69de42d3","file":"apps/web/src/EnergyReportInstances.tsx","kind":"p","occurrences":1,"category":"value","reviewedPurpose":"首条复盘结论的样本范围"},
     {"key":"76c0b6623c0d43845e33","file":"apps/web/src/EnergyTaskStatus.tsx","kind":"description","occurrences":1,"category":"value","reviewedPurpose":"模型任务所在业务日及预测功能"},
@@ -3168,14 +3166,6 @@
       "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
-      "key": "6c1acd4f86e2cfac154c",
-      "file": "apps/web/src/EnergyPlanChecks.tsx",
-      "kind": "sentence",
-      "occurrences": 1,
-      "category": "accessibility",
-      "reviewedPurpose": "控件名称与键盘朗读"
-    },
-    {
       "key": "3371c2594d9abfb6d81c",
       "file": "apps/web/src/EnergyPlanChecks.tsx",
       "kind": "p",
@@ -3814,14 +3804,6 @@
       "occurrences": 1,
       "category": "state",
       "reviewedPurpose": "实际错误、缺项、进度或只读原因"
-    },
-    {
-      "key": "d123ea11b0e36b7dcc0d",
-      "file": "apps/web/src/EnergyPlanWorkbench.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "业务证据、结果判断或人工理由"
     },
     {
       "key": "8581ca304136e37d68aa",
