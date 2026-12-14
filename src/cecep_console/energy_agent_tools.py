@@ -151,7 +151,7 @@ class Tools:
 
     def assess_risk(self):
         if self.ctx.get('simulation'):
-            from .energy_simulation_risk import report,facts
+            from .energy_simulation_risk import report,facts,PROTOCOL
             if self.plan:
                 points=self.plan['points']
                 risk=self.plan['analysis'].get('adopted_risk')
@@ -161,7 +161,14 @@ class Tools:
                 risk=report(self.ctx,self.ctx['purpose'])
             starts={x['start'] for x in points}
             if risk:
-                return self.original_facts([f for f in facts(risk) if f.get('condition_current') is not False
+                from .energy_plan_risk import facts as plan_facts
+                if risk.get('protocol')=='adopted_plan_risk_v1':
+                    evidence=plan_facts(risk)
+                elif risk.get('protocol')==PROTOCOL and risk.get('scope'):
+                    evidence=facts(risk)
+                else:
+                    raise ValueError('本版风险缺少对应的范围或版本，无法引用')
+                return self.original_facts([f for f in evidence if f.get('condition_current') is not False
                                             and (not f.get('start') or f['start'] in starts)])
             return [self.fact('sim-risk-missing','本版风险快照缺项',text='未用其他版本替换原风险快照。',kind='gap')]
         from .energy_risk import context_report,evidence_facts

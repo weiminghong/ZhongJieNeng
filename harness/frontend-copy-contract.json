@@ -5150,6 +5150,6 @@
     {"key":"1378a0ac4eaeb592433e","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"提交改后报告前明确匹配范围及关闭与验证的区别"},
     {"key":"9024bec6e536eaf7e6eb","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"改后报告选项真实读取失败"},
     {"key":"49e8cefb24e2a06e7576","file":"apps/web/src/EnergyImprovementValidation.tsx","occurrences":1,"category":"state","reviewedPurpose":"同样本验证或处理操作真实失败"},
-    {"key":"49f6f12704082b3c7558","file":"apps/web/src/EnergyPlanBusinessFields.tsx","occurrences":1,"category":"internal","reviewedPurpose":"从所选方案填充分时草案时保存取数依据，不宣称市场申报"},
+    {"key":"49f6f12704082b3c7558","file":"apps/web/src/EnergyPlanBusinessFields.tsx","occurrences":1,"category":"internal","reviewedPurpose":"从所选方案填充分时草案时保存取数依据，不宣称市场申报"}
   ]
 }
