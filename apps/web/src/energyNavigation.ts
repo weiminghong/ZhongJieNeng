@@ -21,8 +21,18 @@ export function cutoffControl(value:string){
  return Number.isFinite(parsed)?new Date(parsed).toISOString().slice(0,19):'';
 }
 export const cutoffInstant=(value:string)=>value?(value.length===16?value+':00':value)+'+00:00':'';
+// Only unpinned bookmarks from the retired workbench can open a current page.
+// Never reuse the old market, task or date as a current record selection.
+function legacyEntry(query:URLSearchParams):EnergyPage|undefined{
+ if(query.get('source')!=='market:shandong')return;
+ const allowed=['source','tab','task','date','cutoff_at'];
+ for(const key of query.keys())if(!allowed.includes(key)||query.getAll(key).length!==1)return;
+ const tabs=new Map<string,EnergyPage>([['overview','home'],['raw','data'],['forecast','day'],['intraday','intraday'],['plan','plan'],['review','review'],['runtime','data']]);
+ return tabs.get(query.get('tab')||'');
+}
 export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
- const p=new URLSearchParams(search);let problem='';
+ const input=new URLSearchParams(search),legacyPage=legacyEntry(input);
+ const p=legacyPage?new URLSearchParams({page:legacyPage}):input;let problem='';
  const rawPage=p.get('page')==='settings'?'home':p.get('page'),legacyImprovement=rawPage==='proposals'||rawPage==='corrections',page:EnergyPage=legacyImprovement?'review':pages.includes(rawPage as EnergyPage)?rawPage as EnergyPage:fallback;
  const section=p.get('review_section'),reviewSection:ReviewSection=legacyImprovement?'improvement':section==='records'||section==='improvement'||section==='experience'?section:'report';
  if(rawPage&&!pages.includes(rawPage as EnergyPage))problem='链接页面不存在，请重新选择业务页面。';
@@ -39,7 +49,7 @@ export function readEnergyNavigation(search:string,fallback:EnergyPage='home'){
  if([source,plan,bundle,review].some(x=>x.length>200||x&&!/^[\w-]+$/.test(x)))problem='链接对象无效，未自动切换到其他记录。';
  if(review&&!plan)problem='复盘链接缺少对应方案，未自动选择其他记录。';
  const view=p.get('analysis'),analysis:ForecastView=view==='basis'||view==='data'||view==='risk'||view==='history'?view:'curves';
- return {page,reviewSection,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem};
+ return {page,reviewSection,day,mode,cutoff,module,measure,hour:hour?hour.padStart(2,'0'):'',source,plan,bundle,review,analysis,problem,legacyPage};
 }
 export function energyURL(value:{page:EnergyPage;source:string;day:string;cutoff:string;mode:Mode;module:Module;selected:string;plan:string;bundle:string;review?:string;reviewSection?:ReviewSection;analysis:ForecastView;measure?:'level'|'spread'}){
  const q=new URLSearchParams({page:value.page,day:value.day,task:value.module});

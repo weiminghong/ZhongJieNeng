@@ -5,6 +5,17 @@ import ts from '../apps/web/node_modules/typescript/lib/typescript.js';
 const source=readFileSync(new URL('../apps/web/src/energyNavigation.ts',import.meta.url),'utf8');
 const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
 const {datasetDayEnd,readEnergyNavigation,energyURL}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const retired='?source=market%3Ashandong&tab=raw&task=pv_day_ahead_reference&date=2025-11-29';
+const entry=readEnergyNavigation(retired);
+assert.deepEqual([entry.page,entry.source,entry.day,entry.problem],['data','','','']);
+assert.equal(readEnergyNavigation(retired.replace('tab=raw','tab=plan')).page,'plan');
+for(const extra of ['record=old','plan=saved','bundle=old','review=old','replay_session=past','source=source_other','page=plan']){
+ const pinned=readEnergyNavigation(retired+'&'+extra);
+ assert.equal(pinned.legacyPage,undefined);
+ assert.ok(pinned.problem);
+}
+const current=readEnergyNavigation('?page=plan&source=source_example&day=2025-12-30&plan=saved_plan');
+assert.deepEqual([current.source,current.day,current.plan,current.problem],['source_example','2025-12-30','saved_plan','']);
 assert.equal(datasetDayEnd('2025-12-31'),'2026-01-01T00:00:00');
 assert.equal(datasetDayEnd('2024-02-29'),'2024-03-01T00:00:00');
 assert.equal(datasetDayEnd('2025-03-09'),'2025-03-10T00:00:00');
