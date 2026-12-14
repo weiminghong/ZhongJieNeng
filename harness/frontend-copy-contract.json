@@ -3156,13 +3156,6 @@
       "reviewedPurpose": "对象、时段、单位或数值"
     },
     {
-      "file": "apps/web/src/EnergyPlanChecks.tsx",
-      "kind": "p",
-      "occurrences": 1,
-      "category": "content",
-      "reviewedPurpose": "显示引用事实对应的核验问题或本条原始研判结论"
-    },
-    {
       "key": "7bee82b87485879d29f3",
       "file": "apps/web/src/EnergyPlanChecks.tsx",
       "kind": "p",
