@@ -2,6 +2,7 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"314154aa20b40076a70d","file":"apps/web/src/EnergyWorkspace.tsx","kind":"sentence","occurrences":1,"category":"state","reviewedPurpose":"打开已停用的普通书签时短暂提示当前工作台已接替旧入口，避免误认旧资料已恢复"},
     {"key":"fb0e9eb23ba308a8a89f","file":"apps/web/src/EnergyAmountPolicy.tsx","occurrences":1,"category":"accessibility","reviewedPurpose":"定位金额舍入设置区"},
     {"key":"d2207fe9d60761d885a2","file":"apps/web/src/EnergyAmountPolicy.tsx","occurrences":1,"category":"confirmation","reviewedPurpose":"用户决定是否采用明确舍入依据核对"},
     {"key":"b686f91665b71215b8fd","file":"apps/web/src/EnergyBusinessCalculation.tsx","occurrences":1,"category":"value","reviewedPurpose":"显示保存的舍入方式和层级"},
