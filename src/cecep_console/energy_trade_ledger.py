@@ -86,6 +86,20 @@ def ledger(c,pid,access):
         pool['statements']=month_view(c,ctx,pool,labels,effects,proofs)
     payments=[]
     known={x['id']:x for x in proofs}
+    allocations=[]
+    targets={x['id']:x for x in effects}
+    names={p['id']:p['name'] for p in pools}
+    for row in c.execute("""SELECT a.*,(SELECT coalesce(sum(r.quantity_wh),0)
+            FROM energy_trade_allocation r WHERE r.reversal_of=a.id) reversed_wh
+            FROM energy_trade_allocation a JOIN energy_trade_doc_line l ON l.id=a.line_id
+            JOIN energy_trade_slot t ON t.id=l.slot_id WHERE t.scope_id=? AND a.reversal_of IS NULL
+            ORDER BY a.event_id DESC""",(sid,)):
+        effect=targets.get(row['effect_id'])
+        line=known.get(row['line_id'])
+        if effect and line:
+            allocations.append(dict(id=row['id'],name=line['name']+' · '+names[effect['pool']],
+                slot=line['slot'],line=line['id'],kind=line['kind'],effect=effect['id'],
+                remaining=quantity(row['quantity_wh']+row['reversed_wh'])))
     for pay in c.execute("""SELECT l.*,(SELECT coalesce(sum(r.amount_minor),0)
             FROM energy_trade_line_link r WHERE r.reversal_of=l.id) reversed_minor
             FROM energy_trade_line_link l JOIN energy_trade_doc_line b ON b.id=l.bill_id
@@ -104,4 +118,4 @@ def ledger(c,pid,access):
             amount=x['amount_minor'],difference=x['difference_minor'],state=x['status'],
             orders=len(json.loads(x['inputs_json']).get('orders',[]))))
     return dict(scope=sid,plan=pid,revision=edition['rev'] if edition else 0,ops=ops,clock=stamp(ctx['clock_us']),
-                pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations,payments=payments)
+                pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations,payments=payments,allocations=allocations)

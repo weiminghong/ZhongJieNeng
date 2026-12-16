@@ -342,6 +342,48 @@ def exercise(db,f):
         denied(lambda:optimize(c,scope,users['reader'],query))
         denied(lambda:optimize(c,scope,users['writer'],dict(query,objective='automatic')))
         print('joint optimization',result,flush=True)
+    # Keep the comparison branch independent from the later manual two-order case.
+    from cecep_console.energy_trade_decisions import COMMANDS,current
+    from decimal import Decimal
+    import sqlite3
+    with opened(db,write=True) as c:
+        c.execute('SAVEPOINT optimized')
+        try:
+            def step(op,role,b):
+                who=users[role].principal
+                here=context(c,scope,users[role],op)
+                ev=event(c,who,op,scope,dict(source_mode='synthetic'))
+                return COMMANDS[op](c,here,who,ev,dict(b,reason='隔离试算分支'))
+            proposed=result['proposal']['amounts_wh']
+            entries=[dict(slot=x['slot'],pool=x['pool'],quantity_mwh=format(Decimal(q).scaleb(-6),'f'))
+                     for x,q in zip(query['rows'],proposed,strict=True)]
+            body=dict(plan_id=pid,expected_revision=2,groups=[entries],optimization=query,
+                      fingerprint=result['fingerprint'],preserve_open=True)
+            denied(lambda:step('draft','writer',dict(body,fingerprint='expired')))
+            chosen=step('draft','writer',body)
+            selection=dict(edition=chosen['edition'],groups=chosen['groups'],confirmed=True)
+            token=preview(c,context(c,scope,users['writer']),selection)['token']
+            submission=step('submit','writer',dict(selection,token=token))
+            step('review','reviewer',dict(submitted=next(iter(submission['submitted'].values())),
+                                         expected_revision=1,decision='approved'))
+            selection['submission']=submission['submission']
+            token=preview(c,context(c,scope,users['acceptor']),selection,True)['token']
+            step('adopt','acceptor',dict(selection,token=token))
+            assert [current(c,pool,x['slot'])['quantity_wh'] for x in entries]==proposed
+            assert balance(c,scope,pool)['committed']==63000000
+            foreign,_=create_exercise(c,plan['bundle_id'],'other-book',{users['writer'].principal:['read','draft']})
+            denied(lambda:balance(c,foreign,pool))
+            denied(lambda:preview(c,context(c,foreign,users['writer']),selection,True))
+            try:
+                c.execute("""INSERT INTO energy_trade_book SELECT 'unavailable',source_id,'enterprise',
+                        'forbidden',entity_key,market,event_id FROM energy_trade_book WHERE id=?""",(ctx['book_id'],))
+            except sqlite3.IntegrityError as exc:assert 'CHECK' in str(exc)
+            else:raise AssertionError('enterprise promotion allowed')
+        finally:
+            c.execute('ROLLBACK TO optimized')
+            c.execute('RELEASE optimized')
+    check('independent optimizer branch rolled back',[12,78,0,10])
+    print('reviewed optimizer branch and book isolation checked',flush=True)
     # Independent decreases cannot finance another open group.
     trials=draft(2,[[(14,30)],[(15,28)],[(16,24)]])
     with opened(db) as c:
@@ -362,6 +404,10 @@ def exercise(db,f):
         (sender,lock),=[x for x in executor.map(send,competing) if x]
     sub=next(iter(lock['submitted'].values()))
     check('locked without hold',[12,78,0,10])
+    denied(lambda:call('draft',dict(plan_id=pid,expected_revision=3,preserve_open=True,
+        groups=[[dict(pool=pool,slot=slot(15),quantity_mwh='11')]])))
+    denied(lambda:perform(db,scope,users['writer'],ident('test'),'draft',dict(plan_id=pid,expected_revision=3,
+        groups=[[dict(pool=pool,slot=slot(15),quantity_mwh='11')]],reason='  ')))
     stale=confirmed(by_hour['16:00'])
     first=call('submit',confirmed(by_hour['15:00']))
     check('independent holds',[12,78,8,2])
@@ -606,6 +652,9 @@ print(json.dumps(claim(Path(sys.argv[1]),sys.argv[2],task_access('exercise:write
     assert stage('activate')['state']=='active'
     print('book replay',checkbook['pools'],legacy['plans'],flush=True)
     sheet('closed.json')
+    archived_sheet=json.loads((db.parent/'closed.json').read_text())
+    assert any(m.get('amount')==2400 for p in archived_sheet['pools'] for m in p['statements'])
+    assert archived_sheet['payments'][0]['remaining']==0
     review=cycle(db,f,scope,pid,users)
     with opened(db) as c:
         assert legacy==legacy_inventory(c,f['source'])

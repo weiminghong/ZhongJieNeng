@@ -13,6 +13,7 @@ type Sum=Ref&{state:string|null;slot:string;amount:number;difference:number;orde
 export type Sheet={plan:string;revision:number;scope:string;clock:string;ops:string[];documents:Doc[];lines:Line[];
  slots:{id:string;start:string;editable:boolean;ended:boolean}[];
  effects:{id:string;slot:string;qty:string;pool:string}[];
+ allocations:(Ref&{slot:string;line:string;kind:string;effect:string;remaining:string})[];
  payments:(Ref&{bill:string;payment:string;original:number;remaining:number})[];
  pools:(Ref&{statements:{month:string;count?:number;amount?:number;monthly?:boolean;issue?:string}[];kind:string;rev:number;held:string;committed:string;fulfilled:string;available:string})[];
  calculations:Sum[]};
@@ -37,46 +38,51 @@ function read(e:FormEvent<HTMLFormElement>){
  const form=new FormData(e.currentTarget);
  return (key:string)=>String(form.get(key)??'').trim();
 }
-const blank={pool:'',slot:'',qty:'',cap:'',offer:'',price:''};
+const blank={pool:'',slot:'',qty:'',cap:'',offer:'',price:'',steps:''};
 export function Distribution({s,job}:{s:Sheet;job:Job}){
  const [rows,edit]=useState([blank]),[search,mode]=useState(false),[answer,setAnswer]=useState<Answer|null>(null);
- const [waiting,setWaiting]=useState(false);
+ const [waiting,setWaiting]=useState(false),[invalid,explain]=useState('');
  const options=s.slots.filter(t=>t.editable).map(t=>({id:t.id,name:t.start.slice(11)+' UTC'}));
- function change(i:number,key:keyof typeof blank,v:string){edit(rows.map((x,n)=>i===n?{...x,[key]:v}:x));setAnswer(null);}
+ function change(i:number,key:keyof typeof blank,v:string){explain('');edit(rows.map((x,n)=>i===n?{...x,[key]:v}:x));setAnswer(null);}
  const query={plan_id:s.plan,objective:'worst_then_mean',rows:rows.map(x=>({slot:x.slot,pool:x.pool,levels:x.qty.split(/[,，]/).map(y=>y.trim()),cap_mwh:x.cap}))};
  async function save(e:FormEvent<HTMLFormElement>){
   const get=read(e);
   if(waiting)return;
+  if(!search&&rows.some(x=>x.steps&&x.steps.split(/[,，]/).length!==x.price.split(/[,，]/).length)){
+   explain('请逐段填写对应的电量和报价。');return;
+  }
   setWaiting(true);
   try{
    if(search&&!answer){setAnswer(await job('optimize',query));return;}
    if(search&&!answer?.proposal)return;
    const group=rows.map((x,i)=>({slot:x.slot,pool:x.pool,quantity_mwh:search?(answer!.proposal!.amounts_wh[i]/1e6).toFixed(6):x.qty,
-    ...(!search&&(x.offer||x.price)?{offer:{currency:'USD',quantity_mwh:x.offer,bands:[{quantity_mwh:x.offer,price:x.price}]}}:{})}));
+    ...(!search&&(x.offer||x.price)?{offer:{currency:'USD',quantity_mwh:x.offer,bands:x.steps?x.steps.split(/[,，]/).map((q,k)=>({quantity_mwh:q.trim(),price:x.price.split(/[,，]/)[k]?.trim()})):[{quantity_mwh:x.offer,price:x.price}]}}:{})}));
    await job('draft',{plan_id:s.plan,expected_revision:s.revision,groups:[group],reason:get('reason'),
     ...(search?{optimization:query,fingerprint:answer!.fingerprint}:{})});
   }finally{setWaiting(false);}
  }
  if(!options.length)return <p>当前没有可调整的未来时段。</p>;
  return <form onSubmit={save}><fieldset disabled={waiting}>
-  <label><input type="checkbox" checked={search} onChange={e=>{mode(e.target.checked);setAnswer(null);edit([blank]);}}/>联合试算 · 优先最差情景，其次平均差额</label>
+  <label><input type="checkbox" checked={search} onChange={e=>{mode(e.target.checked);explain('');setAnswer(null);edit([blank]);}}/>联合试算 · 优先最差情景，其次平均差额</label>
   {rows.map((x,i)=><div className="trade-fields" key={i}>
-   <Pick title="合同" name="pool" list={s.pools.filter(p=>!search||p.kind==='physical')} value={x.pool} set={v=>change(i,'pool',v)}/>
+   <Pick title="合同" name="pool" list={s.pools.filter(p=>!search||p.kind==='physical')} value={x.pool} set={v=>{explain('');setAnswer(null);edit(rows.map((r,n)=>i===n?{...r,pool:v,offer:'',price:'',steps:''}:r));}}/>
    <Pick title="调整时段" name="slot" list={options} value={x.slot} set={v=>change(i,'slot',v)}/>
    <label>{search?'候选量 MWh（逗号分隔）':'分配量 MWh'}<input required value={x.qty} onChange={e=>change(i,'qty',e.target.value)}/></label>
    {search?<label>该时段实物上限 MWh<input required value={x.cap} onChange={e=>change(i,'cap',e.target.value)}/></label>:
     s.pools.find(p=>p.id===x.pool)?.kind==='physical'&&<>
-     <label>另报电量 MWh<input required={!!x.price} value={x.offer} onChange={e=>change(i,'offer',e.target.value)}/></label>
-     <label>报价 美元/MWh<input required={!!x.offer} value={x.price} onChange={e=>change(i,'price',e.target.value)}/></label></>}
+     <label>另报电量 MWh<input required={!!x.price||!!x.steps} value={x.offer} onChange={e=>change(i,'offer',e.target.value)}/></label>
+     <label>分段电量 MWh（单段可空）<input placeholder="多段用逗号分隔" value={x.steps} onChange={e=>change(i,'steps',e.target.value)}/></label>
+     <label>各段报价 美元/MWh<input required={!!x.offer||!!x.steps} value={x.price} onChange={e=>change(i,'price',e.target.value)}/></label></>}
    {rows.length>1&&<button type="button" onClick={()=>{edit(rows.filter((_,n)=>n!==i));setAnswer(null);}}>移除此项</button>}
   </div>)}
   {rows.length<24&&<button type="button" onClick={()=>{edit([...rows,blank]);setAnswer(null);}}>添加同组时段</button>}
+  {invalid&&<span role="alert">{invalid}</span>}
   {answer&&<p role="status">共 {answer.count} 种组合，余额不足 {answer.rejected.balance} 种，超过时段上限 {answer.rejected.hour} 种。
    {answer.proposal?'按所列顺序拟分配 '+answer.proposal.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')+' MWh。分配费 '+money(answer.proposal.charge_minor)+' 美元，模型价与方案价下的差额分别为 '+answer.proposal.scenarios_minor.map(money).join('、')+' 美元。':
     answer.missing_fee_example?'缺少费率，示例情景毛差额 '+answer.missing_fee_example.gross_minor.map(money).join('、')+' 美元，暂停排序。':'保留原安排。'}</p>}
   {(!search||answer?.proposal)&&<Field name="reason" title="调整理由"/>}
   <footer><button className="primary-button" disabled={search&&!!answer&&!answer.proposal}>{search&&!answer?'比较组合':'另存联合草案'}</button>
-   <button type="reset" onClick={()=>{edit([blank]);setAnswer(null);}}>撤销未保存修改</button></footer>
+   <button type="reset" onClick={()=>{explain('');edit([blank]);setAnswer(null);}}>撤销未保存修改</button></footer>
  </fieldset></form>;
 }
 
@@ -120,6 +126,10 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
  const refs=(k:string)=>rows.filter(x=>x.kind===k);
  function save(e:FormEvent<HTMLFormElement>){
   const v=read(e),reason=v('reason');
+  if(op==='unassign'){
+   const prior=s.allocations.find(x=>x.id===v('link'));
+   if(prior)void job('allocate',{reason,kind:prior.kind,line:prior.line,effect:prior.effect,quantity_mwh:v('q'),reversal_of:prior.id});
+  }
   if(op==='allocate')void job(op,{reason,line,kind:proof?.kind,effect:v('effect'),quantity_mwh:v('q')});
   if(op==='opening')void job(op,{reason,line,pool:v('pool')});
   if(op==='reverse'){
@@ -137,6 +147,7 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
   {op==='opening'&&<Pick title="期初合同" name="pool" list={s.pools.filter(p=>p.kind==='physical')}/>}
   {op==='allocate'&&<><Pick title="生效安排" name="effect" list={s.effects.filter(x=>x.slot===slot).map(x=>({id:x.id,name:s.pools.find(p=>p.id===x.pool)?.name+' · '+x.qty+' MWh'}))}/><Field name="q" title="分摊量 MWh"/></>}
   {['payment','reconcile'].includes(op)&&<Pick title="账单" name="bill" list={refs('bill')}/>}
+  {op==='unassign'&&<><Pick title="原分摊记录" name="link" list={s.allocations.filter(x=>x.slot===slot&&x.remaining!=='0').map(x=>({...x,name:kinds[x.kind]+' · '+x.name+' · '+x.remaining+' MWh'}))}/><Field title="冲正电量 MWh" name="q"/></>}
   {op==='reverse'&&<><Pick title="原核销记录" name="link" list={s.payments.filter(x=>x.remaining&&rows.some(l=>l.id===x.bill)).map(x=>({...x,name:x.name+' · '+money(x.remaining)+' 美元'}))}/><Field title="冲回金额 美元" name="q"/></>}
   {op==='payment'&&<><Pick title="收付凭证" name="payment" list={refs('payment')}/><Field title="本次核销 美元" name="q"/></>}
   {op==='close'&&<><Pick title="原差异" name="calc" list={s.calculations.filter(x=>x.slot===slot&&x.state==='open')}/><Pick title="更正依据" name="corrected" list={s.calculations.filter(x=>x.slot===slot&&x.difference===0)}/></>}
@@ -145,7 +156,7 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
  <footer><Field name="reason" title="办理依据"/><button className="primary-button">确认{actions[op]}</button></footer>
  </form>;
 }
-const actions:Record<string,string>={register:'登记原件',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',reconcile:'核算现货',payment:'收付核销',reverse:'冲回核销',close:'差异销项'};
+const actions:Record<string,string>={register:'登记原件',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',unassign:'冲正分摊',reconcile:'核算现货',payment:'收付核销',reverse:'冲回核销',close:'差异销项'};
 function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
  const [p,set]=useState(0);
  const pages=Math.ceil(items.length/5),page=Math.min(p,Math.max(0,pages-1));
@@ -154,7 +165,7 @@ function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
 export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:boolean;records:boolean;changed:()=>void}){
  const [busy,lock]=useState(false),[error,fail]=useState(''),[op,choose]=useState(''),[message,notice]=useState('');
  const last=useRef({signature:'',key:''});
- const cmds=(records?['register']:contracts?['draft','opening']:['allocate','reconcile','close','payment','reverse']).filter(x=>x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
+ const cmds=(records?['register']:contracts?['draft','opening']:['allocate','unassign','reconcile','close','payment','reverse']).filter(x=>x==='unassign'?s.ops.includes('allocate')&&s.allocations.some(a=>a.remaining!=='0'):x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
  const job:Job=async(action,payload)=>{
   if(busy)return null;
   const signature=JSON.stringify([action,payload]);
