@@ -42,7 +42,7 @@ def event(c, actor, kind, oid, data):
 
 def context(c, scope, access, permission='read'):
     require_role(access,'reader' if permission=='read' else 'editor')
-    if permission in ('review','adopt','verify','close','opening') and 'reviewer' not in access.roles:
+    if permission in ('review','adopt','verify','close','opening','carry') and 'reviewer' not in access.roles:
         raise PermissionError('需要独立复核权限')
     row = one(c,'''SELECT s.*,u.book_id,b.environment,b.source_id,e.state,e.clock_us
         FROM energy_trade_scope s JOIN energy_trade_unit u ON u.id=s.unit_id
@@ -113,7 +113,8 @@ def perform(path,scope,access,key,operation,body):
     from .energy_trade_execution import EXECUTION
     from .energy_trade_transfer import transfer
     from .energy_trade_dispatch import enqueue
-    handler={**COMMANDS,**EXECUTION,'transfer':lambda c,ctx,actor,ev,b:transfer(c,ctx,access,b,ev)}.get(operation)
+    from .energy_trade_replay import carry
+    handler={**COMMANDS,**EXECUTION,'carry':carry,'transfer':lambda c,ctx,actor,ev,b:transfer(c,ctx,access,b,ev)}.get(operation)
     if not handler or not isinstance(body,dict):
         raise ValueError('请选择有效操作')
     actor=access.principal

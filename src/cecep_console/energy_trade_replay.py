@@ -3,6 +3,57 @@ from .energy_trade_scope import one,context,balance,event
 from .energy_store import digest,opened
 
 
+def inventory(c,book):
+    """Scan only original objects in the same source and business dates."""
+    return [dict(x) for x in c.execute("""SELECT p.id,p.day,p.version,p.runs_json,p.points_json,p.analysis_json,
+        p.evidence_json,a.snapshot_hash,
+        (SELECT max(id) FROM energy_action WHERE object_id=p.id AND kind='plan_business_draft_v1') draft
+        FROM energy_plan p LEFT JOIN energy_archive a ON a.plan_id=p.id
+        JOIN energy_trade_book b ON b.source_id=p.source_id
+        WHERE b.id=? AND p.day IN (SELECT s.day FROM energy_trade_scope s JOIN energy_trade_unit u
+            ON u.id=s.unit_id WHERE u.book_id=b.id)
+        AND NOT EXISTS(SELECT 1 FROM energy_trade_edition e WHERE e.plan_id=p.id)
+        AND (a.snapshot_hash IS NOT NULL OR draft IS NOT NULL) ORDER BY p.id""",(book,))]
+
+
+def carry(c,ctx,actor,ev,b):
+    """Independent reviewer links a verified opening once. Drafts never produce movements."""
+    import json
+    from .energy_trade_scope import reason
+    from .energy_store import digest
+    reason(b)
+    book=ctx['book_id']
+    old=next((x for x in inventory(c,book) if x['id']==b['plan_id'] and x['day']==ctx['day']),None)
+    if not old:raise ValueError('没有可核对的历史原件')
+    sig=digest(old)
+    if b.get('expected')!=sig:raise ValueError('历史依据已变动')
+    signed=old['snapshot_hash']
+    target=b.get('effect') if signed else 'unsigned'
+    if signed:
+        if signed!=digest({k:json.loads(old[k+'_json']) for k in ('runs','points','analysis','evidence')}):
+            raise ValueError('原归档摘要无法核实')
+        proof=one(c,"""SELECT e.quantity_wh,t.start_us,a.actor FROM energy_trade_effect e
+            JOIN energy_trade_slot t ON t.id=e.slot_id JOIN energy_action a ON a.id=e.event_id
+            WHERE e.id=? AND e.adoption_id IS NULL AND t.scope_id=? AND EXISTS(
+              SELECT 1 FROM energy_trade_allocation l WHERE l.effect_id=e.id)""",target,ctx['id'])
+        if proof['actor']==actor:raise PermissionError('期初登记者不能独立核实本人登记的结转')
+        from .energy_trade_scope import micros
+        if not any(micros(x['start'])==proof['start_us'] for x in json.loads(old['points_json'])):
+            raise ValueError('期初凭证时段与历史采用不符')
+    elif b.get('decision')!='exclude_unsigned' or b.get('effect'):
+        raise ValueError('未签草案不能计入期初')
+    if b.get('confirmed') is not True:raise ValueError('请明确确认历史核对结论')
+    prior=c.execute("""SELECT * FROM energy_trade_import_link WHERE source_kind='plan'
+        AND source_revision=? AND (source_key=? OR (target_key=? AND target_key<>'unsigned'))""",
+        (book,old['id'],target)).fetchone()
+    if prior:
+        if prior['target_key']!=target or prior['content_hash']!=sig:
+            raise ValueError('历史记录或期初凭证已关联其他依据')
+        return dict(mapped=False)
+    c.execute("INSERT INTO energy_trade_import_link VALUES('plan',?,?,?,?,?)",(old['id'],book,target,sig,ev))
+    return dict(mapped=True)
+
+
 def compare(c,book):
     checks=[]
     for p in c.execute("""SELECT p.* FROM energy_trade_pool p JOIN energy_trade_scope s ON s.id=p.scope_id
@@ -24,7 +75,11 @@ def compare(c,book):
     docs={p['doc'] for p in checks}
     ok=all(p['balanced'] for p in checks) and all(
         sum(p['actual']['transfer_wh'] for p in checks if p['doc']==doc)==0 for doc in docs)
-    return dict(balanced=ok,signature=digest(checks),pools=len(checks))
+    legacy=inventory(c,book)
+    unresolved=[x['id'] for x in legacy if not c.execute("""SELECT 1 FROM energy_trade_import_link
+        WHERE source_kind='plan' AND source_key=? AND source_revision=? AND content_hash=?""",
+        (x['id'],book,digest(x))).fetchone()]
+    return dict(balanced=ok,signature=digest([checks,legacy,unresolved]),pools=len(checks),unresolved=len(unresolved))
 
 
 def barrier(path,sid,access,operation,expected):
@@ -47,7 +102,7 @@ def barrier(path,sid,access,operation,expected):
         if operation=='activate' and state!='freezing' or operation=='freeze' and state not in ('active','restricted'):
             raise ValueError('须按整账冻结和复核顺序办理')
         result=compare(c,book)
-        ok=result['balanced'] and expected==result['signature']
+        ok=result['balanced'] and expected==result['signature'] and (operation=='freeze' or not result['unresolved'])
         new=('freezing' if operation=='freeze' else 'active' if operation=='activate' else state) if ok else 'restricted'
         ev=event(c,access.principal,'transition',book,dict(result,operation=operation,previous=state,state=new,expected=expected))
         for x in scopes:

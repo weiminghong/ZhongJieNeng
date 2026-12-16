@@ -28,7 +28,8 @@ function Pick({title,name,list,value,set}:{title:string;name:string;list:Ref[];v
  </BusinessSelect></label>;
 }
 function Field({title,name,time=false,optional=false}:{title:string;name:string;time?:boolean;optional?:boolean}){
- return <label>{title}<input aria-label={title} name={name} type={time?'datetime-local':'text'} required={!optional} maxLength={180}/></label>;
+ if(time)return <label>{title}<input aria-label={title} type="datetime-local" name={name} required/></label>;
+ return <label>{title}<input aria-label={title} name={name} type="text" required={!optional} maxLength={180}/></label>;
 }
 function read(e:FormEvent<HTMLFormElement>){
  e.preventDefault();

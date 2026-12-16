@@ -68,6 +68,8 @@
     "apps/web/src/EnergyOfferSearch.tsx": {"datetime-local": {"count": 1, "role": "分时量价候选同样本回放的UTC观察截止"}},
     "apps/web/src/EnergyPerformance.tsx": {"datetime-local": {"count": 2, "role": "履约付款到期与实际收付原件时间，使用独立UTC时刻"}},
     "apps/web/src/EnergyExecutionRecords.tsx": {"datetime-local": {"count": 3, "role": "业务记录UTC覆盖起止及声明可得时间，独立于全局资料日"}},
+    "apps/web/src/EnergyFeedbackTrial.tsx": {"datetime-local": {"count": 1, "role": "独立试用有效期截止，按资料时标UTC判定"}},
+    "apps/web/src/EnergyTradeLedger.tsx": {"datetime-local": {"count": 1, "role": "分期价格起止字段复用，逐段校验UTC有效期"}},
     "apps/web/src/EnergyRecordIntervals.tsx": {"datetime-local": {"count": 2, "role": "原件分时明细UTC起止，须在原件覆盖内连续且合计守恒"}},
     "apps/web/src/EnergyTimeContext.tsx": {"date": {"count": 1, "role": "全局业务日"}, "datetime-local": {"count": 1, "role": "独立复盘观察截止"}},
     "apps/web/src/EnergyWorkspace.tsx": {"month": {"count": 1, "role": "历史月份筛选"}},
