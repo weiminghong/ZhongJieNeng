@@ -114,7 +114,7 @@ def cycle(db,f,scope,pid,users):
 def exercise(db,f):
     os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
     os.environ.pop('CECEP_LLM_API_KEY',None)
-    roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment'],
+    roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
            'reviewer':['verify','review','close','opening'],'acceptor':['adopt','advance'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
         roles=['reader','editor','reviewer'] if x!='reader' else ['reader'],
@@ -155,7 +155,8 @@ def exercise(db,f):
         doc=call('register',dict(kind=kind,issuer='隔离演练',number=number,revision=rev,**kw))
         return call('verify',dict(revision=doc['revision'],decision='approved'),'reviewer')
     day=f['day']
-    pool=verify('contract','demo',resource='physical',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='100')['pool']
+    pool=verify('contract','demo',resource='physical',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='100',
+        terms=dict(currency='USD',type='fixed',rounding='line_half_up',price='34.25'))['pool']
     def slot(hour):
         return slots[day+f'T{hour:02d}:00:00+00:00']
     def check(label,expected):
@@ -196,6 +197,29 @@ def exercise(db,f):
         try:fn()
         except (PermissionError,ValueError):return
         raise AssertionError('unexpected permission')
+    from cecep_console.energy_trade_transfer import transfer
+    from cecep_console.energy_trade_execution import component
+    from cecep_console.energy_trade_dispatch import claim,finish
+    green=verify('contract','green',resource='green',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='6')['pool']
+    unit,other=ident('unit'),ident('scope')
+    with opened(db,write=True) as c:
+        ctx=context(c,scope,users['writer'])
+        ev=event(c,'system:exercise','second_unit',other,{})
+        c.execute('INSERT INTO energy_trade_unit VALUES(?,?,?)',(unit,ctx['book_id'],'second'))
+        c.execute("INSERT INTO energy_trade_scope VALUES(?,?,'electricity','NP15',?)",(other,unit,day))
+        c.execute("INSERT INTO energy_trade_scope_event VALUES(?,'active',?,?)",(other,ctx['clock_us'],ev))
+        c.execute('INSERT INTO energy_trade_grant_event SELECT ?,principal,permission,allowed,? FROM energy_trade_grant_event WHERE scope_id=?',
+                  (other,ev,scope))
+    def shift(src,target,p,qty,**kw):
+        b=dict(pool=p,to_scope=target,quantity_mwh=qty,reason='隔离验证权益调拨',**kw)
+        with opened(db) as c:
+            v=transfer(c,context(c,src,users['writer'],'transfer'),users['writer'],b)
+        return perform(db,src,users['writer'],ident('shift'),'transfer',dict(**b,token=v['token'],confirmed=True))
+    moved=shift(scope,other,green,'4')
+    denied(lambda:shift(scope,other,green,'4'))
+    back=shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer'])
+    assert (back['from_available_wh'],back['to_available_wh'])==(0,6000000)
+    denied(lambda:shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer']))
     opening=dict(pool=pool,line=voucher('delivery','opening-12',12,quantity_mwh='12'))
     denied(lambda:call('opening',opening,'reader'))
     call('opening',opening,'reviewer')
@@ -271,6 +295,10 @@ def exercise(db,f):
         advance_exercise(c,scope,users['acceptor'],day+'T16:00:00Z')
     deliver(a,15,38)
     check('delivered',[50,48,0,2])
+    with opened(db) as c:
+        assert component(c,context(c,scope,users['writer']),eff)['amount_minor']==130150
+    denied(lambda:deliver(a,15,38))
+    check('duplicate blocked',[50,48,0,2])
     print(log,flush=True)
     meter=order('meter',46,price=35)
     base=dict(submission=bid,trade=deal,meter=meter,
@@ -287,6 +315,15 @@ def exercise(db,f):
     payment=call('payment',settle)
     assert payment['unpaid_minor']==2500
     assert call('payment',dict(**settle,reversal_of=payment['link']))['unpaid_minor']==32500
+    count=0
+    for sid in (scope,other):
+        while ticket:=claim(db,sid,users['writer']):
+            receipt=finish(db,ticket,users['writer'])
+            assert finish(db,ticket,users['writer'])==receipt
+            count+=1
+    with opened(db) as c:
+        assert count==c.execute('SELECT count(*) FROM energy_trade_dispatch').fetchone()[0]
+    print('replayed receipts',count,flush=True)
     review=cycle(db,f,scope,pid,users)
     return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],
                 difference_minor=[old['difference_minor'],new['difference_minor']],unpaid_minor=payment['unpaid_minor'])

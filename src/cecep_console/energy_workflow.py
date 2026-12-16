@@ -358,6 +358,8 @@ def require_plan_context(p, body):
 
 
 def archive(c, pid, body, actor):
+    from .energy_trade_scope import guard_legacy
+    guard_legacy(c,pid)
     p = plan_detail(c, pid)
     require_plan_context(p, body)
     why = reason(body.get("reason"))

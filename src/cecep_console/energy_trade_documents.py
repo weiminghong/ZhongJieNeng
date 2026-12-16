@@ -10,6 +10,13 @@ def register(c,ctx,actor,ev,body):
         raise ValueError('请核对单据类型')
     if any(not isinstance(body.get(k),str) or not body[k].strip() for k in ('issuer','number')):
         raise ValueError('请填写原件出具方和编号')
+    if kind=='contract' and body.get('terms') is not None:
+        terms=body['terms']
+        if (not isinstance(terms,dict) or terms.get('currency')!='USD'
+                or terms.get('rounding')!='line_half_up' or terms.get('type') not in ('fixed','difference')
+                or (terms['type']=='difference')!=(body.get('resource')=='financial')):
+            raise ValueError('请核实分项计价类型、币种和舍入依据')
+        scaled(terms['price'],6,True)
     key=(ctx['book_id'],kind,body['issuer'],body['number'])
     c.execute('INSERT INTO energy_trade_document VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',(ident('doc'),*key))
     doc=one(c,'SELECT id FROM energy_trade_document WHERE book_id=? AND kind=? AND issuer=? AND external_key=?',*key)['id']
@@ -80,7 +87,9 @@ def verify(c,ctx,actor,ev,body):
     data=json.loads(r['original_json'])
     c.execute("INSERT INTO energy_trade_pool VALUES(?,?,?,?,'root') ON CONFLICT DO NOTHING",
               (ident('pool'),ctx['id'],r['doc_id'],data['resource']))
-    pool=one(c,'SELECT id FROM energy_trade_pool WHERE doc_id=? AND scope_id=?',r['doc_id'],ctx['id'])['id']
+    pool=one(c,"SELECT id FROM energy_trade_pool WHERE doc_id=? AND scope_id=? AND bucket_key='root'",r['doc_id'],ctx['id'])['id']
+    if c.execute('SELECT 1 FROM energy_trade_pool WHERE doc_id=? AND id<>?',(r['doc_id'],pool)).fetchone():
+        raise ValueError('该合同已跨单元分解，请在共享额度复核后统一补正')
     c.execute('INSERT INTO energy_trade_limit_rev VALUES(?,?,?,?,?,?,?,?)',
               (ident('limit'),pool,r['rev'],r['id'],micros(data['start']),micros(data['end']),scaled(data['cap_mwh']),ev))
     from .energy_trade_decisions import expire

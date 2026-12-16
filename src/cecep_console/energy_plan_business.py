@@ -133,6 +133,8 @@ def save(path,pid,body,actor,key):
     with opened(path,write=True) as c:
         prior=command_result(c,key,actor,payload)
         if prior:return prior
+        from .energy_trade_scope import guard_legacy
+        guard_legacy(c,pid)
         state=current(c,pid);p=_plan(c,pid);previous=state['draft']
         if not state['editable']:raise ValueError('此方案已归档或已有后续版本，业务资料只读')
         revision=previous['revision'] if previous else 0

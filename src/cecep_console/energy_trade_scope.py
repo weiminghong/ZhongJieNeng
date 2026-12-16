@@ -109,21 +109,35 @@ def advance_exercise(c,scope,access,business_at):
 def perform(path,scope,access,key,operation,body):
     from .energy_trade_decisions import COMMANDS, expire
     from .energy_trade_execution import EXECUTION
-    handler={**COMMANDS,**EXECUTION}.get(operation)
+    from .energy_trade_transfer import transfer
+    from .energy_trade_dispatch import enqueue
+    handler={**COMMANDS,**EXECUTION,'transfer':lambda c,ctx,actor,ev,b:transfer(c,ctx,access,b,ev)}.get(operation)
     if not handler or not isinstance(body,dict):
         raise ValueError('请选择有效操作')
     actor=access.principal
     payload=dict(operation='trade.'+operation,scope=scope,body=body)
     with opened(path,write=True) as c:
         ctx=context(c,scope,access,operation)
+        if operation=='transfer':
+            context(c,body['to_scope'],access,'transfer')
         prior=command_result(c,key,actor,payload)
         if prior is not None:
             return prior
         ev=event(c,actor,operation,scope,{'request':digest(payload),'source_mode':ctx['environment']})
         expire(c,ctx,actor,ev)
         result=handler(c,ctx,actor,ev,body)
+        if operation in ('verify','submit','review','withdraw','draft','adopt','allocate','opening','transfer'):
+            enqueue(c,scope,ev,result)
+            if operation=='transfer':
+                enqueue(c,body['to_scope'],ev,result)
         remember(c,key,actor,payload,result)
         return result
+
+
+def guard_legacy(c,pid):
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_trade_edition'").fetchone() and c.execute(
+            'SELECT 1 FROM energy_trade_edition WHERE plan_id=?',(pid,)).fetchone():
+        raise ValueError('本方案已按交易单元分组编制，请按所选组送审及确认采用')
 
 
 def reason(body):
@@ -142,7 +156,9 @@ def balance(c,scope,pool,boundary=2**63-1):
         WHERE pool_id=? AND event_id<=? GROUP BY account''',(pool,boundary)))
     if min(totals.values())<0:
         raise ValueError('额度账目未对平，暂停办理')
-    return dict(**limit,**totals,available_wh=limit['cap_wh']-sum(totals.values()))
+    net=c.execute("""SELECT coalesce(sum(CASE WHEN to_pool=? THEN quantity_wh ELSE -quantity_wh END),0)
+        FROM energy_trade_transfer WHERE (from_pool=? OR to_pool=?) AND event_id<=?""",(pool,pool,pool,boundary)).fetchone()[0]
+    return dict(**limit,**totals,transfer_wh=net,available_wh=limit['cap_wh']+net-sum(totals.values()))
 
 
 def move(c,pool,account,amount,ev,*,hold=None,effect=None,proof=None):

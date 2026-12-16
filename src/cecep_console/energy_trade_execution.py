@@ -83,6 +83,35 @@ def allocate(c,ctx,actor,ev,b):
     return dict(allocation=aid,remaining_wh=line['quantity_wh']-used-amount)
 
 
+def component(c,ctx,effect,reference=None):
+    row=one(c,"""SELECT e.quantity_wh,p.resource_kind,d.original_json,r.rev FROM energy_trade_effect e
+        JOIN energy_trade_item_line l ON e.line_id=l.id JOIN energy_trade_limit_rev r ON l.limit_rev_id=r.id
+        JOIN energy_trade_pool p ON r.pool_id=p.id JOIN energy_trade_doc_rev d ON d.id=r.doc_rev_id
+        WHERE e.id=? AND p.scope_id=? AND NOT EXISTS(SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id)""",
+        effect,ctx['id'])
+    terms=json.loads(row['original_json']).get('terms')
+    if not terms:raise ValueError('缺少本次采用绑定的合同计价依据')
+    rate=scaled(terms['price'],6,True)
+    if row['resource_kind']=='financial':
+        src=proof(c,ctx,reference,'meter')
+        one(c,'SELECT id FROM energy_trade_effect WHERE id=? AND slot_id=?',effect,src['slot_id'])
+        if src['price_micro'] is None:raise ValueError('缺少约定参考价')
+        rate-=src['price_micro']
+        quantity=row['quantity_wh']
+    else:
+        quantity=c.execute("""SELECT sum(delta_wh) FROM energy_trade_movement
+            WHERE effect_id=? AND account='fulfilled'""",(effect,)).fetchone()[0]
+        if quantity is None:raise ValueError('缺少本时段履约依据')
+    return dict(kind=row['resource_kind'],revision=row['rev'],quantity_wh=quantity,
+                amount_minor=minor_units(quantity*rate),currency='USD')
+
+
+def minor_units(amount):
+    units=(abs(amount)+5_000_000_000)//10_000_000_000
+    if units>2**63-1:raise ValueError('金额超过核算范围')
+    return -units if amount<0 else units
+
+
 def reconcile(c,ctx,actor,ev,b):
     if b.get('basis')!='spot_separate_usd_half_up' or b.get('meter_includes_contract') is not True:
         raise ValueError('需明确计量范围、计价分项、币种和舍入方法')
@@ -111,7 +140,7 @@ def reconcile(c,ctx,actor,ev,b):
         raise ValueError('合同交付超过计量总电量')
     delta=delivered-deal['quantity_wh']
     amount=deal['quantity_wh']*deal['price_micro']+delta*meter['price_micro']
-    minor=int((Decimal(amount)/Decimal(10**10)).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
+    minor=minor_units(amount)
     gap=bill['amount_minor']-minor
     cid=ident('calc')
     data=dict(lines={k:x['id'] for k,x in rows.items()},allocations=[dict(x) for x in evidence],
