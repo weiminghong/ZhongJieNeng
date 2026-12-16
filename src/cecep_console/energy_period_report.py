@@ -2,7 +2,7 @@
 from datetime import datetime,timedelta,date,timezone
 from pathlib import Path
 import calendar,hashlib,json,math,threading
-from .energy_store import opened,encoded,digest,ident,now,source,action
+from .energy_store import opened,encoded,digest,ident,now,source,action,check_migration_sequence
 from .energy_contracts import instant
 from .knowledge_core import require_role
 
@@ -15,13 +15,11 @@ REPORT_SQL = Path(__file__).with_name('review_report_sql')
 def initialize(path):
     files = sorted(REPORT_SQL.glob('[0-9]*_*.sql'))
     versions = [int(f.name.split('_', 1)[0]) for f in files]
-    if not versions or versions != list(range(1, len(files) + 1)):
-        raise ValueError('复盘报告迁移缺号或重复，请核对完整发布包')
+
     with opened(path, write=True) as c:
         exists = c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_report_migration'").fetchone()
         rows = list(c.execute('SELECT * FROM energy_report_migration ORDER BY version')) if exists else []
-        if (exists and not rows) or [r['version'] for r in rows] != versions[:len(rows)]:
-            raise ValueError('复盘报告结构缺号或存在未知版本，请核对完整发布包')
+        check_migration_sequence(versions, [r['version'] for r in rows], exists, '复盘报告')
         for version, file in enumerate(files, 1):
             sql = file.read_text(encoding='utf-8')
             sha = hashlib.sha256(sql.encode()).hexdigest()
@@ -338,7 +336,13 @@ def run_one(path,*,job_id=None):
             content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {}),**({'business_plans':business_plans} if business_plans else {})})
             c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
             from .energy_trade_reports import attach as attach_effects
-            attach_effects(c,rid,scope,event_max,task_access(job['actor']))
+            sessions=(forecasts or {}).get('coverage_days',{}).get('sessions',{})
+            if scope.get('simulation_id') and scope['period'] in ('week','month') and sessions:
+                for day,sid in sorted(sessions.items()):
+                    if bounds('day',day)[0]<scope['observed_until']:
+                        attach_effects(c,rid,dict(scope,simulation_id=sid),event_max,task_access(job['actor']))
+            else:
+                attach_effects(c,rid,scope,event_max,task_access(job['actor']))
             for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
             c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
             c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,4,?,?)',(job['id'],now(),'succeeded','数值报告已保存；文字分析状态单独标明'))

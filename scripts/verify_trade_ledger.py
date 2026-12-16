@@ -26,8 +26,8 @@ def cycle(db,f,scope,pid,users):
     writer,reviewer=users['writer'],users['reviewer']
     actor=reviewer.principal
     sid=f['session']
-    def report(end):
-        req=dict(source_id=f['source'],period='day',date=f['day'],observed_until=end,
+    def report(end,period='day'):
+        req=dict(source_id=f['source'],period=period,date=f['day'],observed_until=end,
                  mode='reconstruction',simulation_id=sid)
         jid=reports.enqueue(db,req,writer.principal,ident('report'),writer)['job_id']
         assert reports.run_one(db,job_id=jid)
@@ -114,7 +114,26 @@ def cycle(db,f,scope,pid,users):
     with opened(db) as c:
         assert reports.detail(c,rid)['content_hash']==part['content_hash']
         assert links.read(c,scope,reviewer,rid)==old
+    periods={}
+    for period in ('week','month'):
+        p,record=report(end,period)
+        assert record==new and p['body']['covered_hours']>=24
+        periods[period]=dict(paired=p['body']['covered_hours'],adopted=record['adopted_hours'])
+    from cecep_console.energy_office import report_file
+    from zipfile import ZipFile
+    from io import BytesIO
+    from xml.etree import ElementTree
+    with opened(db) as c:
+        archived=reports.detail(c,rid)
+        fixed=instances.workspace(c,archived)
+        for detailed in (False,True):
+            package=report_file(c,rid,fixed['hash'],True,detailed)
+            with ZipFile(BytesIO(package.body)) as z:
+                content=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
+                assert '已归档' in content and '日报' in content
+                if detailed:assert conclusion in content
     return dict(hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
+                periods=periods,verified_docx=['summary','full'],
                 references=['eligible','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
 
 
@@ -433,7 +452,12 @@ def exercise(db,f):
     from datetime import datetime,timezone,timedelta
     from unittest.mock import patch
     from cecep_console import energy_trade_dispatch as dispatch
+    abandoned=claim(db,scope,users['writer'])
+    denied(lambda:dispatch.cancel(db,abandoned,users['alternate'],'无权取消'))
+    dispatch.cancel(db,abandoned,users['writer'],'中止当前尝试后交还')
+    denied(lambda:finish(db,abandoned,users['writer']))
     stale_ticket=claim(db,scope,users['writer'])
+    assert stale_ticket['event']==abandoned['event'] and stale_ticket['attempt']==2
     assert claim(db,scope,users['alternate']) is None
     class Later(datetime):
         @classmethod
@@ -442,7 +466,7 @@ def exercise(db,f):
     with patch.object(dispatch,'datetime',Later):
         denied(lambda:finish(db,stale_ticket,users['writer']))
         replacement=claim(db,scope,users['alternate'])
-    assert replacement['event']==stale_ticket['event'] and replacement['attempt']==2
+    assert replacement['event']==stale_ticket['event'] and replacement['attempt']==3
     denied(lambda:finish(db,stale_ticket,users['writer']))
     receipt=finish(db,replacement,users['alternate'])
     assert finish(db,replacement,users['alternate'])==receipt

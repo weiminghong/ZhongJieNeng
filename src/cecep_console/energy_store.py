@@ -44,6 +44,17 @@ def connect(path=None, readonly=False):
     return c
 
 
+def check_migration_sequence(versions, recorded, exists, name):
+    if not versions or (exists and not recorded):
+        raise ValueError(f'{name}迁移缺少第1版，请核对完整发布包')
+    for series in (versions,sorted(recorded)):
+        for expected,actual in enumerate(series,1):
+            if actual!=expected:
+                raise ValueError(f'{name}迁移缺号或重复，预期第{expected}版，实际第{actual}版')
+    if len(recorded)>len(versions):
+        raise ValueError(f'{name}存在未知版本，第{len(versions)+1}版未在发布包中')
+
+
 def initialize(path=None):
     with closing(connect(path)) as c:
         exists = c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_migration'").fetchone()
@@ -53,15 +64,14 @@ def initialize(path=None):
             recorded = {}
         files = sorted(BASE.glob("[0-9]*_*.sql"))
         versions = [int(f.name.split("_",1)[0]) for f in files]
-        if versions != list(range(1,len(versions)+1)) or sorted(recorded) != list(range(1,len(recorded)+1)) or set(recorded)-set(versions):
-            raise ValueError("资料结构存在缺号或未知版本，请核对完整发布包")
+        check_migration_sequence(versions, recorded, exists, '交易资料')
         for file in files:
             version = int(file.name.split("_", 1)[0])
             sql = file.read_text(encoding="utf-8")
             checksum = hashlib.sha256(sql.encode()).hexdigest()
             if version in recorded:
                 if recorded[version] != checksum:
-                    raise ValueError("新版资料结构与已保存版本不一致，请核对发布版本")
+                    raise ValueError(f"新版资料结构与已保存版本不一致，请核对第{version}版")
                 continue
             c.executescript("BEGIN IMMEDIATE;\n" + sql + "\nINSERT INTO energy_migration VALUES(" + str(version) + ",'" + checksum + "');\nCOMMIT;")
 
