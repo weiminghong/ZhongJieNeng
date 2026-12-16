@@ -163,7 +163,7 @@ def exercise(db,f):
         return call('verify',dict(revision=doc['revision'],decision='approved'),'reviewer')
     day=f['day']
     pool=verify('contract','demo',resource='physical',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='100',
-        terms=dict(currency='USD',type='fixed',rounding='line_half_up',price='34.25'))['pool']
+        terms=dict(currency='USD',type='fixed',rounding='line_half_up',price='34.25',allocation_fee_per_mwh='0.25'))['pool']
     def slot(hour):
         return slots[day+f'T{hour:02d}:00:00+00:00']
     def check(label,expected):
@@ -227,6 +227,9 @@ def exercise(db,f):
     back=shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer'])
     assert (back['from_available_wh'],back['to_available_wh'])==(0,6000000)
     denied(lambda:shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer']))
+    verify('contract','green',2,resource='green',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='6')
+    with opened(db) as c:
+        assert balance(c,other,moved['to_pool'])['rev']==balance(c,scope,green)['rev']==2
     opening=dict(pool=pool,line=voucher('delivery','opening-12',12,quantity_mwh='12'))
     denied(lambda:call('opening',opening,'reader'))
     call('opening',opening,'reviewer')
@@ -251,6 +254,30 @@ def exercise(db,f):
     else:raise AssertionError('over limit')
     d=draft(2,[[(14,30),(15,38)]])
     check('draft',[12,78,0,10])
+    from cecep_console.energy_trade_assessment import saved,evaluate
+    from cecep_console.energy_trade_decisions import lines
+    from cecep_console.energy_workflow import plan_detail
+    with opened(db) as c:
+        evaluation=saved(c,d['groups'][0])
+        assert evaluation['comparison']['allocation_fees_minor']==700
+        assert evaluation['comparison']['worst_minor']==min(evaluation['comparison']['scenario_minor'])
+        assert saved(c,excessive['groups'][0])['risk']['shortages_wh']==[8000000]
+        assert all(x['generation']['energy_mwh'] is None for x in evaluation['schedule'])
+        from unittest.mock import patch
+        from cecep_console import energy_trade_assessment as assessment
+        read=assessment.one
+        def without_fee(c,sql,*args):
+            record=read(c,sql,*args)
+            if 'original_json' in record:
+                raw=json.loads(record['original_json'])
+                raw['terms'].pop('allocation_fee_per_mwh')
+                record['original_json']=json.dumps(raw)
+            return record
+        detail=plan_detail(c,pid)
+        with patch.object(assessment,'one',without_fee):
+            missing=evaluate(c,ctx,detail,lines(c,d['groups'][0]),users['writer'].principal)
+        assert missing['comparison']['scenario_minor'] is None
+        assert missing['comparison']['gross_minor']==evaluation['comparison']['gross_minor']
     request=confirmed(d)
     def compete(_):
         try:return call('submit',request)

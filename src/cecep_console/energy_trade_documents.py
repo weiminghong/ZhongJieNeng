@@ -17,6 +17,8 @@ def register(c,ctx,actor,ev,body):
                 or (terms['type']=='difference')!=(body.get('resource')=='financial')):
             raise ValueError('请核实分项计价类型、币种和舍入依据')
         scaled(terms['price'],6,True)
+        if 'allocation_fee_per_mwh' in terms:
+            scaled(terms['allocation_fee_per_mwh'])
     key=(ctx['book_id'],kind,body['issuer'],body['number'])
     c.execute('INSERT INTO energy_trade_document VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',(ident('doc'),*key))
     doc=one(c,'SELECT id FROM energy_trade_document WHERE book_id=? AND kind=? AND issuer=? AND external_key=?',*key)['id']
@@ -90,10 +92,23 @@ def verify(c,ctx,actor,ev,body):
     c.execute("INSERT INTO energy_trade_pool VALUES(?,?,?,?,'root') ON CONFLICT DO NOTHING",
               (ident('pool'),ctx['id'],r['doc_id'],data['resource']))
     pool=one(c,"SELECT id FROM energy_trade_pool WHERE doc_id=? AND scope_id=? AND bucket_key='root'",r['doc_id'],ctx['id'])['id']
-    if c.execute('SELECT 1 FROM energy_trade_pool WHERE doc_id=? AND id<>?',(r['doc_id'],pool)).fetchone():
-        raise ValueError('该合同已跨单元分解，请在共享额度复核后统一补正')
+    children=list(c.execute('SELECT * FROM energy_trade_pool WHERE doc_id=? AND id<>?',(r['doc_id'],pool)))
+    for child in children:
+        status=one(c,'SELECT state FROM energy_trade_scope_event WHERE scope_id=? ORDER BY event_id DESC LIMIT 1',child['scope_id'])
+        if status['state']!='active':
+            raise ValueError('分解单元已冻结，无法单独补正')
+        for op in ('read','verify'):
+            grant=one(c,"""SELECT allowed FROM energy_trade_grant_event WHERE scope_id=? AND principal=?
+                AND permission=? ORDER BY event_id DESC LIMIT 1""",child['scope_id'],actor,op)
+            if not grant['allowed']:raise PermissionError('请由拥有全部分解单元权限的复核人统一确认')
     c.execute('INSERT INTO energy_trade_limit_rev VALUES(?,?,?,?,?,?,?,?)',
               (ident('limit'),pool,r['rev'],r['id'],micros(data['start']),micros(data['end']),scaled(data['cap_mwh']),ev))
     from .energy_trade_decisions import expire
     expire(c,ctx,actor,ev,pool)
+    from .energy_trade_dispatch import enqueue
+    for child in children:
+        c.execute('INSERT INTO energy_trade_limit_rev VALUES(?,?,?,?,?,?,0,?)',
+            (ident('limit'),child['id'],r['rev'],r['id'],micros(data['start']),micros(data['end']),ev))
+        expire(c,dict(ctx,id=child['scope_id']),actor,ev,child['id'])
+        enqueue(c,child['scope_id'],ev,dict(contract_revision=r['id']))
     return dict(pool=pool,available_wh=balance(c,ctx['id'],pool)['available_wh'])

@@ -33,7 +33,7 @@ def workspace(c,pid,access):
     if not allowed(c,sid,access,'read'):
         return dict(restricted=True)
     ctx=context(c,sid,access)
-    from .energy_trade_assessment import assess
+    from .energy_trade_assessment import assess,saved
     from .energy_workflow import plan_detail
     plan=plan_detail(c,pid)
     groups=[]
@@ -74,7 +74,9 @@ def workspace(c,pid,access):
             ops.append('withdraw')
         if state=='submitted' and allowed(c,sid,access,'review') and access.principal not in (review['submitted_by'],edition['author']):
             ops.extend(['approved','returned','rejected'])
+        evaluation=saved(c,gid)
         groups.append(dict(id=gid,state=state,rows=items,ops=ops,blocked=blocked,token=token,
+            comparison=evaluation['comparison'] if evaluation else None,
             submitted=review['id'] if review else None,revision=review['rev'] if review else None,
             submission=review['submission_id'] if review else None,reason=review['reason'] if review else None))
     batches=[x[0] for x in c.execute("""SELECT b.id FROM energy_trade_adoption b JOIN energy_trade_submission s

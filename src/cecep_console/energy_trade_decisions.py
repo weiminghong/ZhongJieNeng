@@ -2,7 +2,8 @@
 from collections import defaultdict
 import json
 from .energy_trade_orders import offer
-from .energy_trade_assessment import assess
+from .energy_trade_assessment import assess,evaluate,saved
+from .energy_trade_scope import event
 from datetime import datetime,timezone,timedelta
 from .energy_store import ident,digest,encoded
 from .energy_trade_scope import one,reason,scaled,micros,balance,move
@@ -21,6 +22,9 @@ def eligible(c,ctx,pid):
     es=one(c,'SELECT * FROM energy_trade_evidence_set WHERE scope_id=? AND bundle_id=?',ctx['id'],p['bundle_id'])
     if p['source_id']!=ctx['source_id'] or p['day']!=ctx['day'] or p['archive'] or p['analysis'].get('material_excluded'):
         raise ValueError('预测与当前办理范围不符')
+    if (ctx['environment']!='synthetic' or p['analysis'].get('intent')!='retrospective'
+            or not p['analysis'].get('decision_qualification',{}).get('complete_reference')):
+        raise ValueError('隔离分组需要完整的重建量价依据')
     if p['analysis'].get('reference_digest')!=digest(p['points']):
         raise ValueError('本版量价已改变，请先重新研判')
     when=datetime(1970,1,1,tzinfo=timezone.utc)+timedelta(microseconds=ctx['clock_us'])
@@ -108,6 +112,7 @@ def draft(c,ctx,actor,ev,b):
                       (lid,gid,slot,pool,limit,qty,prev))
             if bid:
                 c.execute('INSERT INTO energy_trade_offer VALUES(?,?,?)',(lid,bid['quantity_wh'],encoded(bid['bands'])))
+        event(c,actor,'assessment',gid,evaluate(c,ctx,p,lines(c,gid),actor))
     if old:
         for r in list(c.execute('''SELECT o.* FROM energy_trade_open o JOIN energy_trade_group_link l
                 ON l.group_id=o.group_id WHERE l.edition_id=?''',(old['id'],))):
@@ -172,7 +177,7 @@ def preview(c,ctx,b,adopting=False):
                 raise ValueError('合同可用余额不足，请调整分配')
             holds.append(dict(pool=pool,limit=limit['id'],old=before,new=after,reserve=reserve,available=limit['available_wh']))
         facts=assess(c,p,group)
-        selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts))
+        selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts,assessment=saved(c,gid)))
     return dict(groups=selected_rows,token=digest([ctx['id'],edition['id'],b.get('submission'),adopting,selected_rows]))
 
 

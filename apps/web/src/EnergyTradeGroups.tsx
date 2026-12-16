@@ -4,7 +4,7 @@ import {Pages} from './EnergyDetail';
 import './styles/energy-trade-groups.css';
 
 type Line={power:number;price:number;spread:number|null;kind:'physical'|'financial'|'green';start:string;end:string;contract:string;old:string;planned:string;change:string;active:string|null;available:string;offer:string|null};
-type Group={id:string;state:string;ops:string[];reason:string|null;revision:number|null;submitted:string|null;submission:string|null;token:string|null;blocked:string|null;rows:Line[]};
+type Group={comparison:{worst_minor:number|null;mean_minor:number|null;allocation_fees_minor:number|null;exclusions:string;assumptions:string}|null;id:string;state:string;ops:string[];reason:string|null;revision:number|null;submitted:string|null;submission:string|null;token:string|null;blocked:string|null;rows:Line[]};
 type Book={scope:string;edition:string;revision:number;groups:Group[];batches:string[];clock:string;restricted?:false};
 export type TradeBook=Book|{restricted:true};
 const labels:Record<string,string>={draft:'草案',submitted:'待复核',approved:'已通过',adopted:'已采用',expired:'已失效',rejected:'已驳回',returned:'待补充',withdrawn:'已撤回'};
@@ -33,6 +33,10 @@ function Review({book,g,n,changed,locked}:{book:Book;g:Group;n:number;changed:()
    <div className="trade-basis"><dt>预测依据</dt><dd>出力 {x.power.toFixed(2)} MW　参考价 {x.price.toFixed(2)} 美元/MWh　实时减日前 {x.spread==null?'—':x.spread.toFixed(2)} 美元/MWh</dd></div>
   </dl>)}
   {g.rows.length>5&&<Pages page={page} pages={Math.ceil(g.rows.length/5)} set={setPage} total={g.rows.length}/>}
+  {g.comparison?.worst_minor!=null&&g.comparison.mean_minor!=null&&<div>
+   合同调整差额 · 最差情景 {(g.comparison.worst_minor/100).toFixed(2)} 美元　情景平均 {(g.comparison.mean_minor/100).toFixed(2)} 美元
+   <div>{g.comparison.assumptions}。{g.comparison.exclusions}</div>
+  </div>}
   {g.reason&&<div>上次意见　{g.reason}</div>}
   {g.blocked&&<div role="status">{g.blocked}</div>}
   {g.ops.length>0&&<footer>
