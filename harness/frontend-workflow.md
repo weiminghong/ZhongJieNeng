@@ -91,6 +91,7 @@
 | `apps/web/src/EnergyBusinessTasks.tsx` | datetime-local | 1 | 业务分项申报或处置截止，使用所选资料UTC时标 | 当前入口可达 |
 | `apps/web/src/EnergyExecutionRecords.tsx` | datetime-local | 3 | 业务记录UTC覆盖起止及声明可得时间，独立于全局资料日 | 当前入口可达 |
 | `apps/web/src/EnergyExperienceManager.tsx` | date | 2 | 经验适用起止日期 | 当前入口可达 |
+| `apps/web/src/EnergyFeedbackTrial.tsx` | datetime-local | 1 | 独立试用有效期截止，按资料时标UTC判定 | 当前入口可达 |
 | `apps/web/src/EnergyModelOperations.tsx` | datetime-local | 2 | 模型目标窗口起止 | 当前入口可达 |
 | `apps/web/src/EnergyOfferSearch.tsx` | datetime-local | 1 | 分时量价候选同样本回放的UTC观察截止 | 当前入口可达 |
 | `apps/web/src/EnergyOperatingDay.tsx` | datetime-local | 2 | 业务对象映射的UTC有效起止，独立于交付日历 | 当前入口可达 |
@@ -99,6 +100,7 @@
 | `apps/web/src/EnergyStrategyComparison.tsx` | datetime-local | 1 | 冻结策略回放的独立观察截止 | 当前入口可达 |
 | `apps/web/src/EnergyTimeContext.tsx` | date | 1 | 全局业务日 | 当前入口可达 |
 | `apps/web/src/EnergyTimeContext.tsx` | datetime-local | 1 | 独立复盘观察截止 | 当前入口可达 |
+| `apps/web/src/EnergyTradeLedger.tsx` | datetime-local | 1 | 分期价格起止字段复用，逐段校验UTC有效期 | 当前入口可达 |
 | `apps/web/src/EnergyWorkspace.tsx` | month | 1 | 历史月份筛选 | 当前入口可达 |
 <!-- project-harness:time-controls:end -->
 

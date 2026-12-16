@@ -69,18 +69,35 @@ def run(path, hour):
                 assert (REVISION_SIGNAL if link=='pv_update' else SUPPLY) in data['native_input']['future_names']
             receipt['results'][role]=dict(run=rid,points=len(points),input_hash=row['input_hash'],
                                           execution=data['native_execution_id'],first=tuple(points[0]))
-    # Exercise the actual admission guard without changing any file permission or asset.
+    # Only the private copy in this run loses read access.
+    import os,shutil
     from unittest.mock import patch
     from cecep_console import energy_joint_engine as engine
     with opened(path) as c:
         record=source(c,sid)
+        power=engine.read_model(c,session['model_ids']['pv_day'])
+        original_run=runs['pv_day']
+        entry=dict(model=power,day=session['day'],prepared=dict(input_hash=receipt['results']['pv_day']['input_hash']))
         before=old_records(c)
+    cached=engine._batch(path,None,None,session,[entry],'day_power_physical')
+    assert cached[session['day']]==original_run
+    receipt['reused_power_run']=original_run
     empty=path.parent/'unbound-assets'
     empty.mkdir()
+    ref=power['manifest']['native_artifact']
+    weight=Path(record['metadata']['asset_root'])/ref['path']
+    private=(empty/ref['path']).resolve()
+    assert private.is_relative_to(empty.resolve()) and not private.exists()
+    private.parent.mkdir(exist_ok=True,parents=True)
+    with weight.open('rb') as src,private.open('xb') as dest:
+        shutil.copyfileobj(src,dest)
+    assert not weight.samefile(private)
+    private.chmod(0)
+    assert not os.access(private,os.R_OK) and os.access(weight,os.R_OK)
     hidden=dict(record,metadata=dict(record['metadata'],asset_root=str(empty)))
     with patch.object(engine,'source',return_value=hidden):
         try:engine.run_day_ahead(path,None,None,session)
-        except ValueError as exc:assert '资产缺失' in str(exc),str(exc)
+        except ValueError as exc:assert '登记不完整' in str(exc),str(exc)
         else:raise AssertionError('unbound weights accepted')
     with opened(path) as c:
         assert before==old_records(c)

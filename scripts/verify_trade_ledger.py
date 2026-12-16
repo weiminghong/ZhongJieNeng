@@ -147,9 +147,9 @@ def cycle(db,f,scope,pid,users):
 def exercise(db,f):
     os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
     os.environ.pop('CECEP_LLM_API_KEY',None)
-    roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
+    roles={'writer':['review','register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
            'reviewer':['verify','review','close','opening','transition'],'acceptor':['adopt','advance'],
-           'alternate':['submit','withdraw','adopt','project','review'],'reader':[]}
+           'alternate':['carry','submit','withdraw','adopt','project','review'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
         roles=['reader','editor','reviewer'] if x!='reader' else ['reader'],
         visibilities=['internal','public'],scopes=[f['source']],environments=['research'],verified=True) for x in roles})
@@ -261,8 +261,46 @@ def exercise(db,f):
         assert balance(c,other,moved['to_pool'])['rev']==balance(c,scope,green)['rev']==2
     opening=dict(pool=pool,line=voucher('delivery','opening-12',12,quantity_mwh='12'))
     denied(lambda:call('opening',opening,'reader'))
-    call('opening',opening,'reviewer')
+    opening_id=call('opening',opening,'reviewer')['effect']
     denied(lambda:call('opening',opening,'reviewer'))
+    # Exercise unmatched legacy drafts and a signed, single-hour original only inside a savepoint.
+    from cecep_console.energy_trade_replay import inventory,carry,compare
+    from cecep_console.energy_store import digest,action
+    with opened(db,write=True) as c:
+        c.execute('SAVEPOINT synthetic_history')
+        try:
+            ctx=context(c,scope,users['alternate'],'carry')
+            check_before=compare(c,ctx['book_id'])
+            template=dict(one(c,'SELECT * FROM energy_plan WHERE id=?',pid))
+            for i in range(3):
+                old=dict(template,id=ident('simulated_plan'),family_id=ident('simulated_family'),
+                         points_json=json.dumps([dict(start=day+'T12:00:00Z')]),reason='synthetic')
+                c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in old)+')',tuple(old.values()))
+                if i:
+                    action(c,'exercise:writer','plan_business_draft_v1',old['id'],{'source_mode':'synthetic'})
+                else:
+                    sig=digest({k:json.loads(old[k+'_json']) for k in ('runs','points','analysis','evidence')})
+                    c.execute('INSERT INTO energy_archive VALUES(?,?,?,?,?)',
+                              (old['id'],old['created_at'],'exercise:reviewer','synthetic',sig))
+            assert compare(c,ctx['book_id'])['unresolved']==3
+            actor=users['alternate'].principal
+            for x in inventory(c,ctx['book_id']):
+                body=dict(expected=digest(x),plan_id=x['id'],reason='演练期初独立复核',confirmed=True)
+                ev=event(c,actor,'carry',scope,body)
+                if x['snapshot_hash']:
+                    body['effect']=opening_id
+                    denied(lambda:carry(c,ctx,users['reviewer'].principal,ev,body))
+                else:
+                    body['decision']='exclude_unsigned'
+                    denied(lambda:carry(c,ctx,actor,ev,dict(body,effect=opening_id)))
+                assert carry(c,ctx,actor,ev,body)['mapped']
+                assert not carry(c,ctx,actor,ev,body)['mapped']
+            assert not compare(c,ctx['book_id'])['unresolved']
+        finally:
+            c.execute('ROLLBACK TO synthetic_history')
+            c.execute('RELEASE synthetic_history')
+        assert compare(c,ctx['book_id'])==check_before
+    print('history replay and rollback checked',flush=True)
     denied(lambda:voucher('delivery','too-early',17,quantity_mwh='12'))
     denied(lambda:draft(0,[[(13,10)]]))
     from cecep_console.energy_trade_api import workspace,export
@@ -288,6 +326,12 @@ def exercise(db,f):
         document=export(c,scope,batch,users['reader'])
         assert len(document.decode('utf-8-sig').splitlines()) in (2,3)
     check('opening',[12,78,0,10])
+    from cecep_console.energy_trade_ledger import ledger
+    def sheet(name):
+        with opened(db) as c:
+            data=ledger(c,pid,users['writer'])
+            (db.parent/name).write_text(json.dumps(data,ensure_ascii=False))
+    sheet('editor.json')
     from cecep_console.energy_trade_optimizer import optimize
     query=dict(plan_id=pid,objective='worst_then_mean',rows=[
         dict(slot=slot(14),pool=pool,levels=['30','50','60'],cap_mwh='45'),
@@ -305,6 +349,10 @@ def exercise(db,f):
                  for x in workspace(c,pid,users['writer'])['groups']}
     denied(lambda:confirmed(trials))
     reduction=by_hour['14:00']
+    other_submit=call('submit',confirmed(reduction,role='alternate'),'alternate')
+    only=next(iter(other_submit['submitted'].values()))
+    denied(lambda:call('review',dict(submitted=only,expected_revision=1,decision='approved')))
+    call('withdraw',dict(submitted=only,expected_revision=1),'alternate')
     competing=[(name,confirmed(reduction,role=name)) for name in ('writer','alternate')]
     def send(pair):
         name,request=pair
@@ -475,6 +523,9 @@ def exercise(db,f):
     with opened(db) as c:
         assert balance(c,scope,green)['fulfilled']==4000000
         assert component(c,context(c,scope,users['writer']),effects[financial],meter)['amount_minor']==2400
+        from cecep_console.energy_trade_pricing import statement
+        priced=statement(c,context(c,scope,users['writer']),financial,day[:7],{effects[financial]:meter})
+        assert priced['amount_minor']==2400 and priced['formal_net'] is None
     base=dict(submission=[bid1,bid],trade=[deal,trade1],meter=meter,
               basis='spot_separate_usd_half_up',meter_includes_contract=True)
     bill=voucher('bill','invoice',15,amount='327',currency='USD')
@@ -496,7 +547,14 @@ def exercise(db,f):
     from datetime import datetime,timezone,timedelta
     from unittest.mock import patch
     from cecep_console import energy_trade_dispatch as dispatch
-    abandoned=claim(db,scope,users['writer'])
+    import subprocess,sys
+    child="""import json,sys
+from cecep_console.energy_runtime import task_access
+from cecep_console.energy_trade_dispatch import claim
+from pathlib import Path
+print(json.dumps(claim(Path(sys.argv[1]),sys.argv[2],task_access('exercise:writer',role='reader'))))
+"""
+    abandoned=json.loads(subprocess.check_output([sys.executable,'-c',child,str(db),scope],text=True))
     denied(lambda:dispatch.cancel(db,abandoned,users['alternate'],'无权取消'))
     dispatch.cancel(db,abandoned,users['writer'],'中止当前尝试后交还')
     denied(lambda:finish(db,abandoned,users['writer']))
@@ -547,6 +605,7 @@ def exercise(db,f):
     assert stage('freeze')['state']=='freezing'
     assert stage('activate')['state']=='active'
     print('book replay',checkbook['pools'],legacy['plans'],flush=True)
+    sheet('closed.json')
     review=cycle(db,f,scope,pid,users)
     with opened(db) as c:
         assert legacy==legacy_inventory(c,f['source'])
