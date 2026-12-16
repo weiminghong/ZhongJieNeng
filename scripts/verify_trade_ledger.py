@@ -285,12 +285,18 @@ def exercise(db,f):
                     sig=digest({k:json.loads(old[k+'_json']) for k in ('runs','points','analysis','evidence')})
                     c.execute('INSERT INTO energy_archive VALUES(?,?,?,?,?)',
                               (old['id'],old['created_at'],'exercise:reviewer','synthetic',sig))
+            # An archive alone does not establish an adopted simulation hour.
+            signed=next(x for x in inventory(c,ctx['book_id']) if x['snapshot_hash'])
+            assert not signed['obligations']
+            action(c,'exercise:reviewer','simulation_adoption_confirmed_v1',signed['id'],
+                   dict(session_id=f['session'],plan_id=signed['id'],starts=[day+'T12:00:00Z'],source_mode='synthetic'))
             assert compare(c,ctx['book_id'])['unresolved']==3
             actor=users['alternate'].principal
             for x in inventory(c,ctx['book_id']):
                 body=dict(expected=digest(x),plan_id=x['id'],reason='演练期初独立复核',confirmed=True)
                 ev=event(c,actor,'carry',scope,body)
                 if x['snapshot_hash']:
+                    assert len(x['obligations'])==1 and x['obligations'][0]['quantity']==12
                     denied(lambda:carry(c,ctx,actor,ev,dict(body,links=[])))
                     body['links']=[dict(contract='prior',pool=pool,effect=opening_id)]
                     denied(lambda:carry(c,ctx,actor,ev,dict(body,links=body['links']*2)))
