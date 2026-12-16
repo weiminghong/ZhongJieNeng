@@ -1,3 +1,9 @@
+.energy-trade-groups fieldset {border:0;min-width:0;margin:0;padding:0}
+.energy-trade-groups form,.energy-trade-groups form fieldset {display:grid;gap:1rem;min-width:0}
+.energy-trade-groups .trade-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;align-items:end}
+.energy-trade-groups :is(input,select,button,label) {max-width:100%;min-width:0}
+.energy-trade-groups input[type=checkbox] {flex:0 0 auto}
+.energy-trade-groups .trade-fields label {display:grid;gap:.35rem}
 .energy-trade-groups {display:grid;gap:1rem;min-width:0;font-variant-numeric:tabular-nums}
 .energy-trade-groups :is(header,footer,label) {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}
 .energy-trade-groups header {justify-content:space-between}
