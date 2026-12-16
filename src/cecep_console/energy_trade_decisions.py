@@ -124,8 +124,9 @@ def preview(c,ctx,b,adopting=False):
             old=current(c,pool,slot)
             if (old['id'] if old else None)!=x['prev_id']:
                 raise ValueError('该时段生效安排已变化')
-            if old and c.execute("SELECT 1 FROM energy_trade_movement WHERE effect_id=? AND account='fulfilled'",(old['id'],)).fetchone():
-                raise ValueError('已经履约的分配不能直接替换')
+            if old and c.execute("""SELECT 1 FROM energy_trade_allocation WHERE effect_id=?
+                    GROUP BY line_id HAVING sum(quantity_wh)>0""",(old['id'],)).fetchone():
+                raise ValueError('已有执行记录，请先核对撤回或冲正凭证')
             lock=c.execute('''SELECT o.* FROM energy_trade_open o JOIN energy_trade_item_line l ON o.group_id=l.group_id
                 WHERE l.slot_id=? AND l.pool_id=?''',(slot,pool)).fetchone()
             if adopting:
@@ -215,7 +216,10 @@ def adopt(c,ctx,actor,ev,b):
     sid=b['submission']
     one(c,'SELECT id FROM energy_trade_submission WHERE id=? AND edition_id=?',sid,b['edition'])
     aid=ident('batch')
-    snapshot=dict(groups=groups,reason=reason(b),edition=b['edition'],source_mode=ctx['environment'])
+    reviews=[one(c,"""SELECT r.* FROM energy_trade_review_event r JOIN energy_trade_sub_group s
+        ON s.id=r.sub_group_id WHERE s.submission_id=? AND s.group_id=? AND r.state='approved'""",
+        sid,g['group']) for g in groups]
+    snapshot=dict(groups=groups,reason=reason(b),reviews=reviews,edition=b['edition'],source_mode=ctx['environment'])
     c.execute('INSERT INTO energy_trade_adoption VALUES(?,?,?,?,?,?)',(aid,sid,actor,digest(snapshot),encoded(snapshot),ev))
     effects=[]
     for g in groups:

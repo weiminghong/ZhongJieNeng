@@ -1,6 +1,6 @@
 """Fixed trading scope and append-only commands. Enterprise books remain closed."""
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 import json
 import re
 
@@ -18,7 +18,9 @@ def scaled(value, places=6, signed=False):
     if not isinstance(value,str) or not re.fullmatch(r'-?[0-9]{1,19}(?:\.[0-9]{1,12})?',value):
         raise ValueError('请按明确单位提供十进制数值')
     try:
-        number = Decimal(value).scaleb(places)
+        with localcontext() as ctx:
+            ctx.prec=40
+            number = Decimal(value).scaleb(places)
         if number != number.to_integral_value() or abs(number)>2**63-1 or (not signed and number<0):
             raise ValueError('数量或精度超出允许范围')
         return int(number)
@@ -40,7 +42,7 @@ def event(c, actor, kind, oid, data):
 
 def context(c, scope, access, permission='read'):
     require_role(access,'reader' if permission=='read' else 'editor')
-    if permission in ('review','adopt','verify','close') and 'reviewer' not in access.roles:
+    if permission in ('review','adopt','verify','close','opening') and 'reviewer' not in access.roles:
         raise PermissionError('需要独立复核权限')
     row = one(c,'''SELECT s.*,u.book_id,b.environment,b.source_id,e.state,e.clock_us
         FROM energy_trade_scope s JOIN energy_trade_unit u ON u.id=s.unit_id
@@ -90,6 +92,18 @@ def create_exercise(c,bundle,scenario,grants):
             c.execute('INSERT INTO energy_trade_slot VALUES(?,?,?,?)',(slots[start],scope,micros(start),micros(end)))
         c.execute('INSERT INTO energy_trade_evidence_run VALUES(?,?,?,?,?)',(es,slots[start],role,run,start))
     return scope,slots
+
+
+def advance_exercise(c,scope,access,business_at):
+    """Advance only an isolated rehearsal, never accept a clock from a trading command."""
+    from .energy_trade_decisions import expire
+    ctx=context(c,scope,access,'advance')
+    now=micros(business_at)
+    if now<=ctx['clock_us']:
+        raise ValueError('演练时钟只能向前推进')
+    ev=event(c,access.principal,'advance',scope,dict(clock=now))
+    c.execute("INSERT INTO energy_trade_scope_event VALUES(?,'active',?,?)",(scope,now,ev))
+    expire(c,dict(ctx,clock_us=now),access.principal,ev)
 
 
 def perform(path,scope,access,key,operation,body):

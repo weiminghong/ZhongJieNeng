@@ -2,7 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 import json
 from .energy_store import ident,encoded
-from .energy_trade_scope import one,scaled,move,reason
+from .energy_trade_scope import one,scaled,move,reason,balance
 
 
 def proof(c,ctx,lid,kind):
@@ -15,6 +15,31 @@ def proof(c,ctx,lid,kind):
         lid,kind,ctx['book_id'],ctx['id'])
 
 
+def opening(c,ctx,actor,ev,b):
+    """A completed physical delivery, backed by an independently reviewed original."""
+    src=proof(c,ctx,b['line'],'delivery')
+    slot=one(c,'SELECT * FROM energy_trade_slot WHERE id=?',src['slot_id'])
+    pool=b['pool']
+    cap=balance(c,ctx['id'],pool)
+    qty=src['quantity_wh']
+    if (slot['end_us']>ctx['clock_us'] or cap['resource_kind']!='physical'
+            or slot['start_us']<cap['start_us'] or slot['end_us']>cap['end_us']
+            or not 0<qty<=cap['available_wh']):
+        raise ValueError('期初凭证的期间、类型或额度不符')
+    if c.execute('''SELECT 1 FROM energy_trade_item_line WHERE pool_id=? UNION ALL
+        SELECT 1 FROM energy_trade_allocation a JOIN energy_trade_doc_line l ON l.id=a.line_id
+        JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id WHERE r.doc_id=? AND l.line_no=? UNION ALL
+        SELECT 1 FROM energy_trade_effect WHERE pool_id=? AND slot_id=?''',
+        (pool,src['doc'],src['line_no'],pool,slot['id'])).fetchone():
+        raise ValueError('期初已登记或已开始分配')
+    eid=ident('effect')
+    c.execute('INSERT INTO energy_trade_effect VALUES(?,?,?,1,NULL,?,NULL,NULL,?)',
+              (eid,slot['id'],pool,qty,ev))
+    move(c,pool,'fulfilled',qty,ev,effect=eid,proof=src['id'])
+    c.execute('INSERT INTO energy_trade_allocation VALUES(?,?,?,?,NULL,?)',(ident('allocation'),src['id'],eid,qty,ev))
+    return dict(effect=eid,fulfilled_wh=qty)
+
+
 def allocate(c,ctx,actor,ev,b):
     kind=b.get('kind')
     if kind not in ('delivery','green','trade','submission','cancel','meter'):
@@ -23,6 +48,8 @@ def allocate(c,ctx,actor,ev,b):
     effect=one(c,'''SELECT e.*,p.resource_kind FROM energy_trade_effect e JOIN energy_trade_pool p ON p.id=e.pool_id
         WHERE e.id=? AND e.slot_id=? AND p.scope_id=? AND NOT EXISTS
         (SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id)''',b['effect'],line['slot_id'],ctx['id'])
+    if not effect['adoption_id']:
+        raise ValueError('期初已结转，不能当作本轮采用再次分摊')
     amount=scaled(b['quantity_mwh'])
     if amount==0:
         raise ValueError('分摊量须为正')
@@ -132,4 +159,4 @@ def payment(c,ctx,actor,ev,b):
     return dict(link=link,unpaid_minor=bill['amount_minor']-used-amount)
 
 
-EXECUTION=dict(allocate=allocate,reconcile=reconcile,close=close,payment=payment)
+EXECUTION=dict(opening=opening,allocate=allocate,reconcile=reconcile,close=close,payment=payment)

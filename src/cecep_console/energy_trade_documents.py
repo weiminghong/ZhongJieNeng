@@ -39,7 +39,9 @@ def register(c,ctx,actor,ev,body):
         if not isinstance(body.get('lines'),list) or not body['lines']:
             raise ValueError('请登记原件行')
         for i,line in enumerate(body['lines'],1):
-            one(c,'SELECT id FROM energy_trade_slot WHERE scope_id=? AND id=?',ctx['id'],line['slot'])
+            slot=one(c,'SELECT * FROM energy_trade_slot WHERE scope_id=? AND id=?',ctx['id'],line['slot'])
+            if kind in ('delivery','green','meter','bill','payment') and slot['end_us']>ctx['clock_us']:
+                raise ValueError('交付时段尚未结束，暂不能登记履约或对账凭证')
             money=kind in ('bill','payment')
             priced=kind in ('trade','submission','meter') and 'price' in line
             currency=line.get('currency')

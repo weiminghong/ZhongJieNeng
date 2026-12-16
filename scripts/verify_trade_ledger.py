@@ -4,6 +4,10 @@ import json
 import os
 from pathlib import Path
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from cecep_console.energy_trade_scope import advance_exercise,event
+from cecep_console.energy_trade_documents import register,verify as approve
+from cecep_console.energy_trade_decisions import adopt as activate
 
 from cecep_console import energy_simulation as sim, energy_period_report as reports
 from cecep_console.energy_store import opened,initialize,connect,ident
@@ -15,7 +19,7 @@ from cecep_console.energy_runtime import task_access
 
 def exercise(db,f):
     roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment'],
-           'reviewer':['verify','review','close'],'acceptor':['adopt'],'reader':[]}
+           'reviewer':['verify','review','close','opening'],'acceptor':['adopt','advance'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
         roles=['reader','editor','reviewer'] if x!='reader' else ['reader'],
         visibilities=['internal','public'],scopes=[f['source']],environments=['research'],verified=True) for x in roles})
@@ -91,9 +95,20 @@ def exercise(db,f):
             effect=one(c,'SELECT id FROM energy_trade_effect WHERE adoption_id=? AND slot_id=?',a['adoption'],slot(h))
         proof=voucher('delivery','proof'+str(h),h,quantity_mwh=str(q))
         call('allocate',dict(kind='delivery',line=proof,effect=effect['id'],quantity_mwh=str(q)))
-    original=draft(0,[[(14,40),(15,20)],[(16,18)],[(17,12)]])
-    first=adopt(original,submit(original))
-    deliver(first,17,12)
+    def denied(fn):
+        try:fn()
+        except (PermissionError,ValueError):return
+        raise AssertionError('unexpected permission')
+    opening=dict(pool=pool,line=voucher('delivery','opening-12',12,quantity_mwh='12'))
+    denied(lambda:call('opening',opening,'reader'))
+    call('opening',opening,'reviewer')
+    denied(lambda:call('opening',opening,'reviewer'))
+    denied(lambda:voucher('delivery','too-early',17,quantity_mwh='12'))
+    denied(lambda:draft(0,[[(13,10)]]))
+    original=draft(0,[[(14,40),(15,20)],[(16,18)]])
+    first_sid=submit(original)
+    for group in original['groups']:
+        adopt(dict(original,groups=[group]),first_sid)
     check('opening',[12,78,0,10])
     excessive=draft(1,[[(15,38)]])
     try:confirmed(excessive)
@@ -101,10 +116,45 @@ def exercise(db,f):
     else:raise AssertionError('over limit')
     d=draft(2,[[(14,30),(15,38)]])
     check('draft',[12,78,0,10])
-    s=submit(d)
+    request=confirmed(d)
+    def compete(_):
+        try:return call('submit',request)
+        except ValueError as exc:
+            assert '已经送审' in str(exc)
+    with ThreadPoolExecutor(2) as executor:
+        winner,=[x for x in executor.map(compete,range(2)) if x]
+    s=winner['submission']
+    decision=dict(submitted=next(iter(winner['submitted'].values())),expected_revision=1,decision='approved')
+    denied(lambda:call('review',decision))
+    call('review',decision,'reviewer')
     check('approved',[12,78,8,2])
+    body=dict(confirmed(d,s),reason='核对合同额度变化')
+    with opened(db,write=True) as c:
+        ctx=context(c,scope,users['acceptor'],'adopt')
+        def cut():
+            doc=register(c,ctx,'exercise:writer',event(c,'exercise:writer','register',scope,{}),dict(
+                kind='contract',issuer='隔离演练',number='demo',revision=2,resource='physical',start=day+'T00:00:00Z',
+                end='2026-01-01T00:00:00Z',cap_mwh='94',reason='合同降额'))
+            return approve(c,ctx,'exercise:reviewer',event(c,'exercise:reviewer','verify',scope,{}),
+                           dict(revision=doc['revision'],decision='approved',reason='核对变更'))['available_wh']
+        def accept():
+            activate(c,ctx,users['acceptor'].principal,event(c,users['acceptor'].principal,'adopt',scope,{}),body)
+        c.execute('SAVEPOINT scenario')
+        assert cut()==4000000
+        denied(accept)
+        c.execute('ROLLBACK TO scenario')
+        accept()
+        assert cut()==-4000000
+        c.execute('ROLLBACK TO scenario')
+        advance_exercise(c,scope,users['acceptor'],day+'T14:00:00Z')
+        denied(lambda:preview(c,context(c,scope,users['writer']),body,True))
+        assert balance(c,scope,pool)['reserved']==0
+        c.execute('ROLLBACK TO scenario')
+        c.execute('RELEASE scenario')
     a=adopt(d,s)
     check('adopted',[12,86,0,2])
+    with opened(db,write=True) as c:
+        advance_exercise(c,scope,users['acceptor'],day+'T16:00:00Z')
     deliver(a,15,38)
     check('delivered',[50,48,0,2])
     print(log,flush=True)
