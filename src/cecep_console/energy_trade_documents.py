@@ -73,6 +73,8 @@ def verify(c,ctx,actor,ev,body):
         raise PermissionError('原件登记者不能复核本人登记的资料')
     if body.get('decision') not in ('approved','rejected'):
         raise ValueError('请明确复核结论')
+    if c.execute('SELECT 1 FROM energy_trade_doc_status WHERE doc_rev_id=?',(r['id'],)).fetchone():
+        raise ValueError('该版原件已复核，请查看已保存的结论')
     c.execute('INSERT INTO energy_trade_doc_status VALUES(?,?,?,?,?)',
               (r['id'],actor,body['decision'],reason(body),ev))
     if r['rev']>1 and body['decision']=='approved' and r['kind'] not in ('contract','bill','payment'):
