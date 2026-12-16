@@ -9,6 +9,7 @@
     {"key":"74b02353902ac81caa81","file":"apps/web/src/EnergyLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"区分方案尚未取得与无可用方案"},
     {"key":"f2ce3000ef14b51c7a89","file":"apps/web/src/EnergyLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"请求范围过时须重选"},
     {"key":"6e74c1e99391b2000cd4","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"可修改小时为空时说明原因"},
+    {"key":"501ee4415443de70398c","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"分段报量与报价行数不一致时阻止提交"},
     {"key":"3d5c0bb74f747b8f350a","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"value","reviewedPurpose":"同一组候选的约束淘汰和价格情景金额"},
     {"key":"8d6d6417fc46a33360cf","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"当前动作保存结果"},
     {"key":"97ddb5e768cef66d6aa2","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"显示单据提交错误"},

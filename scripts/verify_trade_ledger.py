@@ -274,11 +274,14 @@ def exercise(db,f):
             template=dict(one(c,'SELECT * FROM energy_plan WHERE id=?',pid))
             for i in range(3):
                 old=dict(template,id=ident('simulated_plan'),family_id=ident('simulated_family'),
-                         points_json=json.dumps([dict(start=day+'T12:00:00Z')]),reason='synthetic')
+                         points_json=json.dumps([dict(start=day+'T12:00:00Z',end=day+'T13:00:00Z')]),reason='synthetic')
                 c.execute('INSERT INTO energy_plan VALUES('+','.join('?' for _ in old)+')',tuple(old.values()))
                 if i:
                     action(c,'exercise:writer','plan_business_draft_v1',old['id'],{'source_mode':'synthetic'})
                 else:
+                    historical=dict(id=ident('exercise'),content_hash='synthetic',contract={'id':'prior'},
+                        body=dict(object_name='隔离演练',rows=[dict(start=day+'T12:00:00Z',contract_quantity=12)]))
+                    action(c,'exercise:reviewer','plan_business_archive_v1',old['id'],{'draft':historical})
                     sig=digest({k:json.loads(old[k+'_json']) for k in ('runs','points','analysis','evidence')})
                     c.execute('INSERT INTO energy_archive VALUES(?,?,?,?,?)',
                               (old['id'],old['created_at'],'exercise:reviewer','synthetic',sig))
@@ -288,7 +291,9 @@ def exercise(db,f):
                 body=dict(expected=digest(x),plan_id=x['id'],reason='演练期初独立复核',confirmed=True)
                 ev=event(c,actor,'carry',scope,body)
                 if x['snapshot_hash']:
-                    body['effect']=opening_id
+                    denied(lambda:carry(c,ctx,actor,ev,dict(body,links=[])))
+                    body['links']=[dict(contract='prior',pool=pool,effect=opening_id)]
+                    denied(lambda:carry(c,ctx,actor,ev,dict(body,links=body['links']*2)))
                     denied(lambda:carry(c,ctx,users['reviewer'].principal,ev,body))
                 else:
                     body['decision']='exclude_unsigned'
