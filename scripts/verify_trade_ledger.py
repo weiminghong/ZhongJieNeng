@@ -118,7 +118,7 @@ def exercise(db,f):
     os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
     os.environ.pop('CECEP_LLM_API_KEY',None)
     roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
-           'reviewer':['verify','review','close','opening'],'acceptor':['adopt','advance'],'reader':[]}
+           'reviewer':['verify','review','close','opening','transition'],'acceptor':['adopt','advance'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
         roles=['reader','editor','reviewer'] if x!='reader' else ['reader'],
         visibilities=['internal','public'],scopes=[f['source']],environments=['research'],verified=True) for x in roles})
@@ -335,8 +335,26 @@ def exercise(db,f):
         assert count==c.execute('SELECT count(*) FROM energy_trade_dispatch').fetchone()[0]
         assert document==export(c,scope,batch,users['reader'])
     print('replayed receipts',count,flush=True)
+    from cecep_console.energy_trade_replay import legacy_inventory,barrier,compare
+    with opened(db) as c:
+        legacy=legacy_inventory(c,f['source'])
+        checkbook=compare(c,ctx['book_id'])
+        assert checkbook['balanced'] and legacy==legacy_inventory(c,f['source'])
+    def stage(op,expected=checkbook['signature']):
+        return barrier(db,scope,users['reviewer'],op,expected)
+    assert stage('freeze')['units']==2
+    denied(lambda:call('payment',settle))
+    assert stage('activate')['state']=='active'
+    assert stage('inspect','mismatch')['state']=='restricted'
+    denied(lambda:call('payment',settle))
+    assert stage('freeze')['state']=='freezing'
+    assert stage('activate')['state']=='active'
+    print('book replay',checkbook['pools'],legacy['plans'],flush=True)
     review=cycle(db,f,scope,pid,users)
+    with opened(db) as c:
+        assert legacy==legacy_inventory(c,f['source'])
     return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],
+                open_after_reversal_minor=32500,legacy=legacy,comparison=checkbook,receipts=count,
                 difference_minor=[old['difference_minor'],new['difference_minor']],unpaid_minor=payment['unpaid_minor'])
 
 

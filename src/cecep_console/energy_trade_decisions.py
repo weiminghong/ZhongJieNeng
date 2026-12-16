@@ -42,7 +42,7 @@ def draft(c,ctx,actor,ev,b):
     if _last(c,DRAFT,p['id']):
         raise ValueError('原业务草案尚未迁入当前单元，请先核对原占用')
     rev=old['rev'] if old else 0
-    if b.get('expected_revision')!=rev:
+    if type(b.get('expected_revision'))!=int or b['expected_revision']!=rev:
         raise ValueError('草案已更新，请核对当前版本')
     groups=b.get('groups')
     if not isinstance(groups,list) or not groups:
@@ -53,7 +53,10 @@ def draft(c,ctx,actor,ev,b):
         if not isinstance(group,list) or not group:
             raise ValueError('调整组不能为空')
         rows=[]
+        changed=False
         for entry in group:
+            if not isinstance(entry,dict) or set(entry)-{'pool','slot','quantity_mwh','offer'}:
+                raise ValueError('请核对分配行的字段')
             pool,slot=entry['pool'],entry['slot']
             if (pool,slot) in seen:
                 raise ValueError('同一合同分配不能分属多个组')
@@ -65,8 +68,15 @@ def draft(c,ctx,actor,ev,b):
             prev=current(c,pool,slot)
             qty=scaled(entry['quantity_mwh'])
             bid=offer(entry,limit)
+            previous=None
+            if prev:
+                raw=c.execute('SELECT * FROM energy_trade_offer WHERE line_id=?',(prev['line_id'],)).fetchone()
+                if raw:previous=dict(quantity_wh=raw['quantity_wh'],bands=json.loads(raw['bands_json']))
+            if 'offer' not in entry:
+                bid=previous
+            changed |= qty!=(prev['quantity_wh'] if prev else 0) or bid!=previous
             rows.append((slot,pool,limit['id'],qty,prev['id'] if prev else None,prev['quantity_wh'] if prev else 0,bid))
-        if all(x[3]==x[5] and x[6] is None for x in rows):
+        if not changed:
             raise ValueError('本组分配没有变化')
         contents.append(sorted(rows))
     contents.sort()
@@ -80,7 +90,8 @@ def draft(c,ctx,actor,ev,b):
     for idx,rows in enumerate(contents):
         basis=digest([es['digest'],rows])
         if old:
-            prior=c.execute('SELECT id FROM energy_trade_decision_group WHERE edition_id=? AND basis_hash=?',(old['id'],basis)).fetchone()
+            prior=c.execute("""SELECT d.id FROM energy_trade_group_link l JOIN energy_trade_decision_group d
+                ON d.id=l.group_id WHERE l.edition_id=? AND d.basis_hash=?""",(old['id'],basis)).fetchone()
             if prior:
                 # Preserve an unchanged group while editing another open decision.
                 ids.append(prior[0])

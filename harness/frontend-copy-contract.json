@@ -2,6 +2,8 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"84c5d2075e9a884e81bc","file":"apps/web/src/EnergyTradeGroups.tsx","occurrences":1,"category":"state","reviewedPurpose":"分组提交未收到回执时保留意见并提示核对额度、审核状态和权限，防止误以为已生效"},
+    {"key":"1f8a58b7468f2332514c","file":"apps/web/src/EnergyTradeGroups.tsx","occurrences":1,"category":"state","reviewedPurpose":"解释当前账号无法查看交易单元分组，避免退回整版采用入口"},
     {"key":"4ab1c85856742527fe86","file":"apps/web/src/EnergyPlanChecks.tsx","occurrences":1,"category":"state","reviewedPurpose":"标识范围外风险只能作为背景"},
     {"key":"ea251a8e628bab31bccc","file":"apps/web/src/EnergyPlanChecks.tsx","occurrences":1,"category":"content","reviewedPurpose":"显示本版研判原文"},
     {"key":"cd4df9843c7e96154c35","file":"apps/web/src/EnergyPlanChecks.tsx","occurrences":1,"category":"state","reviewedPurpose":"标明依据适用性与最近校验人和时间"},
