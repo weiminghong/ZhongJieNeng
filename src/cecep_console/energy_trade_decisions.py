@@ -49,6 +49,19 @@ def draft(c,ctx,actor,ev,b):
     rev=old['rev'] if old else 0
     if type(b.get('expected_revision'))!=int or b['expected_revision']!=rev:
         raise ValueError('草案已更新，请核对当前版本')
+    if 'optimization' in b:
+        from .energy_trade_optimizer import optimize
+        from decimal import Decimal
+        from .energy_runtime import task_access
+        query=b['optimization']
+        if query['plan_id']!=p['id']:raise ValueError('方案已变化，请重新试算')
+        answer=optimize(c,ctx['id'],task_access(actor,role='reader'),query)
+        if answer['fingerprint']!=b.get('fingerprint') or not answer['proposal']:
+            raise ValueError('试算条件已变化，请重新试算')
+        expected=[dict(slot=x['slot'],pool=x['pool'],quantity_mwh=format(Decimal(q).scaleb(-6),'f'))
+                  for x,q in zip(query['rows'],answer['proposal']['amounts_wh'],strict=True)]
+        if b.get('groups')!=[expected]:
+            raise ValueError('试算结果已变动，请重新核对')
     groups=b.get('groups')
     if not isinstance(groups,list) or not groups:
         raise ValueError('请选择至少一组调整')

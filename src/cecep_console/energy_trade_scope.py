@@ -56,7 +56,9 @@ def context(c, scope, access, permission='read'):
             AND principal=? AND permission=? ORDER BY event_id DESC LIMIT 1''',(scope,access.principal,grant)).fetchone()
         if not allowed or not allowed[0]:
             raise PermissionError('当前交易单元未授予该操作权限')
-    if permission!='read' and (row['state']!='active' or row['environment']!='synthetic'):
+    if row['environment']!='synthetic':
+        raise PermissionError('当前仅开放隔离演练账簿')
+    if permission!='read' and row['state']!='active':
         raise PermissionError('此范围暂未开放经营写入')
     return dict(row,principal=access.principal)
 

@@ -52,7 +52,7 @@ def cycle(db,f,scope,pid,users):
     conclusion=f"日前电价共配对 {facts['共同样本']}，平均绝对误差为 {facts['平均绝对误差']}。"
     fields=dict(original['fields'],conclusion=conclusion,cause='偏差原因尚无独立证据',
                 action='按对应小时另核对偏差，保留缺少履约记录的时段。')
-    for invalid in ('已确认净收益为325美元','人工调整显著降低偏差'):
+    for invalid in ('已确认净收益为325美元','人工调整显著降低偏差','数据未齐但净利润为325美元','已证实云量变化导致误差'):
         try:edit(original,'edit',writer,fields=dict(fields,conclusion=invalid))
         except ValueError:pass
         else:raise AssertionError('unsupported claim approved')
@@ -105,7 +105,7 @@ def cycle(db,f,scope,pid,users):
         job=one(c,'SELECT * FROM energy_job WHERE id=?',jid)
     sim.run_step(db,job,lease)
     full,new=report(end)
-    assert new['adopted_hours']==3 and len(new['items'])==6,new['adopted_hours']
+    assert new['adopted_hours']==3 and len(new['items'])==7,new['adopted_hours']
     from cecep_console.energy_trade_api import summaries
     with opened(db) as c:
         assert summaries(c,full['id'],reviewer)==[dict(hours=3,volume='86',delivered='38',issues=0)]
@@ -288,6 +288,16 @@ def exercise(db,f):
         document=export(c,scope,batch,users['reader'])
         assert len(document.decode('utf-8-sig').splitlines()) in (2,3)
     check('opening',[12,78,0,10])
+    from cecep_console.energy_trade_optimizer import optimize
+    query=dict(plan_id=pid,objective='worst_then_mean',rows=[
+        dict(slot=slot(14),pool=pool,levels=['30','50','60'],cap_mwh='45'),
+        dict(slot=slot(15),pool=pool,levels=['15','38'],cap_mwh='40')])
+    with opened(db) as c:
+        result=optimize(c,scope,users['writer'],query)
+        assert result['count']==12 and result['rejected']['hour'] and result['rejected']['balance']
+        denied(lambda:optimize(c,scope,users['reader'],query))
+        denied(lambda:optimize(c,scope,users['writer'],dict(query,objective='automatic')))
+        print('joint optimization',result,flush=True)
     # Independent decreases cannot finance another open group.
     trials=draft(2,[[(14,30)],[(15,28)],[(16,24)]])
     with opened(db) as c:
@@ -340,6 +350,10 @@ def exercise(db,f):
         detail=plan_detail(c,pid)
         with patch.object(assessment,'one',without_fee):
             missing=evaluate(c,ctx,detail,lines(c,d['groups'][0]),users['writer'].principal)
+        from cecep_console import energy_trade_optimizer as optimizer
+        with patch.object(optimizer,'one',without_fee):
+            absent=optimize(c,scope,users['writer'],query)
+            assert absent['proposal'] is None and absent['missing_fee_example']
         assert missing['comparison']['scenario_minor'] is None
         assert missing['comparison']['gross_minor']==evaluation['comparison']['gross_minor']
     request=confirmed(d)
@@ -408,6 +422,14 @@ def exercise(db,f):
     check('rights separate',[12,86,0,2])
     with opened(db) as c:
         eff=one(c,'SELECT id FROM energy_trade_effect WHERE adoption_id=? AND slot_id=?',a['adoption'],slot(15))['id']
+    spot=verify('contract','split',resource='physical',start=day+'T00:00:00Z',
+        end='2026-01-01T00:00:00Z',cap_mwh='5',terms=dict(type='fixed',currency='USD',rounding='line_half_up',
+        periods=[dict(start=day+'T00:00:00Z',end=day+'T15:00:00Z',price='-1'),
+                 dict(start=day+'T15:00:00Z',end='2026-01-01T00:00:00Z',price='0')]))['pool']
+    extra=call('draft',dict(plan_id=pid,expected_revision=6,groups=[[
+        dict(slot=slot(15),pool=spot,quantity_mwh='0',offer=dict(currency='USD',quantity_mwh='2',
+             bands=[dict(quantity_mwh='2',price='39')]))]]))
+    extra_effect=adopt(extra,submit(extra))['effects'][0]
     def match(kind,line,q,**kw):
         return call('allocate',dict(kind=kind,line=line,effect=eff,quantity_mwh=str(q),**kw))
     def order(kind,q,parent=None,price=None):
@@ -415,10 +437,21 @@ def exercise(db,f):
                      **(dict(price=str(price),currency='USD') if price is not None else {}))
         match(kind,line,q)
         return line
-    bid=order('submission',10,price=39)
-    accepted=order('accepted','9.5',bid)
+    def split(kind,parent,price=None):
+        line=voucher(kind,'split-'+kind,15,quantity_mwh='6',parent=parent,
+                     **(dict(price=str(price),currency='USD') if price is not None else {}))
+        match(kind,line,4)
+        allocation=dict(kind=kind,line=line,effect=extra_effect,quantity_mwh='2')
+        call('allocate',allocation)
+        denied(lambda:call('allocate',allocation))
+        return line
+    bid1=split('submission',None,39)
+    accepted1=split('accepted',bid1)
+    trade1=split('trade',accepted1,41)
+    bid=order('submission',4,price=39)
+    accepted=order('accepted','3.5',bid)
     order('rejected','0.5',bid)
-    deal=order('trade',9,accepted,40)
+    deal=order('trade',3,accepted,38)
     denied(lambda:call('withdraw',dict(submitted=decision['submitted'],expected_revision=3)))
     check('executed cannot withdraw',[12,86,0,2])
     cancel=voucher('cancel','cancel',15,parent=accepted,quantity_mwh='1')
@@ -442,10 +475,14 @@ def exercise(db,f):
     with opened(db) as c:
         assert balance(c,scope,green)['fulfilled']==4000000
         assert component(c,context(c,scope,users['writer']),effects[financial],meter)['amount_minor']==2400
-    base=dict(submission=bid,trade=deal,meter=meter,
+    base=dict(submission=[bid1,bid],trade=[deal,trade1],meter=meter,
               basis='spot_separate_usd_half_up',meter_includes_contract=True)
     bill=voucher('bill','invoice',15,amount='327',currency='USD')
+    denied(lambda:call('reconcile',dict(base,bill=bill,trade=deal)))
+    denied(lambda:call('reconcile',dict(base,bill=bill,trade=[trade1,trade1])))
+    denied(lambda:voucher('bill','mismatch',15,amount='325',currency='CNY'))
     old=call('reconcile',dict(**base,bill=bill))
+    assert len(old['orders'])==2 and old['unfilled_wh']==1000000
     assert (old['spot_wh'],old['amount_minor'],old['difference_minor'])==(8000000,32500,200)
     bill=voucher('bill','invoice',15,2,amount='325',currency='USD')
     new=call('reconcile',dict(**base,bill=bill))
@@ -478,6 +515,14 @@ def exercise(db,f):
     receipt=finish(db,replacement,users['alternate'])
     assert finish(db,replacement,users['alternate'])==receipt
     count=1
+    amended=dict(resource='physical',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='100',
+        terms=dict(currency='USD',type='fixed',rounding='month_half_up',periods=[
+            dict(start=day+'T00:00:00Z',end=day+'T16:00:00Z',price='34.25'),
+            dict(start=day+'T16:00:00Z',end='2026-01-01T00:00:00Z',price='51.5')]))
+    assert verify('contract','demo',2,**amended)['pool']==pool
+    with opened(db) as c:
+        original_part=component(c,context(c,scope,users['writer']),eff)
+        assert original_part['revision']==1 and original_part['amount_minor']==130150
     for sid in (scope,other):
         while ticket:=claim(db,sid,users['writer']):
             receipt=finish(db,ticket,users['writer'])

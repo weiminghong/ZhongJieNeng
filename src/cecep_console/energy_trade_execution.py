@@ -84,12 +84,14 @@ def allocate(c,ctx,actor,ev,b):
 
 
 def component(c,ctx,effect,reference=None):
-    row=one(c,"""SELECT e.quantity_wh,p.resource_kind,d.original_json,r.rev FROM energy_trade_effect e
+    row=one(c,"""SELECT e.quantity_wh,p.resource_kind,d.doc_id,d.original_json,r.rev,t.start_us,t.end_us FROM energy_trade_effect e
+        JOIN energy_trade_slot t ON t.id=e.slot_id
         JOIN energy_trade_item_line l ON e.line_id=l.id JOIN energy_trade_limit_rev r ON l.limit_rev_id=r.id
         JOIN energy_trade_pool p ON r.pool_id=p.id JOIN energy_trade_doc_rev d ON d.id=r.doc_rev_id
         WHERE e.id=? AND p.scope_id=? AND NOT EXISTS(SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id)""",
         effect,ctx['id'])
-    terms=json.loads(row['original_json']).get('terms')
+    from .energy_trade_pricing import terms_at,month_key
+    terms=terms_at(json.loads(row['original_json']),row['start_us'],row['end_us'])
     if not terms:raise ValueError('缺少本次采用绑定的合同计价依据')
     rate=scaled(terms['price'],6,True)
     if row['resource_kind']=='financial':
@@ -103,7 +105,9 @@ def component(c,ctx,effect,reference=None):
             WHERE effect_id=? AND account='fulfilled'""",(effect,)).fetchone()[0]
         if quantity is None:raise ValueError('缺少本时段履约依据')
     return dict(kind=row['resource_kind'],revision=row['rev'],quantity_wh=quantity,
-                amount_minor=minor_units(quantity*rate),currency='USD')
+                amount_minor=minor_units(quantity*rate) if terms['rounding']=='line_half_up' else None,
+                document=row['doc_id'],effect=effect,month=month_key(row['start_us']),raw_amount=quantity*rate,
+                rate_micro=rate,rounding=terms['rounding'],currency=terms['currency'])
 
 
 def minor_units(amount):
@@ -115,37 +119,62 @@ def minor_units(amount):
 def reconcile(c,ctx,actor,ev,b):
     if b.get('basis')!='spot_separate_usd_half_up' or b.get('meter_includes_contract') is not True:
         raise ValueError('需明确计量范围、计价分项、币种和舍入方法')
-    rows={k:proof(c,ctx,b[k],k) for k in ('submission','trade','meter','bill')}
-    if len({r['slot_id'] for r in rows.values()})!=1:
-        raise ValueError('只能核对同一交付时段')
-    bid,deal,meter,bill=rows.values()
-    if deal['quantity_wh']>bid['quantity_wh'] or deal['price_micro'] is None or meter['price_micro'] is None:
-        raise ValueError('请核对受理量、成交量与两项计价依据')
-    parent=one(c,"""SELECT p.parent_id AS accepted,u.parent_id AS submission FROM energy_trade_order_parent p
-        JOIN energy_trade_order_parent u ON u.line_id=p.parent_id WHERE p.line_id=?""",deal['id'])
-    if parent['submission']!=bid['id']:
-        raise ValueError('成交回执与申报原件不一致')
-    proof(c,ctx,parent['accepted'],'accepted')
-    for row in (bid,deal,meter):
-        known=c.execute('SELECT coalesce(sum(quantity_wh),0) FROM energy_trade_allocation WHERE line_id=?',(row['id'],)).fetchone()[0]
-        if known!=row['quantity_wh']:
-            raise ValueError('申报、成交和计量须先完成分摊')
-    evidence=list(c.execute('''SELECT a.id,a.effect_id,a.quantity_wh FROM energy_trade_allocation a
-        JOIN energy_trade_doc_line l ON a.line_id=l.id JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
-        JOIN energy_trade_document d ON d.id=r.doc_id WHERE d.kind='delivery' AND l.slot_id=?''',(bill['slot_id'],)))
-    if not evidence:
+    bill=proof(c,ctx,b['bill'],'bill')
+    slot=bill['slot_id']
+    def documents(kind):
+        value=b[kind]
+        ids=value if isinstance(value,list) else [value]
+        if not ids or not all(isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):
+            raise ValueError('原件不可为空或重复勾选')
+        required={x[0] for x in c.execute("""SELECT l.id FROM energy_trade_doc_line l
+            JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id JOIN energy_trade_document d ON d.id=r.doc_id
+            JOIN energy_trade_doc_status s ON s.doc_rev_id=r.id AND s.state='approved'
+            WHERE l.slot_id=? AND d.kind=? AND NOT EXISTS(SELECT 1 FROM energy_trade_doc_rev n
+                JOIN energy_trade_doc_status st ON st.doc_rev_id=n.id AND st.state='approved'
+                WHERE n.doc_id=d.id AND n.rev>r.rev)""",(slot,kind))}
+        if required!=set(ids):
+            raise ValueError('请完整勾选本时段的有效申报、成交和计量原件')
+        result={}
+        for lid in sorted(ids):
+            row=proof(c,ctx,lid,kind)
+            known=c.execute('SELECT coalesce(sum(quantity_wh),0) FROM energy_trade_allocation WHERE line_id=?',(lid,)).fetchone()[0]
+            if known!=row['quantity_wh'] or row['price_micro'] is None or row['currency']!=bill['currency']:
+                raise ValueError('核对逐笔分摊、币种与计价依据后再核算')
+            result[lid]=row
+        return result
+    bids,deals,meters=map(documents,('submission','trade','meter'))
+    rates={m['price_micro'] for m in meters.values()}
+    if len(rates)!=1:
+        raise ValueError('计量参考价不一致，须先按适用价格拆分核算')
+    links=[]
+    for deal in deals.values():
+        parent=one(c,"""SELECT p.parent_id AS accepted,u.parent_id AS submission FROM energy_trade_order_parent p
+            JOIN energy_trade_order_parent u ON u.line_id=p.parent_id WHERE p.line_id=?""",deal['id'])
+        if parent['submission'] not in bids:
+            raise ValueError('成交回执与申报原件不一致')
+        proof(c,ctx,parent['accepted'],'accepted')
+        links.append(dict(**parent,trade=deal['id'],quantity_wh=deal['quantity_wh'],price_micro=deal['price_micro']))
+    evidence=[dict(x) for x in c.execute("""SELECT a.id,a.effect_id,a.quantity_wh,a.line_id,d.kind
+        FROM energy_trade_allocation a JOIN energy_trade_doc_line l ON a.line_id=l.id
+        JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id JOIN energy_trade_document d ON d.id=r.doc_id
+        WHERE l.slot_id=? AND d.kind IN ('delivery','trade','meter','submission','accepted','cancel','rejected')
+        ORDER BY a.event_id,a.id""",(slot,))]
+    physical=[x for x in evidence if x['kind']=='delivery']
+    if not physical:
         raise ValueError('缺少独立的实物交付依据')
-    delivered=meter['quantity_wh']-sum(x['quantity_wh'] for x in evidence)
+    delivered=sum(x['quantity_wh'] for x in meters.values())-sum(x['quantity_wh'] for x in physical)
     if delivered<0:
         raise ValueError('合同交付超过计量总电量')
-    delta=delivered-deal['quantity_wh']
-    amount=deal['quantity_wh']*deal['price_micro']+delta*meter['price_micro']
+    traded=sum(x['quantity_wh'] for x in links)
+    delta=delivered-traded
+    amount=sum(x['quantity_wh']*x['price_micro'] for x in links)+delta*next(iter(rates))
     minor=minor_units(amount)
     gap=bill['amount_minor']-minor
+    if abs(gap)>2**63-1:raise ValueError('差额超过核算范围')
     cid=ident('calc')
-    data=dict(lines={k:x['id'] for k,x in rows.items()},allocations=[dict(x) for x in evidence],
-              basis=b['basis'],currency='USD',spot_wh=delivered,unfilled_wh=bid['quantity_wh']-deal['quantity_wh'],
-              deviation_wh=delta)
+    data=dict(lines={k:b[k] for k in ('submission','trade','meter','bill')},allocations=evidence,
+              basis=b['basis'],currency=bill['currency'],spot_wh=delivered,orders=links,
+              unfilled_wh=sum(x['quantity_wh'] for x in bids.values())-traded,deviation_wh=delta)
     c.execute('INSERT INTO energy_trade_calc VALUES(?,?,?,?,?,?,?,?)',
               (cid,ctx['id'],bill['slot_id'],bill['id'],minor,gap,encoded(data),ev))
     if gap:

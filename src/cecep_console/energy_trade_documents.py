@@ -10,19 +10,15 @@ def register(c,ctx,actor,ev,body):
         raise ValueError('请核对单据类型')
     if any(not isinstance(body.get(k),str) or not body[k].strip() for k in ('issuer','number')):
         raise ValueError('请填写原件出具方和编号')
-    if kind=='contract' and body.get('terms') is not None:
-        terms=body['terms']
-        if (not isinstance(terms,dict) or terms.get('currency')!='USD'
-                or terms.get('rounding')!='line_half_up' or terms.get('type') not in ('fixed','difference')
-                or (terms['type']=='difference')!=(body.get('resource')=='financial')):
-            raise ValueError('请核实分项计价类型、币种和舍入依据')
-        scaled(terms['price'],6,True)
-        if 'allocation_fee_per_mwh' in terms:
-            scaled(terms['allocation_fee_per_mwh'])
+    if kind=='contract':
+        from .energy_trade_pricing import validate
+        validate(body)
     key=(ctx['book_id'],kind,body['issuer'],body['number'])
     c.execute('INSERT INTO energy_trade_document VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',(ident('doc'),*key))
     doc=one(c,'SELECT id FROM energy_trade_document WHERE book_id=? AND kind=? AND issuer=? AND external_key=?',*key)['id']
     prev=c.execute('SELECT * FROM energy_trade_doc_rev WHERE doc_id=? ORDER BY rev DESC LIMIT 1',(doc,)).fetchone()
+    if prev and one(c,'SELECT object_id FROM energy_action WHERE id=?',prev['event_id'])['object_id']!=ctx['id']:
+        raise PermissionError('请在原登记单元办理补正')
     rev=body.get('revision')
     if type(rev)!=int or rev<1:
         raise ValueError('请指定原件修订号')
@@ -71,6 +67,8 @@ def verify(c,ctx,actor,ev,body):
         JOIN energy_action a ON a.id=r.event_id WHERE r.id=? AND d.book_id=?
         AND NOT EXISTS(SELECT 1 FROM energy_trade_doc_rev n WHERE n.doc_id=d.id AND n.rev>r.rev)''',
         body['revision'],ctx['book_id'])
+    if one(c,'SELECT object_id FROM energy_action WHERE id=?',r['event_id'])['object_id']!=ctx['id']:
+        raise PermissionError('请在原登记单元办理复核')
     if r['actor']==actor:
         raise PermissionError('原件登记者不能复核本人登记的资料')
     if body.get('decision') not in ('approved','rejected'):

@@ -40,7 +40,12 @@ def weather_statement(groups):
 def validate_claims(body,fields):
     """Reject explicit unsupported outcome assertions across all editable fields."""
     text='。'.join(fields.values())
-    for clause in re.split(r'[，。；！？\n]',text):
+    for clause in re.split(r'[，。；！？,;\n]|但是|但|然而|不过',text):
+        clause=re.sub(r'\s+', '', clause)
+        if not body.get('cause_verified') and re.search(
+                r'(?:已证实|已核实|确定|确认|必然).{0,22}(?:导致|引起|归因于)|(?:根本原因|唯一原因|直接原因)(?:是|为|已确定)',clause
+                ) and not re.search('未确认|未证实|无法|不能|不确定',clause):
+            raise ValueError('缺少独立归因凭据，不能将相关现象写成确定原因')
         if re.search(r'无法|不能|尚未|未能|不代表|不等于|不应|不能认定|无法确定|不构成|不计算',clause):
             continue
         if body.get('formal_net') is None and re.search(

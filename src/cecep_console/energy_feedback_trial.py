@@ -189,7 +189,7 @@ def enabled_parts(f):
 
 def decide(path,rid,body,actor,key):
     from .energy_period_report import detail
-    if set(body)-{'strategy_source'}!={'operation','expected_revision','hash','parts','confirmed','reason'} or body['confirmed'] is not True:
+    if set(body)-{'strategy_source','expires_at'}!={'operation','expected_revision','hash','parts','confirmed','reason'} or body['confirmed'] is not True:
         raise ValueError('请明确确认试用或撤回')
     if not isinstance(body['reason'],str) or not 3<=len(body['reason'].strip())<=1200:
         raise ValueError('请填写处理依据')
@@ -215,7 +215,10 @@ def decide(path,rid,body,actor,key):
                 elif body.get('strategy_source') and body['strategy_source']!=(f.get('strategy') or {}).get('source_hash'):
                     raise ValueError('所选回放组与本报告不同')
             if not parts or set(parts)-set(enabled_parts(f)):raise ValueError('样本不足或改进证据不足，不能启用')
-            if prior.get('active'):raise ValueError('请先撤回本来源正在试用的版本')
+            if not body.get('expires_at') or instant(body['expires_at'])<=instant(f['until']):
+                raise ValueError('请指定晚于样本截止的试用到期时间')
+            if prior.get('active') and (not prior.get('expires_at') or instant(f['until'])<prior['expires_at']):
+                raise ValueError('请先撤回本来源正在试用的版本')
         elif body['operation']=='withdraw':
             if parts or not prior.get('active') or prior['report_id']!=rid:raise ValueError('撤回须对应正在试用的原报告')
         else:raise ValueError('请选择试用或撤回')
@@ -226,6 +229,7 @@ def decide(path,rid,body,actor,key):
         item=dict(report_id=rid,report_hash=r['content_hash'],revision=prior['revision']+1,parts=parts,active=bool(parts),
                   reason=body['reason'].strip(),at=now(),policy=policy,evidence=f,
                   training=False,market_action=False,scope='同一来源及模型的后续研究起报')
+        if parts:item['expires_at']=instant(body['expires_at'])
         item['hash']=digest(item)
         action(c,actor,TRIAL,sid,item)
         result={k:item[k] for k in ('revision','parts','active','at')}
@@ -236,6 +240,7 @@ def decide(path,rid,body,actor,key):
 def active(c,session,at):
     trial=recent(c,TRIAL,session['source_id'])
     if not trial or not trial['active']:return None
+    if trial.get('expires_at') and instant(at)>=trial['expires_at']:return None
     f=trial['evidence']
     if (session.get('joint_protocol')!=PROTOCOL or f['source_hash']!=session['source_hash']
             or f['model_ids']!=session['model_ids'] or f['until']>at or f['version']!=VERSION):
@@ -313,11 +318,16 @@ def track(c,ctx,session,actor):
 def view(c,r):
     f=candidate(c,r);t=recent(c,TRIAL,r['source_id']) or {}
     same=t.get('report_id')==r['id']
+    when=r['observed_until']
+    if r.get('simulation_id'):
+        from .energy_simulation import get_state
+        when=max(when,get_state(c,r['simulation_id'])['business_time'])
+    expired=bool(t.get('expires_at') and instant(when)>=t['expires_at'])
     read=lambda kind:[json.loads(x[0]) for x in c.execute("SELECT detail FROM energy_action WHERE kind=? AND json_extract(detail,'$.report_id')=? ORDER BY id",(kind,r['id']))]
     runs=read(USED);results=read(SCORED)
     return dict(report_id=r['id'],parts=enabled_parts(f),available=bool(f),minimum=f and f['minimum'],
                 strategy_groups=((f or {}).get('strategy') or {}).get('groups',[]),
                 model=f and f['model'],strategy=f and f['strategy'],thresholds=f and f['thresholds'],
-                active=bool(t.get('active') and same),selected=t.get('parts',[]) if same else [],
-                revision=t.get('revision',0),other=bool(t.get('active') and not same),
+                active=bool(t.get('active') and same and not expired),expired=expired and same,expires_at=t.get('expires_at'),selected=t.get('parts',[]) if same else [],
+                revision=t.get('revision',0),other=bool(t.get('active') and not same and not expired),
                 forecasts=sum(len(x['points']) for x in runs),runs=len(runs),outcome=model_score(results,None))

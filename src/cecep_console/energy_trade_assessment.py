@@ -42,12 +42,12 @@ def evaluate(c,ctx,plan,rows,owner):
         p=prices[f['start']]
         pool=row['pool_id']
         limit=balance(c,ctx['id'],pool)
-        if f['resource']=='physical':
-            required[pool]=required.get(pool,0)+f['change_wh']
+        required[pool]=required.get(pool,0)+f['change_wh']
         original=one(c,"""SELECT d.original_json FROM energy_trade_limit_rev r
             JOIN energy_trade_doc_rev d ON d.id=r.doc_rev_id WHERE r.id=?""",row['limit_rev_id'])
         contract=json.loads(original['original_json'])
-        terms=contract.get('terms') or {}
+        from .energy_trade_pricing import terms_at
+        terms=terms_at(contract,row['start_us'],row['end_us'])
         available=limit['available_wh']
         if contract.get('fixed_schedule') is True and f['change_wh']:
             raise ValueError('固定合同曲线只读，不能通过调整组改变')
