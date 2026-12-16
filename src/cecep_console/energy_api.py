@@ -145,6 +145,8 @@ def create_app(db_path=None, *, start_worker=True):
     attach_review_workbench(app,path,scoped_access,actor,Command)
     from .energy_plan_business_api import attach as attach_plan_business
     attach_plan_business(app,path,plan_access,actor,Command)
+    from .energy_trade_api import attach as attach_trade
+    attach_trade(app,path,report_access,actor,Command)
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -304,9 +306,13 @@ def create_app(db_path=None, *, start_worker=True):
 
     @app.get("/api/v1/energy/plans/{pid}")
     def plan(pid: str,request:Request):
-        plan_access(request,pid)
+        access=plan_access(request,pid)
+        from .energy_trade_api import workspace
         with opened(path) as c:
-            return workflow.plan_detail(c, pid)
+            c.execute('BEGIN')
+            result=workflow.plan_detail(c,pid)
+            trade=workspace(c,pid,access)
+            return dict(result,trade=trade) if trade else result
 
     @app.get("/api/v1/energy/plans/{pid}/graph")
     def graph(pid:str,request:Request):

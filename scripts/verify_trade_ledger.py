@@ -102,6 +102,9 @@ def cycle(db,f,scope,pid,users):
     sim.run_step(db,job,lease)
     full,new=report(end)
     assert new['adopted_hours']==3 and len(new['items'])==4,new['adopted_hours']
+    from cecep_console.energy_trade_api import summaries
+    with opened(db) as c:
+        assert summaries(c,full['id'],reviewer)==[dict(hours=3,volume='86',delivered='38',issues=0)]
     assert [x['difference_minor'] for x in new['calculations']]==[200,0]
     assert new['calculations'][0]['issue']=='closed' and new['calculations'][1]['paid_minor']==0
     with opened(db) as c:
@@ -228,8 +231,15 @@ def exercise(db,f):
     denied(lambda:draft(0,[[(13,10)]]))
     original=draft(0,[[(14,40),(15,20)],[(16,18)]])
     first_sid=submit(original)
+    from cecep_console.energy_trade_api import workspace,export
     for group in original['groups']:
-        adopt(dict(original,groups=[group]),first_sid)
+        with opened(db) as c:
+            candidate=next(x for x in workspace(c,pid,users['acceptor'])['groups'] if x['id']==group)
+            assert candidate['ops']==['adopt']
+        batch=adopt(dict(original,groups=[group]),first_sid)['adoption']
+    with opened(db) as c:
+        document=export(c,scope,batch,users['reader'])
+        assert len(document.decode('utf-8-sig').splitlines()) in (2,3)
     check('opening',[12,78,0,10])
     excessive=draft(1,[[(15,38)]])
     try:confirmed(excessive)
@@ -323,6 +333,7 @@ def exercise(db,f):
             count+=1
     with opened(db) as c:
         assert count==c.execute('SELECT count(*) FROM energy_trade_dispatch').fetchone()[0]
+        assert document==export(c,scope,batch,users['reader'])
     print('replayed receipts',count,flush=True)
     review=cycle(db,f,scope,pid,users)
     return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],

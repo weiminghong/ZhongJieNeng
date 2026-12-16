@@ -1,0 +1,128 @@
+"""Restricted rehearsal views. No book creation, clock control or market submission over HTTP."""
+from datetime import datetime,timezone,timedelta
+from decimal import Decimal
+import csv
+import io
+import json
+
+from fastapi import Request,Response
+from .energy_store import digest,opened
+from .energy_trade_scope import context,one,perform,balance
+from .energy_trade_decisions import lines,latest,current,preview
+from .energy_trade_reports import read
+
+
+def stamp(us):
+    return (datetime(1970,1,1,tzinfo=timezone.utc)+timedelta(microseconds=us)).strftime('%Y-%m-%d %H:%M')
+
+
+def quantity(wh):
+    return format(Decimal(wh).scaleb(-6).normalize(),'f')
+
+
+def allowed(c,scope,access,op):
+    try:context(c,scope,access,op)
+    except PermissionError:return False
+    return True
+
+
+def workspace(c,pid,access):
+    edition=latest(c,pid)
+    if not edition:return None
+    sid=one(c,'SELECT scope_id FROM energy_trade_evidence_set WHERE id=?',edition['set_id'])['scope_id']
+    if not allowed(c,sid,access,'read'):
+        return dict(restricted=True)
+    ctx=context(c,sid,access)
+    groups=[]
+    for gid, in c.execute("SELECT group_id FROM energy_trade_group_link WHERE edition_id=? ORDER BY rowid",(edition['id'],)):
+        review=c.execute("""SELECT s.id,s.submission_id,r.state,r.reason,r.rev,a.submitted_by
+            FROM energy_trade_sub_group s JOIN energy_trade_review_event r ON s.id=r.sub_group_id
+            JOIN energy_trade_submission a ON a.id=s.submission_id WHERE s.group_id=?
+            ORDER BY r.event_id DESC LIMIT 1""",(gid,)).fetchone()
+        state=review['state'] if review else 'draft'
+        items=[]
+        for x in lines(c,gid):
+            prior=c.execute('SELECT quantity_wh FROM energy_trade_effect WHERE id=?',(x['prev_id'],)).fetchone()
+            old=prior[0] if prior else 0
+            pool=x['pool_id']
+            lim=balance(c,sid,pool)
+            active=current(c,pool,x['slot_id'])
+            doc=one(c,"""SELECT d.external_key,p.resource_kind FROM energy_trade_document d
+                JOIN energy_trade_pool p ON p.doc_id=d.id WHERE p.id=?""",pool)
+            items.append(dict(start=stamp(x['start_us']),end=stamp(x['end_us']),contract=doc['external_key'],
+                old=quantity(old),planned=quantity(x['quantity_wh']),change=quantity(x['quantity_wh']-old),
+                active=quantity(active['quantity_wh']) if active else None,available=quantity(lim['available_wh']),
+                offer=quantity(x['offer_wh']) if x['offer_wh'] is not None else None))
+        ops=[]
+        blocked=None
+        token=None
+        if state in ('draft','withdrawn','approved'):
+            op='adopt' if state=='approved' else 'submit'
+            if allowed(c,sid,access,op):
+                try:
+                    v=preview(c,ctx,dict(edition=edition['id'],groups=[gid],
+                        submission=review['submission_id'] if state=='approved' else None),state=='approved')
+                    token=v['token']
+                    ops.append(op)
+                except ValueError as exc:blocked=str(exc)
+        if state in ('submitted','approved') and access.principal==review['submitted_by'] and allowed(c,sid,access,'withdraw'):
+            ops.append('withdraw')
+        if state=='submitted' and allowed(c,sid,access,'review') and access.principal not in (review['submitted_by'],edition['author']):
+            ops.extend(['approved','returned','rejected'])
+        groups.append(dict(id=gid,state=state,rows=items,ops=ops,blocked=blocked,token=token,
+            submitted=review['id'] if review else None,revision=review['rev'] if review else None,
+            submission=review['submission_id'] if review else None,reason=review['reason'] if review else None))
+    batches=[x[0] for x in c.execute("""SELECT b.id FROM energy_trade_adoption b JOIN energy_trade_submission s
+        ON s.id=b.submission_id JOIN energy_trade_edition e ON e.id=s.edition_id WHERE e.plan_id=? ORDER BY b.event_id""",(pid,))]
+    return dict(scope=sid,edition=edition['id'],revision=edition['rev'],groups=groups,batches=batches,clock=stamp(ctx['clock_us']))
+
+
+def export(c,sid,batch,access):
+    context(c,sid,access)
+    row=one(c,"""SELECT a.* FROM energy_trade_adoption a JOIN energy_trade_submission s ON a.submission_id=s.id
+        JOIN energy_trade_edition d ON d.id=s.edition_id JOIN energy_trade_evidence_set e ON e.id=d.set_id
+        WHERE e.scope_id=? AND a.id=?""",sid,batch)
+    frozen=json.loads(row['manifest_json'])
+    if digest(frozen)!=row['snapshot_hash']:raise ValueError('采用记录无法核实')
+    out=io.StringIO()
+    writer=csv.writer(out)
+    writer.writerow(['用途','采用组','开始 UTC','结束 UTC','合同编号','合同版次','原安排 MWh','采用 MWh','申报 MWh','复核意见'])
+    def safe(s):
+        return "'"+s if s.lstrip().startswith(('=','@','+','-')) else s
+    for n,(g,review) in enumerate(zip(frozen['groups'],frozen['reviews'],strict=True),1):
+        for x in g['lines']:
+            doc=one(c,"""SELECT d.external_key,r.rev FROM energy_trade_limit_rev r JOIN energy_trade_pool p ON p.id=r.pool_id
+                JOIN energy_trade_document d ON d.id=p.doc_id WHERE r.id=?""",x['limit_rev_id'])
+            writer.writerow(['隔离演练',n,stamp(x['start_us']),stamp(x['end_us']),safe(doc['external_key']),doc['rev'],
+                quantity(x['old_wh']),quantity(x['quantity_wh']),quantity(x['offer_wh']) if x.get('offer_wh') is not None else '',
+                safe(review['reason'])])
+    return out.getvalue().encode('utf-8-sig')
+
+
+def summaries(c,rid,access):
+    result=[]
+    for sid, in c.execute("""SELECT DISTINCT t.scope_id FROM energy_trade_report_link r JOIN energy_trade_effect e
+        ON e.id=r.effect_id JOIN energy_trade_slot t ON t.id=e.slot_id WHERE r.report_id=?""",(rid,)):
+        if not allowed(c,sid,access,'read'):continue
+        view=read(c,sid,access,rid)
+        rows=[i for i in view['items'] if i['resource_kind']=='physical' and i['adoption_id']]
+        result.append(dict(hours=view['adopted_hours'],volume=quantity(sum(i['quantity_wh'] for i in rows)),
+            delivered=quantity(sum(i['fulfilled_wh'] for i in rows)),
+            issues=sum(x['issue']=='open' for x in view['calculations'])))
+    return result
+
+
+def attach(app,path,report_access,actor,Command):
+    @app.get('/api/v1/energy/trade/{sid}/batches/{bid}')
+    def download(sid:str,bid:str,request:Request):
+        access=report_access(request)
+        with opened(path) as c:data=export(c,sid,bid,access)
+        return Response(data,media_type='text/csv',headers={'Content-Disposition':'attachment; filename="adoption.csv"','Cache-Control':'no-store'})
+
+    @app.post('/api/v1/energy/trade/{sid}/{operation}')
+    def command(sid:str,operation:str,request:Request,b:Command):
+        access=report_access(request)
+        if actor(request)!=access.principal or operation not in ('review','submit','withdraw','adopt'):
+            raise PermissionError('未授权的交易操作')
+        try:return perform(path,sid,access,b.key,operation,b.payload)
+        except (KeyError,TypeError):raise ValueError('请核对分组、版本和确认意见') from None

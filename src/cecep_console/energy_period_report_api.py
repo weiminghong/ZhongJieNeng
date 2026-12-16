@@ -70,6 +70,9 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
             d['evidence']=reports.report_evidence(c,d)
             from .energy_report_instances import workspace
             d['instance_review']=workspace(c,d)
+            from .energy_trade_api import summaries
+            linked=summaries(c,rid,a)
+            if linked:d['trade']=linked
         def display(principal):
             if principal.startswith('local:'):
                 from .storage import Store
