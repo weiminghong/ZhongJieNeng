@@ -337,6 +337,8 @@ def run_one(path,*,job_id=None):
             body['input_refs']=[{k:r[k] for k in ('plan_id','review_id','version','observed_until')} for r in selected]
             content=digest(body);input_hash=digest({'forecasts':forecasts,'adoptions':selected,**({'business_records':business} if business else {}),**({'business_plans':business_plans} if business_plans else {})})
             c.execute('INSERT INTO energy_period_report VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(rid,job['id'],scope['source_id'],now(),job['actor'],scope['period'],scope['period_start'],scope['period_end'],scope['observed_until'],scope['mode'],scope['simulation_id'],version,parent['id'] if parent else None,scope_hash,input_hash,content,encoded(body)))
+            from .energy_trade_reports import attach as attach_effects
+            attach_effects(c,rid,scope,event_max,task_access(job['actor']))
             for r in selected:c.execute('INSERT INTO energy_period_report_input VALUES(?,?,?,?,?,?)',(rid,r['sample']['start'],r['sample']['end'],r['plan_id'],r['review_id'],digest(r['sample'])))
             c.execute("UPDATE energy_period_report_job SET state='succeeded',stage=4,result_id=?,lease_until=NULL WHERE id=?",(rid,job['id']))
             c.execute('INSERT INTO energy_period_report_event(job_id,at,stage,state,message) VALUES(?,?,4,?,?)',(job['id'],now(),'succeeded','数值报告已保存；文字分析状态单独标明'))

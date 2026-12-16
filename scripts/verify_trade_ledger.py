@@ -17,7 +17,100 @@ from cecep_console.energy_trade_decisions import preview
 from cecep_console.energy_runtime import task_access
 
 
+def cycle(db,f,scope,pid,users):
+    from datetime import datetime,timezone,timedelta
+    from cecep_console import energy_agent as agent,energy_report_instances as instances
+    from cecep_console import energy_report_experiences as exp,energy_trade_reports as links
+    from cecep_console.model_settings import load_settings
+    assert not load_settings().ready
+    writer,reviewer=users['writer'],users['reviewer']
+    actor=reviewer.principal
+    sid=f['session']
+    def report(end):
+        req=dict(source_id=f['source'],period='day',date=f['day'],observed_until=end,
+                 mode='reconstruction',simulation_id=sid)
+        jid=reports.enqueue(db,req,writer.principal,ident('report'),writer)['job_id']
+        assert reports.run_one(db,job_id=jid)
+        with opened(db) as c:
+            job=one(c,'SELECT * FROM energy_period_report_job WHERE id=?',jid)
+            assert job['state']=='succeeded',job['error']
+            p=reports.detail(c,job['result_id'])
+            assert reports.report_evidence(c,p)['status']=='verified'
+            assert p['body']['formal_net'] is None
+            print('report',end,p['body']['covered_hours'],len(p['body']['instances']),flush=True)
+            return p,links.read(c,scope,reviewer,p['id'])
+    part,old=report(f['day']+'T12:00:00Z')
+    assert not old['items']
+    rid=part['id']
+    def edit(item,op,user,**kw):
+        return instances.mutate(db,rid,dict(item_id=item['id'],expected_token=item['token'],operation=op,
+            reason='隔离流程核对已有样本',**kw),user.principal,ident('review'),user,operator_name='隔离演练人员')['instance_review']
+    with opened(db) as c:
+        state=instances.workspace(c,part)
+    original=state['items'][0]
+    fields=dict(original['fields'],action='按对应小时另核对偏差，保留缺少履约记录的时段。')
+    state=edit(original,'edit',writer,fields=fields)
+    changed=state['items'][0]
+    assert changed['original_fields']==original['fields'] and changed['facts']==original['facts']
+    for item in state['items']:
+        if item.get('judgement',{}).get('kind')=='zero_error' and not item['fields']['conclusion']:
+            update=edit(item,'edit',writer,fields=dict(item['fields'],conclusion='本次误差为零，没有进一步改善空间'))
+            item=next(i for i in update['items'] if i['id']==item['id'])
+        state=edit(item,'approve',reviewer)
+    reports.confirm(db,rid,dict(confirmed=True,opinion='隔离验证半日样本',content_hash=part['content_hash'],
+        workspace_hash=state['hash']),actor,ident('archive'),reviewer)
+    chosen=next(i for i in state['items'] if i['fields']['conclusion'].strip())
+    lesson=reports.keep_lesson(db,rid,dict(section_key=chosen['section'],instance_id=chosen['id'],
+        conclusion='uncertain',purpose='intraday',conditions='同源同日半日观察，仅作日内参考',
+        reason='隔离验证固定样本结论',confirmed=True),actor,ident('lesson'),reviewer)['lesson_id']
+    with opened(db) as c:
+        ctx=sim.current_context(c,sid)
+        plan=one(c,'SELECT * FROM energy_plan WHERE id=?',pid)
+    def analyze():
+        body=dict(source_id=f['source'],day=f['day'],cutoff=f['cutoff'],mode='reconstruction',
+                  context_key=ctx['context_key'],purpose='intraday',skill='intraday',plan_id=pid,
+                  bundle_id=plan['bundle_id'],question='核对下一时段调整和可参考的复盘经验')
+        aid=agent.start(db,body,writer.principal,ident('agent'),writer)
+        agent.execute(db,aid,writer)
+        return aid
+    def used(aid):
+        result=agent.get_result(db,aid,writer.principal,writer)['result']
+        assert result['status']=='tools_only',result['analysis']['status']
+        return next(i for i in result['evidence'] if i.get('report_experience_id')==lesson)
+    first=analyze()
+    case=used(first)
+    assert case['experience_decision']=='eligible' and chosen['fields']['conclusion'] in case['text'],case['experience_reason']
+    exp.change(db,f['source'],lesson,dict(action='withdraw',reason='隔离验证撤回后不再引用',confirmed=True),actor,ident('withdraw'))
+    excluded=used(analyze())
+    assert excluded['experience_decision']=='excluded' and chosen['fields']['conclusion'] not in excluded['text']
+    assert used(first)==case
+    print('withdrawal verified',flush=True)
+    policy=json.loads(os.environ['CECEP_KNOWLEDGE_ACCESS_JSON'])
+    policy['offline']=dict(policy['writer'],principal='verification:trade-offline')
+    os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps(policy)
+    lease=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat()
+    with opened(db,write=True) as c:
+        session=sim.get_session(c,sid)
+        end=session['policy']['end']
+        advance_exercise(c,scope,users['acceptor'],end)
+        jid=sim._enqueue(c,session,sim.get_state(c,sid),end,'review')['job_id']
+        assert c.execute("UPDATE energy_job SET state='running',lease_until=? WHERE id=? AND state='pending'",(lease,jid)).rowcount==1
+        job=one(c,'SELECT * FROM energy_job WHERE id=?',jid)
+    sim.run_step(db,job,lease)
+    full,new=report(end)
+    assert new['adopted_hours']==3 and len(new['items'])==4,new['adopted_hours']
+    assert [x['difference_minor'] for x in new['calculations']]==[200,0]
+    assert new['calculations'][0]['issue']=='closed' and new['calculations'][1]['paid_minor']==0
+    with opened(db) as c:
+        assert reports.detail(c,rid)['content_hash']==part['content_hash']
+        assert links.read(c,scope,reviewer,rid)==old
+    return dict(hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
+                references=['eligible','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
+
+
 def exercise(db,f):
+    os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
+    os.environ.pop('CECEP_LLM_API_KEY',None)
     roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment'],
            'reviewer':['verify','review','close','opening'],'acceptor':['adopt','advance'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
@@ -174,7 +267,8 @@ def exercise(db,f):
     payment=call('payment',settle)
     assert payment['unpaid_minor']==2500
     assert call('payment',dict(**settle,reversal_of=payment['link']))['unpaid_minor']==32500
-    return dict(scope=scope,plan=pid,source_mode='synthetic',balances=log,amount_minor=old['amount_minor'],
+    review=cycle(db,f,scope,pid,users)
+    return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],
                 difference_minor=[old['difference_minor'],new['difference_minor']],unpaid_minor=payment['unpaid_minor'])
 
 
