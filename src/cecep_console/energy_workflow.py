@@ -224,7 +224,7 @@ def create_plan(path, body, actor, key, *, llm=True, access=None):
         analysis['simulation_basis']=plan_input['basis']
         analysis['missing_items']=plan_input['missing']
         analysis['simulated_adoption']=True
-    decision_points=[p for p in points if p['start']>=ctx['cutoff']] if plan_input else [p for p in points if p['start']>ctx['cutoff']]
+    decision_points=[p for p in points if instant(p['start'])>instant(ctx['cutoff'])]
     complete=bool(decision_points) and all(p['pv'] is not None and p['price'] is not None for p in decision_points)
     analysis['decision_eligible']=ctx['analysis_intent']=='decision' and complete
     analysis['decision_qualification']={'complete_reference':complete,'future_points':len(decision_points),

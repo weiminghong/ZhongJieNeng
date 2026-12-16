@@ -12,7 +12,7 @@ ADVICE_PROTOCOL='future_window_advice_v3'
 def adoption_window(points,purpose,decision):
     from datetime import datetime
     at=datetime.fromisoformat(decision)
-    unstarted=[x for x in points if datetime.fromisoformat(x['start'])>=at]
+    unstarted=[x for x in points if datetime.fromisoformat(x['start'])>at]
     future=[x for x in unstarted if x.get('pv') is not None or x.get('price') is not None]
     def revised(point):return point.get('updated_pv') is not None or point.get('updated_price') is not None or bool(point.get('manual'))
     updated=[x['start'] for x in future if revised(x)]
