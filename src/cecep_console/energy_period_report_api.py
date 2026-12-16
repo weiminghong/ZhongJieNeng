@@ -87,9 +87,9 @@ def attach(app,path,read_access,write_actor,*,start_worker=True):
         return d
     @app.get('/api/v1/energy/period-reports/{rid}/document')
     def export_report(rid:str,request:Request,workspace_hash:str,archived:bool,full:bool=False):
-        report_access(request,rid)
+        _,a=report_access(request,rid)
         from .energy_office import report_file
-        with opened(path) as c:return report_file(c,rid,workspace_hash,archived,full)
+        with opened(path) as c:return report_file(c,rid,workspace_hash,archived,full,access=a)
 
     @app.get('/api/v1/energy/period-reports/{rid}/trial')
     def trial_view(rid:str,request:Request):

@@ -211,7 +211,7 @@ def plan_file(c,pid,revision,checks,archived):
     return doc.file(f"{p['day']}-{stage}量价方案-第{p['version']}版-业务{revision}版")
 
 
-def report_file(c,rid,workspace_hash,archived,full=False):
+def report_file(c,rid,workspace_hash,archived,full=False,*,access=None):
     from .energy_period_report import detail,report_evidence
     from .energy_report_instances import workspace,SECTIONS,FIELDS
     from .energy_performance import contributions
@@ -236,7 +236,13 @@ def report_file(c,rid,workspace_hash,archived,full=False):
     doc.heading('执行与合同核对')
     doc.note('电量单位 MWh，账单与收付保留原币种。')
     active=[item for item in b.get('business_plans',[]) if item.get('adopted_starts')]
-    if not active:doc.note('本期无关联采用记录，经营金额未核算。')
+    from .energy_trade_api import summaries
+    groups=summaries(c,rid,access) if access is not None else []
+    if not active and not groups:doc.note('本期无可见的关联采用记录，经营金额未核算。')
+    for index,group in enumerate(groups,1):
+        doc.body(f"隔离演练第 {index} 组记录　采用 {group['hours']} 小时　实物安排 {group['volume']} MWh　"
+                 f"已交付 {group['delivered']} MWh　未销项 {group['issues']} 笔")
+        doc.note('演练数量来自本报告截止时的分组记录，未计入正式经营金额。')
     for item in active:
         rec=item.get('reconciliation') or {}
         state='须重核' if item.get('reconciliation_stale') else '已复核销项' if rec.get('status')=='closed' else '待核对'

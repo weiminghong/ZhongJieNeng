@@ -127,11 +127,18 @@ def cycle(db,f,scope,pid,users):
         archived=reports.detail(c,rid)
         fixed=instances.workspace(c,archived)
         for detailed in (False,True):
-            package=report_file(c,rid,fixed['hash'],True,detailed)
+            package=report_file(c,rid,fixed['hash'],True,detailed,access=reviewer)
             with ZipFile(BytesIO(package.body)) as z:
                 content=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
-                assert '已归档' in content and '日报' in content
+                header=''.join(ElementTree.fromstring(z.read('word/header1.xml')).itertext())
+                assert '已归档' in header and '日报' in content and '归档意见' in content
                 if detailed:assert conclusion in content
+        for access in (reviewer,None):
+            doc=report_file(c,full['id'],instances.workspace(c,full)['hash'],False,access=access)
+            with ZipFile(BytesIO(doc.body)) as z:
+                content=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
+                for label in ('采用 3 小时','实物安排 86 MWh','已交付 38 MWh'):
+                    assert (label in content)==(access is not None),label
     return dict(hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
                 periods=periods,verified_docx=['summary','full'],
                 references=['eligible','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
