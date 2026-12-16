@@ -309,7 +309,8 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             fields={k:v.strip() for k,v in fields.items()}
             if any(item['fields'].get(k,'').strip() and not value for k,value in fields.items()):
                 raise ValueError('已生成的分析字段不能清空，请说明缺项或保留原文')
-            from .energy_report_judgement import validate
+            from .energy_report_judgement import validate,validate_claims
+            validate_claims(report['body'],fields)
             validate(item,fields)
             if fields=={k:v.strip() for k,v in item['fields'].items()}:raise ValueError('没有修改内容，不另存版本')
             if not any(fields.values()) or len(reason.strip())<3:raise ValueError('请保留有效分析并填写至少三个字的修订理由')
@@ -319,7 +320,8 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
             if payload['operation']=='needs_info' and len(reason.strip())<3:raise ValueError('请填写至少三个字的补充要求')
             if payload['operation']=='approve' and report['body']['analysis'].get('status')=='provider_failed':raise ValueError('生成分析未完成，不能审核通过')
             if payload['operation']=='approve':
-                from .energy_report_judgement import validate
+                from .energy_report_judgement import validate,validate_claims
+                validate_claims(report['body'],item['fields'])
                 validate(item,item['fields'])
             d['state']='approved' if payload['operation']=='approve' else 'needs_info';kind=KINDS[1]
         action(c,actor,kind,rid,d)
@@ -328,5 +330,8 @@ def mutate(path,rid,payload,actor,key,access,*,operator_name):
 def freeze(c,report,expected):
     state=workspace(c,report)
     if expected!=state['hash']:raise ValueError('逐条审核版本已变化，请核对后再归档')
+    from .energy_report_judgement import validate_claims
+    for item in state['items']:
+        validate_claims(report['body'],item['fields'])
     if not state['can_archive']:raise ValueError('请先完成全部实例的逐条审核；需补充项不计为通过')
     return state

@@ -52,6 +52,10 @@ def cycle(db,f,scope,pid,users):
     conclusion=f"日前电价共配对 {facts['共同样本']}，平均绝对误差为 {facts['平均绝对误差']}。"
     fields=dict(original['fields'],conclusion=conclusion,cause='偏差原因尚无独立证据',
                 action='按对应小时另核对偏差，保留缺少履约记录的时段。')
+    for invalid in ('已确认净收益为325美元','人工调整显著降低偏差'):
+        try:edit(original,'edit',writer,fields=dict(fields,conclusion=invalid))
+        except ValueError:pass
+        else:raise AssertionError('unsupported claim approved')
     state=edit(original,'edit',writer,fields=fields)
     changed=next(x for x in state['items'] if x['id']==original['id'])
     assert changed['original_fields']==original['fields'] and changed['facts']==original['facts']
@@ -101,7 +105,7 @@ def cycle(db,f,scope,pid,users):
         job=one(c,'SELECT * FROM energy_job WHERE id=?',jid)
     sim.run_step(db,job,lease)
     full,new=report(end)
-    assert new['adopted_hours']==3 and len(new['items'])==4,new['adopted_hours']
+    assert new['adopted_hours']==3 and len(new['items'])==6,new['adopted_hours']
     from cecep_console.energy_trade_api import summaries
     with opened(db) as c:
         assert summaries(c,full['id'],reviewer)==[dict(hours=3,volume='86',delivered='38',issues=0)]
@@ -282,8 +286,34 @@ def exercise(db,f):
         assert balance(c,scope,pool)['reserved']==0
         c.execute('ROLLBACK TO scenario')
         c.execute('RELEASE scenario')
+    import sqlite3
+    for table in ('energy_trade_adopt_group','energy_trade_dispatch','energy_request'):
+        with opened(db,write=True) as c:
+            before=[c.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in
+                    ('energy_trade_adoption','energy_trade_dispatch','energy_trade_effect','energy_trade_movement')]
+            c.execute(f"""CREATE TRIGGER rollback_probe BEFORE INSERT ON {table}
+                         BEGIN SELECT RAISE(ABORT,'exercise interrupted'); END""")
+        try:call('adopt',confirmed(d,s),'acceptor')
+        except sqlite3.IntegrityError as exc:assert 'exercise interrupted' in str(exc)
+        else:raise AssertionError('failed transaction committed')
+        finally:
+            with opened(db,write=True) as c:
+                c.execute('DROP TRIGGER rollback_probe')
+                assert before==[c.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in
+                    ('energy_trade_adoption','energy_trade_dispatch','energy_trade_effect','energy_trade_movement')]
     a=adopt(d,s)
     check('adopted',[12,86,0,2])
+    denied(lambda:draft(3,[[(15,38)]]))
+    financial=verify('contract','difference',resource='financial',start=day+'T00:00:00Z',
+        end='2026-01-01T00:00:00Z',cap_mwh='20',terms=dict(type='difference',price='37',currency='USD',rounding='line_half_up'))['pool']
+    joint=call('draft',dict(plan_id=pid,expected_revision=3,groups=[[
+        dict(slot=slot(15),pool=green,quantity_mwh='4'),
+        dict(slot=slot(15),pool=financial,quantity_mwh='12')]]))
+    rights=adopt(joint,submit(joint))
+    with opened(db) as c:
+        effects=dict(c.execute('SELECT pool_id,id FROM energy_trade_effect WHERE adoption_id=?',(rights['adoption'],)))
+        assert balance(c,scope,green)['available_wh']==2000000
+    check('rights separate',[12,86,0,2])
     with opened(db) as c:
         eff=one(c,'SELECT id FROM energy_trade_effect WHERE adoption_id=? AND slot_id=?',a['adoption'],slot(15))['id']
     def match(kind,line,q,**kw):
@@ -311,6 +341,13 @@ def exercise(db,f):
     check('duplicate blocked',[50,48,0,2])
     print(log,flush=True)
     meter=order('meter',46,price=35)
+    certificate=voucher('green','rights-15',15,quantity_mwh='4')
+    assign=dict(kind='green',line=certificate,effect=effects[green],quantity_mwh='4')
+    call('allocate',assign)
+    denied(lambda:call('allocate',assign))
+    with opened(db) as c:
+        assert balance(c,scope,green)['fulfilled']==4000000
+        assert component(c,context(c,scope,users['writer']),effects[financial],meter)['amount_minor']==2400
     base=dict(submission=bid,trade=deal,meter=meter,
               basis='spot_separate_usd_half_up',meter_includes_contract=True)
     bill=voucher('bill','invoice',15,amount='327',currency='USD')

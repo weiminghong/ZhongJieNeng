@@ -37,6 +37,21 @@ def weather_statement(groups):
     return '按相邻云量分组，各目标的平均绝对误差变化不一致。'
 
 
+def validate_claims(body,fields):
+    """Reject explicit unsupported outcome assertions across all editable fields."""
+    text='。'.join(fields.values())
+    for clause in re.split(r'[，。；！？\n]',text):
+        if re.search(r'无法|不能|尚未|未能|不代表|不等于|不应|不能认定|无法确定|不构成|不计算',clause):
+            continue
+        if body.get('formal_net') is None and re.search(
+                r'(?:净收益|净利润|实际收益|正式净额|确定收益|实际获利)(?:已确认|确认为|为|达到|增加|提高|减少|[：:]|[+−-]?\s*\d)|'
+                r'(?:已实现|已确认|确定获得|实际取得|确认实现).{0,12}(?:净收益|净利润|实际收益|盈利|收益)',clause):
+            raise ValueError('本报告缺少正式净额依据，不能确认实际收益')
+        if not body.get('manual_hours') and re.search(
+                r'人工(?:修改|调整|干预|采用).{0,10}(?:提高|降低|改善|增收|获利|减少|有效)',clause):
+            raise ValueError('缺少可对照的人工调整记录，不能认定人工效果')
+
+
 def validate(item,fields):
     conclusion=fields.get('conclusion','')
     if item.get('id')=='market-weather':

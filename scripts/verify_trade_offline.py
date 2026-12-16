@@ -69,6 +69,22 @@ def run(path, hour):
                 assert (REVISION_SIGNAL if link=='pv_update' else SUPPLY) in data['native_input']['future_names']
             receipt['results'][role]=dict(run=rid,points=len(points),input_hash=row['input_hash'],
                                           execution=data['native_execution_id'],first=tuple(points[0]))
+    # Exercise the actual admission guard without changing any file permission or asset.
+    from unittest.mock import patch
+    from cecep_console import energy_joint_engine as engine
+    with opened(path) as c:
+        record=source(c,sid)
+        before=old_records(c)
+    empty=path.parent/'unbound-assets'
+    empty.mkdir()
+    hidden=dict(record,metadata=dict(record['metadata'],asset_root=str(empty)))
+    with patch.object(engine,'source',return_value=hidden):
+        try:engine.run_day_ahead(path,None,None,session)
+        except ValueError as exc:assert '资产缺失' in str(exc),str(exc)
+        else:raise AssertionError('unbound weights accepted')
+    with opened(path) as c:
+        assert before==old_records(c)
+    receipt['unbound_asset_probe']='blocked_before_inference'
     return receipt
 
 
