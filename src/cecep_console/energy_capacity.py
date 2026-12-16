@@ -26,10 +26,10 @@ def validate(values,p,d):
             raise ValueError('分时容量及调度上限须为非负数，零值表示该时段不可上网')
         if not isinstance(row['basis'],str) or not 3<=len(row['basis'].strip())<=1200:raise ValueError('请填写分时限制依据')
         entry={**row,'start':start,'basis':row['basis'].strip()}
-        if p.get('simulation') and start<p['simulation']['current_business_time'] and entry!=previous.get(start):
+        if p.get('simulation') and start<=p['simulation']['current_business_time'] and entry!=previous.get(start):
             raise ValueError('已开始的容量限制不能追改，请保留历史记录')
         clean.append(entry);seen.add(start)
-    if p.get('simulation') and any(t<p['simulation']['current_business_time'] and t not in seen for t in previous):
+    if p.get('simulation') and any(t<=p['simulation']['current_business_time'] and t not in seen for t in previous):
         raise ValueError('已开始的分时限制不能删除')
     return sorted(clean,key=lambda x:x['start'])
 

@@ -77,7 +77,7 @@ function ExistingEnergyPlan({ctx,planId,setPlanId,selected,choose,revision,chang
  if(!planId)return <section className="energy-empty-page"><h2>{view==='review'?'当前日期尚无归档方案':view==='evidence'?'选择一份方案查看固定证据':'当前日期尚无量价方案'}</h2><p>暂无保存方案</p></section>;
  if(res.error)return <p className="energy-error" role="alert">{res.error}</p>;
  if(!p||!point)return <p className="energy-loading" role="status">正在读取方案快照…</p>;
- const past=!!p.simulation&&Date.parse(point.start)<Date.parse(p.simulation.current_business_time);
+ const past=!!p.simulation&&Date.parse(point.start)<=Date.parse(p.simulation.current_business_time);
  const archiveReadOnly=historicalPlan||!!p.archive&&!editingArchived;
  const validPv=pv!==''&&Number.isFinite(Number(pv))&&Number(pv)>=0,validPrice=price!==''&&Number.isFinite(Number(price));
  const pvChanged=dirtyPv&&validPv&&Number(pv)!==point.pv,priceChanged=dirtyPrice&&validPrice&&Number(price)!==point.price;

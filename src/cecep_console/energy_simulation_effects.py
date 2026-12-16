@@ -60,7 +60,7 @@ def guard_plan(c,plan,body,starts=None):
     from .energy_simulation import latest_session
     if latest_session(c,plan['source_id'])['id']!=scope['id']:
         raise ValueError('这是已保留的旧轮次，只能查看，不能作为当前采用调整')
-    if starts is not None and any(start<scope['decision_time'] for start in starts):
+    if starts is not None and any(start<=scope['decision_time'] for start in starts):
         raise ValueError('已开始或已经过去的时段不能修改；只另存本轮尚未执行区间')
     return scope
 

@@ -30,9 +30,9 @@ def save(path,pid,body,actor,key):
             profile=component(d['body'],'quotation').get('values',{})
             if any(profile.get('quote_floor',r['price'])>r['price'] or profile.get('quote_cap',r['price'])<r['price'] for r in parts):raise ValueError('分段报价超出当前任务明确的上下限')
             value={'start':start,'segments':parts}
-            if p.get('simulation') and start<p['simulation']['current_business_time'] and value!=old.get(start):raise ValueError('已开始时段的报价曲线不能修改')
+            if p.get('simulation') and start<=p['simulation']['current_business_time'] and value!=old.get(start):raise ValueError('已开始时段的报价曲线不能修改')
             clean.append(value)
-        if p.get('simulation') and any(s<p['simulation']['current_business_time'] and s not in seen for s in old):raise ValueError('过去区间的报价曲线不能删除')
+        if p.get('simulation') and any(s<=p['simulation']['current_business_time'] and s not in seen for s in old):raise ValueError('过去区间的报价曲线不能删除')
         clean.sort(key=lambda x:x['start'])
         if clean==d['body'].get('quote_curves'):raise ValueError('报价内容未变化')
         normalized={**d['body'],'quote_curves':clean,'quote_curve_stale':False};normalized.pop('optimization',None);new={k:v for k,v in d.items() if k not in ('at','event_id')}

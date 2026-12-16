@@ -3,7 +3,7 @@ import {operationKey,request} from './api';
 import {Pages} from './EnergyDetail';
 import './styles/energy-trade-groups.css';
 
-type Line={start:string;end:string;contract:string;old:string;planned:string;change:string;active:string|null;available:string;offer:string|null};
+type Line={power:number;price:number;spread:number|null;kind:'physical'|'financial'|'green';start:string;end:string;contract:string;old:string;planned:string;change:string;active:string|null;available:string;offer:string|null};
 type Group={id:string;state:string;ops:string[];reason:string|null;revision:number|null;submitted:string|null;submission:string|null;token:string|null;blocked:string|null;rows:Line[]};
 type Book={scope:string;edition:string;revision:number;groups:Group[];batches:string[];clock:string;restricted?:false};
 export type TradeBook=Book|{restricted:true};
@@ -28,8 +28,9 @@ function Review({book,g,n,changed,locked}:{book:Book;g:Group;n:number;changed:()
  return <article>
   <header><h3>第 {n} 组 · {labels[g.state]}</h3><span>{g.rows.length} 笔分配 · MWh</span></header>
   {g.rows.slice(page*5,page*5+5).map(x=><dl key={x.contract+x.start}>
-   <div><dt>合同 · UTC</dt><dd>{x.contract} · {x.start.slice(11)}—{x.end.slice(11)}</dd></div>
+   <div><dt>{{physical:'实物合同',financial:'差价合同',green:'绿电权益'}[x.kind]} · UTC</dt><dd>{x.contract} · {x.start.slice(11)}—{x.end.slice(11)}</dd></div>
    {([['原安排',x.old],['拟分配',x.planned],['变动',x.change],['当前生效',x.active],['可用余额',x.available],['拟申报',x.offer]] as const).map(([label,v])=><div key={label}><dt>{label}</dt><dd>{show(v)}</dd></div>)}
+   <div className="trade-basis"><dt>预测依据</dt><dd>出力 {x.power.toFixed(2)} MW　参考价 {x.price.toFixed(2)} 美元/MWh　实时减日前 {x.spread==null?'—':x.spread.toFixed(2)} 美元/MWh</dd></div>
   </dl>)}
   {g.rows.length>5&&<Pages page={page} pages={Math.ceil(g.rows.length/5)} set={setPage} total={g.rows.length}/>}
   {g.reason&&<div>上次意见　{g.reason}</div>}

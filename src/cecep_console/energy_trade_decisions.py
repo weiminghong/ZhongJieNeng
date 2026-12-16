@@ -2,6 +2,7 @@
 from collections import defaultdict
 import json
 from .energy_trade_orders import offer
+from .energy_trade_assessment import assess
 from datetime import datetime,timezone,timedelta
 from .energy_store import ident,digest,encoded
 from .energy_trade_scope import one,reason,scaled,micros,balance,move
@@ -170,7 +171,8 @@ def preview(c,ctx,b,adopting=False):
             if needs[pool]>limit['available_wh'] and (needs[pool] or after>=before):
                 raise ValueError('合同可用余额不足，请调整分配')
             holds.append(dict(pool=pool,limit=limit['id'],old=before,new=after,reserve=reserve,available=limit['available_wh']))
-        selected_rows.append(dict(group=gid,lines=group,holds=holds))
+        facts=assess(c,p,group)
+        selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts))
     return dict(groups=selected_rows,token=digest([ctx['id'],edition['id'],b.get('submission'),adopting,selected_rows]))
 
 

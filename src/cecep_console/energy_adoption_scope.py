@@ -33,7 +33,7 @@ def incumbents(c,p):
 
 def preview(p,draft,selection='revised_only',existing=None):
     from .energy_simulation_effects import adoption_window
-    at=(p.get('simulation') or {}).get('current_business_time') or (p['cutoff_at'] if p['purpose']=='intraday' else p['coverage_start'])
+    at=(p.get('simulation') or {}).get('current_business_time') or p['cutoff_at']
     window=adoption_window(p['points'],p['purpose'],at)
     starts=window['eligible_starts'] if selection=='with_retained' else window['starts']
     rows={r['start']:r for r in (draft or {}).get('body',{}).get('rows',[])}

@@ -33,6 +33,9 @@ def workspace(c,pid,access):
     if not allowed(c,sid,access,'read'):
         return dict(restricted=True)
     ctx=context(c,sid,access)
+    from .energy_trade_assessment import assess
+    from .energy_workflow import plan_detail
+    plan=plan_detail(c,pid)
     groups=[]
     for gid, in c.execute("SELECT group_id FROM energy_trade_group_link WHERE edition_id=? ORDER BY rowid",(edition['id'],)):
         review=c.execute("""SELECT s.id,s.submission_id,r.state,r.reason,r.rev,a.submitted_by
@@ -41,7 +44,8 @@ def workspace(c,pid,access):
             ORDER BY r.event_id DESC LIMIT 1""",(gid,)).fetchone()
         state=review['state'] if review else 'draft'
         items=[]
-        for x in lines(c,gid):
+        group=lines(c,gid)
+        for x,fact in zip(group,assess(c,plan,group),strict=True):
             prior=c.execute('SELECT quantity_wh FROM energy_trade_effect WHERE id=?',(x['prev_id'],)).fetchone()
             old=prior[0] if prior else 0
             pool=x['pool_id']
@@ -51,6 +55,7 @@ def workspace(c,pid,access):
                 JOIN energy_trade_pool p ON p.doc_id=d.id WHERE p.id=?""",pool)
             items.append(dict(start=stamp(x['start_us']),end=stamp(x['end_us']),contract=doc['external_key'],
                 old=quantity(old),planned=quantity(x['quantity_wh']),change=quantity(x['quantity_wh']-old),
+                power=fact['reference_mw'],price=fact['reference_price'],spread=fact['spread'],kind=fact['resource'],
                 active=quantity(active['quantity_wh']) if active else None,available=quantity(lim['available_wh']),
                 offer=quantity(x['offer_wh']) if x['offer_wh'] is not None else None))
         ops=[]
@@ -86,16 +91,16 @@ def export(c,sid,batch,access):
     if digest(frozen)!=row['snapshot_hash']:raise ValueError('采用记录无法核实')
     out=io.StringIO()
     writer=csv.writer(out)
-    writer.writerow(['用途','采用组','开始 UTC','结束 UTC','合同编号','合同版次','原安排 MWh','采用 MWh','申报 MWh','复核意见'])
+    writer.writerow(['用途','采用组','开始 UTC','结束 UTC','合同编号','合同版次','原安排 MWh','采用 MWh','申报 MWh','出力参考 MW','价格参考 美元/MWh','实时减日前 美元/MWh','复核意见'])
     def safe(s):
         return "'"+s if s.lstrip().startswith(('=','@','+','-')) else s
     for n,(g,review) in enumerate(zip(frozen['groups'],frozen['reviews'],strict=True),1):
-        for x in g['lines']:
+        for x,fact in zip(g['lines'],g['facts'],strict=True):
             doc=one(c,"""SELECT d.external_key,r.rev FROM energy_trade_limit_rev r JOIN energy_trade_pool p ON p.id=r.pool_id
                 JOIN energy_trade_document d ON d.id=p.doc_id WHERE r.id=?""",x['limit_rev_id'])
             writer.writerow(['隔离演练',n,stamp(x['start_us']),stamp(x['end_us']),safe(doc['external_key']),doc['rev'],
                 quantity(x['old_wh']),quantity(x['quantity_wh']),quantity(x['offer_wh']) if x.get('offer_wh') is not None else '',
-                safe(review['reason'])])
+                fact['reference_mw'],fact['reference_price'],fact['spread'],safe(review['reason'])])
     return out.getvalue().encode('utf-8-sig')
 
 

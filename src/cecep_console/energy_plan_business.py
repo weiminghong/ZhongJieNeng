@@ -157,7 +157,7 @@ def save(path,pid,body,actor,key):
             if rows:raise ValueError('从方案取数不能同时夹带人工分时数值，请保存后另行修改')
             rows=[]
             for point in p['points']:
-                if p.get('simulation') and point['start']<p['simulation']['current_business_time']:
+                if p.get('simulation') and point['start']<=p['simulation']['current_business_time']:
                     rows.extend(r for r in (previous or {}).get('body',{}).get('rows',[]) if r['start']==point['start'])
                     continue
                 hours=(datetime.fromisoformat(point['end'])-datetime.fromisoformat(point['start'])).total_seconds()/3600
@@ -171,7 +171,7 @@ def save(path,pid,body,actor,key):
         if not isinstance(rows,list) or len(rows)>len(p['points']):raise ValueError('分时草案范围无效')
         points={x['start']:x for x in p['points']};clean=[];seen=set()
         old_rows={x['start']:x for x in previous['body']['rows']} if previous else {}
-        if p.get('simulation') and any(start<p['simulation']['current_business_time'] and not any(instant(r.get('start'))==start for r in rows) for start in old_rows):
+        if p.get('simulation') and any(start<=p['simulation']['current_business_time'] and not any(instant(r.get('start'))==start for r in rows) for start in old_rows):
             raise ValueError('过去时段的业务草案不能删除，请保留原保存行')
         for row in rows:
             if not isinstance(row,dict) or set(row)-{'start','quantity','price','contract_quantity','contract_allocations','entitled_quantity','reason'}:raise ValueError('分时草案含无效字段')
@@ -190,7 +190,7 @@ def save(path,pid,body,actor,key):
                 if 'contract_quantity' in item and abs(item['contract_quantity']-total)>1e-8:raise ValueError('合同分解合计与总合同量不一致')
                 item['contract_quantity']=total
             if len(contracts)>1 and item.get('contract_quantity') is not None and split is None:raise ValueError('多个合同须逐项分解，不能只填总合同量')
-            if body.get('apply_limits') and (not p.get('simulation') or start>=p['simulation']['current_business_time']):
+            if body.get('apply_limits') and (not p.get('simulation') or start>p['simulation']['current_business_time']):
                 from .energy_delivery_contract import boundary
                 bound=boundary({**(previous or {}).get('body',{}),'contracts':contracts},item,points[start])
                 if bound['items']:
@@ -204,7 +204,7 @@ def save(path,pid,body,actor,key):
             if not 3<=len(item['reason'])<=1200:raise ValueError('填写申报或合同分解数值时须说明依据')
             if 'price' in item and not body.get('quote_currency'):raise ValueError('请明确计划报价币种')
             if contract and split is None and not contract['start']<=start<points[start]['end']<=contract['end']:raise ValueError('合同分解时段超出合同有效期')
-            if p.get('simulation') and start<p['simulation']['current_business_time'] and item!=old_rows.get(start):raise ValueError('日内业务草案只能修改未来允许时段')
+            if p.get('simulation') and start<=p['simulation']['current_business_time'] and item!=old_rows.get(start):raise ValueError('日内业务草案只能修改未来允许时段')
             clean.append(item)
         normalized={'object_name':name,'contract_id':contract['id'] if contract else None,'quote_currency':body.get('quote_currency',''),'average_power_assumption':body['average_power_assumption'],'rows':sorted(clean,key=lambda x:x['start'])}
         normalized.update(contract_ids=[x['record']['id'] for x in contracts],contracts=contracts,
@@ -260,7 +260,7 @@ def require_archive(c,p,body):
         if item.get('missing'):raise ValueError(item['name']+'仍缺必要条件：'+'、'.join(item['missing']))
     if component(d['body'],'generation'):
         from .energy_capacity import upper
-        if any(x.get('pv') is None or upper(d['body'],x['start']) is not None and x['pv']>upper(d['body'],x['start'])+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>=p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
+        if any(x.get('pv') is None or upper(d['body'],x['start']) is not None and x['pv']>upper(d['body'],x['start'])+1e-8 for x in p['points'] if not p.get('simulation') or x['start']>p['simulation']['current_business_time']):raise ValueError('未来采用功率超过本任务登记容量或调度上限，请另存调整并重新研判')
     for item in components(d['body']).values():
         values=item['values']
         for field in ('deadline','execution_deadline'):

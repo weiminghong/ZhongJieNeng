@@ -134,7 +134,7 @@ def _cash(d,row,A,D,R,params,fee):
 def _starts(p,d):
     at=(p.get('simulation') or {}).get('current_business_time',p['cutoff_at'])
     entries={r['start'] for r in d['body']['rows']}
-    return {x['start']:x for x in p['points'] if x['start']>=at and x['start'] in entries}
+    return {x['start']:x for x in p['points'] if x['start']>at and x['start'] in entries}
 
 
 def _prepare(c,p,d,strategy):
