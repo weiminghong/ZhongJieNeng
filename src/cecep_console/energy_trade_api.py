@@ -8,7 +8,7 @@ import json
 from fastapi import Request,Response
 from .energy_store import digest,opened
 from .energy_trade_scope import context,one,perform,balance
-from .energy_trade_decisions import lines,latest,current,preview
+from .energy_trade_decisions import lines,latest,current,preview,participated
 from .energy_trade_reports import read
 
 
@@ -38,7 +38,7 @@ def workspace(c,pid,access):
     plan=plan_detail(c,pid)
     groups=[]
     for gid, in c.execute("SELECT group_id FROM energy_trade_group_link WHERE edition_id=? ORDER BY rowid",(edition['id'],)):
-        review=c.execute("""SELECT s.id,s.submission_id,r.state,r.reason,r.rev,a.submitted_by
+        review=c.execute("""SELECT s.id,s.submission_id,r.state,r.reason,r.rev,a.submitted_by,a.edition_id
             FROM energy_trade_sub_group s JOIN energy_trade_review_event r ON s.id=r.sub_group_id
             JOIN energy_trade_submission a ON a.id=s.submission_id WHERE s.group_id=?
             ORDER BY r.event_id DESC LIMIT 1""",(gid,)).fetchone()
@@ -61,21 +61,22 @@ def workspace(c,pid,access):
         ops=[]
         blocked=None
         token=None
+        target=review['edition_id'] if state=='approved' else edition['id']
         if state in ('draft','withdrawn','approved'):
             op='adopt' if state=='approved' else 'submit'
             if allowed(c,sid,access,op):
                 try:
-                    v=preview(c,ctx,dict(edition=edition['id'],groups=[gid],
+                    v=preview(c,ctx,dict(edition=target,groups=[gid],
                         submission=review['submission_id'] if state=='approved' else None),state=='approved')
                     token=v['token']
                     ops.append(op)
                 except ValueError as exc:blocked=str(exc)
         if state in ('submitted','approved') and access.principal==review['submitted_by'] and allowed(c,sid,access,'withdraw'):
             ops.append('withdraw')
-        if state=='submitted' and allowed(c,sid,access,'review') and access.principal not in (review['submitted_by'],edition['author']):
+        if state=='submitted' and allowed(c,sid,access,'review') and access.principal!=review['submitted_by'] and not participated(c,access.principal,gid):
             ops.extend(['approved','returned','rejected'])
         evaluation=saved(c,gid)
-        groups.append(dict(id=gid,state=state,rows=items,ops=ops,blocked=blocked,token=token,
+        groups.append(dict(id=gid,edition=target,state=state,rows=items,ops=ops,blocked=blocked,token=token,
             comparison=evaluation['comparison'] if evaluation else None,
             submitted=review['id'] if review else None,revision=review['rev'] if review else None,
             submission=review['submission_id'] if review else None,reason=review['reason'] if review else None))

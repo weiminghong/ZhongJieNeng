@@ -58,7 +58,7 @@ def context(c, scope, access, permission='read'):
             raise PermissionError('当前交易单元未授予该操作权限')
     if permission!='read' and (row['state']!='active' or row['environment']!='synthetic'):
         raise PermissionError('此范围暂未开放经营写入')
-    return row
+    return dict(row,principal=access.principal)
 
 
 def create_exercise(c,bundle,scenario,grants):

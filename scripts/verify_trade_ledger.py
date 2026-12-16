@@ -122,7 +122,8 @@ def exercise(db,f):
     os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
     os.environ.pop('CECEP_LLM_API_KEY',None)
     roles={'writer':['register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
-           'reviewer':['verify','review','close','opening','transition'],'acceptor':['adopt','advance'],'reader':[]}
+           'reviewer':['verify','review','close','opening','transition'],'acceptor':['adopt','advance'],
+           'alternate':['submit','withdraw','adopt','project','review'],'reader':[]}
     os.environ['CECEP_KNOWLEDGE_ACCESS_JSON']=json.dumps({x:dict(principal='exercise:'+x,
         roles=['reader','editor','reviewer'] if x!='reader' else ['reader'],
         visibilities=['internal','public'],scopes=[f['source']],environments=['research'],verified=True) for x in roles})
@@ -176,11 +177,11 @@ def exercise(db,f):
         return call('draft',dict(plan_id=pid,expected_revision=rev,groups=[
             [dict(slot=slot(h),pool=pool,quantity_mwh=str(q),**(dict(offer=dict(currency='USD',quantity_mwh='10',
                 bands=[dict(quantity_mwh='10',price='39')])) if h==15 else {})) for h,q in g] for g in rows]))
-    def confirmed(d,submission=None):
+    def confirmed(d,submission=None,role=None):
         b=dict(edition=d['edition'],groups=d['groups'])
         if submission:b['submission']=submission
         with opened(db) as c:
-            v=preview(c,context(c,scope,users['writer']),b,submission is not None)
+            v=preview(c,context(c,scope,users[role or ('acceptor' if submission else 'writer')]),b,submission is not None)
         return dict(**b,token=v['token'],confirmed=True)
     def submit(d):
         s=call('submit',confirmed(d))
@@ -192,6 +193,8 @@ def exercise(db,f):
         key=ident('confirm')
         a=call('adopt',b,'acceptor',key)
         assert a==call('adopt',b,'acceptor',key)
+        denied(lambda:call('adopt',dict(b,token='changed'),'acceptor',key))
+        denied(lambda:call('adopt',b,'alternate',key))
         return a
     def voucher(kind,number,h,rev=1,**fields):
         return verify(kind,number,rev,lines=[dict(slot=slot(h),**fields)])['lines'][0]
@@ -236,23 +239,58 @@ def exercise(db,f):
     denied(lambda:call('opening',opening,'reviewer'))
     denied(lambda:voucher('delivery','too-early',17,quantity_mwh='12'))
     denied(lambda:draft(0,[[(13,10)]]))
-    original=draft(0,[[(14,40),(15,20)],[(16,18)]])
-    first_sid=submit(original)
     from cecep_console.energy_trade_api import workspace,export
-    for group in original['groups']:
+    initial=draft(0,[[(14,40),(15,20)],[(16,17)]])
+    first_sid=submit(initial)
+    original=draft(1,[[(14,40),(15,20)],[(16,18)]])
+    retained,=set(initial['groups']) & set(original['groups'])
+    changed,=set(original['groups'])-{retained}
+    obsolete,=set(initial['groups'])-{retained}
+    denied(lambda:confirmed(dict(initial,groups=[obsolete]),first_sid))
+    denied(lambda:confirmed(dict(original,groups=[changed]),first_sid))
+    submit(dict(original,groups=[changed]))
+    for group in [retained,changed]:
         with opened(db) as c:
             candidate=next(x for x in workspace(c,pid,users['acceptor'])['groups'] if x['id']==group)
             assert candidate['ops']==['adopt']
-        batch=adopt(dict(original,groups=[group]),first_sid)['adoption']
+            assert candidate['edition']==(initial if group==retained else original)['edition']
+        payload=confirmed(dict(edition=candidate['edition'],groups=[group]),candidate['submission'])
+        assert candidate['token']==payload['token']
+        denied(lambda:call('adopt',payload,'alternate'))
+        batch=adopt(dict(edition=candidate['edition'],groups=[group]),candidate['submission'])['adoption']
     with opened(db) as c:
         document=export(c,scope,batch,users['reader'])
         assert len(document.decode('utf-8-sig').splitlines()) in (2,3)
     check('opening',[12,78,0,10])
-    excessive=draft(1,[[(15,38)]])
+    # Independent decreases cannot finance another open group.
+    trials=draft(2,[[(14,30)],[(15,28)],[(16,24)]])
+    with opened(db) as c:
+        by_hour={x['rows'][0]['start'][-5:]:dict(trials,groups=[x['id']])
+                 for x in workspace(c,pid,users['writer'])['groups']}
+    denied(lambda:confirmed(trials))
+    reduction=by_hour['14:00']
+    competing=[(name,confirmed(reduction,role=name)) for name in ('writer','alternate')]
+    def send(pair):
+        name,request=pair
+        try:return name,call('submit',request,name)
+        except ValueError as exc:assert '已经送审' in str(exc)
+    with ThreadPoolExecutor(2) as executor:
+        (sender,lock),=[x for x in executor.map(send,competing) if x]
+    sub=next(iter(lock['submitted'].values()))
+    check('locked without hold',[12,78,0,10])
+    stale=confirmed(by_hour['16:00'])
+    first=call('submit',confirmed(by_hour['15:00']))
+    check('independent holds',[12,78,8,2])
+    denied(lambda:call('submit',stale))
+    denied(lambda:confirmed(by_hour['16:00']))
+    call('withdraw',dict(submitted=sub,expected_revision=1),sender)
+    call('withdraw',dict(submitted=next(iter(first['submitted'].values())),expected_revision=1))
+    check('withdrawn',[12,78,0,10])
+    excessive=draft(3,[[(15,38)]])
     try:confirmed(excessive)
     except ValueError as exc:assert '余额不足' in str(exc)
     else:raise AssertionError('over limit')
-    d=draft(2,[[(14,30),(15,38)]])
+    d=draft(4,[[(14,30),(15,38)]])
     check('draft',[12,78,0,10])
     from cecep_console.energy_trade_assessment import saved,evaluate
     from cecep_console.energy_trade_decisions import lines
@@ -289,6 +327,7 @@ def exercise(db,f):
     decision=dict(submitted=next(iter(winner['submitted'].values())),expected_revision=1,decision='approved')
     denied(lambda:call('review',decision))
     call('review',decision,'reviewer')
+    denied(lambda:call('review',decision,'reviewer'))
     check('approved',[12,78,8,2])
     body=dict(confirmed(d,s),reason='核对合同额度变化')
     with opened(db,write=True) as c:
@@ -330,10 +369,10 @@ def exercise(db,f):
                     ('energy_trade_adoption','energy_trade_dispatch','energy_trade_effect','energy_trade_movement')]
     a=adopt(d,s)
     check('adopted',[12,86,0,2])
-    denied(lambda:draft(3,[[(15,38)]]))
+    denied(lambda:draft(5,[[(15,38)]]))
     financial=verify('contract','difference',resource='financial',start=day+'T00:00:00Z',
         end='2026-01-01T00:00:00Z',cap_mwh='20',terms=dict(type='difference',price='37',currency='USD',rounding='line_half_up'))['pool']
-    joint=call('draft',dict(plan_id=pid,expected_revision=3,groups=[[
+    joint=call('draft',dict(plan_id=pid,expected_revision=5,groups=[[
         dict(slot=slot(15),pool=green,quantity_mwh='4'),
         dict(slot=slot(15),pool=financial,quantity_mwh='12')]]))
     rights=adopt(joint,submit(joint))
@@ -354,6 +393,8 @@ def exercise(db,f):
     accepted=order('accepted','9.5',bid)
     order('rejected','0.5',bid)
     deal=order('trade',9,accepted,40)
+    denied(lambda:call('withdraw',dict(submitted=decision['submitted'],expected_revision=3)))
+    check('executed cannot withdraw',[12,86,0,2])
     cancel=voucher('cancel','cancel',15,parent=accepted,quantity_mwh='1')
     denied(lambda:match('cancel',cancel,1))
     cancelled=match('cancel',cancel,'0.5')
@@ -389,7 +430,23 @@ def exercise(db,f):
     payment=call('payment',settle)
     assert payment['unpaid_minor']==2500
     assert call('payment',dict(**settle,reversal_of=payment['link']))['unpaid_minor']==32500
-    count=0
+    from datetime import datetime,timezone,timedelta
+    from unittest.mock import patch
+    from cecep_console import energy_trade_dispatch as dispatch
+    stale_ticket=claim(db,scope,users['writer'])
+    assert claim(db,scope,users['alternate']) is None
+    class Later(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            return datetime.now(tz)+timedelta(minutes=3)
+    with patch.object(dispatch,'datetime',Later):
+        denied(lambda:finish(db,stale_ticket,users['writer']))
+        replacement=claim(db,scope,users['alternate'])
+    assert replacement['event']==stale_ticket['event'] and replacement['attempt']==2
+    denied(lambda:finish(db,stale_ticket,users['writer']))
+    receipt=finish(db,replacement,users['alternate'])
+    assert finish(db,replacement,users['alternate'])==receipt
+    count=1
     for sid in (scope,other):
         while ticket:=claim(db,sid,users['writer']):
             receipt=finish(db,ticket,users['writer'])

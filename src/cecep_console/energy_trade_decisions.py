@@ -139,6 +139,10 @@ def preview(c,ctx,b,adopting=False):
         WHERE d.id=? AND e.scope_id=?''',b['edition'],ctx['id'])
     p,es,allowed=eligible(c,ctx,edition['plan_id'])
     newest=latest(c,p['id'])
+    if adopting:
+        one(c,'SELECT id FROM energy_trade_submission WHERE id=? AND edition_id=?',b['submission'],edition['id'])
+    elif edition['id']!=newest['id']:
+        raise ValueError('分组版本已更新，请核对本次变动')
     selected_rows=[]
     needs=defaultdict(int)
     for gid in selected(b):
@@ -178,7 +182,7 @@ def preview(c,ctx,b,adopting=False):
             holds.append(dict(pool=pool,limit=limit['id'],old=before,new=after,reserve=reserve,available=limit['available_wh']))
         facts=assess(c,p,group)
         selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts,assessment=saved(c,gid)))
-    return dict(groups=selected_rows,token=digest([ctx['id'],edition['id'],b.get('submission'),adopting,selected_rows]))
+    return dict(groups=selected_rows,token=digest([ctx['id'],ctx['principal'],ctx['clock_us'],edition['id'],b.get('submission'),adopting,selected_rows]))
 
 
 def checked(c,ctx,b,adopting=False):
@@ -220,6 +224,11 @@ def expire(c,ctx,actor,ev,pool=None):
         finish(c,s,'expired','合同版本变化或时段到期',actor,ev)
 
 
+def participated(c,actor,gid):
+    return c.execute('''SELECT 1 FROM energy_trade_edition d JOIN energy_trade_group_link l
+        ON l.edition_id=d.id WHERE d.author=? AND l.group_id=?''',(actor,gid)).fetchone() is not None
+
+
 def decide(c,ctx,actor,ev,b,withdraw=False):
     s=one(c,'''SELECT o.*,d.plan_id,t.submitted_by FROM energy_trade_open o JOIN energy_trade_submission t ON t.id=o.submission_id
         JOIN energy_trade_edition d ON d.id=t.edition_id JOIN energy_trade_evidence_set e ON e.id=d.set_id
@@ -231,8 +240,7 @@ def decide(c,ctx,actor,ev,b,withdraw=False):
             raise PermissionError('仅送审人可撤回')
         state='withdrawn'
     else:
-        if actor==s['submitted_by'] or c.execute('''SELECT 1 FROM energy_trade_edition d JOIN energy_trade_group_link l
-            ON l.edition_id=d.id WHERE d.author=? AND l.group_id=?''',(actor,s['group_id'])).fetchone():
+        if actor==s['submitted_by'] or participated(c,actor,s['group_id']):
             raise PermissionError('请由未参与该组编制的人员复核')
         state=b['decision']
         if s['state']!='submitted' or state not in ('approved','returned','rejected'):
