@@ -77,6 +77,8 @@ def create_app(db_path=None, *, start_worker=True):
         with Store() as shared:
             shared.initialize()
         initialize(path)
+        from .energy_period_report import initialize as initialize_reports
+        initialize_reports(path)
         from .energy_runtime import worker
         from .energy_simulation import controller
         stop = threading.Event()
@@ -176,7 +178,7 @@ def create_app(db_path=None, *, start_worker=True):
     @app.get("/api/health")
     def health():
         with opened(path) as c:
-            return {"status": "ok", "profile": "caiso_np15", "schema": c.execute("SELECT max(version) FROM energy_migration").fetchone()[0], "source_count": c.execute("SELECT count(*) FROM energy_source").fetchone()[0]}
+            return {"status": "ok", "profile": "caiso_np15", "schema": c.execute("SELECT max(version) FROM energy_migration").fetchone()[0], "report_schema": c.execute("SELECT max(version) FROM energy_report_migration").fetchone()[0], "source_count": c.execute("SELECT count(*) FROM energy_source").fetchone()[0]}
 
     @app.get("/api/v1/energy/catalog")
     def catalog():

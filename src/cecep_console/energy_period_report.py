@@ -2,23 +2,44 @@
 from datetime import datetime,timedelta,date,timezone
 from pathlib import Path
 import calendar,hashlib,json,math,threading
-from .energy_store import opened,connect,encoded,digest,ident,now,source,action
+from .energy_store import opened,encoded,digest,ident,now,source,action
 from .energy_contracts import instant
 from .knowledge_core import require_role
 
 SECTIONS={'prediction':'预测与修正','adoption':'方案与人工调整','risk':'风险与处置','settlement':'金额与结算','improvement':'问题与改进','experience':'可留存经验'}
 STAGES=['汇总记录','计算效果','核对处置','形成报告']
 
+REPORT_SQL = Path(__file__).with_name('review_report_sql')
+
+
 def initialize(path):
-    sql=Path(__file__).with_name('review_report_sql').joinpath('001_reports.sql').read_text(encoding='utf-8');sha=hashlib.sha256(sql.encode()).hexdigest()
-    c=connect(path)
-    try:
-        table=c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_report_migration'").fetchone()
-        if table:
-            rows=list(c.execute('SELECT * FROM energy_report_migration'))
-            if len(rows)!=1 or rows[0]['version']!=1 or rows[0]['checksum']!=sha:raise ValueError('复盘报告结构版本不一致，请核对完整发布包')
-        else:c.executescript("BEGIN IMMEDIATE;\n"+sql+"\nINSERT INTO energy_report_migration VALUES(1,'"+sha+"');COMMIT;")
-    finally:c.close()
+    files = sorted(REPORT_SQL.glob('[0-9]*_*.sql'))
+    versions = [int(f.name.split('_', 1)[0]) for f in files]
+    if not versions or versions != list(range(1, len(files) + 1)):
+        raise ValueError('复盘报告迁移缺号或重复，请核对完整发布包')
+    with opened(path, write=True) as c:
+        exists = c.execute("SELECT 1 FROM sqlite_master WHERE name='energy_report_migration'").fetchone()
+        rows = list(c.execute('SELECT * FROM energy_report_migration ORDER BY version')) if exists else []
+        if (exists and not rows) or [r['version'] for r in rows] != versions[:len(rows)]:
+            raise ValueError('复盘报告结构缺号或存在未知版本，请核对完整发布包')
+        for version, file in enumerate(files, 1):
+            sql = file.read_text(encoding='utf-8')
+            sha = hashlib.sha256(sql.encode()).hexdigest()
+            if version <= len(rows):
+                if rows[version - 1]['checksum'] != sha:
+                    raise ValueError(f'复盘报告结构版本不一致，请核对第{version}版')
+                continue
+            # executescript 会先提交当前事务。逐条执行以保留初始化锁及触发器正文。
+            import sqlite3
+            buffer = ''
+            for char in sql:
+                buffer += char
+                if char == ';' and sqlite3.complete_statement(buffer):
+                    c.execute(buffer)
+                    buffer = ''
+            if buffer.strip():
+                c.execute(buffer)
+            c.execute('INSERT INTO energy_report_migration VALUES(?,?)', (version, sha))
 
 def bounds(period,selected):
     try:d=date.fromisoformat(selected)
