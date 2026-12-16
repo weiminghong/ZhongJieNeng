@@ -42,7 +42,7 @@ def opening(c,ctx,actor,ev,b):
 
 def allocate(c,ctx,actor,ev,b):
     kind=b.get('kind')
-    if kind not in ('delivery','green','trade','submission','cancel','meter'):
+    if kind not in ('delivery','green','trade','submission','cancel','meter','accepted','rejected'):
         raise ValueError('请选择分摊原件类型')
     line=proof(c,ctx,b['line'],kind)
     effect=one(c,'''SELECT e.*,p.resource_kind FROM energy_trade_effect e JOIN energy_trade_pool p ON p.id=e.pool_id
@@ -66,6 +66,8 @@ def allocate(c,ctx,actor,ev,b):
         WHERE r.doc_id=? AND l.line_no=?''',(line['doc'],line['line_no'])).fetchone()[0]
     if not 0<=used+amount<=line['quantity_wh']:
         raise ValueError('分摊超过原件行数量')
+    from .energy_trade_orders import check
+    check(c,line,effect,kind,amount,ctx)
     if kind in ('delivery','green'):
         required='physical' if kind=='delivery' else 'green'
         if effect['resource_kind']!=required:
@@ -90,6 +92,15 @@ def reconcile(c,ctx,actor,ev,b):
     bid,deal,meter,bill=rows.values()
     if deal['quantity_wh']>bid['quantity_wh'] or deal['price_micro'] is None or meter['price_micro'] is None:
         raise ValueError('请核对受理量、成交量与两项计价依据')
+    parent=one(c,"""SELECT p.parent_id AS accepted,u.parent_id AS submission FROM energy_trade_order_parent p
+        JOIN energy_trade_order_parent u ON u.line_id=p.parent_id WHERE p.line_id=?""",deal['id'])
+    if parent['submission']!=bid['id']:
+        raise ValueError('成交回执与申报原件不一致')
+    proof(c,ctx,parent['accepted'],'accepted')
+    for row in (bid,deal,meter):
+        known=c.execute('SELECT coalesce(sum(quantity_wh),0) FROM energy_trade_allocation WHERE line_id=?',(row['id'],)).fetchone()[0]
+        if known!=row['quantity_wh']:
+            raise ValueError('申报、成交和计量须先完成分摊')
     evidence=list(c.execute('''SELECT a.id,a.effect_id,a.quantity_wh FROM energy_trade_allocation a
         JOIN energy_trade_doc_line l ON a.line_id=l.id JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
         JOIN energy_trade_document d ON d.id=r.doc_id WHERE d.kind='delivery' AND l.slot_id=?''',(bill['slot_id'],)))

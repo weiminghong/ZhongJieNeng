@@ -1,5 +1,7 @@
 """Group approval, net holds and atomic activation for isolated trading books."""
 from collections import defaultdict
+import json
+from .energy_trade_orders import offer
 from datetime import datetime,timezone,timedelta
 from .energy_store import ident,digest,encoded
 from .energy_trade_scope import one,reason,scaled,micros,balance,move
@@ -34,6 +36,11 @@ def latest(c,pid):
 def draft(c,ctx,actor,ev,b):
     p,es,allowed=eligible(c,ctx,b['plan_id'])
     old=latest(c,p['id'])
+    if old and old['set_id']!=es['id']:
+        raise ValueError('方案已在另一交易单元编制，请独立另存')
+    from .energy_plan_business import _last,DRAFT
+    if _last(c,DRAFT,p['id']):
+        raise ValueError('原业务草案尚未迁入当前单元，请先核对原占用')
     rev=old['rev'] if old else 0
     if b.get('expected_revision')!=rev:
         raise ValueError('草案已更新，请核对当前版本')
@@ -57,8 +64,9 @@ def draft(c,ctx,actor,ev,b):
                 raise ValueError('调整时段已锁定或不在合同有效期内')
             prev=current(c,pool,slot)
             qty=scaled(entry['quantity_mwh'])
-            rows.append((slot,pool,limit['id'],qty,prev['id'] if prev else None,prev['quantity_wh'] if prev else 0))
-        if all(x[3]==x[5] for x in rows):
+            bid=offer(entry,limit)
+            rows.append((slot,pool,limit['id'],qty,prev['id'] if prev else None,prev['quantity_wh'] if prev else 0,bid))
+        if all(x[3]==x[5] and x[6] is None for x in rows):
             raise ValueError('本组分配没有变化')
         contents.append(sorted(rows))
     contents.sort()
@@ -82,9 +90,12 @@ def draft(c,ctx,actor,ev,b):
         ids.append(gid)
         c.execute('INSERT INTO energy_trade_decision_group VALUES(?,?,?,?)',(gid,edition,str(idx),basis))
         c.execute('INSERT INTO energy_trade_group_link VALUES(?,?)',(edition,gid))
-        for slot,pool,limit,qty,prev,_ in rows:
+        for slot,pool,limit,qty,prev,_,bid in rows:
+            lid=ident('line')
             c.execute('INSERT INTO energy_trade_item_line VALUES(?,?,?,?,?,?,?)',
-                      (ident('line'),gid,slot,pool,limit,qty,prev))
+                      (lid,gid,slot,pool,limit,qty,prev))
+            if bid:
+                c.execute('INSERT INTO energy_trade_offer VALUES(?,?,?)',(lid,bid['quantity_wh'],encoded(bid['bands'])))
     if old:
         for r in list(c.execute('''SELECT o.* FROM energy_trade_open o JOIN energy_trade_group_link l
                 ON l.group_id=o.group_id WHERE l.edition_id=?''',(old['id'],))):
@@ -101,7 +112,8 @@ def selected(b):
 
 
 def lines(c,gid):
-    return [dict(x) for x in c.execute('''SELECT l.*,t.start_us,t.end_us FROM energy_trade_item_line l
+    return [dict(x) for x in c.execute('''SELECT l.*,t.start_us,t.end_us,o.quantity_wh AS offer_wh,o.bands_json FROM energy_trade_item_line l
+        LEFT JOIN energy_trade_offer o ON o.line_id=l.id
         JOIN energy_trade_slot t ON t.id=l.slot_id WHERE group_id=? ORDER BY l.slot_id,l.pool_id''',(gid,))]
 
 
@@ -219,6 +231,12 @@ def adopt(c,ctx,actor,ev,b):
     reviews=[one(c,"""SELECT r.* FROM energy_trade_review_event r JOIN energy_trade_sub_group s
         ON s.id=r.sub_group_id WHERE s.submission_id=? AND s.group_id=? AND r.state='approved'""",
         sid,g['group']) for g in groups]
+    for review in reviews:
+        for grant in ('read','review'):
+            permission=one(c,"""SELECT allowed,event_id FROM energy_trade_grant_event WHERE scope_id=? AND principal=?
+                AND permission=? ORDER BY event_id DESC LIMIT 1""",ctx['id'],review['actor'],grant)
+            if not permission['allowed'] or permission['event_id']>review['event_id']:
+                raise PermissionError('审核人授权已变化，须重新送审')
     snapshot=dict(groups=groups,reason=reason(b),reviews=reviews,edition=b['edition'],source_mode=ctx['environment'])
     c.execute('INSERT INTO energy_trade_adoption VALUES(?,?,?,?,?,?)',(aid,sid,actor,digest(snapshot),encoded(snapshot),ev))
     effects=[]

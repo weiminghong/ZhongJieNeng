@@ -6,7 +6,7 @@ from .energy_trade_scope import scaled,micros,one,reason,balance
 
 def register(c,ctx,actor,ev,body):
     kind=body.get('kind')
-    if kind not in ('contract','submission','trade','meter','delivery','bill','payment','green','cancel'):
+    if kind not in ('contract','submission','trade','meter','delivery','bill','payment','green','cancel','accepted','rejected'):
         raise ValueError('请核对单据类型')
     if any(not isinstance(body.get(k),str) or not body[k].strip() for k in ('issuer','number')):
         raise ValueError('请填写原件出具方和编号')
@@ -47,10 +47,13 @@ def register(c,ctx,actor,ev,body):
             currency=line.get('currency')
             if (money or priced) and currency!='USD':
                 raise ValueError('当前演练只支持明确标明美元的同币种原件')
+            lid=ident('proof')
             c.execute('INSERT INTO energy_trade_doc_line VALUES(?,?,?,?,?,?,?,?)',
-                      (ident('proof'),rid,i,line['slot'],None if money else scaled(line['quantity_mwh']),
+                      (lid,rid,i,line['slot'],None if money else scaled(line['quantity_mwh']),
                        scaled(line['price'],6,True) if priced else None,
                        scaled(line['amount'],2,True) if money else None,currency))
+            from .energy_trade_orders import link
+            link(c,ctx,kind,line,lid)
     return dict(document=doc,revision=rid)
 
 
@@ -65,6 +68,11 @@ def verify(c,ctx,actor,ev,body):
         raise ValueError('请明确复核结论')
     c.execute('INSERT INTO energy_trade_doc_status VALUES(?,?,?,?,?)',
               (r['id'],actor,body['decision'],reason(body),ev))
+    if r['rev']>1 and body['decision']=='approved' and r['kind'] not in ('contract','bill','payment'):
+        if c.execute("""SELECT 1 FROM energy_trade_doc_rev v JOIN energy_trade_doc_line l ON v.id=l.doc_rev_id
+                JOIN energy_trade_allocation a ON l.id=a.line_id WHERE v.doc_id=?
+                GROUP BY a.line_id,a.effect_id HAVING sum(a.quantity_wh)>0""",(r['doc_id'],)).fetchone():
+            raise ValueError('旧版仍有生效分摊，须先按原凭证冲正')
     if body['decision']=='rejected':
         return dict(state='rejected')
     if r['kind']!='contract':

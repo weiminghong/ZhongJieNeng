@@ -166,7 +166,8 @@ def exercise(db,f):
             log.append([label,actual])
     def draft(rev,rows):
         return call('draft',dict(plan_id=pid,expected_revision=rev,groups=[
-            [dict(slot=slot(h),pool=pool,quantity_mwh=str(q)) for h,q in g] for g in rows]))
+            [dict(slot=slot(h),pool=pool,quantity_mwh=str(q),**(dict(offer=dict(currency='USD',quantity_mwh='10',
+                bands=[dict(quantity_mwh='10',price='39')])) if h==15 else {})) for h,q in g] for g in rows]))
     def confirmed(d,submission=None):
         b=dict(edition=d['edition'],groups=d['groups'])
         if submission:b['submission']=submission
@@ -249,14 +250,30 @@ def exercise(db,f):
         c.execute('RELEASE scenario')
     a=adopt(d,s)
     check('adopted',[12,86,0,2])
+    with opened(db) as c:
+        eff=one(c,'SELECT id FROM energy_trade_effect WHERE adoption_id=? AND slot_id=?',a['adoption'],slot(15))['id']
+    def match(kind,line,q,**kw):
+        return call('allocate',dict(kind=kind,line=line,effect=eff,quantity_mwh=str(q),**kw))
+    def order(kind,q,parent=None,price=None):
+        line=voucher(kind,kind,15,quantity_mwh=str(q),parent=parent,
+                     **(dict(price=str(price),currency='USD') if price is not None else {}))
+        match(kind,line,q)
+        return line
+    bid=order('submission',10,price=39)
+    accepted=order('accepted','9.5',bid)
+    order('rejected','0.5',bid)
+    deal=order('trade',9,accepted,40)
+    cancel=voucher('cancel','cancel',15,parent=accepted,quantity_mwh='1')
+    denied(lambda:match('cancel',cancel,1))
+    cancelled=match('cancel',cancel,'0.5')
+    denied(lambda:match('cancel',cancel,1,reversal_of=cancelled['allocation']))
     with opened(db,write=True) as c:
         advance_exercise(c,scope,users['acceptor'],day+'T16:00:00Z')
     deliver(a,15,38)
     check('delivered',[50,48,0,2])
     print(log,flush=True)
-    def priced(kind,q,p):
-        return voucher(kind,kind,15,quantity_mwh=str(q),price=str(p),currency='USD')
-    base=dict(submission=priced('submission',10,39),trade=priced('trade',9,40),meter=priced('meter',46,35),
+    meter=order('meter',46,price=35)
+    base=dict(submission=bid,trade=deal,meter=meter,
               basis='spot_separate_usd_half_up',meter_includes_contract=True)
     bill=voucher('bill','invoice',15,amount='327',currency='USD')
     old=call('reconcile',dict(**base,bill=bill))
