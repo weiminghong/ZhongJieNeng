@@ -70,7 +70,7 @@ def run(path, hour):
             receipt['results'][role]=dict(run=rid,points=len(points),input_hash=row['input_hash'],
                                           execution=data['native_execution_id'],first=tuple(points[0]))
     # Only the private copy in this run loses read access.
-    import os,shutil
+    import shutil
     from unittest.mock import patch
     from cecep_console import energy_joint_engine as engine
     with opened(path) as c:

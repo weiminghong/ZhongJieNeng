@@ -149,5 +149,8 @@ def attach(app,path,report_access,actor,Command):
                     c.execute('BEGIN')
                     if operation=='optimize':return optimize(c,sid,access,b.payload)
                     return statement(c,context(c,sid,access),b.payload['pool'],b.payload['month'],b.payload.get('refs'))
+            if operation=='draft':
+                # Only the complete revision workflow may retire unrelated, already submitted groups.
+                return perform(path,sid,access,b.key,operation,dict(b.payload,preserve_open=True))
             return perform(path,sid,access,b.key,operation,b.payload)
         except (KeyError,TypeError):raise ValueError('请核对分组、版本和确认意见') from None

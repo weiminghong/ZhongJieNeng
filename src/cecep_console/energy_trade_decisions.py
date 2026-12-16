@@ -130,6 +130,8 @@ def draft(c,ctx,actor,ev,b):
         for r in list(c.execute('''SELECT o.* FROM energy_trade_open o JOIN energy_trade_group_link l
                 ON l.group_id=o.group_id WHERE l.edition_id=?''',(old['id'],))):
             if r['group_id'] not in ids:
+                if b.get('preserve_open'):
+                    raise ValueError('本版仍有已送审的调整组，请先处理或撤回后再改量')
                 finish(c,r,'expired','调整依据已更新',actor,ev)
     return dict(edition=edition,revision=rev,groups=ids)
 

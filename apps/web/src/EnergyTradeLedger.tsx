@@ -13,9 +13,10 @@ type Sum=Ref&{state:string|null;slot:string;amount:number;difference:number;orde
 export type Sheet={plan:string;revision:number;scope:string;clock:string;ops:string[];documents:Doc[];lines:Line[];
  slots:{id:string;start:string;editable:boolean;ended:boolean}[];
  effects:{id:string;slot:string;qty:string;pool:string}[];
- pools:(Ref&{kind:string;rev:number;held:string;committed:string;fulfilled:string;available:string})[];
+ payments:(Ref&{bill:string;payment:string;original:number;remaining:number})[];
+ pools:(Ref&{statements:{month:string;count?:number;amount?:number;monthly?:boolean;issue?:string}[];kind:string;rev:number;held:string;committed:string;fulfilled:string;available:string})[];
  calculations:Sum[]};
-type Answer={count:number;rejected:{fee:number;balance:number;hour:number};proposal:{amounts_wh:number[];worst_minor:number;scenarios_minor:number[]}|null;fingerprint:string;missing_fee_example:{gross_minor:number[]}|null};
+type Answer={count:number;rejected:{fee:number;balance:number;hour:number};proposal:{amounts_wh:number[];worst_minor:number;charge_minor:number;scenarios_minor:number[]}|null;fingerprint:string;missing_fee_example:{gross_minor:number[]}|null};
 type Job=(op:string,payload:object)=>Promise<Answer|null>;
 const kinds:Record<string,string>={contract:'合同',submission:'申报',accepted:'受理',rejected:'拒单',trade:'成交',cancel:'撤余',meter:'计量',delivery:'实物交付',green:'绿电交付',bill:'账单',payment:'收付'};
 const resources:Record<string,string>={physical:'实物合同',financial:'差价合同',green:'绿电权益'};
@@ -71,7 +72,7 @@ export function Distribution({s,job}:{s:Sheet;job:Job}){
   </div>)}
   {rows.length<24&&<button type="button" onClick={()=>{edit([...rows,blank]);setAnswer(null);}}>添加同组时段</button>}
   {answer&&<p role="status">共 {answer.count} 种组合，余额不足 {answer.rejected.balance} 种，超过时段上限 {answer.rejected.hour} 种。
-   {answer.proposal?'按所列顺序拟分配 '+answer.proposal.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')+' MWh。最差情景差额 '+money(answer.proposal.worst_minor)+' 美元。':
+   {answer.proposal?'按所列顺序拟分配 '+answer.proposal.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')+' MWh。分配费 '+money(answer.proposal.charge_minor)+' 美元，模型价与方案价下的差额分别为 '+answer.proposal.scenarios_minor.map(money).join('、')+' 美元。':
     answer.missing_fee_example?'缺少费率，示例情景毛差额 '+answer.missing_fee_example.gross_minor.map(money).join('、')+' 美元，暂停排序。':'保留原安排。'}</p>}
   {(!search||answer?.proposal)&&<Field name="reason" title="调整理由"/>}
   <footer><button className="primary-button" disabled={search&&!!answer&&!answer.proposal}>{search&&!answer?'比较组合':'另存联合草案'}</button>
@@ -121,6 +122,10 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
   const v=read(e),reason=v('reason');
   if(op==='allocate')void job(op,{reason,line,kind:proof?.kind,effect:v('effect'),quantity_mwh:v('q')});
   if(op==='opening')void job(op,{reason,line,pool:v('pool')});
+  if(op==='reverse'){
+   const prior=s.payments.find(x=>x.id===v('link'));
+   if(prior)void job('payment',{reason,bill:prior.bill,payment:prior.payment,amount:v('q'),reversal_of:prior.id});
+  }
   if(op==='payment')void job(op,{reason,bill:v('bill'),payment:v('payment'),amount:v('q')});
   if(op==='close')void job(op,{reason,calc:v('calc'),corrected:v('corrected')});
   if(op==='reconcile')void job(op,{reason,bill:v('bill'),basis:'spot_separate_usd_half_up',meter_includes_contract:true,
@@ -132,6 +137,7 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
   {op==='opening'&&<Pick title="期初合同" name="pool" list={s.pools.filter(p=>p.kind==='physical')}/>}
   {op==='allocate'&&<><Pick title="生效安排" name="effect" list={s.effects.filter(x=>x.slot===slot).map(x=>({id:x.id,name:s.pools.find(p=>p.id===x.pool)?.name+' · '+x.qty+' MWh'}))}/><Field name="q" title="分摊量 MWh"/></>}
   {['payment','reconcile'].includes(op)&&<Pick title="账单" name="bill" list={refs('bill')}/>}
+  {op==='reverse'&&<><Pick title="原核销记录" name="link" list={s.payments.filter(x=>x.remaining&&rows.some(l=>l.id===x.bill)).map(x=>({...x,name:x.name+' · '+money(x.remaining)+' 美元'}))}/><Field title="冲回金额 美元" name="q"/></>}
   {op==='payment'&&<><Pick title="收付凭证" name="payment" list={refs('payment')}/><Field title="本次核销 美元" name="q"/></>}
   {op==='close'&&<><Pick title="原差异" name="calc" list={s.calculations.filter(x=>x.slot===slot&&x.state==='open')}/><Pick title="更正依据" name="corrected" list={s.calculations.filter(x=>x.slot===slot&&x.difference===0)}/></>}
  </div>
@@ -139,7 +145,7 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
  <footer><Field name="reason" title="办理依据"/><button className="primary-button">确认{actions[op]}</button></footer>
  </form>;
 }
-const actions:Record<string,string>={register:'登记原件',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',reconcile:'核算现货',payment:'收付核销',close:'差异销项'};
+const actions:Record<string,string>={register:'登记原件',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',reconcile:'核算现货',payment:'收付核销',reverse:'冲回核销',close:'差异销项'};
 function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
  const [p,set]=useState(0);
  const pages=Math.ceil(items.length/5),page=Math.min(p,Math.max(0,pages-1));
@@ -148,7 +154,7 @@ function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
 export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:boolean;records:boolean;changed:()=>void}){
  const [busy,lock]=useState(false),[error,fail]=useState(''),[op,choose]=useState(''),[message,notice]=useState('');
  const last=useRef({signature:'',key:''});
- const cmds=(records?['register']:contracts?['draft','opening']:['allocate','reconcile','close','payment']).filter(x=>s.ops.includes(x));
+ const cmds=(records?['register']:contracts?['draft','opening']:['allocate','reconcile','close','payment','reverse']).filter(x=>x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
  const job:Job=async(action,payload)=>{
   if(busy)return null;
   const signature=JSON.stringify([action,payload]);
@@ -174,7 +180,9 @@ export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:bool
     <footer><Pick title="复核结论" name="decision" list={[{id:'approved',name:'通过'},{id:'rejected',name:'驳回'}]}/><Field name="reason" title="复核意见"/><button disabled={busy}>提交复核</button></footer></form>}
   </article>}/>:<p>本单元还没有登记原件。</p>:contracts?
     s.pools.length?<List items={s.pools} show={p=><article key={p.id}><header><strong>{p.name} · {resources[p.kind]}</strong><span>第 {p.rev} 版 · MWh</span></header>
-    <div className="trade-fields">{[['已履约',p.fulfilled],['待履约',p.committed],['在审',p.held],['可用',p.available]].map(([name,v])=><span key={name}>{name}　<strong>{fmt(v)}</strong></span>)}</div></article>}/>:<p>暂无已复核合同。</p>:
+    <div className="trade-fields">{[['已履约',p.fulfilled],['待履约',p.committed],['在审',p.held],['可用',p.available]].map(([name,v])=><span key={name}>{name}　<strong>{fmt(v)}</strong></span>)}</div>
+    {p.statements.map(m=><div key={m.month}>{m.month} · 本单元采用分项　{m.issue??(m.count+' 个时段 · '+(m.monthly?'汇总舍入':'逐行舍入')+' · '+money(m.amount!)+' 美元')}</div>)}</article>}/>:<p>暂无已复核合同。</p>:
     s.calculations.length?<List items={s.calculations} show={x=><article key={x.id}><strong>{x.name} · {hour(s,x.slot)} UTC</strong><div>成交 {x.orders} 笔　现货 {money(x.amount)} 美元　差异 {money(x.difference)} 美元　{x.state==='open'?'待核实':x.state==='closed'?'已销项':'已对平'}</div></article>}/>:<p>本单元还没有核算记录。</p>}
+  {!contracts&&!records&&s.payments.length>0&&<List items={s.payments} show={x=><article key={x.id}><strong>{x.name}</strong><div>原核销 {money(x.original)} 美元　冲回后保留 {money(x.remaining)} 美元</div></article>}/>}
  </section>;
 }

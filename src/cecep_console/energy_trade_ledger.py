@@ -5,6 +5,31 @@ from .energy_trade_decisions import latest,eligible
 from .energy_trade_api import allowed,stamp,quantity
 
 
+def month_view(c,ctx,pool,slots,effects,proofs):
+    """Never infer a meter price across conflicting readings or different slots."""
+    from .energy_trade_pricing import statement
+    periods={}
+    for e in effects:
+        if e['pool']==pool['id'] and e['qty']!='0':
+            periods.setdefault(slots[e['slot']][:7],[]).append(e)
+    rows=[]
+    for month,items in sorted(periods.items()):
+        refs={}
+        try:
+            if pool['kind']=='financial':
+                for e in items:
+                    choices=[l for l in proofs if l['slot']==e['slot'] and l['kind']=='meter']
+                    if not choices or len({x['price'] for x in choices})!=1:
+                        raise ValueError('须核实对应时段的计量参考价')
+                    refs[e['id']]=choices[0]['id']
+            result=statement(c,ctx,pool['id'],month,refs)
+            rows.append(dict(month=month,count=len(result['rows']),amount=result['amount_minor'],
+                             monthly=result['rounding']=='month_half_up'))
+        except ValueError as exc:
+            rows.append(dict(month=month,issue=str(exc)))
+    return rows
+
+
 def ledger(c,pid,access):
     edition=latest(c,pid)
     candidates=c.execute("""SELECT s.scope_id FROM energy_trade_evidence_set s
@@ -56,6 +81,20 @@ def ledger(c,pid,access):
         for x in c.execute("""SELECT e.* FROM energy_trade_effect e JOIN energy_trade_slot t ON t.id=e.slot_id
             WHERE t.scope_id=? AND e.adoption_id IS NOT NULL AND NOT EXISTS
             (SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id) ORDER BY t.start_us""",(sid,))]
+    labels={x['id']:x['start'] for x in slots}
+    for pool in pools:
+        pool['statements']=month_view(c,ctx,pool,labels,effects,proofs)
+    payments=[]
+    known={x['id']:x for x in proofs}
+    for pay in c.execute("""SELECT l.*,(SELECT coalesce(sum(r.amount_minor),0)
+            FROM energy_trade_line_link r WHERE r.reversal_of=l.id) reversed_minor
+            FROM energy_trade_line_link l JOIN energy_trade_doc_line b ON b.id=l.bill_id
+            JOIN energy_trade_slot t ON t.id=b.slot_id WHERE t.scope_id=? AND l.reversal_of IS NULL
+            ORDER BY l.event_id DESC""",(sid,)):
+        if pay['bill_id'] in known and pay['payment_id'] in known:
+            payments.append(dict(id=pay['id'],bill=pay['bill_id'],payment=pay['payment_id'],
+                name=known[pay['bill_id']]['name']+' · '+known[pay['payment_id']]['name'],
+                original=pay['amount_minor'],remaining=pay['amount_minor']+pay['reversed_minor']))
     calculations=[]
     for x in c.execute("""SELECT a.*,(SELECT i.state FROM energy_trade_issue_event i WHERE i.calc_id=a.id
            ORDER BY rev DESC LIMIT 1) status,d.external_key,r.rev FROM energy_trade_calc a
@@ -65,4 +104,4 @@ def ledger(c,pid,access):
             amount=x['amount_minor'],difference=x['difference_minor'],state=x['status'],
             orders=len(json.loads(x['inputs_json']).get('orders',[]))))
     return dict(scope=sid,plan=pid,revision=edition['rev'] if edition else 0,ops=ops,clock=stamp(ctx['clock_us']),
-                pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations)
+                pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations,payments=payments)
