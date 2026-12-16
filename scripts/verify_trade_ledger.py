@@ -47,10 +47,13 @@ def cycle(db,f,scope,pid,users):
             reason='隔离流程核对已有样本',**kw),user.principal,ident('review'),user,operator_name='隔离演练人员')['instance_review']
     with opened(db) as c:
         state=instances.workspace(c,part)
-    original=state['items'][0]
-    fields=dict(original['fields'],action='按对应小时另核对偏差，保留缺少履约记录的时段。')
+    original=next(x for x in state['items'] if x['id']=='metric-day_price')
+    facts={x['label']:x['text'] for x in original['facts']}
+    conclusion=f"日前电价共配对 {facts['共同样本']}，平均绝对误差为 {facts['平均绝对误差']}。"
+    fields=dict(original['fields'],conclusion=conclusion,cause='偏差原因尚无独立证据',
+                action='按对应小时另核对偏差，保留缺少履约记录的时段。')
     state=edit(original,'edit',writer,fields=fields)
-    changed=state['items'][0]
+    changed=next(x for x in state['items'] if x['id']==original['id'])
     assert changed['original_fields']==original['fields'] and changed['facts']==original['facts']
     for item in state['items']:
         if item.get('judgement',{}).get('kind')=='zero_error' and not item['fields']['conclusion']:
