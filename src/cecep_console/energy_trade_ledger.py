@@ -1,0 +1,68 @@
+"""Ledger views scoped to the selected plan and its authorized exercise."""
+import json
+from .energy_trade_scope import one,context,balance
+from .energy_trade_decisions import latest,eligible
+from .energy_trade_api import allowed,stamp,quantity
+
+
+def ledger(c,pid,access):
+    edition=latest(c,pid)
+    candidates=c.execute("""SELECT s.scope_id FROM energy_trade_evidence_set s
+        JOIN energy_plan p ON p.bundle_id=s.bundle_id WHERE p.id=? AND (? IS NULL OR s.id=?)""",
+        (pid,edition and edition['set_id'],edition and edition['set_id']))
+    ids=[x[0] for x in candidates if allowed(c,x[0],access,'read')]
+    if not ids:return None
+    if len(ids)!=1:raise ValueError('同一预测已绑定多个交易单元，请先指定本次演练范围')
+    sid=ids[0]
+    ctx=context(c,sid,access)
+    ops=[op for op in ('register','verify','draft','allocate','opening','reconcile','payment','close')
+         if allowed(c,sid,access,op)]
+    try:_,_,starts=eligible(c,ctx,pid)
+    except ValueError:starts=set()
+    slots=[dict(id=x['id'],start=stamp(x['start_us']),editable=x['start_us'] in starts,
+                ended=x['end_us']<=ctx['clock_us']) for x in c.execute(
+                    'SELECT * FROM energy_trade_slot WHERE scope_id=? ORDER BY start_us',(sid,))]
+    pools=[]
+    for row in c.execute("""SELECT p.id,d.external_key,d.issuer FROM energy_trade_pool p
+            JOIN energy_trade_document d ON d.id=p.doc_id WHERE p.scope_id=? ORDER BY d.external_key""",(sid,)):
+        lim=balance(c,sid,row['id'])
+        pools.append(dict(id=row['id'],name=row['issuer']+' · '+row['external_key'],rev=lim['rev'],
+            kind=lim['resource_kind'],available=quantity(lim['available_wh']),held=quantity(lim['reserved']),
+            committed=quantity(lim['committed']),fulfilled=quantity(lim['fulfilled'])))
+    docs=[]
+    proofs=[]
+    for x in c.execute("""SELECT r.*,d.kind,d.external_key,d.issuer,a.actor,s.state,
+            EXISTS(SELECT 1 FROM energy_trade_doc_rev u WHERE u.doc_id=d.id AND u.rev>r.rev) newer,
+            EXISTS(SELECT 1 FROM energy_trade_doc_rev u JOIN energy_trade_doc_status z ON z.doc_rev_id=u.id
+                WHERE u.doc_id=d.id AND u.rev>r.rev AND z.state='approved') replaced
+            FROM energy_trade_doc_rev r JOIN energy_action a ON a.id=r.event_id
+            JOIN energy_trade_document d ON d.id=r.doc_id LEFT JOIN energy_trade_doc_status s ON s.doc_rev_id=r.id
+            WHERE d.book_id=? AND a.object_id=? ORDER BY a.id DESC""",(ctx['book_id'],sid)):
+        title=f"{x['issuer']} · {x['external_key']} · 第{x['rev']}版"
+        raw=json.loads(x['original_json'])
+        doc=dict(id=x['id'],name=title,kind=x['kind'],state=x['state'],replaced=bool(x['replaced']),
+                 pending=not x['state'] and not x['newer'] and access.principal!=x['actor'],lines=[])
+        if x['kind']=='contract':
+            doc['contract']=dict(start=raw['start'],end=raw['end'],cap=raw['cap_mwh'],resource=raw['resource'],
+                                 terms=raw.get('terms'))
+        for l in c.execute("SELECT * FROM energy_trade_doc_line WHERE doc_rev_id=? ORDER BY line_no",(x['id'],)):
+            item=dict(id=l['id'],kind=x['kind'],slot=l['slot_id'],name=title+' · 第'+str(l['line_no'])+'行',
+                      qty=quantity(l['quantity_wh']) if l['quantity_wh'] is not None else None,
+                      price=quantity(l['price_micro']) if l['price_micro'] is not None else None,amount=l['amount_minor'])
+            doc['lines'].append(item)
+            if x['state']=='approved' and not x['replaced']:proofs.append(item)
+        docs.append(doc)
+    effects=[dict(id=x['id'],pool=x['pool_id'],slot=x['slot_id'],qty=quantity(x['quantity_wh']))
+        for x in c.execute("""SELECT e.* FROM energy_trade_effect e JOIN energy_trade_slot t ON t.id=e.slot_id
+            WHERE t.scope_id=? AND e.adoption_id IS NOT NULL AND NOT EXISTS
+            (SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id) ORDER BY t.start_us""",(sid,))]
+    calculations=[]
+    for x in c.execute("""SELECT a.*,(SELECT i.state FROM energy_trade_issue_event i WHERE i.calc_id=a.id
+           ORDER BY rev DESC LIMIT 1) status,d.external_key,r.rev FROM energy_trade_calc a
+           JOIN energy_trade_doc_line l ON l.id=a.bill_line JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
+           JOIN energy_trade_document d ON d.id=r.doc_id WHERE a.scope_id=? ORDER BY a.event_id DESC""",(sid,)):
+        calculations.append(dict(id=x['id'],slot=x['slot_id'],name=f"{x['external_key']} · 第{x['rev']}版",
+            amount=x['amount_minor'],difference=x['difference_minor'],state=x['status'],
+            orders=len(json.loads(x['inputs_json']).get('orders',[]))))
+    return dict(scope=sid,plan=pid,revision=edition['rev'] if edition else 0,ops=ops,clock=stamp(ctx['clock_us']),
+                pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations)

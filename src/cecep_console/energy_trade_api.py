@@ -127,10 +127,27 @@ def attach(app,path,report_access,actor,Command):
         with opened(path) as c:data=export(c,sid,bid,access)
         return Response(data,media_type='text/csv',headers={'Content-Disposition':'attachment; filename="adoption.csv"','Cache-Control':'no-store'})
 
+    @app.get('/api/v1/energy/trade/plans/{pid}/ledger')
+    def books(pid:str,request:Request):
+        from .energy_trade_ledger import ledger
+        access=report_access(request)
+        with opened(path) as c:
+            c.execute('BEGIN')
+            return dict(plan=pid,ledger=ledger(c,pid,access))
+
     @app.post('/api/v1/energy/trade/{sid}/{operation}')
     def command(sid:str,operation:str,request:Request,b:Command):
         access=report_access(request)
-        if actor(request)!=access.principal or operation not in ('review','submit','withdraw','adopt'):
+        if actor(request)!=access.principal or operation not in ('review','submit','withdraw','adopt',
+                'draft','register','verify','opening','allocate','payment','close','reconcile','optimize','statement'):
             raise PermissionError('未授权的交易操作')
-        try:return perform(path,sid,access,b.key,operation,b.payload)
+        try:
+            if operation in ('optimize','statement'):
+                from .energy_trade_optimizer import optimize
+                from .energy_trade_pricing import statement
+                with opened(path) as c:
+                    c.execute('BEGIN')
+                    if operation=='optimize':return optimize(c,sid,access,b.payload)
+                    return statement(c,context(c,sid,access),b.payload['pool'],b.payload['month'],b.payload.get('refs'))
+            return perform(path,sid,access,b.key,operation,b.payload)
         except (KeyError,TypeError):raise ValueError('请核对分组、版本和确认意见') from None

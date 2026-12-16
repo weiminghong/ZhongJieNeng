@@ -55,6 +55,16 @@ def report_access(request):
     return access
 
 
+def prepare_databases(path):
+    from .energy_period_report import initialize as initialize_reports
+    initialize(path)
+    initialize_reports(path)
+    with opened(path) as c:
+        for table in ('energy_trade_dispatch','energy_trade_report_link','energy_period_report_job'):
+            if not c.execute('SELECT 1 FROM sqlite_master WHERE type=? AND name=?',('table',table)).fetchone():
+                raise ValueError('后台任务所需数据结构尚未完成迁移')
+
+
 def create_app(db_path=None, *, start_worker=True):
     path = Path(db_path or location())
 
@@ -76,9 +86,7 @@ def create_app(db_path=None, *, start_worker=True):
         from .storage import Store
         with Store() as shared:
             shared.initialize()
-        initialize(path)
-        from .energy_period_report import initialize as initialize_reports
-        initialize_reports(path)
+        prepare_databases(path)
         from .energy_runtime import worker
         from .energy_simulation import controller
         stop = threading.Event()

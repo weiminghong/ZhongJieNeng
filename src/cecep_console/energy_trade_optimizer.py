@@ -87,7 +87,7 @@ def optimize(c,scope,access,b):
             example=dict(amounts_wh=[x[0] for x in candidate],gross_minor=list(map(cents,gross)))
             if sample is None:sample=example
             continue
-        cost=sum(x[3] for x in candidate if x[1])
+        cost=sum((x[3] for x in candidate if x[1]),Decimal(0))
         values=[cents(v-cost) for v in gross]
         score=(min(values),sum(values),-sum(abs(x[1]) for x in candidate))
         if best is None or score>best[0]:
