@@ -100,18 +100,18 @@ function PlanPanel({ctx,planId,setPlanId,selected,choose,revision,changed,openPr
 
  const choices=ctx.plans.some(p=>p.id===plan.id)?ctx.plans:[plan,...ctx.plans];
  return <section className="plan-workbench plan-office plan-office-clean" aria-label="量价方案工作区">
-  <header className="plan-office-heading"><div><h2>{plan.purpose==='day_ahead'?'日前量价方案':'日内调整方案'}</h2><span>第{plan.version}版</span><span className="mq-plan-state">{status}</span></div><div className="plan-office-tools">
+  <header className="plan-office-heading"><div><h2>{plan.purpose==='day_ahead'?'日前量价方案':'日内调整方案'}</h2><span>第{plan.version}版</span><span className="mq-plan-state">{plan.trade&&!plan.trade.restricted&&plan.trade.schedule.length?'按组采用':status}</span></div><div className="plan-office-tools">
    {choices.length>1&&<BusinessSelect aria-label="选择保存方案" value={plan.id} disabled={locked} onChange={e=>setPlanId(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>第{p.version}版 · {p.purpose==='day_ahead'?'日前':'日内'} · {fullTime(p.created_at).slice(5,16)} UTC · {'archived_at' in p?p.archived_at?'已归档':'待核对':p.archive?'已归档':'待核对'}</option>)}</BusinessSelect>}
    {!plan.trade&&<EnergyDocumentDownload path={'/api/v1/energy/plans/'+plan.id+'/document?'+new URLSearchParams({revision:String(business.data?.draft?.revision||0),checks:String(report?.history_total||0),archived:String(!!plan.archive)})} name="方案" disabled={locked||!report||!business.data||!matches}/>}
    <button type="button" onClick={()=>showOverlay('opinions')}>改进意见</button><button type="button" onClick={()=>showOverlay('detail','support')}>依据与记录</button>
    <button type="button" className="primary-button" disabled={!!generationReason} title={generationReason||undefined} aria-describedby={position.readOnlyReason?'plan-generation-reason':undefined} onClick={()=>void command('reassess')}>{busy==='reassess'?'正在提交…':activeTask?'正在研判…':ready?'重新研判':'生成方案'}</button>
   </div></header>
-  {position.readOnlyReason&&<div className="plan-office-position" role="status"><p id="plan-generation-reason">{position.readOnlyReason}</p>{!position.latest&&<button type="button" disabled={locked} onClick={()=>setPlanId(position.newest.id)}>查看第{position.newest.version}版</button>}</div>}
+  {position.readOnlyReason&&<div className="plan-office-position" role="status"><p id="plan-generation-reason">{plan.trade&&!plan.trade.restricted&&plan.trade.schedule.length?'当前限制仅适用于新调整，已采用时段按下方记录履约。':position.readOnlyReason}</p>{!position.latest&&<button type="button" disabled={locked} onClick={()=>setPlanId(position.newest.id)}>查看第{position.newest.version}版</button>}</div>}
   {!matches&&<p className="energy-error" role="alert">当前日期或截止与本方案不同，已暂停操作。<button type="button" onClick={()=>setPlanId(plan.id)}>返回本版范围</button></p>}
   {(error||resource.error||task.error)&&<p className="energy-error" role="alert">{error||resource.error||task.error}</p>}{message&&<p className="energy-success" role="status">{message}</p>}
   {(activeTask||busy==='reassess')&&<div className="plan-office-progress" role="status" aria-busy="true"><strong>{task.data?.state==='running'?'正在核对依据并生成建议':'等待研判执行'}</strong><span>{task.data?.message||'正在提交当前固定版本。'}</span></div>}
   {plan.simulation&&<EnergyRollingBusiness key={'rolling:'+plan.id} planId={plan.id} revision={[revision,localRevision,plan.simulation.current_revision].join(':')} locked={locked} pick={id=>{setPlanId(id);changed();}}/>}
-  <EnergyPlanRange plan={plan} business={business.data} point={point.start} choose={choose}/>
+  <EnergyPlanRange schedule={plan.trade&&!plan.trade.restricted?plan.trade.schedule:undefined} plan={plan} business={business.data} point={point.start} choose={choose}/>
 
   {plan.trade?<EnergyTradeGroups key={plan.trade.restricted?'restricted':plan.trade.edition} book={plan.trade} changed={refresh} locked={locked||!matches}/>:<>
   <section className="mq-plan-audit" aria-label="本版方案审核">

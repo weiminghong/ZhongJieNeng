@@ -149,7 +149,14 @@ def summaries(c,rid,access):
                   payable=sum(max(0,x['paid_minor']-x['bill_minor']) for x in financial),
                   traded=quantity(sum(x['traded_wh'] for x in financial)),
                   spot=quantity(sum(x['spot_wh'] for x in financial))) if financial else None
-        result.append(dict(cash=cash,green=quantity(sum(i['fulfilled_wh'] for i in view['items']
+        periods={}
+        for item in view['items']:
+            if not item['adoption_id']:continue
+            row=periods.setdefault(stamp(item['start_us']),dict(physical=0,fulfilled=0,financial=0,green=0))
+            row[item['resource_kind']]+=item['quantity_wh']
+            if item['resource_kind']=='physical':row['fulfilled']+=item['fulfilled_wh']
+        hourly=[dict(start=start,**{k:quantity(v) for k,v in row.items()}) for start,row in periods.items()]
+        result.append(dict(hourly=hourly,cash=cash,green=quantity(sum(i['fulfilled_wh'] for i in view['items']
             if i['resource_kind']=='green' and i['adoption_id'])),hours=view['adopted_hours'],volume=quantity(sum(i['quantity_wh'] for i in rows)),
             delivered=quantity(sum(i['fulfilled_wh'] for i in rows)),
             issues=sum(x['issue']=='open' for x in view['calculations'])))

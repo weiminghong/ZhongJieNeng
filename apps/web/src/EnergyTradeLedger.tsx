@@ -9,15 +9,16 @@ type Ref={id:string;name:string};
 type Line=Ref&{slot:string;kind:string;qty:string|null;price:string|null;amount:number|null};
 type Period={start:string;end:string;price:string};
 type Doc=Ref&{kind:string;lines:Line[];pending:boolean;replaced:boolean;state:string|null;contract?:{start:string;end:string;cap:string;resource:string;terms?:{price?:string;periods?:Period[]}}};
-type Sum=Ref&{state:string|null;slot:string;amount:number;difference:number;orders:number};
-export type Sheet={plan:string;revision:number;scope:string;clock:string;ops:string[];documents:Doc[];lines:Line[];
+type Sum=Ref&{bill:number;current:boolean;unpaid:number|null;paid:number|null;spot:string;submitted:string;traded:string;delivery:string;unfilled:string;deviation:string;deals:{order:string|null;receipt:string|null;price:string;qty:string}[];state:string|null;slot:string;amount:number;difference:number;orders:number};
+export type Sheet={schedule:import("./EnergyTradeGroups").Schedule;plan:string;revision:number;scope:string;clock:string;ops:string[];documents:Doc[];lines:Line[];
  slots:{id:string;start:string;editable:boolean;ended:boolean}[];
  effects:{id:string;slot:string;qty:string;pool:string}[];
  allocations:(Ref&{slot:string;line:string;kind:string;effect:string;remaining:string})[];
  payments:(Ref&{bill:string;payment:string;original:number;remaining:number})[];
- pools:(Ref&{statements:{month:string;count?:number;amount?:number;monthly?:boolean;issue?:string}[];kind:string;rev:number;held:string;committed:string;fulfilled:string;available:string})[];
+ pools:(Ref&{contract:{start:string;end:string;cap_mwh:string;terms?:{price?:string;periods?:Period[]}|null};issuer:string;number:string;statements:{month:string;count?:number;partial?:number;expected?:number;amount?:number;monthly?:boolean;issue?:string}[];kind:string;rev:number;held:string;committed:string;fulfilled:string;available:string})[];
  calculations:Sum[]};
-type Answer={count:number;rejected:{fee:number;balance:number;hour:number};proposal:{amounts_wh:number[];worst_minor:number;charge_minor:number;scenarios_minor:number[]}|null;fingerprint:string;missing_fee_example:{gross_minor:number[]}|null};
+type Result={amounts_wh:number[];charge_minor:number;scenarios_minor:number[];worst_minor:number};
+type Answer={alternatives:Result[];viable:number;original_wh:number[];count:number;rejected:{fee:number;balance:number;hour:number};proposal:{amounts_wh:number[];worst_minor:number;charge_minor:number;scenarios_minor:number[]}|null;fingerprint:string;missing_fee_example:{gross_minor:number[]}|null};
 type Job=(op:string,payload:object)=>Promise<Answer|null>;
 const kinds:Record<string,string>={contract:'合同',submission:'申报',accepted:'受理',rejected:'拒单',trade:'成交',cancel:'撤余',meter:'计量',delivery:'实物交付',green:'绿电交付',bill:'账单',payment:'收付'};
 const resources:Record<string,string>={physical:'实物合同',financial:'差价合同',green:'绿电权益'};
@@ -39,12 +40,12 @@ function read(e:FormEvent<HTMLFormElement>){
  return (key:string)=>String(form.get(key)??'').trim();
 }
 const blank={pool:'',slot:'',qty:'',cap:'',offer:'',price:'',steps:''};
-export function Distribution({s,job}:{s:Sheet;job:Job}){
- const [rows,edit]=useState([blank]),[search,mode]=useState(false),[answer,setAnswer]=useState<Answer|null>(null);
+export function Distribution({s,job,search=false}:{s:Sheet;job:Job;search?:boolean}){
+ const [rows,edit]=useState([blank]),[objective,mode]=useState('worst_then_mean'),[answer,setAnswer]=useState<Answer|null>(null);
  const [waiting,setWaiting]=useState(false),[invalid,explain]=useState('');
  const options=s.slots.filter(t=>t.editable).map(t=>({id:t.id,name:t.start.slice(11)+' UTC'}));
  function change(i:number,key:keyof typeof blank,v:string){explain('');edit(rows.map((x,n)=>i===n?{...x,[key]:v}:x));setAnswer(null);}
- const query={plan_id:s.plan,objective:'worst_then_mean',rows:rows.map(x=>({slot:x.slot,pool:x.pool,levels:x.qty.split(/[,，]/).map(y=>y.trim()),cap_mwh:x.cap}))};
+ const query={plan_id:s.plan,objective,rows:rows.map(x=>({slot:x.slot,pool:x.pool,levels:!x.qty.trim()?'auto':x.qty.split(/[,，]/).map(y=>y.trim()),cap_mwh:x.cap}))};
  async function save(e:FormEvent<HTMLFormElement>){
   const get=read(e);
   if(waiting)return;
@@ -63,11 +64,13 @@ export function Distribution({s,job}:{s:Sheet;job:Job}){
  }
  if(!options.length)return <p>当前没有可调整的未来时段。</p>;
  return <form onSubmit={save}><fieldset disabled={waiting}>
-  <label><input type="checkbox" checked={search} onChange={e=>{mode(e.target.checked);explain('');setAnswer(null);edit([blank]);}}/>联合试算 · 优先最差情景，其次平均差额</label>
+  {search&&<header className="desk-method"><strong>合同替代现货 · 联合试算</strong>
+   <label>比较目标<select aria-label="比较目标" value={objective} onChange={e=>{mode(e.target.value);setAnswer(null);}}>
+   <option value="worst_then_mean">最差情景优先</option><option value="mean_then_worst">平均差额优先</option></select></label></header>}
   {rows.map((x,i)=><div className="trade-fields" key={i}>
    <Pick title="合同" name="pool" list={s.pools.filter(p=>!search||p.kind==='physical')} value={x.pool} set={v=>{explain('');setAnswer(null);edit(rows.map((r,n)=>i===n?{...r,pool:v,offer:'',price:'',steps:''}:r));}}/>
    <Pick title="调整时段" name="slot" list={options} value={x.slot} set={v=>change(i,'slot',v)}/>
-   <label>{search?'候选量 MWh（逗号分隔）':'分配量 MWh'}<input required value={x.qty} onChange={e=>change(i,'qty',e.target.value)}/></label>
+   <label>{search?'候选量 MWh（逗号分隔）':'分配量 MWh'}<input required={!search} placeholder={search?'留空自动生成候选量':undefined} value={x.qty} onChange={e=>change(i,'qty',e.target.value)}/></label>
    {search?<label>该时段实物上限 MWh<input required value={x.cap} onChange={e=>change(i,'cap',e.target.value)}/></label>:
     s.pools.find(p=>p.id===x.pool)?.kind==='physical'&&<>
      <label>另报电量 MWh<input required={!!x.price||!!x.steps} value={x.offer} onChange={e=>change(i,'offer',e.target.value)}/></label>
@@ -77,9 +80,20 @@ export function Distribution({s,job}:{s:Sheet;job:Job}){
   </div>)}
   {rows.length<24&&<button type="button" onClick={()=>{edit([...rows,blank]);setAnswer(null);}}>添加同组时段</button>}
   {invalid&&<span role="alert">{invalid}</span>}
-  {answer&&<p role="status">共 {answer.count} 种组合，余额不足 {answer.rejected.balance} 种，超过时段上限 {answer.rejected.hour} 种。
-   {answer.proposal?'按所列顺序拟分配 '+answer.proposal.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')+' MWh。分配费 '+money(answer.proposal.charge_minor)+' 美元，模型价与方案价下的差额分别为 '+answer.proposal.scenarios_minor.map(money).join('、')+' 美元。':
-    answer.missing_fee_example?'缺少费率，示例情景毛差额 '+answer.missing_fee_example.gross_minor.map(money).join('、')+' 美元，暂停排序。':'保留原安排。'}</p>}
+  {answer&&<section aria-label="策略比较" className="desk-trial">
+    <header><strong role="status">共 {answer.count} 种组合，{answer.viable} 种可行</strong>
+    <span>超余额 {answer.rejected.balance}　超时段上限 {answer.rejected.hour}　缺费率 {answer.rejected.fee}</span></header>
+    <p>按所选时段顺序对比，原安排 {answer.original_wh.map(x=>fmt(String(x/1e6))).join('、')} MWh。金额单位为美元，差额已扣分配费。</p>
+    {answer.alternatives.length>0&&<div className="desk-line desk-ranking desk-head"><span>顺位</span><span>分配量 MWh</span><span>分配费</span><span>模型价差额</span><span>方案价差额</span><span>最差情景</span></div>}
+    {answer.alternatives.map((v,i)=><div className="desk-line desk-ranking" key={i} data-selected={i===0&&!!answer.proposal}>
+     <strong>{i===0&&answer.proposal?'建议采用':'第 '+(i+1)+' 位'}</strong>
+     <span data-label="分配量">{v.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')}</span>
+     <span data-label="分配费">{money(v.charge_minor)}</span>
+     {v.scenarios_minor.map((x,j)=><span key={j} data-label={j?'方案价差额':'模型价差额'}>{money(x)}</span>)}
+     <strong data-label="最差情景">{money(v.worst_minor)}</strong></div>)}
+    <p>{answer.proposal?(objective==='worst_then_mean'?'优先保障两个价格情景中较低的差额。':'按两个价格情景的等权平均差额排序。')+'仅比较替代差额，原报价随安排保留。':
+     answer.missing_fee_example?'缺少分配费依据，暂停排序。':!answer.viable?'没有满足全部约束的组合。':'没有优于原安排的组合。'}</p>
+   </section>}
   {(!search||answer?.proposal)&&<Field name="reason" title="调整理由"/>}
   <footer><button className="primary-button" disabled={search&&!!answer&&!answer.proposal}>{search&&!answer?'比较组合':'另存联合草案'}</button>
    <button type="reset" onClick={()=>{explain('');edit([blank]);setAnswer(null);}}>撤销未保存修改</button></footer>
@@ -156,7 +170,7 @@ function Execute({s,job,op}:{s:Sheet;job:Job;op:string}){
  <footer><Field name="reason" title="办理依据"/><button className="primary-button">确认{actions[op]}</button></footer>
  </form>;
 }
-const actions:Record<string,string>={register:'登记原件',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',unassign:'冲正分摊',reconcile:'核算现货',payment:'收付核销',reverse:'冲回核销',close:'差异销项'};
+const actions:Record<string,string>={register:'登记原件',optimize:'策略寻优',draft:'调整分配',opening:'期初结转',allocate:'分摊凭证',unassign:'冲正分摊',reconcile:'核算现货',payment:'收付核销',reverse:'冲回核销',close:'差异销项'};
 function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
  const [p,set]=useState(0);
  const pages=Math.ceil(items.length/5),page=Math.min(p,Math.max(0,pages-1));
@@ -165,7 +179,7 @@ function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
 export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:boolean;records:boolean;changed:()=>void}){
  const [busy,lock]=useState(false),[error,fail]=useState(''),[op,choose]=useState(''),[message,notice]=useState('');
  const last=useRef({signature:'',key:''});
- const cmds=(records?['register']:contracts?['draft','opening']:['allocate','unassign','reconcile','close','payment','reverse']).filter(x=>x==='unassign'?s.ops.includes('allocate')&&s.allocations.some(a=>a.remaining!=='0'):x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
+ const cmds=(records?['register']:contracts?['optimize','draft','opening']:['allocate','unassign','reconcile','close','payment','reverse']).filter(x=>x==='optimize'?s.ops.includes('draft')&&s.slots.some(t=>t.editable):x==='unassign'?s.ops.includes('allocate')&&s.allocations.some(a=>a.remaining!=='0'):x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
  const job:Job=async(action,payload)=>{
   if(busy)return null;
   const signature=JSON.stringify([action,payload]);
@@ -179,9 +193,9 @@ export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:bool
  };
  const docs=s.documents.filter(d=>(d.kind==='contract')===contracts);
  return <section className="energy-trade-groups mq-paper" aria-label="分组台账">
-  <header><strong>隔离演练 · {s.clock} UTC</strong><footer>{cmds.map(x=><button key={x} disabled={busy} onClick={()=>{choose(op===x?'':x);fail('');notice('');}}>{op===x?'取消':actions[x]}</button>)}</footer></header>
+  <header><strong>隔离演练 · {s.clock} UTC</strong><footer>{cmds.map(x=><button key={x} className={x==='optimize'&&!op?'primary-button':undefined} disabled={busy} onClick={()=>{choose(op===x?'':x);fail('');notice('');}}>{op===x?'取消':actions[x]}</button>)}</footer></header>
   {error&&<p role="alert" className="energy-error">{error}</p>}{message&&<p role="status">{message}</p>}
-  {op&&<fieldset key={op} disabled={busy}>{op==='register'?<Entry s={s} contracts={contracts} job={job}/>:op==='draft'?<Distribution s={s} job={job}/>:<Execute s={s} op={op} job={job}/>}</fieldset>}
+  {op&&<fieldset key={op} disabled={busy}>{op==='register'?<Entry s={s} contracts={contracts} job={job}/>:(op==='draft'||op==='optimize')?<Distribution search={op==='optimize'} s={s} job={job}/>:<Execute s={s} op={op} job={job}/>}</fieldset>}
   {records?docs.length?<List items={docs} show={d=><article key={d.id}>
    <header><strong>{kinds[d.kind]} · {d.name}</strong><span>{d.replaced?'已更正':d.state==='approved'?'已复核':d.state==='rejected'?'未通过':'待复核'}</span></header>
    {d.contract&&<div>{resources[d.contract.resource]}　{d.contract.cap} MWh　{d.contract.start.slice(0,16).replace('T',' ')} 至 {d.contract.end.slice(0,16).replace('T',' ')} UTC　{d.contract.terms?.price!=null?d.contract.terms.price+' 美元/MWh':''}</div>}
@@ -190,10 +204,32 @@ export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:bool
    {d.pending&&s.ops.includes('verify')&&<form onSubmit={e=>{const v=read(e);void job('verify',{revision:d.id,decision:v('decision'),reason:v('reason')});}}>
     <footer><Pick title="复核结论" name="decision" list={[{id:'approved',name:'通过'},{id:'rejected',name:'驳回'}]}/><Field name="reason" title="复核意见"/><button disabled={busy}>提交复核</button></footer></form>}
   </article>}/>:<p>本单元还没有登记原件。</p>:contracts?
-    s.pools.length?<List items={s.pools} show={p=><article key={p.id}><header><strong>{p.name} · {resources[p.kind]}</strong><span>第 {p.rev} 版 · MWh</span></header>
-    <div className="trade-fields">{[['已履约',p.fulfilled],['待履约',p.committed],['在审',p.held],['可用',p.available]].map(([name,v])=><span key={name}>{name}　<strong>{fmt(v)}</strong></span>)}</div>
-    {p.statements.map(m=><div key={m.month}>{m.month} · 本单元采用分项　{m.issue??(m.count+' 个时段 · '+(m.monthly?'汇总舍入':'逐行舍入')+' · '+money(m.amount!)+' 美元')}</div>)}</article>}/>:<p>暂无已复核合同。</p>:
-    s.calculations.length?<List items={s.calculations} show={x=><article key={x.id}><strong>{x.name} · {hour(s,x.slot)} UTC</strong><div>成交 {x.orders} 笔　现货 {money(x.amount)} 美元　差异 {money(x.difference)} 美元　{x.state==='open'?'待核实':x.state==='closed'?'已销项':'已对平'}</div></article>}/>:<p>本单元还没有核算记录。</p>}
+    <Portfolio s={s}/>:<Reconciliation s={s}/>}
   {!contracts&&!records&&s.payments.length>0&&<List items={s.payments} show={x=><article key={x.id}><strong>{x.name}</strong><div>原核销 {money(x.original)} 美元　冲回后保留 {money(x.remaining)} 美元</div></article>}/>}
  </section>;
+}
+
+function Portfolio({s}:{s:Sheet}){
+ if(!s.pools.length)return <p>暂无已复核合同。</p>;
+ return <div className="desk-book"><List items={s.pools} show={p=>{
+  const c=p.contract,limit=Number(c.cap_mwh),done=Number(p.fulfilled);
+  const rate=c.terms?.periods?c.terms.periods.length+' 段计价':c.terms?.price!=null?fmt(c.terms.price)+' 美元/MWh':'待补计价条款';
+  return <article key={p.id}>
+   <header><strong>{resources[p.kind]}　{p.number}</strong><span>{p.issuer}　·　第 {p.rev} 版</span></header>
+   <div className="desk-caption">{c.start.slice(0,16).replace('T',' ')} 至 {c.end.slice(0,16).replace('T',' ')} UTC　·　{rate}</div>
+   <div className="desk-values">{[['签约电量',c.cap_mwh],['已履约',p.fulfilled],['待履约',p.committed],['在审占用',p.held],['可用余额',p.available]].map(([label,x])=><div key={label}><span>{label}</span><strong>{fmt(x)} <small>MWh</small></strong></div>)}</div>
+   {limit>0&&<div className="desk-progress"><progress max={limit} value={done} aria-label="合同履约率"/><span>已履约 {(100*done/limit).toFixed(1)}%</span></div>}
+   <List items={p.statements} show={m=><div key={m.month} className="desk-note">{m.month}　{m.issue?(m.partial!=null?'已核 '+m.count+' / '+m.expected+' 段，分项 '+money(m.partial)+' 美元。':'')+m.issue:(m.count+' 个时段 · '+(m.monthly?'汇总舍入':'逐行舍入')+' · '+money(m.amount!)+' 美元')}</div>}/>
+  </article>
+ }}/></div>;
+}
+
+function Reconciliation({s}:{s:Sheet}){
+ if(!s.calculations.length)return <p>本单元还没有核算记录。</p>;
+ return <List items={s.calculations} show={x=><article key={x.id}>
+  <header><strong>{hour(s,x.slot)} UTC　{x.name}</strong><span>{x.state==='open'?'差异待核实':x.state==='closed'?'差异已销项':'账单已对平'}　{!x.current?'旧版':x.unpaid===0?'已核销':x.unpaid!>0?'待收款':'待付款'}</span></header>
+  {x.current&&<div className="desk-values">{[['申报',x.submitted],['成交',x.traded],['实物交付',x.delivery],['现货实交',x.spot],['交付偏差',x.deviation]].map(([k,v])=><div key={k}><span>{k}</span><strong>{fmt(v)} <small>MWh</small></strong></div>)}</div>}
+  {x.current&&<List items={x.deals} show={d=><div key={d.receipt??d.order} className="desk-line desk-deal"><span>{d.order??'旧申报'}</span><span>{d.receipt??'旧成交回执'}</span><strong>{fmt(d.qty)} MWh × {fmt(d.price)} 美元/MWh</strong></div>}/>}
+  <div className="desk-values desk-money">{([['现货核算',x.amount],['账单',x.bill],['账单差异',x.difference],['已核销',x.paid],[(x.unpaid??0)<0?'未付':'未收',x.unpaid==null?null:Math.abs(x.unpaid)]] as const).map(([k,v])=>v!=null&&<div key={k}><span>{k} · 美元</span><strong>{money(v)}</strong></div>)}</div>
+ </article>}/>;
 }

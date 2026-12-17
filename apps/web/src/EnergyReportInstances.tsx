@@ -40,11 +40,11 @@ export default function EnergyReportInstances({report:p,children,changed,editing
  return <div className="epr-reader report-instance-reader" data-report-id={p.id}>
   {!!p.body.instance_protocol&&state&&state.items.length>0&&<header className="mq-report-lead">
    <div><span>{state.items[0].title}</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
-   <h2>{state.items[0].fields.conclusion||state.items[0].title}</h2>
-   <p>{state.items[0].facts[0]?state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
+   <h2>{p.body.analysis.brief?p.body.summary:state.items[0].fields.conclusion||state.items[0].title}</h2>
+   <p>{p.body.analysis.brief?'按已保存的原始观测与同点预测计算':state.items[0].facts[0]?state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
   </header>}
   {!p.body.instance_protocol&&p.body.analysis.mode==='llm_assisted'&&p.body.analysis.status==='succeeded'&&p.body.summary&&<p className="report-instance-summary">{p.body.summary}</p>}
-  {p.body.analysis.mode==='deterministic_tools_only'&&<p className="report-instance-mode" role="status">专业文字未生成</p>}
+  {p.body.analysis.mode==='deterministic_tools_only'&&<p className="report-instance-mode" role="status">{p.body.analysis.brief?'依据固定指标生成 · 未调用大模型':'本版未生成专业文字'}</p>}
   {problem&&<p className="energy-error" role="alert">{problem}</p>}
   {Object.entries(sections).map(([key,name])=>{
    const items=state?.items.filter(x=>x.section===key)||[],page=Math.min(pages[key]||0,Math.max(0,Math.ceil(items.length/5)-1));

@@ -242,6 +242,15 @@ def report_file(c,rid,workspace_hash,archived,full=False,*,access=None):
     for index,group in enumerate(groups,1):
         doc.body(f"隔离演练第 {index} 组记录　采用 {group['hours']} 小时　实物安排 {group['volume']} MWh　"
                  f"已交付 {group['delivered']} MWh　未销项 {group['issues']} 笔")
+        if group.get('cash'):
+            cash=group['cash']
+            doc.body(f"现货成交 {cash['traded']} MWh　实交 {cash['spot']} MWh　"
+                     f"有效账单 {cash['amount']/100:.2f} 美元　待收 {cash['receivable']/100:.2f} 美元　"
+                     f"待付 {cash['payable']/100:.2f} 美元")
+        if full and group['hourly']:
+            doc.table(['交付 UTC','实物安排','实物交付','差价合同','绿电权益'],
+                      [[x[k] for k in ('start','physical','fulfilled','financial','green')]
+                       for x in group['hourly']],[48,30,30,30,30])
         doc.note('演练数量来自本报告截止时的分组记录，未计入正式经营金额。')
     for item in active:
         rec=item.get('reconciliation') or {}

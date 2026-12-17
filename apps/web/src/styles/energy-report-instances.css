@@ -50,3 +50,12 @@
  .report-instance-archive { padding:18px 16px; }
  .report-instance-archive .epr-review-footer>div { flex-basis:100%; }
 }
+
+.desk-review {display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;padding:16px 20px;background:var(--ce-color-primary-container);border-inline-start:3px solid var(--ce-color-primary);font-variant-numeric:tabular-nums}
+.desk-review span {font-size:14px}
+.desk-review b {font-size:17px;color:var(--ce-color-brand-deep)}
+.desk-review button {margin-inline-start:auto}
+.energy-app .report-instance-reader .report-instance-field {padding:8px 0;line-height:1.65}
+.energy-app .report-instance-reader .report-instance-heading {margin-bottom:12px}
+.energy-app .report-instance-reader .report-instance-facts {margin-bottom:14px}
+@media(max-width:680px){.energy-app .report-instance-reader {padding:16px!important}.desk-review{display:grid;gap:6px}.desk-review button{margin:0}}

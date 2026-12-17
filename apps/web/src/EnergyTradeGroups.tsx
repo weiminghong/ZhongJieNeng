@@ -1,11 +1,13 @@
 import {useRef,useState} from 'react';
 import {operationKey,request} from './api';
+import BusinessSelect from './BusinessSelect';
 import {Pages} from './EnergyDetail';
 import './styles/energy-trade-groups.css';
 
 type Line={power:number;price:number;spread:number|null;kind:'physical'|'financial'|'green';start:string;end:string;contract:string;old:string;planned:string;change:string;active:string|null;available:string;offer:string|null};
-type Group={edition:string;comparison:{worst_minor:number|null;mean_minor:number|null;allocation_fees_minor:number|null;exclusions:string;assumptions:string}|null;id:string;state:string;ops:string[];reason:string|null;revision:number|null;submitted:string|null;submission:string|null;token:string|null;blocked:string|null;rows:Line[]};
-type Book={scope:string;edition:string;revision:number;groups:Group[];batches:string[];clock:string;restricted?:false};
+type Group={optimization?:{count:number;viable:number;query:{objective:string}}|null;edition:string;comparison:{worst_minor:number|null;mean_minor:number|null;allocation_fees_minor:number|null;exclusions:string;assumptions:string}|null;id:string;state:string;ops:string[];reason:string|null;revision:number|null;submitted:string|null;submission:string|null;token:string|null;blocked:string|null;rows:Line[]};
+export type Schedule={start:string;physical:string;green:string;financial:string;offer:string|null;versions:number[]}[];
+type Book={schedule:Schedule;scope:string;edition:string;revision:number;groups:Group[];batches:string[];clock:string;restricted?:false};
 export type TradeBook=Book|{restricted:true};
 const labels:Record<string,string>={draft:'草案',submitted:'待复核',approved:'已通过',adopted:'已采用',expired:'已失效',rejected:'已驳回',returned:'待补充',withdrawn:'已撤回'};
 const actions:Record<string,string>={submit:'送审并预留',adopt:'确认采用本组',withdraw:'撤回送审',approved:'通过',returned:'退回补充',rejected:'驳回'};
@@ -37,6 +39,7 @@ function Review({book,g,n,changed,locked}:{book:Book;g:Group;n:number;changed:()
    合同调整差额 · 最差情景 {(g.comparison.worst_minor/100).toFixed(2)} 美元　情景平均 {(g.comparison.mean_minor/100).toFixed(2)} 美元
    <div>{g.comparison.assumptions}。{g.comparison.exclusions}</div>
   </div>}
+  {g.optimization&&<p>按{g.optimization.query.objective==='mean_then_worst'?'平均差额':'最差情景'}优先选出，{g.optimization.count} 个组合中有 {g.optimization.viable} 个可行。</p>}
   {g.reason&&<div>上次意见　{g.reason}</div>}
   {g.blocked&&<div role="status">{g.blocked}</div>}
   {g.ops.length>0&&<footer>
@@ -48,13 +51,23 @@ function Review({book,g,n,changed,locked}:{book:Book;g:Group;n:number;changed:()
 }
 
 export default function EnergyTradeGroups({book,changed,locked}:{book:TradeBook;changed:()=>void;locked:boolean}){
- const [page,setPage]=useState(0),[batch,setBatch]=useState(0);
+ const [page,setPage]=useState(0),[batch,setBatch]=useState(''),[offset,move]=useState(0);
  if(book.restricted)return <div role="status">本版已分组，当前账号没有该交易单元的查看权限。</div>;
+ const link=book.batches.includes(batch)?batch:book.batches[book.batches.length-1];
+ const orders=book.schedule;
  return <section className="energy-trade-groups" aria-label="分组采用">
   <header><h2>合同分配 · 隔离演练</h2><span>第 {book.revision} 版　业务时钟 {book.clock} UTC</span></header>
+  {orders.length>0&&<div>
+   <div className="desk-line desk-positions desk-head"><span>交付时段 UTC</span><span>实物安排</span><span>差价合同</span><span>绿电权益</span><span>拟报现货</span><span>采用版本</span></div>
+   {orders.slice(offset*5,offset*5+5).map(r=><div className="desk-line desk-positions" key={r.start}>
+    <strong>{r.start.slice(11)} <small> · MWh</small></strong>
+    {([['实物安排',r.physical],['差价合同',r.financial],['绿电权益',r.green],['拟报现货',r.offer]] as const).map(([k,v])=><span key={k} data-label={k}>{v===null?'未报量':show(v)}</span>)}
+    <span data-label="采用版本">第 {r.versions.join('、')} 版</span></div>)}
+   {orders.length>5&&<Pages page={offset} pages={Math.ceil(orders.length/5)} set={move} total={orders.length}/>}
+  </div>}
   {book.groups.slice(page*5,page*5+5).map((g,i)=><Review key={[g.id,g.state,g.revision,g.token].join(':')} book={book} g={g} n={page*5+i+1} changed={changed} locked={locked}/>)}
   {book.groups.length>5&&<Pages page={page} pages={Math.ceil(book.groups.length/5)} set={setPage} total={book.groups.length}/>}
-  <footer>{book.batches.slice(batch*5,batch*5+5).map((id,i)=><a key={id} href={'/api/v1/energy/trade/'+encodeURIComponent(book.scope)+'/batches/'+encodeURIComponent(id)} download>导出第 {batch*5+i+1} 批采用明细</a>)}</footer>
-  {book.batches.length>5&&<Pages page={batch} pages={Math.ceil(book.batches.length/5)} set={setBatch} total={book.batches.length}/>}
+  {link&&<footer className="desk-export"><BusinessSelect aria-label="采用批次" value={link} onChange={e=>setBatch(e.target.value)}>{book.batches.map((id,i)=><option key={id} value={id}>第 {i+1} 批采用</option>)}</BusinessSelect>
+   <a href={'/api/v1/energy/trade/'+encodeURIComponent(book.scope)+'/batches/'+encodeURIComponent(link)} download>导出采用明细</a></footer>}
  </section>;
 }
