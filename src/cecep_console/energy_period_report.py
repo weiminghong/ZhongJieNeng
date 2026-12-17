@@ -317,6 +317,9 @@ def run_one(path,*,job_id=None):
         analysis=analyze(facts,{'purpose':'period_review','instances':instance_inputs,'scope':scope,'_checkpoint':checkpoint})
         body['analysis']=analysis;body['facts']=facts
         body['instances']=analysis.pop('instances',instance_inputs)
+        if analysis.get('mode')=='deterministic_tools_only' and analysis.get('status')!='provider_failed':
+            from .energy_report_brief import describe
+            describe(body)
         body['instance_protocol']='structured_review_v1'
         if business:
             body['business_records']=business

@@ -26,6 +26,30 @@ def allowed(c,scope,access,op):
     return True
 
 
+def active_schedule(c,sid,pid):
+    """Count confirmed lines across editions. A replaced line never contributes twice."""
+    rows=c.execute("""SELECT t.start_us, p.resource_kind, e.quantity_wh, o.quantity_wh offer, d.rev
+        FROM energy_trade_effect e JOIN energy_trade_slot t ON t.id=e.slot_id
+        JOIN energy_trade_pool p ON p.id=e.pool_id
+        JOIN energy_trade_adoption a ON a.id=e.adoption_id
+        JOIN energy_trade_submission s ON s.id=a.submission_id
+        JOIN energy_trade_edition d ON d.id=s.edition_id
+        LEFT JOIN energy_trade_offer o ON o.line_id=e.line_id
+        WHERE t.scope_id=? AND d.plan_id=? AND NOT EXISTS
+        (SELECT 1 FROM energy_trade_effect newer WHERE newer.prev_id=e.id)
+        ORDER BY t.start_us,d.rev""",(sid,pid))
+    by_hour={}
+    for row in rows:
+        hour=stamp(row['start_us'])
+        entry=by_hour.setdefault(hour,dict(start=hour,physical=0,financial=0,green=0,offer=None,versions=[]))
+        entry[row['resource_kind']]+=row['quantity_wh']
+        if row['offer'] is not None:
+            entry['offer']=(entry['offer'] or 0)+row['offer']
+        if row['rev'] not in entry['versions']:entry['versions'].append(row['rev'])
+    return [dict(x,**{k:quantity(x[k]) if x[k] is not None else None for k in
+                      ('physical','financial','green','offer')}) for x in by_hour.values()]
+
+
 def workspace(c,pid,access):
     edition=latest(c,pid)
     if not edition:return None
@@ -77,12 +101,13 @@ def workspace(c,pid,access):
             ops.extend(['approved','returned','rejected'])
         evaluation=saved(c,gid)
         groups.append(dict(id=gid,edition=target,state=state,rows=items,ops=ops,blocked=blocked,token=token,
+            optimization=evaluation.get('optimization') if evaluation else None,
             comparison=evaluation['comparison'] if evaluation else None,
             submitted=review['id'] if review else None,revision=review['rev'] if review else None,
             submission=review['submission_id'] if review else None,reason=review['reason'] if review else None))
     batches=[x[0] for x in c.execute("""SELECT b.id FROM energy_trade_adoption b JOIN energy_trade_submission s
         ON s.id=b.submission_id JOIN energy_trade_edition e ON e.id=s.edition_id WHERE e.plan_id=? ORDER BY b.event_id""",(pid,))]
-    return dict(scope=sid,edition=edition['id'],revision=edition['rev'],groups=groups,batches=batches,clock=stamp(ctx['clock_us']))
+    return dict(scope=sid,edition=edition['id'],revision=edition['rev'],groups=groups,schedule=active_schedule(c,sid,pid),batches=batches,clock=stamp(ctx['clock_us']))
 
 
 def export(c,sid,batch,access):
@@ -114,7 +139,18 @@ def summaries(c,rid,access):
         if not allowed(c,sid,access,'read'):continue
         view=read(c,sid,access,rid)
         rows=[i for i in view['items'] if i['resource_kind']=='physical' and i['adoption_id']]
-        result.append(dict(hours=view['adopted_hours'],volume=quantity(sum(i['quantity_wh'] for i in rows)),
+        active={}
+        for x in sorted(view['calculations'],key=lambda x:x.get('event',0)):
+            if x.get('current'):active[x['document'],x['line']]=x
+        financial=list(active.values())
+        cash=dict(bills=len(financial),amount=sum(x['bill_minor'] for x in financial),
+                  paid=sum(x['paid_minor'] for x in financial),
+                  receivable=sum(max(0,x['bill_minor']-x['paid_minor']) for x in financial),
+                  payable=sum(max(0,x['paid_minor']-x['bill_minor']) for x in financial),
+                  traded=quantity(sum(x['traded_wh'] for x in financial)),
+                  spot=quantity(sum(x['spot_wh'] for x in financial))) if financial else None
+        result.append(dict(cash=cash,green=quantity(sum(i['fulfilled_wh'] for i in view['items']
+            if i['resource_kind']=='green' and i['adoption_id'])),hours=view['adopted_hours'],volume=quantity(sum(i['quantity_wh'] for i in rows)),
             delivered=quantity(sum(i['fulfilled_wh'] for i in rows)),
             issues=sum(x['issue']=='open' for x in view['calculations'])))
     return result

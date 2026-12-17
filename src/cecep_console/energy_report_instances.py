@@ -238,9 +238,9 @@ def candidates(body):
     for section in SECTIONS:
         if any(x['section']==section for x in result):continue
         facts=[{'label':'配对范围','text':str(body.get('covered_hours',0))+' / '+str(body.get('expected_hours',0))+' 小时'}]
-        if section=='adoption':facts=[{'label':'采用记录','text':'未绑定归档采用记录'}]
+        if section=='adoption':facts=[{'label':'采用记录','text':'无整版归档对照，分组采用另计'}]
         if section=='risk':facts=[{'label':'风险记录','text':'本报告没有触发记录'}]
-        if section=='settlement':facts=[{'label':'业务原件','text':'本报告未关联合同或执行原件'}]
+        if section=='settlement':facts=[{'label':'业务原件','text':'常规登记未匹配，分组原件按权限另列'}]
         if section=='improvement':facts.append({'label':'排除记录','text':str(len(body.get('excluded',[])))+' 项'})
         if section=='experience':facts.append({'label':'经验状态','text':'候选，尚待人工确认'})
         add(section+'-scope',section,SECTIONS[section],facts,['report-scope'])

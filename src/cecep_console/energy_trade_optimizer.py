@@ -12,7 +12,8 @@ from .energy_store import digest
 def optimize(c,scope,access,b):
     ctx=context(c,scope,access,'draft')
     plan,_,allowed=eligible(c,ctx,b['plan_id'])
-    if b.get('objective')!='worst_then_mean':
+    objective=b.get('objective')
+    if objective not in ('worst_then_mean','mean_then_worst'):
         raise ValueError('请明确采用最差情景优先、平均差额次之的研究目标')
     points={micros(x['start']):x for x in plan['points']}
     rows=b.get('rows')
@@ -46,7 +47,8 @@ def optimize(c,scope,access,b):
         old=prior['quantity_wh'] if prior else 0
         refs=[p.get('model_price'),p.get('price')]
         if None in refs:raise ValueError('量价依据不足，不能比较')
-        if not isinstance(line.get('levels'),list) or not 1<=len(line['levels'])<=16:
+        automatic=line.get('levels')=='auto'
+        if not automatic and (not isinstance(line.get('levels'),list) or not 1<=len(line['levels'])<=16):
             raise ValueError('每项须选择一至十六个候选电量')
         cap=scaled(line['cap_mwh'])
         if slot in caps and caps[slot]!=cap:raise ValueError('同一小时的可分配上限相互冲突')
@@ -59,7 +61,13 @@ def optimize(c,scope,access,b):
             (slot,pool)).fetchone() or (prior and c.execute("""SELECT 1 FROM energy_trade_allocation
             WHERE effect_id=? GROUP BY line_id HAVING sum(quantity_wh)>0""",(prior['id'],)).fetchone())
         if blocked:excluded.append(p['start'])
-        amounts={old} if blocked else {old,*(scaled(x) for x in line['levels'])}
+        if automatic:
+            # Reallocation within the explicit physical ceiling. Never infer MWh from forecast MW.
+            ceiling=max(0,cap-before[slot]+old)
+            levels={0,ceiling//2,ceiling,min(ceiling,max(0,old+limits[pool]))}
+        else:
+            levels={scaled(x) for x in line['levels']}
+        amounts={old} if blocked else {old,*levels}
         fee=terms.get('allocation_fee_per_mwh')
         frozen.append([pool,slot,limit['id'],old,prior['id'] if prior else None,refs])
         options.append([(q,q-old,tuple(Decimal(q-old).scaleb(-6)*(Decimal(terms['price'])-Decimal(str(ref))) for ref in refs),
@@ -67,6 +75,8 @@ def optimize(c,scope,access,b):
     count=prod(map(len,options))
     if count>65536:raise ValueError('候选组合超过 65536 个，请缩小候选范围')
     best=None
+    alternatives=[]
+    viable=0
     failed={'balance':0,'hour':0,'fee':0}
     sample=None
     for candidate in product(*options):
@@ -90,10 +100,17 @@ def optimize(c,scope,access,b):
         cost=sum((x[3] for x in candidate if x[1]),Decimal(0))
         values=[cents(v-cost) for v in gross]
         score=(min(values),sum(values),-sum(abs(x[1]) for x in candidate))
-        if best is None or score>best[0]:
-            best=(score,dict(amounts_wh=[x[0] for x in candidate],gross_minor=list(map(cents,gross)),
-                 charge_minor=cents(cost),worst_minor=min(values),scenarios_minor=values))
+        if objective=='mean_then_worst':
+            score=(score[1],score[0],score[2])
+        viable+=1
+        if len(alternatives)<3 or score>alternatives[-1][0]:
+            entry=dict(amounts_wh=[x[0] for x in candidate],gross_minor=list(map(cents,gross)),
+                       charge_minor=cents(cost),worst_minor=min(values),scenarios_minor=values)
+            alternatives.append((score,entry))
+            alternatives.sort(key=lambda pair:pair[0],reverse=True)
+            del alternatives[3:]
+            best=alternatives[0]
     recommend=best[1] if best and not failed['fee'] and best[0][:2]>(0,0) else None
-    return dict(count=count,rejected=failed,excluded=excluded,proposal=recommend,missing_fee_example=sample,
+    return dict(count=count,viable=viable,alternatives=[] if failed['fee'] else [x[1] for x in alternatives],rejected=failed,excluded=excluded,proposal=recommend,missing_fee_example=sample,
                 original_wh=[x[3] for x in frozen],formal_net=None,scope='隔离演练，保持总出力不变，比较合同替代现货的差额',
-                fingerprint=digest([b,ctx['clock_us'],frozen,limits,before]))
+                fingerprint=digest([b,ctx['clock_us'],frozen,limits,before,options and [[v[0] for v in choices] for choices in options],recommend]))

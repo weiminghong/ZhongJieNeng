@@ -26,7 +26,21 @@ def month_view(c,ctx,pool,slots,effects,proofs):
             rows.append(dict(month=month,count=len(result['rows']),amount=result['amount_minor'],
                              monthly=result['rounding']=='month_half_up'))
         except ValueError as exc:
-            rows.append(dict(month=month,issue=str(exc)))
+            from .energy_trade_execution import component
+            from .energy_trade_pricing import invoice_total
+            parts=[]
+            for item in items:
+                try:
+                    if not one(c,'SELECT end_us FROM energy_trade_slot WHERE id=?',item['slot'])['end_us']<=ctx['clock_us']:
+                        continue
+                    parts.append(component(c,ctx,item['id'],refs.get(item['id'])))
+                except ValueError:
+                    continue
+            shown=dict(month=month,issue=str(exc),count=len(parts),expected=len(items))
+            if parts:
+                try:shown['partial']=invoice_total(parts,parts[0]['rounding'])
+                except ValueError:pass
+            rows.append(shown)
     return rows
 
 
@@ -51,7 +65,9 @@ def ledger(c,pid,access):
     for row in c.execute("""SELECT p.id,d.external_key,d.issuer FROM energy_trade_pool p
             JOIN energy_trade_document d ON d.id=p.doc_id WHERE p.scope_id=? ORDER BY d.external_key""",(sid,)):
         lim=balance(c,sid,row['id'])
-        pools.append(dict(id=row['id'],name=row['issuer']+' · '+row['external_key'],rev=lim['rev'],
+        contract=json.loads(one(c,'SELECT original_json FROM energy_trade_doc_rev WHERE id=?',lim['doc_rev_id'])['original_json'])
+        pools.append(dict(contract={k:contract.get(k) for k in ('start','end','cap_mwh','terms','fixed_schedule')},
+            issuer=row['issuer'],number=row['external_key'],id=row['id'],name=row['issuer']+' · '+row['external_key'],rev=lim['rev'],
             kind=lim['resource_kind'],available=quantity(lim['available_wh']),held=quantity(lim['reserved']),
             committed=quantity(lim['committed']),fulfilled=quantity(lim['fulfilled'])))
     docs=[]
@@ -111,11 +127,26 @@ def ledger(c,pid,access):
                 original=pay['amount_minor'],remaining=pay['amount_minor']+pay['reversed_minor']))
     calculations=[]
     for x in c.execute("""SELECT a.*,(SELECT i.state FROM energy_trade_issue_event i WHERE i.calc_id=a.id
-           ORDER BY rev DESC LIMIT 1) status,d.external_key,r.rev FROM energy_trade_calc a
+           ORDER BY rev DESC LIMIT 1) status,d.external_key,r.rev,l.amount_minor bill_amount,l.line_no,r.doc_id FROM energy_trade_calc a
            JOIN energy_trade_doc_line l ON l.id=a.bill_line JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
            JOIN energy_trade_document d ON d.id=r.doc_id WHERE a.scope_id=? ORDER BY a.event_id DESC""",(sid,)):
-        calculations.append(dict(id=x['id'],slot=x['slot_id'],name=f"{x['external_key']} · 第{x['rev']}版",
+        data=json.loads(x['inputs_json'])
+        paid=c.execute("""SELECT coalesce(sum(a.amount_minor),0) FROM energy_trade_line_link a
+            JOIN energy_trade_doc_line l ON l.id=a.bill_id JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
+            WHERE r.doc_id=? AND l.line_no=?""",(x['doc_id'],x['line_no'])).fetchone()[0]
+        current=x['bill_line'] in known
+        deals=[dict(qty=quantity(d['quantity_wh']),price=quantity(d['price_micro']),
+                    order=known.get(d['submission'],{}).get('name'),receipt=known.get(d['trade'],{}).get('name'))
+               for d in data.get('orders',[])]
+        calculations.append(dict(current=current,bill=x['bill_amount'],paid=paid if current else None,
+            unpaid=x['bill_amount']-paid if current else None,deals=deals,spot=quantity(data['spot_wh']),
+            deviation=quantity(data['deviation_wh']),unfilled=quantity(data['unfilled_wh']),
+            submitted=quantity(sum(o['quantity_wh'] for o in data['orders'])+data['unfilled_wh']),
+            traded=quantity(sum(o['quantity_wh'] for o in data['orders'])),
+            delivery=quantity(sum(o['quantity_wh'] for o in data['allocations'] if o['kind']=='delivery')),
+            id=x['id'],slot=x['slot_id'],name=f"{x['external_key']} · 第{x['rev']}版",
             amount=x['amount_minor'],difference=x['difference_minor'],state=x['status'],
             orders=len(json.loads(x['inputs_json']).get('orders',[]))))
-    return dict(scope=sid,plan=pid,revision=edition['rev'] if edition else 0,ops=ops,clock=stamp(ctx['clock_us']),
+    from .energy_trade_api import active_schedule
+    return dict(scope=sid,plan=pid,schedule=active_schedule(c,sid,pid),revision=edition['rev'] if edition else 0,ops=ops,clock=stamp(ctx['clock_us']),
                 pools=pools,documents=docs,lines=proofs,slots=slots,effects=effects,calculations=calculations,payments=payments,allocations=allocations)

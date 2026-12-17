@@ -28,7 +28,17 @@ def projection(c,ctx,boundary,end_us):
                 JOIN energy_trade_doc_line l ON l.id=a.bill_id JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
                 JOIN energy_trade_doc_line b ON b.id=? JOIN energy_trade_doc_rev v ON v.id=b.doc_rev_id
                 WHERE v.doc_id=r.doc_id AND b.line_no=l.line_no AND a.event_id<=?""",(calc['bill_line'],boundary)).fetchone()[0]
-            entry['calculations'].append(dict(id=calc['id'],amount_minor=calc['amount_minor'],
+            bill=c.execute("""SELECT r.doc_id,l.line_no,l.amount_minor,r.rev,
+                EXISTS(SELECT 1 FROM energy_trade_doc_rev newer JOIN energy_trade_doc_status z
+                ON newer.id=z.doc_rev_id WHERE newer.doc_id=r.doc_id AND newer.rev>r.rev
+                AND z.state='approved' AND z.event_id<=?) replaced
+                FROM energy_trade_doc_line l JOIN energy_trade_doc_rev r ON r.id=l.doc_rev_id
+                WHERE l.id=?""",(boundary,calc['bill_line'])).fetchone()
+            data=json.loads(calc['inputs_json'])
+            entry['calculations'].append(dict(document=bill['doc_id'],line=bill['line_no'],rev=bill['rev'],
+                current=not bill['replaced'],event=calc['event_id'],bill_minor=bill['amount_minor'],
+                traded_wh=sum(o['quantity_wh'] for o in data['orders']),spot_wh=data['spot_wh'],
+                id=calc['id'],amount_minor=calc['amount_minor'],
                 difference_minor=calc['difference_minor'],issue=status[0] if status else None,paid_minor=paid))
         items.append(entry)
     return items

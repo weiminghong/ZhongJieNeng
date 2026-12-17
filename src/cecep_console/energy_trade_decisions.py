@@ -125,7 +125,11 @@ def draft(c,ctx,actor,ev,b):
                       (lid,gid,slot,pool,limit,qty,prev))
             if bid:
                 c.execute('INSERT INTO energy_trade_offer VALUES(?,?,?)',(lid,bid['quantity_wh'],encoded(bid['bands'])))
-        event(c,actor,'assessment',gid,evaluate(c,ctx,p,lines(c,gid),actor))
+        assessment=evaluate(c,ctx,p,lines(c,gid),actor)
+        if 'optimization' in b:
+            assessment['optimization']=dict(query=query,proposal=answer['proposal'],count=answer['count'],
+                viable=answer['viable'],fingerprint=answer['fingerprint'])
+        event(c,actor,'assessment',gid,assessment)
     if old:
         for r in list(c.execute('''SELECT o.* FROM energy_trade_open o JOIN energy_trade_group_link l
                 ON l.group_id=o.group_id WHERE l.edition_id=?''',(old['id'],))):

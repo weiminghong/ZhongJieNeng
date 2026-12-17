@@ -17,7 +17,7 @@ from cecep_console.energy_trade_decisions import preview
 from cecep_console.energy_runtime import task_access
 
 
-def cycle(db,f,scope,pid,users):
+def cycle(db,f,scope,pid,users,delivery):
     from datetime import datetime,timezone,timedelta
     from cecep_console import energy_agent as agent,energy_report_instances as instances
     from cecep_console import energy_report_experiences as exp,energy_trade_reports as links
@@ -108,7 +108,18 @@ def cycle(db,f,scope,pid,users):
     assert new['adopted_hours']==3 and len(new['items'])==7,new['adopted_hours']
     from cecep_console.energy_trade_api import summaries
     with opened(db) as c:
-        assert summaries(c,full['id'],reviewer)==[dict(hours=3,volume='86',delivered='38',issues=0)]
+        summary,=summaries(c,full['id'],reviewer)
+        assert (summary['hours'],summary['volume'],summary['delivered'],summary['issues'])==(3,str(48+delivery),str(delivery),0)
+        assert summary['cash']==dict(bills=1,amount=32500,paid=0,receivable=32500,payable=0,traded='9',spot='8')
+        assert summary['green']=='4'
+        complete=instances.workspace(c,full)
+    half_id=rid
+    rid=full['id']
+    for item in complete['items']:
+        assert all(item['fields'].values()),item['id']
+        complete=edit(item,'approve',reviewer)
+    assert complete['approved']==complete['total']
+    rid=half_id
     assert [x['difference_minor'] for x in new['calculations']]==[200,0]
     assert new['calculations'][0]['issue']=='closed' and new['calculations'][1]['paid_minor']==0
     with opened(db) as c:
@@ -137,14 +148,18 @@ def cycle(db,f,scope,pid,users):
             doc=report_file(c,full['id'],instances.workspace(c,full)['hash'],False,access=access)
             with ZipFile(BytesIO(doc.body)) as z:
                 content=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
-                for label in ('采用 3 小时','实物安排 86 MWh','已交付 38 MWh'):
+                for label in ('采用 3 小时',f'实物安排 {48+delivery} MWh',f'已交付 {delivery} MWh'):
                     assert (label in content)==(access is not None),label
-    return dict(hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
+    reports.confirm(db,full['id'],dict(confirmed=True,opinion='隔离复核全天固定时段与分项',content_hash=full['content_hash'],
+        workspace_hash=complete['hash']),actor,ident('archive'),reviewer)
+    with opened(db) as c:
+        assert instances.workspace(c,reports.detail(c,full['id']))['approved']==complete['total']
+    return dict(full_approved=complete['total'],hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
                 periods=periods,verified_docx=['summary','full'],
                 references=['eligible','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
 
 
-def exercise(db,f):
+def exercise(db,f,follow=False):
     os.environ['CECEP_LLM_SETTINGS_PATH']=str(db.parent/'disabled')
     os.environ.pop('CECEP_LLM_API_KEY',None)
     roles={'writer':['review','register','draft','submit','withdraw','allocate','reconcile','payment','project','transfer'],
@@ -515,23 +530,46 @@ def exercise(db,f):
     a=adopt(d,s)
     check('adopted',[12,86,0,2])
     denied(lambda:draft(5,[[(15,38)]]))
+    delivery=38
+    if follow:
+        sheet('before-optimization.json')
+        with opened(db) as c:
+            picked=optimize(c,scope,users['writer'],query)
+            auto=dict(query,rows=[dict(line,levels='auto') for line in query['rows']])
+            auto_result=optimize(c,scope,users['writer'],auto)
+            assert auto_result['viable'] and len(auto_result['alternatives'])==3
+            assert optimize(c,scope,users['writer'],dict(auto,objective='mean_then_worst'))['viable']==auto_result['viable']
+        (db.parent/'trial.json').write_text(json.dumps(picked,ensure_ascii=False))
+        proposed=picked['proposal']['amounts_wh']
+        entries=[dict(slot=x['slot'],pool=x['pool'],quantity_mwh=format(Decimal(q).scaleb(-6),'f'))
+                 for x,q in zip(query['rows'],proposed,strict=True)]
+        strategy=dict(plan_id=pid,expected_revision=5,groups=[entries],optimization=query,
+                      fingerprint=picked['fingerprint'],preserve_open=True)
+        denied(lambda:call('draft',dict(strategy,fingerprint='expired')))
+        d=call('draft',strategy)
+        with opened(db) as c:
+            assert saved(c,d['groups'][0])['optimization']['proposal']==picked['proposal']
+        a=adopt(d,submit(d))
+        assert proposed==[30000000,15000000]
+        delivery=proposed[1]//1000000
+        check('optimized',[12,63,0,25])
     financial=verify('contract','difference',resource='financial',start=day+'T00:00:00Z',
         end='2026-01-01T00:00:00Z',cap_mwh='20',terms=dict(type='difference',price='37',currency='USD',rounding='line_half_up'))['pool']
-    joint=call('draft',dict(plan_id=pid,expected_revision=5,groups=[[
+    joint=call('draft',dict(plan_id=pid,expected_revision=5+int(follow),groups=[[
         dict(slot=slot(15),pool=green,quantity_mwh='4'),
         dict(slot=slot(15),pool=financial,quantity_mwh='12')]]))
     rights=adopt(joint,submit(joint))
     with opened(db) as c:
         effects=dict(c.execute('SELECT pool_id,id FROM energy_trade_effect WHERE adoption_id=?',(rights['adoption'],)))
         assert balance(c,scope,green)['available_wh']==2000000
-    check('rights separate',[12,86,0,2])
+    check('rights separate',[12,48+delivery,0,40-delivery])
     with opened(db) as c:
         eff=one(c,'SELECT id FROM energy_trade_effect WHERE adoption_id=? AND slot_id=?',a['adoption'],slot(15))['id']
     spot=verify('contract','split',resource='physical',start=day+'T00:00:00Z',
         end='2026-01-01T00:00:00Z',cap_mwh='5',terms=dict(type='fixed',currency='USD',rounding='line_half_up',
         periods=[dict(start=day+'T00:00:00Z',end=day+'T15:00:00Z',price='-1'),
                  dict(start=day+'T15:00:00Z',end='2026-01-01T00:00:00Z',price='0')]))['pool']
-    extra=call('draft',dict(plan_id=pid,expected_revision=6,groups=[[
+    extra=call('draft',dict(plan_id=pid,expected_revision=6+int(follow),groups=[[
         dict(slot=slot(15),pool=spot,quantity_mwh='0',offer=dict(currency='USD',quantity_mwh='2',
              bands=[dict(quantity_mwh='2',price='39')]))]]))
     extra_effect=adopt(extra,submit(extra))['effects'][0]
@@ -558,21 +596,21 @@ def exercise(db,f):
     order('rejected','0.5',bid)
     deal=order('trade',3,accepted,38)
     denied(lambda:call('withdraw',dict(submitted=decision['submitted'],expected_revision=3)))
-    check('executed cannot withdraw',[12,86,0,2])
+    check('executed cannot withdraw',[12,48+delivery,0,40-delivery])
     cancel=voucher('cancel','cancel',15,parent=accepted,quantity_mwh='1')
     denied(lambda:match('cancel',cancel,1))
     cancelled=match('cancel',cancel,'0.5')
     denied(lambda:match('cancel',cancel,1,reversal_of=cancelled['allocation']))
     with opened(db,write=True) as c:
         advance_exercise(c,scope,users['acceptor'],day+'T16:00:00Z')
-    deliver(a,15,38)
-    check('delivered',[50,48,0,2])
+    deliver(a,15,delivery)
+    check('delivered',[12+delivery,48,0,40-delivery])
     with opened(db) as c:
-        assert component(c,context(c,scope,users['writer']),eff)['amount_minor']==130150
-    denied(lambda:deliver(a,15,38))
-    check('duplicate blocked',[50,48,0,2])
+        assert component(c,context(c,scope,users['writer']),eff)['amount_minor']==3425*delivery
+    denied(lambda:deliver(a,15,delivery))
+    check('duplicate blocked',[12+delivery,48,0,40-delivery])
     print(log,flush=True)
-    meter=order('meter',46,price=35)
+    meter=order('meter',23 if follow else 46,price=35)
     certificate=voucher('green','rights-15',15,quantity_mwh='4')
     assign=dict(kind='green',line=certificate,effect=effects[green],quantity_mwh='4')
     call('allocate',assign)
@@ -637,7 +675,7 @@ print(json.dumps(claim(Path(sys.argv[1]),sys.argv[2],task_access('exercise:write
     assert verify('contract','demo',2,**amended)['pool']==pool
     with opened(db) as c:
         original_part=component(c,context(c,scope,users['writer']),eff)
-        assert original_part['revision']==1 and original_part['amount_minor']==130150
+        assert original_part['revision']==1 and original_part['amount_minor']==3425*delivery
     for sid in (scope,other):
         while ticket:=claim(db,sid,users['writer']):
             receipt=finish(db,ticket,users['writer'])
@@ -666,7 +704,11 @@ print(json.dumps(claim(Path(sys.argv[1]),sys.argv[2],task_access('exercise:write
     archived_sheet=json.loads((db.parent/'closed.json').read_text())
     assert any(m.get('amount')==2400 for p in archived_sheet['pools'] for m in p['statements'])
     assert archived_sheet['payments'][0]['remaining']==0
-    review=cycle(db,f,scope,pid,users)
+    assert archived_sheet['calculations'][0]['unpaid']==32500
+    assert archived_sheet['calculations'][1]['unpaid'] is None
+    assert len(archived_sheet['schedule'])==3
+    assert next(x for x in archived_sheet['schedule'] if x['start'].endswith('15:00'))['physical']==str(delivery)
+    review=cycle(db,f,scope,pid,users,delivery)
     with opened(db) as c:
         assert legacy==legacy_inventory(c,f['source'])
     return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],
@@ -678,6 +720,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('forecast',type=Path)
     parser.add_argument('output',type=Path)
+    parser.add_argument('--follow',action='store_true')
     args=parser.parse_args()
     if not __debug__:raise ValueError('请启用断言')
     args.output.mkdir(mode=0o700,exist_ok=False)
@@ -686,7 +729,7 @@ if __name__=='__main__':
         src.backup(dst)
     initialize(db)
     reports.initialize(db)
-    result=exercise(db,json.loads((args.forecast/'forecast.json').read_text(encoding='utf-8')))
+    result=exercise(db,json.loads((args.forecast/'forecast.json').read_text(encoding='utf-8')),args.follow)
     with opened(db) as c:
         assert not c.execute('PRAGMA foreign_key_check').fetchone()
     (args.output/'ledger.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
