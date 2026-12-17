@@ -22,11 +22,16 @@
 .energy-trade-groups :is(.desk-caption,.desk-note,small,dt,header span,.desk-values span,.desk-progress) {color:var(--ce-color-on-surface-variant);font-weight:400;font-size:14px}
 .energy-trade-groups .desk-line {display:grid;align-items:center;gap:16px;padding:13px 16px;border-bottom:1px solid var(--ce-color-outline);font-size:15px;overflow-wrap:anywhere}
 .energy-trade-groups .desk-line>*+* {text-align:right}
-.energy-trade-groups :is(.desk-positions,.desk-ranking) {grid-template-columns:1.25fr 1.3fr 1fr 1fr 1fr 1.25fr}
+.energy-trade-groups .desk-ranking {grid-template-columns:1fr 1.3fr .85fr repeat(4,1fr)}
+.energy-trade-groups .desk-ranking [data-priority="true"] {font-weight:700}
+.energy-trade-groups .desk-positions {grid-template-columns:1.25fr 1.3fr 1fr 1fr 1fr 1.25fr}
 .energy-trade-groups .desk-head {background:var(--ce-color-surface-container);font-size:14px;color:var(--ce-color-on-surface-variant)}
 .energy-trade-groups .desk-deal {grid-template-columns:1fr 1fr 1fr}
 .energy-trade-groups .desk-line[data-selected=true] {background:var(--ce-color-primary-container);color:var(--ce-color-primary);font-weight:650}
 .energy-trade-groups .desk-values {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;padding:12px 0}
+@media (min-width:1000px) {
+ .energy-trade-groups .desk-values[data-financial="true"] {grid-template-columns:1fr 2fr 1fr 1fr}
+}
 .energy-trade-groups .desk-values strong {display:block;font-size:21px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
 .energy-trade-groups .desk-values>div+div {padding-inline-start:18px;border-left:1px solid var(--ce-color-outline)}
 .energy-trade-groups .desk-money {background:var(--ce-color-surface-container);padding:16px}

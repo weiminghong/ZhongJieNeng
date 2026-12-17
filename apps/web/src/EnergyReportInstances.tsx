@@ -39,7 +39,7 @@ export default function EnergyReportInstances({report:p,children,changed,editing
  const readonly=!!p.archive||!p.can_confirm||p.evidence?.status!=='verified';
  return <div className="epr-reader report-instance-reader" data-report-id={p.id}>
   {!!p.body.instance_protocol&&state&&state.items.length>0&&<header className="mq-report-lead">
-   <div><span>{state.items[0].title}</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
+   <div><span>{p.period==='day'?'日报':p.period==='week'?'周报':'月报'} · 覆盖 {p.body.covered_hours} / {p.body.expected_hours} 小时</span><small>{p.archive?'已归档':'已审核 '+state.approved+' / '+state.total+' 项'}</small></div>
    <h2>{p.body.analysis.brief?p.body.summary:state.items[0].fields.conclusion||state.items[0].title}</h2>
    <p>{p.body.analysis.brief?'按已保存的原始观测与同点预测计算':state.items[0].facts[0]?state.items[0].facts[0].label+' '+state.items[0].facts[0].text:''}</p>
   </header>}

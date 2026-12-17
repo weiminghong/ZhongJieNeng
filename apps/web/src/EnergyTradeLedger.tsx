@@ -23,6 +23,8 @@ type Job=(op:string,payload:object)=>Promise<Answer|null>;
 const kinds:Record<string,string>={contract:'合同',submission:'申报',accepted:'受理',rejected:'拒单',trade:'成交',cancel:'撤余',meter:'计量',delivery:'实物交付',green:'绿电交付',bill:'账单',payment:'收付'};
 const resources:Record<string,string>={physical:'实物合同',financial:'差价合同',green:'绿电权益'};
 const money=(n:number)=>(n/100).toFixed(2);
+// An equally weighted pair can have a half-cent mean. Retain it for ranking.
+const average=(values:number[])=>{const sum=values[0]+values[1];return (sum/200).toFixed(sum%2===0?2:3);};
 const fmt=(x:string)=>Number(x).toLocaleString('zh-CN',{maximumFractionDigits:6});
 const hour=(s:Sheet,id:string)=>s.slots.find(t=>t.id===id)?.start.slice(11)||'未记录';
 function Pick({title,name,list,value,set}:{title:string;name:string;list:Ref[];value?:string;set?:(s:string)=>void}){
@@ -84,13 +86,14 @@ export function Distribution({s,job,search=false}:{s:Sheet;job:Job;search?:boole
     <header><strong role="status">共 {answer.count} 种组合，{answer.viable} 种可行</strong>
     <span>超余额 {answer.rejected.balance}　超时段上限 {answer.rejected.hour}　缺费率 {answer.rejected.fee}</span></header>
     <p>按所选时段顺序对比，原安排 {answer.original_wh.map(x=>fmt(String(x/1e6))).join('、')} MWh。金额单位为美元，差额已扣分配费。</p>
-    {answer.alternatives.length>0&&<div className="desk-line desk-ranking desk-head"><span>顺位</span><span>分配量 MWh</span><span>分配费</span><span>模型价差额</span><span>方案价差额</span><span>最差情景</span></div>}
+    {answer.alternatives.length>0&&<div className="desk-line desk-ranking desk-head"><span>顺位</span><span>分配量 MWh</span><span>分配费</span><span>模型价差额</span><span>方案价差额</span><span>最差情景</span><span>平均差额</span></div>}
     {answer.alternatives.map((v,i)=><div className="desk-line desk-ranking" key={i} data-selected={i===0&&!!answer.proposal}>
      <strong>{i===0&&answer.proposal?'建议采用':'第 '+(i+1)+' 位'}</strong>
      <span data-label="分配量">{v.amounts_wh.map(q=>fmt(String(q/1e6))).join('、')}</span>
      <span data-label="分配费">{money(v.charge_minor)}</span>
      {v.scenarios_minor.map((x,j)=><span key={j} data-label={j?'方案价差额':'模型价差额'}>{money(x)}</span>)}
-     <strong data-label="最差情景">{money(v.worst_minor)}</strong></div>)}
+     <span data-label="最差情景" data-priority={objective==='worst_then_mean'}>{money(v.worst_minor)}</span>
+     <span data-label="平均差额" data-priority={objective==='mean_then_worst'}>{average(v.scenarios_minor)}</span></div>)}
     <p>{answer.proposal?(objective==='worst_then_mean'?'优先保障两个价格情景中较低的差额。':'按两个价格情景的等权平均差额排序。')+'仅比较替代差额，原报价随安排保留。':
      answer.missing_fee_example?'缺少分配费依据，暂停排序。':!answer.viable?'没有满足全部约束的组合。':'没有优于原安排的组合。'}</p>
    </section>}
@@ -179,7 +182,7 @@ function List<T>({items,show}:{items:T[];show:(x:T)=>React.ReactNode}){
 export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:boolean;records:boolean;changed:()=>void}){
  const [busy,lock]=useState(false),[error,fail]=useState(''),[op,choose]=useState(''),[message,notice]=useState('');
  const last=useRef({signature:'',key:''});
- const cmds=(records?['register']:contracts?['optimize','draft','opening']:['allocate','unassign','reconcile','close','payment','reverse']).filter(x=>x==='optimize'?s.ops.includes('draft')&&s.slots.some(t=>t.editable):x==='unassign'?s.ops.includes('allocate')&&s.allocations.some(a=>a.remaining!=='0'):x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
+ const cmds=(records?['register']:contracts?['optimize','draft','opening']:['allocate','unassign','reconcile','close','payment','reverse']).filter(x=>(x==='optimize'||x==='draft')?s.ops.includes('draft')&&s.slots.some(t=>t.editable):x==='unassign'?s.ops.includes('allocate')&&s.allocations.some(a=>a.remaining!=='0'):x==='reverse'?s.ops.includes('payment')&&s.payments.some(p=>p.remaining):s.ops.includes(x));
  const job:Job=async(action,payload)=>{
   if(busy)return null;
   const signature=JSON.stringify([action,payload]);
@@ -205,21 +208,24 @@ export function TradePanel({s,contracts,records,changed}:{s:Sheet;contracts:bool
     <footer><Pick title="复核结论" name="decision" list={[{id:'approved',name:'通过'},{id:'rejected',name:'驳回'}]}/><Field name="reason" title="复核意见"/><button disabled={busy}>提交复核</button></footer></form>}
   </article>}/>:<p>本单元还没有登记原件。</p>:contracts?
     <Portfolio s={s}/>:<Reconciliation s={s}/>}
-  {!contracts&&!records&&s.payments.length>0&&<List items={s.payments} show={x=><article key={x.id}><strong>{x.name}</strong><div>原核销 {money(x.original)} 美元　冲回后保留 {money(x.remaining)} 美元</div></article>}/>}
+  {!contracts&&!records&&s.payments.length>0&&<List items={s.payments} show={x=><article key={x.id}><strong>{x.name}</strong><div>已核销 {money(x.remaining)} 美元{x.original!==x.remaining&&'　已冲回 '+money(x.original-x.remaining)+' 美元'}</div></article>}/>}
  </section>;
 }
 
 function Portfolio({s}:{s:Sheet}){
  if(!s.pools.length)return <p>暂无已复核合同。</p>;
  return <div className="desk-book"><List items={s.pools} show={p=>{
-  const c=p.contract,limit=Number(c.cap_mwh),done=Number(p.fulfilled);
+  const c=p.contract,limit=Number(c.cap_mwh),done=Number(p.fulfilled),financial=p.kind==='financial';
+  const fields=financial
+   ?[['名义电量',c.cap_mwh],['已分配',p.committed],['在审占用',p.held],['可用余额',p.available]]
+   :[['签约电量',c.cap_mwh],['已履约',p.fulfilled],['待履约',p.committed],['在审占用',p.held],['可用余额',p.available]];
   const rate=c.terms?.periods?c.terms.periods.length+' 段计价':c.terms?.price!=null?fmt(c.terms.price)+' 美元/MWh':'待补计价条款';
   return <article key={p.id}>
    <header><strong>{resources[p.kind]}　{p.number}</strong><span>{p.issuer}　·　第 {p.rev} 版</span></header>
    <div className="desk-caption">{c.start.slice(0,16).replace('T',' ')} 至 {c.end.slice(0,16).replace('T',' ')} UTC　·　{rate}</div>
-   <div className="desk-values">{[['签约电量',c.cap_mwh],['已履约',p.fulfilled],['待履约',p.committed],['在审占用',p.held],['可用余额',p.available]].map(([label,x])=><div key={label}><span>{label}</span><strong>{fmt(x)} <small>MWh</small></strong></div>)}</div>
-   {limit>0&&<div className="desk-progress"><progress max={limit} value={done} aria-label="合同履约率"/><span>已履约 {(100*done/limit).toFixed(1)}%</span></div>}
-   <List items={p.statements} show={m=><div key={m.month} className="desk-note">{m.month}　{m.issue?(m.partial!=null?'已核 '+m.count+' / '+m.expected+' 段，分项 '+money(m.partial)+' 美元。':'')+m.issue:(m.count+' 个时段 · '+(m.monthly?'汇总舍入':'逐行舍入')+' · '+money(m.amount!)+' 美元')}</div>}/>
+   <div className="desk-values" data-financial={financial}>{fields.map(([label,x])=><div key={label}><span>{label}</span><strong>{fmt(x)} <small>MWh</small></strong></div>)}</div>
+   {!financial&&limit>0&&<div className="desk-progress"><progress max={limit} value={done} aria-label="合同履约率"/><span>已履约 {(100*done/limit).toFixed(1)}%</span></div>}
+   <List items={p.statements} show={m=><div key={m.month} className="desk-note">{m.month}　{financial?'差价计价 · ':''}{m.issue?(m.partial!=null?'已核 '+m.count+' / '+m.expected+' 段，分项 '+money(m.partial)+' 美元。':'')+m.issue:(m.count+' 个时段 · '+(m.monthly?'汇总舍入':'逐行舍入')+' · '+money(m.amount!)+' 美元')}</div>}/>
   </article>
  }}/></div>;
 }

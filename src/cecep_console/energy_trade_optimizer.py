@@ -14,7 +14,7 @@ def optimize(c,scope,access,b):
     plan,_,allowed=eligible(c,ctx,b['plan_id'])
     objective=b.get('objective')
     if objective not in ('worst_then_mean','mean_then_worst'):
-        raise ValueError('请明确采用最差情景优先、平均差额次之的研究目标')
+        raise ValueError('请选择最差情景优先或平均差额优先')
     points={micros(x['start']):x for x in plan['points']}
     rows=b.get('rows')
     if not isinstance(rows,list) or not 1<=len(rows)<=24:
@@ -41,7 +41,7 @@ def optimize(c,scope,access,b):
         doc=one(c,'SELECT original_json FROM energy_trade_doc_rev WHERE id=?',limit['doc_rev_id'])
         contract=json.loads(doc['original_json'])
         terms=terms_at(contract,start,t['end_us'])
-        if limit['resource_kind']!='physical' or terms.get('type')!='fixed':
+        if limit['resource_kind']!='physical' or not terms or terms.get('type')!='fixed':
             raise ValueError('合同替代现货试算仅支持已核定固定价格的实物合同')
         prior=current(c,pool,slot)
         old=prior['quantity_wh'] if prior else 0
