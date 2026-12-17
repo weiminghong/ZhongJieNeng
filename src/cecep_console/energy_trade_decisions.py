@@ -85,6 +85,9 @@ def draft(c,ctx,actor,ev,b):
                 raise ValueError('调整时段已锁定或不在合同有效期内')
             prev=current(c,pool,slot)
             qty=scaled(entry['quantity_mwh'])
+            contract=json.loads(one(c,'SELECT original_json FROM energy_trade_doc_rev WHERE id=?',limit['doc_rev_id'])['original_json'])
+            if contract.get('fixed_schedule') is True and qty!=(prev['quantity_wh'] if prev else 0):
+                raise ValueError('合同分时安排已固定，不能重新分配')
             bid=offer(entry,limit)
             previous=None
             if prev:
@@ -98,7 +101,7 @@ def draft(c,ctx,actor,ev,b):
             raise ValueError('本组分配没有变化')
         contents.append(sorted(rows))
     contents.sort()
-    h=digest([es['digest'],contents])
+    h=digest([es['digest'],contents,b['fingerprint']] if 'optimization' in b else [es['digest'],contents])
     if old and old['content_hash']==h:
         raise ValueError('本版内容没有变化')
     edition=ident('edition')
@@ -106,7 +109,7 @@ def draft(c,ctx,actor,ev,b):
               (edition,p['id'],es['id'],rev+1,h,actor,reason(b),ev))
     ids=[]
     for idx,rows in enumerate(contents):
-        basis=digest([es['digest'],rows])
+        basis=digest([es['digest'],rows,b['fingerprint']] if 'optimization' in b else [es['digest'],rows])
         if old:
             prior=c.execute("""SELECT d.id FROM energy_trade_group_link l JOIN energy_trade_decision_group d
                 ON d.id=l.group_id WHERE l.edition_id=? AND d.basis_hash=?""",(old['id'],basis)).fetchone()
@@ -164,6 +167,8 @@ def preview(c,ctx,b,adopting=False):
         raise ValueError('分组版本已更新，请核对本次变动')
     selected_rows=[]
     needs=defaultdict(int)
+    caps={}
+    adjustments=defaultdict(int)
     for gid in selected(b):
         one(c,'SELECT * FROM energy_trade_group_link WHERE edition_id=? AND group_id=?',edition['id'],gid)
         one(c,'SELECT * FROM energy_trade_group_link WHERE edition_id=? AND group_id=?',newest['id'],gid)
@@ -200,7 +205,23 @@ def preview(c,ctx,b,adopting=False):
                 raise ValueError('合同可用余额不足，请调整分配')
             holds.append(dict(pool=pool,limit=limit['id'],old=before,new=after,reserve=reserve,available=limit['available_wh']))
         facts=assess(c,p,group)
-        selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts,assessment=saved(c,gid)))
+        assessment=saved(c,gid)
+        trial=(assessment or {}).get('optimization')
+        if trial:
+            for line in trial['query']['rows']:
+                slot=line['slot']
+                cap=scaled(line['cap_mwh'])
+                caps[slot]=min(caps.get(slot,cap),cap)
+        for x in group:
+            if balance(c,ctx['id'],x['pool_id'])['resource_kind']=='physical':
+                adjustments[x['slot_id']]+=x['quantity_wh']-x['old_wh']
+        selected_rows.append(dict(group=gid,lines=group,holds=holds,facts=facts,assessment=assessment))
+    for slot,cap in caps.items():
+        existing=one(c,"""SELECT coalesce(sum(e.quantity_wh),0) AS q FROM energy_trade_effect e
+            JOIN energy_trade_pool p ON p.id=e.pool_id WHERE e.slot_id=? AND p.resource_kind='physical'
+            AND NOT EXISTS(SELECT 1 FROM energy_trade_effect newer WHERE newer.prev_id=e.id)""",slot)['q']
+        if existing+adjustments[slot]>cap:
+            raise ValueError('现有分配已变化，超出试算上限，请重新比较')
     return dict(groups=selected_rows,token=digest([ctx['id'],ctx['principal'],ctx['clock_us'],edition['id'],b.get('submission'),adopting,selected_rows]))
 
 

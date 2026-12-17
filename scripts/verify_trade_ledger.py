@@ -91,6 +91,8 @@ def cycle(db,f,scope,pid,users,delivery):
     excluded=used(analyze())
     assert excluded['experience_decision']=='excluded' and chosen['fields']['conclusion'] not in excluded['text']
     assert used(first)==case
+    history=exp.references(db,f['source'],lesson)
+    assert [x['decision_name'] for x in history['items']][:2]==['已排除','已引用'],history
     print('withdrawal verified',flush=True)
     policy=json.loads(os.environ['CECEP_KNOWLEDGE_ACCESS_JSON'])
     policy['offline']=dict(policy['writer'],principal='verification:trade-offline')
@@ -107,10 +109,11 @@ def cycle(db,f,scope,pid,users,delivery):
     full,new=report(end)
     assert new['adopted_hours']==3 and len(new['items'])==7,new['adopted_hours']
     from cecep_console.energy_trade_api import summaries
+    settled=delivery==15
     with opened(db) as c:
         summary,=summaries(c,full['id'],reviewer)
-        assert (summary['hours'],summary['volume'],summary['delivered'],summary['issues'])==(3,str(48+delivery),str(delivery),0)
-        assert summary['cash']==dict(bills=1,amount=32500,paid=0,receivable=32500,payable=0,traded='9',spot='8')
+        assert (summary['hours'],summary['volume'],summary['delivered'],summary['issues'])==(3,str(48+delivery),str(63 if settled else delivery),0)
+        assert summary['cash']==dict(bills=1,amount=32500,paid=32500 if settled else 0,receivable=0 if settled else 32500,payable=0,traded='9',spot='8')
         assert summary['green']=='4'
         complete=instances.workspace(c,full)
     half_id=rid
@@ -121,7 +124,7 @@ def cycle(db,f,scope,pid,users,delivery):
     assert complete['approved']==complete['total']
     rid=half_id
     assert [x['difference_minor'] for x in new['calculations']]==[200,0]
-    assert new['calculations'][0]['issue']=='closed' and new['calculations'][1]['paid_minor']==0
+    assert new['calculations'][0]['issue']=='closed' and new['calculations'][1]['paid_minor']==(32500 if settled else 0)
     with opened(db) as c:
         assert reports.detail(c,rid)['content_hash']==part['content_hash']
         assert links.read(c,scope,reviewer,rid)==old
@@ -148,15 +151,20 @@ def cycle(db,f,scope,pid,users,delivery):
             doc=report_file(c,full['id'],instances.workspace(c,full)['hash'],False,access=access)
             with ZipFile(BytesIO(doc.body)) as z:
                 content=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
-                for label in ('采用 3 小时',f'实物安排 {48+delivery} MWh',f'已交付 {delivery} MWh'):
+                for label in ('采用 3 小时',f'实物安排 {48+delivery} MWh',f'已交付 {63 if settled else delivery} MWh'):
                     assert (label in content)==(access is not None),label
     reports.confirm(db,full['id'],dict(confirmed=True,opinion='隔离复核全天固定时段与分项',content_hash=full['content_hash'],
         workspace_hash=complete['hash']),actor,ident('archive'),reviewer)
     with opened(db) as c:
         assert instances.workspace(c,reports.detail(c,full['id']))['approved']==complete['total']
+    with opened(db) as c:
+        saved_full=reports.detail(c,full['id'])
+        with ZipFile(BytesIO(report_file(c,full['id'],complete['hash'],True,True,access=reviewer).body)) as z:
+            text=''.join(ElementTree.fromstring(z.read('word/document.xml')).itertext())
+            assert '有效账单 325.00 美元' in text and '实物交付' in text
     return dict(full_approved=complete['total'],hours=[p['body']['covered_hours'] for p in (part,full)],adopted_hours=new['adopted_hours'],
                 periods=periods,verified_docx=['summary','full'],
-                references=['eligible','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
+                references=['cited','excluded'],mode='deterministic_tools_only',old_report_unchanged=True)
 
 
 def exercise(db,f,follow=False):
@@ -271,7 +279,9 @@ def exercise(db,f,follow=False):
     back=shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer'])
     assert (back['from_available_wh'],back['to_available_wh'])==(0,6000000)
     denied(lambda:shift(other,scope,moved['to_pool'],'4',reversal_of=moved['transfer']))
-    verify('contract','green',2,resource='green',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='6')
+    green_terms=dict(type='fixed',currency='USD',price='2.75',rounding='line_half_up')
+    verify('contract','green',2,resource='green',start=day+'T00:00:00Z',end='2026-01-01T00:00:00Z',cap_mwh='6',
+           **(dict(terms=green_terms) if follow else {}))
     with opened(db) as c:
         assert balance(c,other,moved['to_pool'])['rev']==balance(c,scope,green)['rev']==2
     opening=dict(pool=pool,line=voucher('delivery','opening-12',12,quantity_mwh='12'))
@@ -533,6 +543,8 @@ def exercise(db,f,follow=False):
     delivery=38
     if follow:
         sheet('before-optimization.json')
+        with opened(db) as src,closing(connect(db.parent/'before.sqlite3')) as dst:
+            src.backup(dst)
         with opened(db) as c:
             picked=optimize(c,scope,users['writer'],query)
             auto=dict(query,rows=[dict(line,levels='auto') for line in query['rows']])
@@ -708,11 +720,29 @@ print(json.dumps(claim(Path(sys.argv[1]),sys.argv[2],task_access('exercise:write
     assert archived_sheet['calculations'][1]['unpaid'] is None
     assert len(archived_sheet['schedule'])==3
     assert next(x for x in archived_sheet['schedule'] if x['start'].endswith('15:00'))['physical']==str(delivery)
+    if follow:
+        with opened(db,write=True) as c:
+            advance_exercise(c,scope,users['acceptor'],day+'T17:00:00Z')
+            remaining=one(c,"""SELECT e.adoption_id FROM energy_trade_effect e WHERE e.pool_id=? AND e.slot_id=?
+                AND NOT EXISTS (SELECT 1 FROM energy_trade_effect n WHERE n.prev_id=e.id)""",pool,slot(16))
+        deliver(a,14,30)
+        deliver(dict(adoption=remaining['adoption_id']),16,18)
+        check('all_delivered',[75,0,0,25])
+        # One receipt reused only after the prior application was fully reversed.
+        assert call('payment',settle)['unpaid_minor']==2500
+        more=voucher('payment','final-receipt',15,amount='25',currency='USD')
+        assert call('payment',dict(payment=more,bill=bill,amount='25'))['unpaid_minor']==0
+        denied(lambda:call('payment',dict(payment=more,bill=bill,amount='0.01')))
+        sheet('paid.json')
+        with opened(db) as c:
+            period=statement(c,context(c,scope,users['writer']),pool,day[:7])
+            assert len(period['rows'])==3 and period['amount_minor']==215775
+            assert statement(c,context(c,scope,users['writer']),green,day[:7])['amount_minor']==1100
     review=cycle(db,f,scope,pid,users,delivery)
     with opened(db) as c:
         assert legacy==legacy_inventory(c,f['source'])
     return dict(scope=scope,plan=pid,source_mode='synthetic',review=review,balances=log,amount_minor=old['amount_minor'],
-                open_after_reversal_minor=32500,legacy=legacy,comparison=checkbook,receipts=count,
+                open_after_reversal_minor=32500,final_unpaid_minor=0 if follow else 32500,legacy=legacy,comparison=checkbook,receipts=count,
                 difference_minor=[old['difference_minor'],new['difference_minor']],unpaid_minor=payment['unpaid_minor'])
 
 
