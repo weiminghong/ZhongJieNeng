@@ -2,6 +2,7 @@
   "version": 1,
   "scope": "App静态与动态导入中的段落、小字、描述及说明长句逐项审阅；业务内容与短状态保留。",
   "entries": [
+    {"key":"60ee3c87da070c9599d3","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"value","reviewedPurpose":"标明差价计价、月份、已核时段和缺项，避免与实物履约混读"},
     {"key":"e48efc170f1dea69ebad","file":"apps/web/src/EnergyPeriodReport.tsx","occurrences":1,"category":"content","reviewedPurpose":"对照成交与实交、账单与核销金额"},
     {"key":"3bc31f4753efb278e118","file":"apps/web/src/EnergyPlanWorkbench.tsx","occurrences":1,"category":"state","reviewedPurpose":"区分既有采用和当前可调整时段"},
     {"key":"bb42b1cb006b0b9062a2","file":"apps/web/src/EnergyReportInstances.tsx","occurrences":1,"category":"content","reviewedPurpose":"标明固定样本的计算来源"},
@@ -12,7 +13,6 @@
     {"key":"dba717251072e6956529","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"试算推荐理由或无法排序原因"},
     {"key":"41ba4c3f2ee9210ab040","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"value","reviewedPurpose":"合同有效区间与价格"},
     {"key":"4fcbe4b405b1d44aca4d","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":2,"category":"value","reviewedPurpose":"区分履约与对账电量单位"},
-    {"key":"5a91d71ad0322844cec4","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"value","reviewedPurpose":"合同分项计价与缺项"},
     {"key":"b072add7f63c7d2b1d09","file":"apps/web/src/EnergyTradeLedger.tsx","occurrences":1,"category":"value","reviewedPurpose":"明确分项币种"},
     {"key":"c60d651b3b64cb547b9f","file":"apps/web/src/EnergyFeedbackTrial.tsx","occurrences":1,"category":"state","reviewedPurpose":"标明试用截止或到期后恢复原设置"},
     {"key":"17647ec2c73fa7f0d489","file":"apps/web/src/EnergyLedger.tsx","occurrences":1,"category":"state","reviewedPurpose":"读取单元异常，保留可辨的处理提示"},
